@@ -3,6 +3,8 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 export class ClosePeriodoDto {
   @ApiPropertyOptional({
     description: 'Motivo opcional del cierre del periodo',
+    type: String,
+    nullable: true,
     example: 'Cierre ordinario al finalizar ventanas de cortes',
   })
   motivo?: string | null;

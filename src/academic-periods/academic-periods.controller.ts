@@ -13,6 +13,7 @@ import {
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
+  ApiBody,
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiForbiddenResponse,
@@ -204,6 +205,7 @@ export class AcademicPeriodsController {
       'Cambia un periodo ABIERTO a CERRADO para toda la plataforma y registra en bitácora.',
   })
   @ApiParam({ name: 'id', description: 'Identificador del periodo académico' })
+  @ApiBody({ type: ClosePeriodoDto, required: false })
   @ApiOkResponse({
     description: 'Periodo cerrado globalmente.',
     type: PeriodoResponseDto,
@@ -231,6 +233,7 @@ export class AcademicPeriodsController {
     description: 'Identificador del periodo académico',
   })
   @ApiParam({ name: 'iesId', description: 'Identificador de la IES' })
+  @ApiBody({ type: ClosePeriodoDto, required: false })
   @ApiOkResponse({
     description: 'Periodo cerrado para la IES exitosamente.',
     type: PeriodoIesConfigResponseDto,

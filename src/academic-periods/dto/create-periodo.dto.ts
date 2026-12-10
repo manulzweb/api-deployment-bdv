@@ -15,12 +15,16 @@ export class DateWindowDto {
 
   @ApiProperty({
     description: 'Fecha de inicio de la ventana (ISO 8601)',
+    type: String,
+    format: 'date-time',
     example: '2027-02-15T00:00:00.000Z',
   })
   fechaInicio: string | Date;
 
   @ApiProperty({
     description: 'Fecha límite de la ventana (ISO 8601)',
+    type: String,
+    format: 'date-time',
     example: '2027-03-15T23:59:59.000Z',
   })
   fechaFin: string | Date;
@@ -35,12 +39,16 @@ export class CreatePeriodoDto {
 
   @ApiProperty({
     description: 'Fecha de inicio del periodo académico (ISO 8601)',
+    type: String,
+    format: 'date-time',
     example: '2027-01-15T00:00:00.000Z',
   })
   fechaInicio: string | Date;
 
   @ApiProperty({
     description: 'Fecha de finalización del periodo académico (ISO 8601)',
+    type: String,
+    format: 'date-time',
     example: '2027-06-30T23:59:59.000Z',
   })
   fechaFin: string | Date;
@@ -60,6 +68,8 @@ export class CreatePeriodoDto {
   @ApiProperty({
     description:
       'Fecha límite ordinaria de cierre de carga de notas del periodo',
+    type: String,
+    format: 'date-time',
     example: '2027-06-25T23:59:59.000Z',
   })
   fechaCierre: string | Date;

@@ -53,7 +53,7 @@ export class PeriodoIesConfigResponseDto {
   @ApiPropertyOptional({ type: String, format: 'date-time', nullable: true })
   fechaLimiteExtendida: Date | null;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: String, nullable: true })
   motivoAmpliacion: string | null;
 
   @ApiProperty({ example: false })
@@ -62,7 +62,7 @@ export class PeriodoIesConfigResponseDto {
   @ApiPropertyOptional({ type: String, format: 'date-time', nullable: true })
   fechaCierreIes: Date | null;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: String, nullable: true })
   motivoCierre: string | null;
 
   @ApiProperty({ type: String, format: 'date-time' })
