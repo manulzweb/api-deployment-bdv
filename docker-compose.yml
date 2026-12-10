@@ -1,29 +1,24 @@
 services:
   api:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    build: ./
     container_name: dbv-backend-1
     ports:
-      - "${APP_PORT:-3002}:${APP_PORT:-3002}"
-    volumes:
-      - .:/app
-      - /app/node_modules
+      - ${APP_PORT}:${APP_PORT}
     depends_on:
       db:
         condition: service_healthy
     env_file:
-      - path: ./.env
+      - path: .env
         required: false
     environment:
-      NODE_ENV: ${NODE_ENV:-development}
-      PORT: ${APP_PORT:-3002}
-      DATABASE_URL: postgres://${POSTGRES_USER:-nodejs}:${POSTGRES_PASSWORD:-123456}@db:5432/${POSTGRES_DB:-postgres}
+      NODE_ENV: ${NODE_ENV}
+      PORT: ${APP_PORT}
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
     deploy:
       resources:
         limits:
-          cpus: "${APP_CPU_LIMIT:-2}"
-          memory: ${APP_MEM_LIMIT:-512M}
+          cpus: ${APP_CPU_LIMIT}
+          memory: ${APP_MEM_LIMIT}
     networks:
       - backend
     security_opt:
@@ -31,25 +26,23 @@ services:
 
   db:
     image: postgres:16-alpine
-    container_name: "${DB_CONTAINER_NAME:-dbv-postgres}"
+    container_name: ${DB_CONTAINER_NAME:-dbv-postgres}
     ports:
-      - "${POSTGRES_PORT:-5434}:5432"
+      - ${POSTGRES_PORT}:${POSTGRES_PORT}
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-nodejs}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-123456}
-      POSTGRES_DB: ${POSTGRES_DB:-postgres}
-    volumes:
-      - pgdata:/var/lib/postgresql/data
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-nodejs} -d ${POSTGRES_DB:-postgres}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 10
     deploy:
       resources:
         limits:
-          cpus: "${DB_CPU_LIMIT:-2}"
-          memory: ${DB_MEM_LIMIT:-512M}
+          cpus: "${DB_CPU_LIMIT}"
+          memory: ${DB_MEM_LIMIT}
     networks:
       - backend
     security_opt:
