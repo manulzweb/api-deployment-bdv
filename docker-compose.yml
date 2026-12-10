@@ -18,12 +18,13 @@ services:
     environment:
       NODE_ENV: ${NODE_ENV:-development}
       PORT: ${APP_PORT:-3002}
+      NODE_OPTIONS: --max-old-space-size=${NODE_HEAP_MB:-640}
       DATABASE_URL: postgres://${POSTGRES_USER:-nodejs}:${POSTGRES_PASSWORD:-123456}@db:5432/${POSTGRES_DB:-postgres}
     deploy:
       resources:
         limits:
           cpus: "${APP_CPU_LIMIT:-2}"
-          memory: ${APP_MEM_LIMIT:-512M}
+          memory: ${APP_MEM_LIMIT:-1G}
     networks:
       - backend
     security_opt:
