@@ -6,21 +6,23 @@ import { PrismaModule } from './prisma/prisma.module.js';
 import { MailModule } from './mail/mail.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
 import { AuditInterceptor } from './modules/audit/interceptors/audit.interceptor.js';
-import { AuthModule } from '@thallesp/nestjs-better-auth';
-import { auth } from './auth/auth.config.js';
-import { LocalAuthModule } from './auth/auth.module.js';
+import { AuthModule } from './auth/index.js';
+import configuration from './common/configuration/configuration.js';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
+    ConfigModule.forRoot({
+      isGlobal: true,
+      load: [configuration],
+    }),
     ThrottlerModule.forRoot([{ ttl: 60000, limit: 20 }]),
     PrismaModule,
     MailModule,
     AuditModule,
-    // Endpoints oficiales de Better Auth bajo /api/auth/* y guard global.
-    // Las rutas públicas nuevas deben marcarse con @AllowAnonymous().
-    AuthModule.forRoot({ auth }),
-    LocalAuthModule,
+    // HU-23: forRoot() lee BETTER_AUTH_* y DATABASE_URL: ConfigModule debe ir antes.
+    // Este módulo monta Better Auth vía montarBetterAuth() en main.ts;
+    // no agregar @thallesp/nestjs-better-auth (doble montaje en /api/auth/*).
+    AuthModule.forRoot(),
   ],
   providers: [
     {
