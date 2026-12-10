@@ -33,6 +33,8 @@ export class UpdateIesDto {
   @ApiPropertyOptional({
     description: 'Motivo opcional del cambio para registro en bitácora',
     example: 'Actualización de correo de coordinación académica',
+    type: String,
+    nullable: true,
   })
   motivo?: string | null;
 }

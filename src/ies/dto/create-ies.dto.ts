@@ -48,6 +48,7 @@ export class CreateIesDto {
   @ApiPropertyOptional({
     description: 'Datos de contacto institucionales',
     type: () => IesContactDataDto,
+    nullable: true,
   })
   datosContacto?: IesContactDataDto | null;
 }
