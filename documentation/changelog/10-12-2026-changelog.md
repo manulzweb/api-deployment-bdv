@@ -1,0 +1,3 @@
+# Changelog — 10/12/2026
+
+- Thu-10/12/2026-09:06 : [HU-05] Implementado `AcademicPeriodsModule` (`src/academic-periods/`), controlador REST para CRUD de periodos, apertura (`academic-period.opened`), ampliación de plazo por IES, cierre global/por IES, reapertura con motivo y método `canWriteGrades(periodoId, iesId)`, documentación Swagger en `/api/docs` (`src/main.ts`), pruebas unitarias (`src/academic-periods/academic-periods.service.spec.ts`), pruebas E2E (`test/academic-periods.e2e-spec.ts`), documentación en `docs/hu-05-periodos-academicos.md` y `docs/adr/ADR-002-academic-periods-ports-and-lifecycle.md`.
