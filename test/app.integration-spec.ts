@@ -9,6 +9,7 @@ it('serves the versioned API from the application image', async () => {
     .withEnvironment({
       PORT: '3002',
       COOKIE_SECRET: 'local-integration-test-cookie-secret',
+      CORS_ORIGINS: 'http://localhost:5173',
     })
     .withExposedPorts(3002)
     .withWaitStrategy(Wait.forHttp('/api/v1', 3002))

@@ -5,6 +5,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      target: dev
     ports:
       - '${APP_PORT:?}:${APP_INTERNAL_PORT:?}'
     develop:
