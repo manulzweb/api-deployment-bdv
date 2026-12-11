@@ -1,28 +1,34 @@
-import type { RolUsuario } from '../../../generated/prisma/enums.js';
+import type { UserRole } from '../../../generated/prisma/enums.js';
 
 /**
- * Forma mínima que debe exponer el objeto `request.user` una vez que el módulo
- * de Auth conecte su JwtStrategy. Se acepta `id` o `sub` para no acoplar la
- * auditoría al nombre exacto que use el compañero de Auth.
+ * Minimum shape that `request.user` must expose once the Auth module connects
+ * its JwtStrategy. Both `id` and `sub` are accepted so the audit module is not
+ * coupled to the exact claim the Auth teammate uses.
+ *
+ * `rol` / `nombre` are kept as legacy aliases so the audit module also works
+ * with the HU-23 `Usuario` interface while that module migrates to English.
  */
-export interface UsuarioAutenticado {
+export interface AuthenticatedUser {
   id?: string;
   sub?: string;
-  rol?: RolUsuario | string;
+  role?: UserRole | string;
+  rol?: UserRole | string;
   iesId?: string | null;
+  alcance?: { tipo: string; iesId?: string | null };
+  name?: string;
   nombre?: string;
 }
 
-/** Identidad normalizada que consume AuditService. */
-export interface UsuarioAuditoria {
+/** Normalized identity consumed by AuditService. */
+export interface AuditUser {
   id: string;
-  rol: RolUsuario | string;
+  role: UserRole | string;
   iesId: string | null;
-  nombre?: string;
+  name?: string;
 }
 
-export interface RequestConUsuario {
-  user?: UsuarioAutenticado;
+export interface AuthenticatedRequest {
+  user?: AuthenticatedUser;
   body?: Record<string, unknown>;
   params?: Record<string, string>;
   query?: Record<string, unknown>;
@@ -32,22 +38,27 @@ export interface RequestConUsuario {
 }
 
 /**
- * Devuelve null si no hay una identidad autenticada válida. Los controladores
- * e interceptores fallan cerrado (401) en ese caso: la auditoría nunca debe
- * exponerse ni registrarse como anónima.
+ * Returns null when there is no valid authenticated identity. Controllers and
+ * interceptors fail closed (401) in that case: audit must never be exposed or
+ * recorded as anonymous.
  */
-export function resolverUsuario(
-  usuario: UsuarioAutenticado | undefined,
-): UsuarioAuditoria | null {
-  if (!usuario) return null;
+export function resolveUser(
+  user: AuthenticatedUser | undefined,
+): AuditUser | null {
+  if (!user) return null;
 
-  const id = usuario.id ?? usuario.sub;
-  if (!id || !usuario.rol) return null;
+  const id = user.id ?? user.sub;
+  const role = user.role ?? user.rol;
+  if (!id || !role) return null;
+
+  const iesId =
+    user.iesId ??
+    (user.alcance?.tipo === 'IES' ? (user.alcance.iesId ?? null) : null);
 
   return {
     id,
-    rol: usuario.rol,
-    iesId: usuario.iesId ?? null,
-    nombre: usuario.nombre,
+    role,
+    iesId,
+    name: user.name ?? user.nombre,
   };
 }

@@ -3,46 +3,56 @@ import {
   ForbiddenException,
   Injectable,
 } from '@nestjs/common';
-import { Prisma, type Bitacora } from '../../generated/prisma/client.js';
-import {
-  AccionAuditoria,
-  RolUsuario,
-} from '../../generated/prisma/enums.js';
+import { Prisma, type AuditLog } from '../../generated/prisma/client.js';
+import { AuditAction } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { PaginationDto } from './dto/pagination.dto.js';
-import type { QueryBitacoraDto } from './dto/query-bitacora.dto.js';
-import type { UsuarioAuditoria } from './types/audit.types.js';
+import type { QueryAuditLogDto } from './dto/query-audit-log.dto.js';
+import type { AuditUser } from './types/audit.types.js';
 
-export interface RegistrarAuditoriaInput {
-  usuarioId: string;
-  usuarioRol: string;
-  iesId?: string | null;
-  accion: AccionAuditoria;
-  entidad: string;
-  entidadId: string;
-  estudianteId?: string | null;
-  valorAnterior?: Prisma.InputJsonValue;
-  valorNuevo?: Prisma.InputJsonValue;
-  motivo?: string | null;
-  ipOrigen?: string | null;
+/**
+ * HU-23 exposes its own role names (`OPERADOR`, legacy `OPERADOR_IES`), while
+ * the audit schema uses `IES_OPERATOR`. Accept all three so IES scoping keeps
+ * working regardless of which module produced `request.user`.
+ */
+function isIesOperator(role: AuditUser['role']): boolean {
+  return (
+    role === 'IES_OPERATOR' ||
+    role === 'OPERADOR_IES' ||
+    role === 'OPERADOR'
+  );
 }
 
-export interface RegistrarExportacionInput {
-  usuarioId: string;
-  usuarioRol: string;
+export interface RegisterAuditInput {
+  userId: string;
+  userRole: string;
   iesId?: string | null;
-  entidad?: string;
-  entidadId?: string;
-  reporteId?: string;
-  formato: string;
-  filtros?: Prisma.InputJsonValue;
-  totalRegistros?: number;
-  motivo?: string | null;
-  ipOrigen?: string | null;
+  action: AuditAction;
+  entity: string;
+  entityId: string;
+  studentId?: string | null;
+  oldValue?: Prisma.InputJsonValue;
+  newValue?: Prisma.InputJsonValue;
+  reason?: string | null;
+  sourceIp?: string | null;
 }
 
-export interface PaginaBitacora {
-  data: Bitacora[];
+export interface RegisterExportInput {
+  userId: string;
+  userRole: string;
+  iesId?: string | null;
+  entity?: string;
+  entityId?: string;
+  reportId?: string;
+  format: string;
+  filters?: Prisma.InputJsonValue;
+  totalRecords?: number;
+  reason?: string | null;
+  sourceIp?: string | null;
+}
+
+export interface AuditLogPage {
+  data: AuditLog[];
   meta: {
     page: number;
     limit: number;
@@ -54,163 +64,161 @@ export interface PaginaBitacora {
 }
 
 /**
- * Servicio transversal de auditoría.
+ * Cross-cutting audit service.
  *
- * Por diseño NO expone update/delete sobre Bitacora: la bitácora es
- * append-only. Todas las lecturas usan el cliente base de Prisma para poder
- * consultar registros históricos sin el filtro de soft delete.
+ * By design it does NOT expose update/delete on AuditLog: the audit log is
+ * append-only. Every read uses the base Prisma client so historical records can
+ * be queried without the soft-delete filter.
  */
 @Injectable()
 export class AuditService {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * Único punto de escritura de Bitacora. No valida permisos: debe invocarse
-   * desde código de confianza (interceptor, Auth, jobs internos).
+   * Single write point for AuditLog. It does not validate permissions: it must
+   * be called from trusted code (interceptor, Auth, internal jobs).
    */
-  async registrar(input: RegistrarAuditoriaInput): Promise<Bitacora> {
-    const data: Prisma.BitacoraCreateInput = {
-      usuarioId: input.usuarioId,
-      usuarioRol: input.usuarioRol,
+  async record(input: RegisterAuditInput): Promise<AuditLog> {
+    const data: Prisma.AuditLogCreateInput = {
+      userId: input.userId,
+      userRole: input.userRole,
       iesId: input.iesId ?? null,
-      accion: input.accion,
-      entidad: input.entidad,
-      entidadId: input.entidadId,
-      estudianteId: input.estudianteId ?? null,
-      motivo: input.motivo ?? null,
-      ipOrigen: input.ipOrigen ?? null,
+      action: input.action,
+      entity: input.entity,
+      entityId: input.entityId,
+      studentId: input.studentId ?? null,
+      reason: input.reason ?? null,
+      sourceIp: input.sourceIp ?? null,
     };
 
-    if (input.valorAnterior !== undefined) {
-      data.valorAnterior = input.valorAnterior;
+    if (input.oldValue !== undefined) {
+      data.oldValue = input.oldValue;
     }
-    if (input.valorNuevo !== undefined) {
-      data.valorNuevo = input.valorNuevo;
+    if (input.newValue !== undefined) {
+      data.newValue = input.newValue;
     }
 
-    return this.prisma.bitacora.create({ data });
+    return this.prisma.auditLog.create({ data });
   }
 
   /**
-   * Registra una exportación de reporte con su trazabilidad mínima.
+   * Records a report export with its minimum traceability data.
    */
-  async registrarExportacion(
-    input: RegistrarExportacionInput,
-  ): Promise<Bitacora> {
-    const entidadId =
-      input.entidadId ?? input.reporteId ?? `exportacion-${Date.now()}`;
+  async recordExport(input: RegisterExportInput): Promise<AuditLog> {
+    const entityId =
+      input.entityId ?? input.reportId ?? `export-${Date.now()}`;
 
-    return this.registrar({
-      usuarioId: input.usuarioId,
-      usuarioRol: input.usuarioRol,
+    return this.record({
+      userId: input.userId,
+      userRole: input.userRole,
       iesId: input.iesId,
-      accion: AccionAuditoria.EXPORTAR_REPORTE,
-      entidad: input.entidad ?? 'Reporte',
-      entidadId,
-      valorNuevo: {
-        formato: input.formato,
-        filtros: input.filtros ?? {},
-        totalRegistros: input.totalRegistros ?? null,
+      action: AuditAction.REPORT_EXPORT,
+      entity: input.entity ?? 'Report',
+      entityId,
+      newValue: {
+        format: input.format,
+        filters: input.filters ?? {},
+        totalRecords: input.totalRecords ?? null,
       },
-      motivo: input.motivo,
-      ipOrigen: input.ipOrigen,
+      reason: input.reason,
+      sourceIp: input.sourceIp,
     });
   }
 
   /**
-   * Reporte general paginado y filtrable.
+   * Paginated, filterable general report.
    *
-   * Un OPERADOR_IES sólo puede ver registros de su propia IES; el filtro se
-   * impone en el servidor y no puede ampliarse desde query params.
+   * An IES_OPERATOR can only see records from their own IES; the filter is
+   * enforced on the server and cannot be widened through query params.
    */
-  async buscarBitacoraGeneral(
-    query: QueryBitacoraDto,
-    usuario: UsuarioAuditoria,
-  ): Promise<PaginaBitacora> {
-    const where = this.construirWhere(query, usuario);
-    return this.paginar(where, query.page, query.limit);
+  async findAuditLogs(
+    query: QueryAuditLogDto,
+    user: AuditUser,
+  ): Promise<AuditLogPage> {
+    const where = this.buildWhere(query, user);
+    return this.paginate(where, query.page, query.limit);
   }
 
   /**
-   * Historial cronológico de un becario.
+   * Chronological history for a student.
    *
-   * TODO(auth/dominio): el modelo `Estudiante` todavía no existe en
-   * prisma/schema.prisma. Cuando el equipo de becas lo agregue, reemplazar la
-   * mitigación por la validación de pertenencia real:
+   * TODO(auth/domain): the `Student` model does not exist yet in
+   * prisma/schema.prisma. When the scholarships team adds it, replace the
+   * mitigation with the real ownership check:
    *
-   *   const estudiante = await this.prisma.estudiante.findFirst({
-   *     where: { id: estudianteId, iesId: usuario.iesId, deletedAt: null },
+   *   const student = await this.prisma.student.findFirst({
+   *     where: { id: studentId, iesId: user.iesId, deletedAt: null },
    *     select: { id: true },
    *   });
-   *   if (!estudiante) {
+   *   if (!student) {
    *     throw new ForbiddenException('El estudiante no pertenece a su IES.');
    *   }
    *
-   * Mientras tanto se filtra la bitácora por la IES del operador, de modo que
-   * nunca pueda leer registros de otra IES a través de este endpoint.
+   * Meanwhile the audit log is filtered by the operator's IES so it can never
+   * read records from another IES through this endpoint.
    */
-  async buscarHistorialEstudiante(
-    estudianteId: string,
+  async findStudentHistory(
+    studentId: string,
     query: PaginationDto,
-    usuario: UsuarioAuditoria,
-  ): Promise<PaginaBitacora> {
-    if (!estudianteId) {
-      throw new BadRequestException('El estudianteId es obligatorio.');
+    user: AuditUser,
+  ): Promise<AuditLogPage> {
+    if (!studentId) {
+      throw new BadRequestException('El studentId es obligatorio.');
     }
 
-    const where: Prisma.BitacoraWhereInput = { estudianteId };
+    const where: Prisma.AuditLogWhereInput = { studentId };
 
-    if (usuario.rol === RolUsuario.OPERADOR_IES) {
-      if (!usuario.iesId) {
+    if (isIesOperator(user.role)) {
+      if (!user.iesId) {
         throw new ForbiddenException(
           'El operador no tiene una IES asignada; no puede consultar estudiantes.',
         );
       }
-      where.iesId = usuario.iesId;
+      where.iesId = user.iesId;
     }
 
-    return this.paginar(where, query.page, query.limit);
+    return this.paginate(where, query.page, query.limit);
   }
 
-  private construirWhere(
-    query: QueryBitacoraDto,
-    usuario: UsuarioAuditoria,
-  ): Prisma.BitacoraWhereInput {
-    const where: Prisma.BitacoraWhereInput = {};
+  private buildWhere(
+    query: QueryAuditLogDto,
+    user: AuditUser,
+  ): Prisma.AuditLogWhereInput {
+    const where: Prisma.AuditLogWhereInput = {};
 
-    if (query.usuarioId) where.usuarioId = query.usuarioId;
-    if (query.accion) where.accion = query.accion;
-    if (query.entidad) where.entidad = query.entidad;
-    if (query.entidadId) where.entidadId = query.entidadId;
-    if (query.estudianteId) where.estudianteId = query.estudianteId;
+    if (query.userId) where.userId = query.userId;
+    if (query.action) where.action = query.action;
+    if (query.entity) where.entity = query.entity;
+    if (query.entityId) where.entityId = query.entityId;
+    if (query.studentId) where.studentId = query.studentId;
 
-    if (query.fechaDesde || query.fechaHasta) {
-      const desde = query.fechaDesde ? new Date(query.fechaDesde) : undefined;
-      const hasta = query.fechaHasta ? new Date(query.fechaHasta) : undefined;
+    if (query.dateFrom || query.dateTo) {
+      const from = query.dateFrom ? new Date(query.dateFrom) : undefined;
+      const to = query.dateTo ? new Date(query.dateTo) : undefined;
 
-      if (desde && hasta && desde > hasta) {
+      if (from && to && from > to) {
         throw new BadRequestException(
-          'fechaDesde no puede ser posterior a fechaHasta.',
+          'dateFrom no puede ser posterior a dateTo.',
         );
       }
 
-      where.fecha = {};
-      if (desde) where.fecha.gte = desde;
-      if (hasta) where.fecha.lte = hasta;
+      where.createdAt = {};
+      if (from) where.createdAt.gte = from;
+      if (to) where.createdAt.lte = to;
     }
 
-    if (usuario.rol === RolUsuario.OPERADOR_IES) {
-      if (!usuario.iesId) {
+    if (isIesOperator(user.role)) {
+      if (!user.iesId) {
         throw new ForbiddenException(
           'El operador no tiene una IES asignada; no puede consultar la bitácora.',
         );
       }
-      if (query.iesId && query.iesId !== usuario.iesId) {
+      if (query.iesId && query.iesId !== user.iesId) {
         throw new ForbiddenException(
           'No está autorizado a consultar la bitácora de otra IES.',
         );
       }
-      where.iesId = usuario.iesId;
+      where.iesId = user.iesId;
     } else if (query.iesId) {
       where.iesId = query.iesId;
     }
@@ -218,34 +226,34 @@ export class AuditService {
     return where;
   }
 
-  private async paginar(
-    where: Prisma.BitacoraWhereInput,
-    page?: number,
-    limit?: number,
-  ): Promise<PaginaBitacora> {
-    const pagina = Math.max(1, page ?? 1);
-    const tamano = Math.min(100, Math.max(1, limit ?? 20));
-    const skip = (pagina - 1) * tamano;
+  private async paginate(
+    where: Prisma.AuditLogWhereInput,
+    page = 1,
+    limit = 20,
+  ): Promise<AuditLogPage> {
+    const pageNumber = Math.max(1, page);
+    const pageSize = Math.min(100, Math.max(1, limit));
+    const skip = (pageNumber - 1) * pageSize;
 
     const [data, total] = await this.prisma.$transaction([
-      this.prisma.bitacora.findMany({
+      this.prisma.auditLog.findMany({
         where,
-        orderBy: [{ fecha: 'desc' }, { id: 'desc' }],
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip,
-        take: tamano,
+        take: pageSize,
       }),
-      this.prisma.bitacora.count({ where }),
+      this.prisma.auditLog.count({ where }),
     ]);
 
     return {
       data,
       meta: {
-        page: pagina,
-        limit: tamano,
+        page: pageNumber,
+        limit: pageSize,
         total,
-        totalPages: Math.ceil(total / tamano),
+        totalPages: Math.ceil(total / pageSize),
         hasNext: skip + data.length < total,
-        hasPrev: pagina > 1,
+        hasPrev: pageNumber > 1,
       },
     };
   }

@@ -7,43 +7,43 @@ import {
   IsUUID,
   MaxLength,
 } from 'class-validator';
-import { AccionAuditoria } from '../../../generated/prisma/enums.js';
+import { AuditAction } from '../../../generated/prisma/enums.js';
 import { PaginationDto } from './pagination.dto.js';
 
-export class QueryBitacoraDto extends PaginationDto {
+export class QueryAuditLogDto extends PaginationDto {
   @IsOptional()
   @IsUUID()
-  usuarioId?: string;
+  userId?: string;
 
   @IsOptional()
   @IsUUID()
   iesId?: string;
 
   @IsOptional()
-  @IsEnum(AccionAuditoria)
-  accion?: AccionAuditoria;
+  @IsEnum(AuditAction)
+  action?: AuditAction;
 
   @IsOptional()
   @IsString()
   @MaxLength(80)
-  entidad?: string;
+  entity?: string;
 
   @IsOptional()
   @IsString()
   @MaxLength(120)
-  entidadId?: string;
+  entityId?: string;
 
   @IsOptional()
   @IsUUID()
-  estudianteId?: string;
+  studentId?: string;
 
   @IsOptional()
   @Type(() => String)
   @IsISO8601()
-  fechaDesde?: string;
+  dateFrom?: string;
 
   @IsOptional()
   @Type(() => String)
   @IsISO8601()
-  fechaHasta?: string;
+  dateTo?: string;
 }

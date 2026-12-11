@@ -3,10 +3,10 @@ import { AuditController } from './audit.controller.js';
 import { AuditService } from './audit.service.js';
 
 /**
- * Módulo transversal de Auditoría y Trazabilidad.
+ * Cross-cutting Audit and Traceability module.
  *
- * Es @Global para que cualquier módulo (incluido Auth) pueda inyectar
- * AuditService sin declarar imports adicionales:
+ * It is @Global so any module (including Auth) can inject AuditService without
+ * declaring additional imports:
  *
  *   constructor(private readonly auditService: AuditService) {}
  */

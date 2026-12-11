@@ -8,60 +8,55 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { AuditService } from './audit.service.js';
+import { Permiso, Requiere } from '../../auth/index.js';
 import { PaginationDto } from './dto/pagination.dto.js';
-import { QueryBitacoraDto } from './dto/query-bitacora.dto.js';
+import { QueryAuditLogDto } from './dto/query-audit-log.dto.js';
 import {
-  resolverUsuario,
-  type RequestConUsuario,
-  type UsuarioAuditoria,
+  resolveUser,
+  type AuthenticatedRequest,
+  type AuditUser,
 } from './types/audit.types.js';
 
 /**
- * Endpoints de sólo lectura. No existen POST/PUT/PATCH/DELETE públicos sobre
- * la bitácora: la escritura ocurre únicamente vía AuditInterceptor y código
- * interno de confianza.
+ * Read-only endpoints. There are no public POST/PUT/PATCH/DELETE routes over
+ * the audit log: writes happen only through AuditInterceptor and trusted
+ * internal code.
  */
 @Controller('audit')
 export class AuditController {
   constructor(private readonly auditService: AuditService) {}
 
-  // TODO(auth): cuando el compañero suba src/modules/auth, conectar aquí:
-  //   @UseGuards(JwtAuthGuard, RolesGuard)
-  //   @Roles('ADMIN')
-  // y agregar los imports correspondientes. Mientras tanto el endpoint falla
-  // cerrado (401) si no hay request.user, para no exponer auditoría.
+  // Protected by the HU-23 authorization guard through `Permiso.BITACORA_VER`.
+  // Without a valid identity it responds 401; without the permission, 403.
   @Get()
-  async listar(
-    @Query() query: QueryBitacoraDto,
-    @Req() request: RequestConUsuario,
+  @Requiere(Permiso.BITACORA_VER)
+  async list(
+    @Query() query: QueryAuditLogDto,
+    @Req() request: AuthenticatedRequest,
   ) {
-    const usuario = this.obtenerUsuario(request);
-    return this.auditService.buscarBitacoraGeneral(query, usuario);
+    const user = this.getUser(request);
+    return this.auditService.findAuditLogs(query, user);
   }
 
-  // TODO(auth): proteger con JwtAuthGuard y RolesGuard (ADMIN, SUPERVISOR,
-  // OPERADOR_IES o CONSULTA según la matriz de permisos que defina Auth).
-  @Get('estudiante/:estudianteId')
-  async historial(
-    @Param('estudianteId', new ParseUUIDPipe()) estudianteId: string,
+  // Protected by the HU-23 authorization guard through `Permiso.BITACORA_VER`.
+  @Get('student/:studentId')
+  @Requiere(Permiso.BITACORA_VER)
+  async history(
+    @Param('studentId', new ParseUUIDPipe()) studentId: string,
     @Query() query: PaginationDto,
-    @Req() request: RequestConUsuario,
+    @Req() request: AuthenticatedRequest,
   ) {
-    const usuario = this.obtenerUsuario(request);
-    return this.auditService.buscarHistorialEstudiante(
-      estudianteId,
-      query,
-      usuario,
-    );
+    const user = this.getUser(request);
+    return this.auditService.findStudentHistory(studentId, query, user);
   }
 
-  private obtenerUsuario(request: RequestConUsuario): UsuarioAuditoria {
-    const usuario = resolverUsuario(request.user);
-    if (!usuario) {
+  private getUser(request: AuthenticatedRequest): AuditUser {
+    const user = resolveUser(request.user);
+    if (!user) {
       throw new UnauthorizedException(
         'Se requiere un usuario autenticado para consultar la auditoría.',
       );
     }
-    return usuario;
+    return user;
   }
 }

@@ -17,14 +17,14 @@ import {
   type AuditableOptions,
 } from '../decorators/auditable.decorator.js';
 import {
-  resolverUsuario,
-  type RequestConUsuario,
-  type UsuarioAuditoria,
+  resolveUser,
+  type AuthenticatedRequest,
+  type AuditUser,
 } from '../types/audit.types.js';
 
-// Se compara por subcadena sobre la clave normalizada (sin separadores y en
-// minúsculas). `token` cubre refreshToken, accessToken, tokenHash, etc.
-const CLAVES_SENSIBLES = [
+// Matched by substring over the normalized key (no separators, lowercase).
+// `token` covers refreshToken, accessToken, tokenHash, etc.
+const SENSITIVE_KEYS = [
   'password',
   'secret',
   'token',
@@ -33,17 +33,17 @@ const CLAVES_SENSIBLES = [
   'cookie',
 ];
 
-const LONGITUD_MAXIMA_MOTIVO = 500;
-const PROFUNDIDAD_MAXIMA_SANITIZACION = 8;
-const LONGITUD_MAXIMA_STRING = 10_000;
+const MAX_REASON_LENGTH = 500;
+const MAX_SANITIZATION_DEPTH = 8;
+const MAX_STRING_LENGTH = 10_000;
 
-interface DelegadoLectura {
+interface ReadDelegate {
   findUnique?: (args: { where: { id: string } }) => Promise<unknown>;
 }
 
 /**
- * Interceptor global de auditoría. Sólo actúa en handlers decorados con
- * `@Auditable(...)`; para el resto de rutas es transparente.
+ * Global audit interceptor. It only acts on handlers decorated with
+ * `@Auditable(...)`; for every other route it is transparent.
  */
 @Injectable()
 export class AuditInterceptor implements NestInterceptor {
@@ -59,57 +59,57 @@ export class AuditInterceptor implements NestInterceptor {
     context: ExecutionContext,
     next: CallHandler,
   ): Promise<Observable<unknown>> {
-    const opciones = this.reflector.getAllAndOverride<AuditableOptions>(
+    const options = this.reflector.getAllAndOverride<AuditableOptions>(
       AUDITABLE_KEY,
       [context.getHandler(), context.getClass()],
     );
 
-    if (!opciones) {
+    if (!options) {
       return next.handle();
     }
 
     const http = context.switchToHttp();
-    const request = http.getRequest<RequestConUsuario>();
-    const usuario = resolverUsuario(request.user);
+    const request = http.getRequest<AuthenticatedRequest>();
+    const user = resolveUser(request.user);
 
-    // Fail-closed: ninguna acción auditable puede ejecutarse sin identidad.
-    if (!usuario) {
+    // Fail-closed: no auditable action may run without an identity.
+    if (!user) {
       throw new UnauthorizedException(
         'Se requiere un usuario autenticado para ejecutar esta acción auditada.',
       );
     }
 
-    const motivo = this.extraerMotivo(request.body, opciones.requiereMotivo);
-    const entidadId = this.extraerEntidadId(request);
-    const valorAnterior = await this.leerValorAnterior(opciones, entidadId);
-    const ipOrigen = this.extraerIp(request);
+    const reason = this.extractReason(request.body, options.requiresReason);
+    const entityId = this.extractEntityId(request);
+    const oldValue = await this.readOldValue(options, entityId);
+    const sourceIp = this.extractIp(request);
 
     return next.handle().pipe(
-      mergeMap(async (resultado: unknown) => {
-        await this.registrarSeguro({
-          opciones,
-          usuario,
+      mergeMap(async (result: unknown) => {
+        await this.recordSafely({
+          options,
+          user,
           request,
-          entidadId: this.resolverEntidadIdFinal(entidadId, resultado),
-          valorAnterior,
-          valorNuevo: this.construirValorNuevo(request.body, resultado),
-          motivo,
-          ipOrigen,
+          entityId: this.resolveFinalEntityId(entityId, result),
+          oldValue,
+          newValue: this.buildNewValue(request.body, result),
+          reason,
+          sourceIp,
         });
 
-        return resultado;
+        return result;
       }),
     );
   }
 
-  private extraerMotivo(
+  private extractReason(
     body: Record<string, unknown> | undefined,
-    requiereMotivo?: boolean,
+    requiresReason?: boolean,
   ): string | null {
-    const crudo = body?.['motivo'];
+    const raw = body?.['reason'] ?? body?.['motivo'];
 
-    if (crudo === undefined || crudo === null || crudo === '') {
-      if (requiereMotivo) {
+    if (raw === undefined || raw === null || raw === '') {
+      if (requiresReason) {
         throw new BadRequestException(
           'El motivo es obligatorio para esta acción y debe tener al menos 5 caracteres.',
         );
@@ -117,199 +117,207 @@ export class AuditInterceptor implements NestInterceptor {
       return null;
     }
 
-    if (typeof crudo !== 'string') {
+    if (typeof raw !== 'string') {
       throw new BadRequestException('El motivo debe ser texto.');
     }
 
-    const motivo = crudo.trim();
-    if (requiereMotivo && motivo.length < 5) {
+    const reason = raw.trim();
+    if (requiresReason && reason.length < 5) {
       throw new BadRequestException(
         'El motivo debe tener al menos 5 caracteres.',
       );
     }
-    if (motivo.length > LONGITUD_MAXIMA_MOTIVO) {
+    if (reason.length > MAX_REASON_LENGTH) {
       throw new BadRequestException(
-        `El motivo no puede superar ${LONGITUD_MAXIMA_MOTIVO} caracteres.`,
+        `El motivo no puede superar ${MAX_REASON_LENGTH} caracteres.`,
       );
     }
 
-    return motivo.length > 0 ? motivo : null;
+    return reason.length > 0 ? reason : null;
   }
 
-  private extraerEntidadId(request: RequestConUsuario): string | null {
-    const desdeParams = request.params?.['id'];
-    if (typeof desdeParams === 'string' && desdeParams.length > 0) {
-      return desdeParams;
+  private extractEntityId(request: AuthenticatedRequest): string | null {
+    const fromParams = request.params?.['id'];
+    if (typeof fromParams === 'string' && fromParams.length > 0) {
+      return fromParams;
     }
 
     const body = request.body;
-    const desdeBody = body?.['id'] ?? body?.['entidadId'];
-    return typeof desdeBody === 'string' && desdeBody.length > 0
-      ? desdeBody
+    const fromBody =
+      body?.['id'] ?? body?.['entityId'] ?? body?.['entidadId'];
+    return typeof fromBody === 'string' && fromBody.length > 0
+      ? fromBody
       : null;
   }
 
-  private resolverEntidadIdFinal(
-    idDesdeRequest: string | null,
-    resultado: unknown,
+  private resolveFinalEntityId(
+    requestEntityId: string | null,
+    result: unknown,
   ): string | null {
-    if (idDesdeRequest) return idDesdeRequest;
-    if (!resultado || typeof resultado !== 'object') return null;
+    if (requestEntityId) return requestEntityId;
+    if (!result || typeof result !== 'object') return null;
 
-    const registro = resultado as Record<string, unknown>;
-    const id = registro['id'];
+    const record = result as Record<string, unknown>;
+    const id = record['id'];
     return typeof id === 'string' && id.length > 0 ? id : null;
   }
 
-  private construirValorNuevo(
+  private buildNewValue(
     body: Record<string, unknown> | undefined,
-    resultado: unknown,
+    result: unknown,
   ): Prisma.InputJsonValue | undefined {
     const payload: Record<string, unknown> = {};
 
     if (body && Object.keys(body).length > 0) {
-      payload['body'] = this.sanitizar(body);
+      payload['body'] = this.sanitize(body);
     }
 
-    const resumen = this.resumirResultado(resultado);
-    if (resumen !== undefined) {
-      payload['resultado'] = resumen;
+    const summary = this.summarizeResult(result);
+    if (summary !== undefined) {
+      payload['result'] = summary;
     }
 
     if (Object.keys(payload).length === 0) {
       return undefined;
     }
 
-    return this.sanitizar(payload) as Prisma.InputJsonValue;
+    return this.sanitize(payload) as Prisma.InputJsonValue;
   }
 
-  private resumirResultado(resultado: unknown): unknown {
-    if (!resultado || typeof resultado !== 'object') return undefined;
-    if (Array.isArray(resultado)) {
-      return { tipo: 'lista', total: resultado.length };
+  private summarizeResult(result: unknown): unknown {
+    if (!result || typeof result !== 'object') return undefined;
+    if (Array.isArray(result)) {
+      return { type: 'list', total: result.length };
     }
 
-    const registro = resultado as Record<string, unknown>;
-    const resumen: Record<string, unknown> = {};
+    const record = result as Record<string, unknown>;
+    const summary: Record<string, unknown> = {};
 
-    for (const clave of [
+    for (const key of [
       'id',
+      'status',
+      'active',
+      'role',
+      'iesId',
+      'studentId',
+      'email',
+      'name',
+      'updatedAt',
+      'deletedAt',
+      // Legacy Spanish keys still returned by the HU-23 auth module.
       'estado',
       'activo',
       'rol',
-      'iesId',
       'estudianteId',
-      'email',
       'nombre',
-      'updatedAt',
-      'deletedAt',
     ]) {
-      if (clave in registro) {
-        resumen[clave] = registro[clave];
+      if (key in record) {
+        summary[key] = record[key];
       }
     }
 
-    return Object.keys(resumen).length > 0 ? this.sanitizar(resumen) : undefined;
+    return Object.keys(summary).length > 0
+      ? this.sanitize(summary)
+      : undefined;
   }
 
-  private async leerValorAnterior(
-    opciones: AuditableOptions,
-    entidadId: string | null,
+  private async readOldValue(
+    options: AuditableOptions,
+    entityId: string | null,
   ): Promise<Prisma.InputJsonValue | undefined> {
-    if (!entidadId) return undefined;
+    if (!entityId) return undefined;
 
-    const delegado = this.obtenerDelegado(opciones.modeloPrisma);
-    if (!delegado?.findUnique) return undefined;
+    const delegate = this.getDelegate(options.prismaModel);
+    if (!delegate?.findUnique) return undefined;
 
     try {
-      const valor = await delegado.findUnique({ where: { id: entidadId } });
-      if (!valor || typeof valor !== 'object') return undefined;
-      return this.sanitizar(valor) as Prisma.InputJsonValue;
+      const value = await delegate.findUnique({ where: { id: entityId } });
+      if (!value || typeof value !== 'object') return undefined;
+      return this.sanitize(value) as Prisma.InputJsonValue;
     } catch (error) {
       this.logger.warn(
-        `No se pudo leer el valor anterior de ${opciones.modeloPrisma}#${entidadId}: ${this.mensajeError(error)}`,
+        `No se pudo leer el valor anterior de ${options.prismaModel}#${entityId}: ${this.errorMessage(error)}`,
       );
       return undefined;
     }
   }
 
-  private obtenerDelegado(modeloPrisma: string): DelegadoLectura | null {
-    const clave =
-      modeloPrisma.charAt(0).toLowerCase() + modeloPrisma.slice(1);
-    const cliente = this.prisma as unknown as Record<string, unknown>;
-    const delegado = cliente[clave];
+  private getDelegate(prismaModel: string): ReadDelegate | null {
+    const key = prismaModel.charAt(0).toLowerCase() + prismaModel.slice(1);
+    const client = this.prisma as unknown as Record<string, unknown>;
+    const delegate = client[key];
 
-    if (!delegado || typeof delegado !== 'object') {
+    if (!delegate || typeof delegate !== 'object') {
       return null;
     }
 
-    return delegado as DelegadoLectura;
+    return delegate as ReadDelegate;
   }
 
-  private sanitizar(valor: unknown): unknown {
-    return this.sanitizarDatos(valor);
+  private sanitize(value: unknown): unknown {
+    return this.sanitizeData(value);
   }
 
   /**
-   * Sanitiza recursivamente sin mutar el original:
-   * - redacta credenciales/tokens
-   * - convierte Date/BigInt a representaciones JSON seguras
-   * - corta referencias circulares y binarios
-   * - limita profundidad y tamaño de strings
+   * Recursively sanitizes without mutating the original:
+   * - redacts credentials/tokens
+   * - converts Date/BigInt to safe JSON representations
+   * - cuts circular references and binaries
+   * - limits depth and string size
    */
-  private sanitizarDatos(
-    valor: unknown,
-    profundidad = 0,
-    vistos = new WeakSet<object>(),
+  private sanitizeData(
+    value: unknown,
+    depth = 0,
+    seen = new WeakSet<object>(),
   ): unknown {
-    if (profundidad > PROFUNDIDAD_MAXIMA_SANITIZACION) {
-      return '[TRUNCADO]';
+    if (depth > MAX_SANITIZATION_DEPTH) {
+      return '[TRUNCATED]';
     }
-    if (valor === null || valor === undefined) return valor;
-    if (valor instanceof Date) return valor.toISOString();
-    if (typeof valor === 'bigint') return valor.toString();
-    if (typeof valor === 'string') {
-      return valor.length > LONGITUD_MAXIMA_STRING
-        ? `${valor.slice(0, LONGITUD_MAXIMA_STRING)}...[TRUNCADO]`
-        : valor;
+    if (value === null || value === undefined) return value;
+    if (value instanceof Date) return value.toISOString();
+    if (typeof value === 'bigint') return value.toString();
+    if (typeof value === 'string') {
+      return value.length > MAX_STRING_LENGTH
+        ? `${value.slice(0, MAX_STRING_LENGTH)}...[TRUNCATED]`
+        : value;
     }
-    if (typeof valor !== 'object') {
-      return valor;
+    if (typeof value !== 'object') {
+      return value;
     }
-    if (Buffer.isBuffer(valor) || valor instanceof Uint8Array) {
-      return '[BINARIO_REDACTADO]';
+    if (Buffer.isBuffer(value) || value instanceof Uint8Array) {
+      return '[BINARY_REDACTED]';
     }
-    if (vistos.has(valor)) {
+    if (seen.has(value)) {
       return '[CIRCULAR]';
     }
-    vistos.add(valor);
+    seen.add(value);
 
-    if (Array.isArray(valor)) {
-      return valor.map((item) =>
+    if (Array.isArray(value)) {
+      return value.map((item) =>
         item === undefined
           ? null
-          : this.sanitizarDatos(item, profundidad + 1, vistos),
+          : this.sanitizeData(item, depth + 1, seen),
       );
     }
 
-    const salida: Record<string, unknown> = {};
-    for (const [clave, contenido] of Object.entries(
-      valor as Record<string, unknown>,
+    const output: Record<string, unknown> = {};
+    for (const [key, content] of Object.entries(
+      value as Record<string, unknown>,
     )) {
-      if (contenido === undefined) continue;
-      salida[clave] = this.esClaveSensible(clave)
-        ? '[REDACTADO]'
-        : this.sanitizarDatos(contenido, profundidad + 1, vistos);
+      if (content === undefined) continue;
+      output[key] = this.isSensitiveKey(key)
+        ? '[REDACTED]'
+        : this.sanitizeData(content, depth + 1, seen);
     }
-    return salida;
+    return output;
   }
 
-  private esClaveSensible(clave: string): boolean {
-    const normalizada = clave.toLowerCase().replace(/[^a-z0-9]/g, '');
-    return CLAVES_SENSIBLES.some((sensible) => normalizada.includes(sensible));
+  private isSensitiveKey(key: string): boolean {
+    const normalized = key.toLowerCase().replace(/[^a-z0-9]/g, '');
+    return SENSITIVE_KEYS.some((sensitive) => normalized.includes(sensitive));
   }
 
-  private extraerIp(request: RequestConUsuario): string | null {
+  private extractIp(request: AuthenticatedRequest): string | null {
     const forwarded = request.headers?.['x-forwarded-for'];
     if (typeof forwarded === 'string' && forwarded.trim().length > 0) {
       return forwarded.split(',')[0]?.trim() ?? null;
@@ -326,92 +334,98 @@ export class AuditInterceptor implements NestInterceptor {
     return request.ip ?? request.socket?.remoteAddress ?? null;
   }
 
-  private async registrarSeguro(contexto: {
-    opciones: AuditableOptions;
-    usuario: UsuarioAuditoria;
-    request: RequestConUsuario;
-    entidadId: string | null;
-    valorAnterior?: Prisma.InputJsonValue;
-    valorNuevo?: Prisma.InputJsonValue;
-    motivo: string | null;
-    ipOrigen: string | null;
+  private async recordSafely(context: {
+    options: AuditableOptions;
+    user: AuditUser;
+    request: AuthenticatedRequest;
+    entityId: string | null;
+    oldValue?: Prisma.InputJsonValue;
+    newValue?: Prisma.InputJsonValue;
+    reason: string | null;
+    sourceIp: string | null;
   }): Promise<void> {
-    const entidadId = contexto.entidadId;
-    if (!entidadId) {
+    const entityId = context.entityId;
+    if (!entityId) {
       this.logger.warn(
-        `No se registró auditoría para ${contexto.opciones.entidad}/${contexto.opciones.accion}: no se pudo resolver entidadId.`,
+        `No se registró auditoría para ${context.options.entity}/${context.options.action}: no se pudo resolver entityId.`,
       );
       return;
     }
 
     try {
-      await this.auditService.registrar({
-        usuarioId: contexto.usuario.id,
-        usuarioRol: String(contexto.usuario.rol),
-        iesId: contexto.usuario.iesId,
-        accion: contexto.opciones.accion,
-        entidad: contexto.opciones.entidad,
-        entidadId,
-        estudianteId: this.extraerEstudianteId(contexto.request, contexto.valorNuevo),
-        valorAnterior: contexto.valorAnterior,
-        valorNuevo: contexto.valorNuevo,
-        motivo: contexto.motivo,
-        ipOrigen: contexto.ipOrigen,
+      await this.auditService.record({
+        userId: context.user.id,
+        userRole: String(context.user.role),
+        iesId: context.user.iesId,
+        action: context.options.action,
+        entity: context.options.entity,
+        entityId,
+        studentId: this.extractStudentId(
+          context.request,
+          context.newValue,
+        ),
+        oldValue: context.oldValue,
+        newValue: context.newValue,
+        reason: context.reason,
+        sourceIp: context.sourceIp,
       });
     } catch (error) {
-      // La auditoría no debe romper la respuesta de negocio ya ejecutada, pero
-      // sí debe quedar rastro operativo del fallo.
+      // Audit must not break the already-executed business response, but the
+      // failure should leave an operational trace.
       this.logger.error(
-        `Fallo registrando auditoría ${contexto.opciones.entidad}#${entidadId} (${contexto.opciones.accion}): ${this.mensajeError(error)}`,
+        `Fallo registrando auditoría ${context.options.entity}#${entityId} (${context.options.action}): ${this.errorMessage(error)}`,
       );
     }
   }
 
-  private extraerEstudianteId(
-    request: RequestConUsuario,
-    valorNuevo?: Prisma.InputJsonValue,
+  private extractStudentId(
+    request: AuthenticatedRequest,
+    newValue?: Prisma.InputJsonValue,
   ): string | null {
     const body = request.body;
-    const candidatos = [
+    const candidates = [
+      body?.['studentId'],
       body?.['estudianteId'],
+      request.params?.['studentId'],
       request.params?.['estudianteId'],
-      this.leerCampoDeJson(valorNuevo, 'estudianteId'),
+      this.readJsonField(newValue, 'studentId'),
+      this.readJsonField(newValue, 'estudianteId'),
     ];
 
-    for (const candidato of candidatos) {
-      if (typeof candidato === 'string' && candidato.length > 0) {
-        return candidato;
+    for (const candidate of candidates) {
+      if (typeof candidate === 'string' && candidate.length > 0) {
+        return candidate;
       }
     }
 
     return null;
   }
 
-  private leerCampoDeJson(
-    valor: Prisma.InputJsonValue | undefined,
-    campo: string,
+  private readJsonField(
+    value: Prisma.InputJsonValue | undefined,
+    field: string,
   ): unknown {
-    if (!valor || typeof valor !== 'object' || Array.isArray(valor)) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
       return undefined;
     }
 
-    const registro = valor as Record<string, unknown>;
-    if (campo in registro) return registro[campo];
+    const record = value as Record<string, unknown>;
+    if (field in record) return record[field];
 
-    const body = registro['body'];
+    const body = record['body'];
     if (body && typeof body === 'object' && !Array.isArray(body)) {
-      return (body as Record<string, unknown>)[campo];
+      return (body as Record<string, unknown>)[field];
     }
 
-    const resultado = registro['resultado'];
-    if (resultado && typeof resultado === 'object' && !Array.isArray(resultado)) {
-      return (resultado as Record<string, unknown>)[campo];
+    const result = record['result'];
+    if (result && typeof result === 'object' && !Array.isArray(result)) {
+      return (result as Record<string, unknown>)[field];
     }
 
     return undefined;
   }
 
-  private mensajeError(error: unknown): string {
+  private errorMessage(error: unknown): string {
     if (error instanceof Error) return error.message;
     return String(error);
   }

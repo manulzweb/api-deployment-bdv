@@ -1,74 +1,72 @@
 import { AuditInterceptor } from './audit.interceptor.js';
 
-interface InterceptorConSanitizacion {
-  sanitizarDatos: (valor: unknown, profundidad?: number) => unknown;
+interface InterceptorWithSanitization {
+  sanitizeData: (value: unknown, depth?: number) => unknown;
 }
 
-describe('AuditInterceptor.sanitizarDatos', () => {
+describe('AuditInterceptor.sanitizeData', () => {
   const interceptor = new AuditInterceptor(
     {} as never,
     {} as never,
     {} as never,
   );
-  const sanitizar = (valor: unknown): unknown =>
-    (interceptor as unknown as InterceptorConSanitizacion).sanitizarDatos(
-      valor,
-    );
+  const sanitize = (value: unknown): unknown =>
+    (interceptor as unknown as InterceptorWithSanitization).sanitizeData(value);
 
-  it('redacta credenciales y tokens de forma recursiva', () => {
-    const entrada = {
-      id: 'usuario-1',
-      password: 'secreto',
-      perfil: {
-        nombre: 'Ana',
+  it('redacts credentials and tokens recursively', () => {
+    const input = {
+      id: 'user-1',
+      password: 'secret',
+      profile: {
+        name: 'Ana',
         passwordHash: '$2b$12$hash',
         refreshToken: 'refresh',
         token: 'token',
         tokenHash: 'hash',
         secret: 'shh',
       },
-      sesiones: [{ accessToken: 'abc' }, { token: 'def' }],
+      sessions: [{ accessToken: 'abc' }, { token: 'def' }],
     };
 
-    expect(sanitizar(entrada)).toEqual({
-      id: 'usuario-1',
-      password: '[REDACTADO]',
-      perfil: {
-        nombre: 'Ana',
-        passwordHash: '[REDACTADO]',
-        refreshToken: '[REDACTADO]',
-        token: '[REDACTADO]',
-        tokenHash: '[REDACTADO]',
-        secret: '[REDACTADO]',
+    expect(sanitize(input)).toEqual({
+      id: 'user-1',
+      password: '[REDACTED]',
+      profile: {
+        name: 'Ana',
+        passwordHash: '[REDACTED]',
+        refreshToken: '[REDACTED]',
+        token: '[REDACTED]',
+        tokenHash: '[REDACTED]',
+        secret: '[REDACTED]',
       },
-      sesiones: [
-        { accessToken: '[REDACTADO]' },
-        { token: '[REDACTADO]' },
+      sessions: [
+        { accessToken: '[REDACTED]' },
+        { token: '[REDACTED]' },
       ],
     });
   });
 
-  it('no muta el objeto original', () => {
-    const entrada = { password: 'plano', anidado: { token: 'abc' } };
-    sanitizar(entrada);
+  it('does not mutate the original object', () => {
+    const input = { password: 'plain', nested: { token: 'abc' } };
+    sanitize(input);
 
-    expect(entrada.password).toBe('plano');
-    expect(entrada.anidado.token).toBe('abc');
+    expect(input.password).toBe('plain');
+    expect(input.nested.token).toBe('abc');
   });
 
-  it('convierte Date a ISO y corta referencias circulares', () => {
-    const entrada: Record<string, unknown> = {
-      fecha: new Date('2026-01-02T03:04:05.000Z'),
+  it('converts Date to ISO and cuts circular references', () => {
+    const input: Record<string, unknown> = {
+      createdAt: new Date('2026-01-02T03:04:05.000Z'),
     };
-    entrada.circular = entrada;
+    input.circular = input;
 
-    expect(sanitizar(entrada)).toEqual({
-      fecha: '2026-01-02T03:04:05.000Z',
+    expect(sanitize(input)).toEqual({
+      createdAt: '2026-01-02T03:04:05.000Z',
       circular: '[CIRCULAR]',
     });
   });
 
-  it('redacta binarios', () => {
-    expect(sanitizar(Buffer.from('contenido'))).toBe('[BINARIO_REDACTADO]');
+  it('redacts binaries', () => {
+    expect(sanitize(Buffer.from('content'))).toBe('[BINARY_REDACTED]');
   });
 });

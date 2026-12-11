@@ -1,31 +1,31 @@
 import { SetMetadata } from '@nestjs/common';
-import type { AccionAuditoria } from '../../../generated/prisma/enums.js';
+import type { AuditAction } from '../../../generated/prisma/enums.js';
 
 export const AUDITABLE_KEY = 'auditable';
 
 export interface AuditableOptions {
   /**
-   * Nombre del modelo Prisma (p. ej. 'Usuario', 'Estudiante') o directamente
-   * el nombre del delegado ('usuario'). Se usa para leer el valor anterior
-   * desde el cliente base antes de ejecutar el handler.
+   * Prisma model name (e.g. 'AppUser', 'Student') or the delegate name
+   * (e.g. 'appUser'). Used to read the previous value from the base client
+   * before running the handler.
    */
-  modeloPrisma: string;
-  /** Nombre lógico de la entidad auditada (p. ej. 'Usuario', 'PlanCondonacion'). */
-  entidad: string;
-  accion: AccionAuditoria;
-  /** Si es true, exige body.motivo con al menos 5 caracteres. */
-  requiereMotivo?: boolean;
+  prismaModel: string;
+  /** Logical name of the audited entity (e.g. 'AppUser', 'ScholarshipPlan'). */
+  entity: string;
+  action: AuditAction;
+  /** When true, requires body.reason to have at least 5 characters. */
+  requiresReason?: boolean;
 }
 
 /**
- * Marca un handler para que AuditInterceptor registre la operación en Bitacora.
+ * Marks a handler so AuditInterceptor records the operation in AuditLog.
  *
- * Ejemplo:
+ * Example:
  *   @Auditable({
- *     modeloPrisma: 'Usuario',
- *     entidad: 'Usuario',
- *     accion: AccionAuditoria.CAMBIO_ESTADO,
- *     requiereMotivo: true,
+ *     prismaModel: 'AppUser',
+ *     entity: 'AppUser',
+ *     action: AuditAction.STATUS_CHANGE,
+ *     requiresReason: true,
  *   })
  */
 export const Auditable = (options: AuditableOptions): MethodDecorator =>

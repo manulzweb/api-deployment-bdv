@@ -17,74 +17,74 @@ datasource db {
   provider = "postgresql"
 }
 
-enum RolUsuario {
+enum UserRole {
   ADMIN
   SUPERVISOR
-  OPERADOR_IES
-  CONSULTA
+  IES_OPERATOR
+  VIEWER
 }
 
-enum AccionAuditoria {
-  CREAR
-  ACTUALIZAR
-  ELIMINAR_LOGICO
-  CAMBIO_ESTADO
-  PROMOCION
-  REAPERTURA_PERIODO
-  CARGUE_EVIDENCIA
-  EXPORTAR_REPORTE
+enum AuditAction {
+  CREATE
+  UPDATE
+  SOFT_DELETE
+  STATUS_CHANGE
+  PROMOTION
+  PERIOD_REOPEN
+  EVIDENCE_UPLOAD
+  REPORT_EXPORT
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // MODELOS PROPIOS DEL MÓDULO DE AUTENTICACIÓN (no modificar desde Auditoría)
 // ─────────────────────────────────────────────────────────────────────────────
 
-model Usuario {
-  id           String     @id @default(uuid())
-  email        String     @unique
-  nombre       String
-  passwordHash String     @map("password_hash")
-  rol          RolUsuario @default(OPERADOR_IES)
-  iesId        String?    @map("ies_id")
-  activo       Boolean    @default(true)
-  createdAt    DateTime   @default(now()) @map("created_at")
-  updatedAt    DateTime   @updatedAt @map("updated_at")
-  deletedAt    DateTime?  @map("deleted_at")
+model AppUser {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  name         String
+  passwordHash String   @map("password_hash")
+  role         UserRole @default(IES_OPERATOR)
+  iesId        String?  @map("ies_id")
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+  deletedAt    DateTime? @map("deleted_at")
 
-  @@map("usuarios")
+  @@map("app_users")
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // AUDITORÍA / TRAZABILIDAD
 //
-// Bitacora es APPEND-ONLY: sólo se inserta y se lee. No tiene updatedAt ni
+// AuditLog es APPEND-ONLY: sólo se inserta y se lee. No tiene updatedAt ni
 // deletedAt, y el AuditService no expone update/delete. Para inmutabilidad
 // fuerte en producción, aplicar en la base de datos un trigger que rechace
 // UPDATE/DELETE o revocar esos privilegios al rol de la aplicación.
 // ─────────────────────────────────────────────────────────────────────────────
 
-model Bitacora {
-  id            String          @id @default(uuid())
-  usuarioId     String          @map("usuario_id")
-  usuarioRol    String          @map("usuario_rol")
-  iesId         String?         @map("ies_id")
-  accion        AccionAuditoria
-  entidad       String
-  entidadId     String          @map("entidad_id")
-  // Indexado para la pestaña "Historial" del estudiante.
-  estudianteId  String?         @map("estudiante_id")
-  valorAnterior Json?           @map("valor_anterior")
-  valorNuevo    Json?           @map("valor_nuevo")
-  motivo        String?         @db.Text
-  ipOrigen      String?         @map("ip_origen")
-  fecha         DateTime        @default(now())
+model AuditLog {
+  id        String      @id @default(uuid())
+  userId    String      @map("user_id")
+  userRole  String      @map("user_role")
+  iesId     String?     @map("ies_id")
+  action    AuditAction
+  entity    String
+  entityId  String      @map("entity_id")
+  // Indexed for the student's "History" tab.
+  studentId String?     @map("student_id")
+  oldValue  Json?       @map("old_value")
+  newValue  Json?       @map("new_value")
+  reason    String?     @db.Text
+  sourceIp  String?     @map("source_ip")
+  createdAt DateTime    @default(now()) @map("created_at")
 
-  @@index([estudianteId, fecha])
-  @@index([usuarioId])
+  @@index([studentId, createdAt])
+  @@index([userId])
   @@index([iesId])
-  @@index([entidad, entidadId])
-  @@index([fecha])
-  @@map("bitacora")
+  @@index([entity, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -121,18 +121,6 @@ model Bitacora {
 model User {
   id            String    @id
   name          String
-  email         String
-  emailVerified Boolean   @default(false)
-  image         String?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-  sessions      Session[]
-  accounts      Account[]
-
-  @@unique([email])
-model User {
-  id            String    @id
-  name          String
   email         String    @unique
   emailVerified Boolean   @default(false)
   image         String?
@@ -153,7 +141,6 @@ model User {
 model Session {
   id        String   @id
   expiresAt DateTime
-  token     String
   token     String   @unique
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -162,7 +149,6 @@ model Session {
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@unique([token])
   @@index([userId])
   @@map("session")
 }
@@ -193,7 +179,6 @@ model Verification {
   value      String
   expiresAt  DateTime
   createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
   updatedAt  DateTime @default(now()) @updatedAt
 
   @@index([identifier])
