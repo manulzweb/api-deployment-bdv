@@ -1,21 +1,48 @@
 import { betterAuth, type BetterAuthOptions } from 'better-auth';
-import { jwt } from 'better-auth/plugins';
+import { jwt, openAPI } from 'better-auth/plugins';
 import pg from 'pg';
 import { Rol } from '../constants/roles.constant.js';
 import type { AuthConfig } from './auth.config.js';
 
 /**
- * CONFIGURACIÓN DE BETTER-AUTH
+ * Password reset callbacks registered by NestJS on startup (see
+ * AuthBridgeService). Better Auth is instantiated outside the DI container, so
+ * the callbacks are resolved lazily through this registry.
+ */
+export interface PasswordResetCallbacks {
+  sendResetPassword: (params: {
+    user: { id: string; email: string; name: string };
+    url: string;
+    token: string;
+  }) => Promise<void>;
+  onPasswordReset: (params: {
+    user: { id: string; email: string; name: string };
+  }) => Promise<void>;
+}
+
+let passwordResetCallbacks: PasswordResetCallbacks | undefined;
+
+/** Registers the mail and audit services used by Better Auth. */
+export function registerPasswordResetCallbacks(
+  callbacks: PasswordResetCallbacks,
+): void {
+  passwordResetCallbacks = callbacks;
+}
+
+/**
+ * BETTER-AUTH CONFIGURATION
  *
- * better-auth se encarga de:
- *   - el login (POST /api/auth/sign-in/email) y el logout,
- *   - guardar las sesiones en la BD,
- *   - emitir el JWT firmado (GET /api/auth/token) y publicar su llave pública
- *     (GET /api/auth/jwks).
+ * better-auth handles:
+ *   - login (POST /api/auth/sign-in/email) and logout,
+ *   - storing sessions in the database,
+ *   - issuing the signed JWT (GET /api/auth/token) and publishing its public
+ *     key (GET /api/auth/jwks),
+ *   - password recovery (POST /api/auth/request-password-reset and
+ *     POST /api/auth/reset-password), with a single-use 15-minute token.
  *
- * NO decide quién puede hacer qué: eso lo hacen el provider y la política del módulo.
+ * It does NOT decide who can do what: the provider and the module policy do.
  *
- * @param database  Opcional. En las pruebas se pasa una BD en memoria.
+ * @param database  Optional. Tests pass an in-memory database.
  */
 export function crearBetterAuth(
   config: AuthConfig,
@@ -30,19 +57,39 @@ export function crearBetterAuth(
 
     emailAndPassword: {
       enabled: true,
-      // Nadie se registra solo: así nadie puede crearse una cuenta con el rol que quiera.
+      // No self sign-up: nobody can create an account with an arbitrary role.
       disableSignUp: true,
+      // The recovery link expires after 15 minutes and is single-use.
+      resetPasswordTokenExpiresIn: 900,
+      async sendResetPassword({ user, url, token }) {
+        if (!passwordResetCallbacks) {
+          throw new Error(
+            'Password reset callbacks are not registered.',
+          );
+        }
+        await passwordResetCallbacks.sendResetPassword({
+          user: { id: user.id, email: user.email, name: user.name ?? 'User' },
+          url,
+          token,
+        });
+      },
+      async onPasswordReset({ user }) {
+        if (!passwordResetCallbacks) return;
+        await passwordResetCallbacks.onPasswordReset({
+          user: { id: user.id, email: user.email, name: user.name ?? 'User' },
+        });
+      },
     },
 
     session: {
-      // Sin caché: cada validación consulta la BD, así un logout corta el acceso al instante.
+      // No cache: every validation hits the database, so logout revokes access immediately.
       cookieCache: { enabled: false },
     },
 
     user: {
       additionalFields: {
-        // `input: false` = ningún endpoint público puede escribir estos campos.
-        // Así nadie puede cambiarse el rol desde el navegador.
+        // `input: false` = no public endpoint can write these fields.
+        // This prevents anyone from changing their own role from the browser.
         role: {
           type: 'string',
           required: true,
@@ -56,20 +103,22 @@ export function crearBetterAuth(
 
     plugins: [
       jwt({
-        // Firma con Ed25519 (EdDSA): llave privada en la BD, pública en /api/auth/jwks.
+        // Signs with Ed25519 (EdDSA): private key in the DB, public key at /api/auth/jwks.
         jwks: { keyPairConfig: { alg: 'EdDSA', crv: 'Ed25519' } },
         jwt: {
           issuer: config.jwtIssuer,
           audience: config.jwtAudience,
           expirationTime: '10m',
-          // El token SOLO lleva el id de la sesión (y `sub` = id del usuario).
-          // A propósito NO lleva el rol: el rol siempre se lee de la BD.
+          // The token ONLY carries the session id (`sub` = user id).
+          // It deliberately does NOT carry the role: the role is always read from the DB.
           definePayload: ({ session }) => ({ sid: session.id }),
         },
       }),
+      // Documents the Better Auth routes at /api/auth/reference.
+      openAPI(),
     ],
   });
 }
 
-/** Tipo de la instancia de better-auth, para inyectarla con @Inject(BETTER_AUTH). */
+/** better-auth instance type, used to inject it with @Inject(BETTER_AUTH). */
 export type BetterAuth = ReturnType<typeof crearBetterAuth>;

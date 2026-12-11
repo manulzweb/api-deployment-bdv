@@ -29,15 +29,17 @@ export function leerAuthConfig(
     throw new Error('BETTER_AUTH_SECRET debe tener al menos 32 caracteres');
   }
 
-  const origenes = env.TRUSTED_ORIGINS ?? '';
+  // Si no se define TRUSTED_ORIGINS, se usa FRONTEND_URL (CORS de la HU-24).
+  const origenes = env.TRUSTED_ORIGINS ?? env.FRONTEND_URL ?? '';
 
   return {
     baseURL,
     secret,
     databaseUrl,
+    // Sin slash final: el header Origin del navegador nunca lo incluye.
     trustedOrigins: origenes
       .split(',')
-      .map((origen) => origen.trim())
+      .map((origen) => origen.trim().replace(/\/$/, ''))
       .filter((origen) => origen !== ''),
     jwtIssuer: env.JWT_ISSUER ?? baseURL,
     jwtAudience: env.JWT_AUDIENCE ?? baseURL,

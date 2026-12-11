@@ -7,6 +7,8 @@ import { MailModule } from './mail/mail.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
 import { AuditInterceptor } from './modules/audit/interceptors/audit.interceptor.js';
 import { AuthModule } from './auth/index.js';
+import { AuthBridgeService } from './auth/auth.bridge.service.js';
+import { PasswordRecoveryModule } from './modules/auth/password-recovery.module.js';
 import configuration from './common/configuration/configuration.js';
 
 @Module({
@@ -23,6 +25,9 @@ import configuration from './common/configuration/configuration.js';
     // Este módulo monta Better Auth vía montarBetterAuth() en main.ts;
     // no agregar @thallesp/nestjs-better-auth (doble montaje en /api/auth/*).
     AuthModule.forRoot(),
+    // HU-24: endpoints /auth/forgot-password y /auth/reset-password (fachada
+    // sobre la instancia de Better Auth de la HU-23).
+    PasswordRecoveryModule,
   ],
   providers: [
     {
@@ -33,6 +38,9 @@ import configuration from './common/configuration/configuration.js';
       provide: APP_INTERCEPTOR,
       useClass: AuditInterceptor,
     },
+    // HU-24: registra en Better Auth los callbacks de correo (MailService) y
+    // auditoría (AuditService) para el flujo de recuperación de contraseña.
+    AuthBridgeService,
   ],
 })
 export class AppModule {}

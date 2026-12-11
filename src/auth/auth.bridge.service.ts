@@ -1,14 +1,19 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { MailService } from '../mail/mail.service.js';
 import { AuditService } from '../modules/audit/audit.service.js';
-import { AccionAuditoria } from '../generated/prisma/enums.js';
-import { registerAuthCallbacks } from './auth.config.js';
+import { AuditAction } from '../generated/prisma/enums.js';
+import { describeError } from '../common/logging/error-details.js';
+import { registerPasswordResetCallbacks } from './config/better-auth.config.js';
 
 /**
- * Puente entre la instancia de Better Auth (creada fuera de NestJS) y los
- * servicios de la aplicación: al arrancar registra en Better Auth los
- * callbacks que usan `MailerService` (envío institucional) y
- * `AuditService` (registro en `bitacora`, sin contraseñas ni tokens).
+ * Bridge between the Better Auth instance (created outside NestJS) and the
+ * application services: on startup it registers the callbacks that use
+ * `MailService` (institutional email) and `AuditService` (audit_logs entry,
+ * with no passwords or tokens).
+ *
+ * HU-24 defines these callbacks; HU-23 provides the instance mounted at
+ * `/api/auth/*`. Keeping them centralized here lets both flows coexist without
+ * duplicating tokens or tables.
  */
 @Injectable()
 export class AuthBridgeService implements OnModuleInit {
@@ -20,33 +25,46 @@ export class AuthBridgeService implements OnModuleInit {
   ) {}
 
   onModuleInit(): void {
-    registerAuthCallbacks({
+    registerPasswordResetCallbacks({
       sendResetPassword: async ({ user, url }) => {
-        await this.mailService.enviarRecuperacionPassword(
-          user.email,
-          user.name,
-          url,
-        );
+        try {
+          await this.mailService.sendPasswordRecoveryEmail(
+            user.email,
+            user.name,
+            url,
+          );
+          // Never log the recipient, the URL or the token.
+          this.logger.log('Password recovery email sent.');
+        } catch (error) {
+          // Swallow the error on purpose: the token was already created and the
+          // HTTP response must stay generic (anti-enumeration). Logging it here
+          // keeps e-mails/URLs/tokens out of the logs; rethrowing would let
+          // Better Auth log the raw error, which may contain the recipient.
+          this.logger.error(
+            `Failed to send the password recovery email: ${describeError(error)}`,
+          );
+        }
       },
       onPasswordReset: async ({ user }) => {
         try {
-          await this.auditService.registrar({
-            usuarioId: user.id,
-            usuarioRol: 'USUARIO',
-            accion: AccionAuditoria.ACTUALIZAR,
-            entidad: 'Usuario',
-            entidadId: user.id,
-            motivo: 'Restablecimiento de contraseña (Better Auth)',
-            valorNuevo: { evento: 'password_reset' },
+          await this.auditService.record({
+            userId: user.id,
+            userRole: 'USER',
+            action: AuditAction.UPDATE,
+            entity: 'AppUser',
+            entityId: user.id,
+            reason: 'Password reset (Better Auth)',
+            newValue: { event: 'password_reset' },
           });
         } catch (error) {
-          // La auditoría no debe tumbar el restablecimiento ya aplicado.
+          // Audit must not break the password reset that was already applied.
           this.logger.error(
-            `No se pudo registrar el restablecimiento de contraseña del usuario ${user.id}`,
-            error instanceof Error ? error.stack : undefined,
+            `Failed to record the password reset in the audit log: ${describeError(error)}`,
           );
         }
       },
     });
+
+    this.logger.log('Password reset callbacks registered.');
   }
 }

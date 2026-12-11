@@ -9,5 +9,6 @@ export async function swaggerConfig(app: INestApplication): Promise<void> {
     .addBearerAuth()
     .build();
   const documentFactory = () => SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('api', app, documentFactory);
+  // HU-24: la documentación se publica en /api/docs (el JSON queda en /api/docs-json).
+  SwaggerModule.setup('api/docs', app, documentFactory);
 }
