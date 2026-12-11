@@ -7,16 +7,17 @@ import {
 
 export function createOpenApiDocument(app: INestApplication): OpenAPIObject {
   const config = new DocumentBuilder()
-    .setTitle('Beca tu vida')
-    .setDescription('Programa de Beca de tu vida')
+    .setTitle('Beca de tu Vida API')
+    .setDescription('API backend para la plataforma Beca de tu Vida.')
     .setVersion('1.0')
     .addServer('/')
     .addTag('auth', 'Rutas de autenticación y sesión')
+    .addTag('Beneficiaries', 'Registro y administración de beneficiarios')
     .addBearerAuth()
     .build();
   return SwaggerModule.createDocument(app, config);
 }
 
 export function swaggerConfig(app: INestApplication): void {
-  SwaggerModule.setup('api', app, () => createOpenApiDocument(app));
+  SwaggerModule.setup('api/docs', app, () => createOpenApiDocument(app));
 }

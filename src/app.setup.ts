@@ -1,7 +1,11 @@
 // src/app.setup.ts
 
 import { createHmac } from 'node:crypto';
-import { RequestMethod, ValidationPipe, VersioningType } from '@nestjs/common';
+import {
+  RequestMethod,
+  StandardSchemaValidationPipe,
+  VersioningType,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import type { NextFunction, Request, Response } from 'express';
@@ -30,16 +34,8 @@ export function configureApp(app: NestExpressApplication): void {
   // Version routes in the URL, using v1 by default.
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
 
-  // Validate and transform request DTOs globally.
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      forbidNonWhitelisted: true,
-      forbidUnknownValues: true,
-      transform: true,
-      validationError: { target: false, value: false },
-    }),
-  );
+  // Validate every parameter that declares a Zod schema.
+  app.useGlobalPipes(new StandardSchemaValidationPipe());
 }
 
 /**

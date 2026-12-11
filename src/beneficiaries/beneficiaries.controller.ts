@@ -6,14 +6,11 @@ import {
   Patch,
   Post,
   Query,
-  UsePipes,
-  StandardSchemaValidationPipe,
-  VERSION_NEUTRAL,
-  BadRequestException,
 } from '@nestjs/common';
 
 import {
   ApiTags,
+  ApiBearerAuth,
   ApiOperation,
   ApiBadRequestResponse,
   ApiCreatedResponse,
@@ -23,6 +20,7 @@ import {
   ApiQuery,
 } from '@nestjs/swagger';
 
+import { Permiso, Requiere } from '../auth/index.js';
 import { BeneficiariesService } from './beneficiaries.service.js';
 
 import { createBeneficiarySchema } from './schemas/create-beneficiary.schema.js';
@@ -45,8 +43,9 @@ import type { BeneficiaryQueryDto } from './dto/beneficiary-query.dto.js';
 import type { UpdateBeneficiaryStatusDto } from './dto/update-beneficiary-status.dto.js';
 
 @ApiTags('Beneficiaries')
-@Controller({ path: 'beneficiaries', version: VERSION_NEUTRAL })
-@UsePipes(new StandardSchemaValidationPipe())
+@ApiBearerAuth()
+@Controller('beneficiaries')
+@Requiere(Permiso.ESTUDIANTES_GESTIONAR)
 @ApiBadRequestResponse({
   description: 'Invalid beneficiary data.',
   standardSchema: beneficiaryValidationErrorSchema,
@@ -156,10 +155,10 @@ export class BeneficiariesController {
     standardSchema: beneficiaryResponseSchema,
   })
   findOne(
-    @Param('id')
+    @Param('id', { schema: beneficiaryIdSchema })
     id: BeneficiaryIdDto,
   ) {
-    return this.beneficiariesService.findOne(this.validateId(id));
+    return this.beneficiariesService.findOne(id);
   }
 
   @Patch(':id')
@@ -177,13 +176,13 @@ export class BeneficiariesController {
     standardSchema: beneficiaryResponseSchema,
   })
   update(
-    @Param('id')
+    @Param('id', { schema: beneficiaryIdSchema })
     id: BeneficiaryIdDto,
 
     @Body({ schema: updateBeneficiarySchema })
     dto: UpdateBeneficiaryDto,
   ) {
-    return this.beneficiariesService.update(this.validateId(id), dto);
+    return this.beneficiariesService.update(id, dto);
   }
 
   @Patch(':id/status')
@@ -200,23 +199,12 @@ export class BeneficiariesController {
     standardSchema: beneficiaryResponseSchema,
   })
   updateStatus(
-    @Param('id')
+    @Param('id', { schema: beneficiaryIdSchema })
     id: BeneficiaryIdDto,
 
     @Body({ schema: updateBeneficiaryStatusSchema })
     dto: UpdateBeneficiaryStatusDto,
   ) {
-    return this.beneficiariesService.updateStatus(this.validateId(id), dto);
-  }
-  private validateId(id: string): BeneficiaryIdDto {
-    const result = beneficiaryIdSchema.safeParse(id);
-
-    if (!result.success) {
-      throw new BadRequestException(
-        result.error.issues.map((issue) => `id: ${issue.message}`),
-      );
-    }
-
-    return result.data;
+    return this.beneficiariesService.updateStatus(id, dto);
   }
 }

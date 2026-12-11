@@ -16,14 +16,14 @@ import type { Usuario } from '../interfaces/usuario.interface.js';
 @Policy()
 export class AccesoPolicy {
   /**
-   * Capa 5: ¿el rol del usuario incluye este permiso?
+   * Capa 5: ¿el rol del usuario incluye alguno de estos permisos?
    * El parámetro admite null porque el guard también lo evalúa sin usuario.
    */
-  tiene(usuario: Usuario | null, permiso: Permiso): boolean {
+  tiene(usuario: Usuario | null, ...permisos: Permiso[]): boolean {
     if (!usuario) {
       return false;
     }
-    return usuario.permisos.includes(permiso);
+    return permisos.some((permiso) => usuario.permisos.includes(permiso));
   }
 
   /** Capa 6: el operador solo puede operar sobre su propia IES. */
