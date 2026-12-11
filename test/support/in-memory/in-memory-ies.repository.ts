@@ -1,13 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { InMemoryStore } from '../../../common/utils/in-memory-store.js';
-import type { Ies } from '../ies.types.js';
+import { InMemoryStore } from './in-memory-store.js';
+import type { Ies } from '../../../src/modules/ies/ies.types.js';
 import {
   IesRepository,
   type IesFilter,
   type NewIes,
-} from './ies.repository.js';
+} from '../../../src/modules/ies/repositories/ies.repository.js';
 
-/** Interim repository until the `ies` table exists in the Prisma schema. */
+/** In-memory repository for the unit and e2e tests, which run without a database. */
 @Injectable()
 export class InMemoryIesRepository extends IesRepository {
   private readonly store = new InMemoryStore<Ies>();

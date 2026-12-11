@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { InMemoryStore } from '../../../common/utils/in-memory-store.js';
-import type { PeriodIesConfig } from '../academic-periods.types.js';
+import { InMemoryStore } from './in-memory-store.js';
+import type { PeriodIesConfig } from '../../../src/modules/academic-periods/academic-periods.types.js';
 import {
   PeriodIesConfigRepository,
   type PeriodIesChanges,
   type PeriodIesKey,
-} from './period-ies-config.repository.js';
+} from '../../../src/modules/academic-periods/repositories/period-ies-config.repository.js';
 
 const DEFAULTS = {
   extendedDeadline: null,
@@ -15,7 +15,7 @@ const DEFAULTS = {
   closingReason: null,
 };
 
-/** Interim repository until `period_ies_configs` exists in the Prisma schema. */
+/** In-memory repository for the unit and e2e tests, which run without a database. */
 @Injectable()
 export class InMemoryPeriodIesConfigRepository extends PeriodIesConfigRepository {
   private readonly store = new InMemoryStore<PeriodIesConfig>();

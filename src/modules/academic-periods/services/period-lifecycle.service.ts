@@ -1,10 +1,8 @@
 import { PeriodStatus } from '../../../common/enums/index.js';
 import type { AuthUser } from '../../../common/decorators/index.js';
 import { ConflictException, Injectable } from '@nestjs/common';
-import {
-  AuditLogger,
-  type AuditedAction,
-} from '../../../common/ports/audit-logger.js';
+import { AuditLogWriter } from '../../../common/ports/audit-log-writer.js';
+import type { AuditAction } from '../../../generated/prisma/enums.js';
 import { EventPublisher } from '../../../common/ports/event-publisher.js';
 import { TransactionRunner } from '../../../common/ports/transaction-runner.js';
 import {
@@ -21,7 +19,7 @@ import { AcademicPeriodsService } from './academic-periods.service.js';
 interface Transition {
   from: PeriodStatus;
   to: PeriodStatus;
-  action: AuditedAction;
+  action: AuditAction;
   reason?: string | null;
 }
 
@@ -32,7 +30,7 @@ export class PeriodLifecycleService {
     private readonly periods: AcademicPeriodsService,
     private readonly repository: AcademicPeriodsRepository,
     private readonly transactions: TransactionRunner,
-    private readonly audit: AuditLogger,
+    private readonly audit: AuditLogWriter,
     private readonly events: EventPublisher,
   ) {}
 
@@ -97,6 +95,7 @@ export class PeriodLifecycleService {
       await this.audit.record(
         {
           userId: user.id,
+          userRole: user.role,
           action,
           entity: PERIOD_AUDIT_ENTITY,
           entityId: id,

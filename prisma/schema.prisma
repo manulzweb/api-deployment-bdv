@@ -130,3 +130,74 @@ model Jwks {
 
   @@map("jwks")
 }
+
+// ── IES and academic periods (HU-01, HU-05) ─────────────────────────────────
+
+enum IesStatus {
+  DRAFT
+  ACTIVE
+  INACTIVE
+}
+
+enum PeriodStatus {
+  SCHEDULED
+  OPEN
+  CLOSED
+}
+
+// Higher education institution.
+model Ies {
+  id          String            @id @default(uuid())
+  name        String            @db.VarChar(200)
+  // Stored in upper case, so the uniqueness ignores case.
+  taxId       String            @unique @map("tax_id") @db.VarChar(30)
+  contactInfo Json?             @map("contact_info")
+  status      IesStatus         @default(DRAFT)
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  periods     PeriodIesConfig[]
+
+  @@index([name])
+  @@map("ies")
+}
+
+// Academic period. The windows are stored as JSON arrays of
+// { name?, cutoffOrder?, startDate, endDate } with ISO dates.
+model AcademicPeriod {
+  id                 String            @id @default(uuid())
+  // Stored in upper case, so the uniqueness ignores case.
+  code               String            @unique @db.VarChar(30)
+  startDate          DateTime          @map("start_date") @db.Timestamptz(3)
+  endDate            DateTime          @map("end_date") @db.Timestamptz(3)
+  gradeDeadline      DateTime          @map("grade_deadline") @db.Timestamptz(3)
+  gradeCutoffWindows Json              @default("[]") @map("grade_cutoff_windows")
+  selfReportWindows  Json              @default("[]") @map("self_report_windows")
+  status             PeriodStatus      @default(SCHEDULED)
+  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  iesConfigs         PeriodIesConfig[]
+
+  @@index([status])
+  @@index([startDate])
+  @@map("academic_periods")
+}
+
+// Exceptions of a period for one IES: deadline extension and closing.
+model PeriodIesConfig {
+  id               String         @id @default(uuid())
+  periodId         String         @map("period_id")
+  iesId            String         @map("ies_id")
+  extendedDeadline DateTime?      @map("extended_deadline") @db.Timestamptz(3)
+  extensionReason  String?        @map("extension_reason") @db.Text
+  closed           Boolean        @default(false)
+  closedAt         DateTime?      @map("closed_at") @db.Timestamptz(3)
+  closingReason    String?        @map("closing_reason") @db.Text
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  period           AcademicPeriod @relation(fields: [periodId], references: [id], onDelete: Restrict)
+  ies              Ies            @relation(fields: [iesId], references: [id], onDelete: Restrict)
+
+  @@unique([periodId, iesId])
+  @@index([iesId])
+  @@map("period_ies_configs")
+}

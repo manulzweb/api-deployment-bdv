@@ -17,7 +17,7 @@ export const createIesSchema = z.strictObject({
     .meta({ example: 'Universidad del Atlántico' }),
   taxId: z
     .string()
-    .overwrite((value) => value.replaceAll(/\s+/g, ''))
+    .overwrite((value) => value.replaceAll(/\s+/g, '').toUpperCase())
     .min(1)
     .max(30)
     .meta({ example: '890102257-3' }),

@@ -7,8 +7,11 @@ import {
   AuditLogWriter,
   type AuditRecordInput,
 } from '../../common/ports/audit-log-writer.js';
+import type { Transaction } from '../../common/ports/transaction-runner.js';
+import { toAuditJson } from '../../common/utils/sanitize-audit-value.js';
 import type { AuditLog, Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../database/prisma.service.js';
+import { transactionClient } from '../../database/transaction-client.js';
 import type { AuditLogQueryDto } from './dto/audit-log-query.dto.js';
 
 export type AuditLogPage = Page<AuditLog>;
@@ -21,9 +24,21 @@ export type AuditLogPage = Page<AuditLog>;
 export class AuditService implements AuditLogWriter {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Single write point. Callers are trusted code, so it checks no permission. */
-  record(input: AuditRecordInput): Promise<AuditLog> {
-    return this.prisma.auditLog.create({ data: input });
+  /**
+   * Single write point. Callers are trusted code, so it checks no permission.
+   * With `tx` the row is written inside the caller's transaction.
+   */
+  async record(
+    { oldValue, newValue, ...input }: AuditRecordInput,
+    tx?: Transaction,
+  ): Promise<void> {
+    await transactionClient(this.prisma, tx).auditLog.create({
+      data: {
+        ...input,
+        oldValue: toAuditJson(oldValue),
+        newValue: toAuditJson(newValue),
+      },
+    });
   }
 
   findAuditLogs(

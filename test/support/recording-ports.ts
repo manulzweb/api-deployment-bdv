@@ -1,7 +1,7 @@
 import {
-  AuditLogger,
-  type AuditEntry,
-} from '../../src/common/ports/audit-logger.js';
+  AuditLogWriter,
+  type AuditRecordInput,
+} from '../../src/common/ports/audit-log-writer.js';
 import { EventPublisher } from '../../src/common/ports/event-publisher.js';
 import {
   TransactionRunner,
@@ -17,11 +17,11 @@ export class FakeTransactionRunner extends TransactionRunner {
   }
 }
 
-export class RecordingAuditLogger extends AuditLogger {
-  readonly entries: AuditEntry[] = [];
+export class RecordingAuditLogWriter extends AuditLogWriter {
+  readonly entries: AuditRecordInput[] = [];
   readonly transactions: Transaction[] = [];
 
-  async record(entry: AuditEntry, tx: Transaction): Promise<void> {
+  async record(entry: AuditRecordInput, tx?: Transaction): Promise<void> {
     this.entries.push(entry);
     this.transactions.push(tx);
   }

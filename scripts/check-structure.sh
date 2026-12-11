@@ -57,7 +57,9 @@ done
 
 # (f) repositories must not depend on services or controllers
 for f in $(find src -path '*/repositories/*.ts'); do
-  if grep -En "from ['\"][^'\"]*\.(service|controller)\.js['\"]" "$f" >/dev/null; then
+  # src/database/prisma.service.js is the database client, not a feature service.
+  if grep -En "from ['\"][^'\"]*\.(service|controller)\.js['\"]" "$f" |
+    grep -v '/database/prisma.service.js' >/dev/null; then
     err "$f: repositories must not import .service.js or .controller.js"
   fi
 done

@@ -8,18 +8,18 @@ import { Test } from '@nestjs/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   FakeTransactionRunner,
-  RecordingAuditLogger,
+  RecordingAuditLogWriter,
   RecordingEventPublisher,
 } from '../../../../test/support/recording-ports.js';
 import { adminUser, operatorOf } from '../../../../test/support/users.js';
 import { ScopeService } from '../../auth/index.js';
-import { AuditLogger } from '../../../common/ports/audit-logger.js';
+import { AuditLogWriter } from '../../../common/ports/audit-log-writer.js';
 import { EventPublisher } from '../../../common/ports/event-publisher.js';
 import { TransactionRunner } from '../../../common/ports/transaction-runner.js';
 import { IesService } from '../../ies/ies.service.js';
 import { AcademicPeriodsRepository } from '../repositories/academic-periods.repository.js';
-import { InMemoryAcademicPeriodsRepository } from '../repositories/in-memory-academic-periods.repository.js';
-import { InMemoryPeriodIesConfigRepository } from '../repositories/in-memory-period-ies-config.repository.js';
+import { InMemoryAcademicPeriodsRepository } from '../../../../test/support/in-memory/in-memory-academic-periods.repository.js';
+import { InMemoryPeriodIesConfigRepository } from '../../../../test/support/in-memory/in-memory-period-ies-config.repository.js';
 import { PeriodIesConfigRepository } from '../repositories/period-ies-config.repository.js';
 import { AcademicPeriodsService } from './academic-periods.service.js';
 import { createPeriodSchema } from '../schemas/create-period.schema.js';
@@ -35,7 +35,7 @@ const calendar = {
 describe('Academic period services', () => {
   const ies = { exists: vi.fn() };
   const scope = { assertIesAccess: vi.fn() };
-  let audit: RecordingAuditLogger;
+  let audit: RecordingAuditLogWriter;
   let events: RecordingEventPublisher;
   let periods: AcademicPeriodsService;
   let lifecycle: PeriodLifecycleService;
@@ -50,7 +50,7 @@ describe('Academic period services', () => {
   beforeEach(async () => {
     ies.exists.mockReset().mockResolvedValue(true);
     scope.assertIesAccess.mockReset().mockResolvedValue(undefined);
-    audit = new RecordingAuditLogger();
+    audit = new RecordingAuditLogWriter();
     events = new RecordingEventPublisher();
 
     const moduleRef = await Test.createTestingModule({
@@ -69,7 +69,7 @@ describe('Academic period services', () => {
         { provide: IesService, useValue: ies },
         { provide: ScopeService, useValue: scope },
         { provide: TransactionRunner, useClass: FakeTransactionRunner },
-        { provide: AuditLogger, useValue: audit },
+        { provide: AuditLogWriter, useValue: audit },
         { provide: EventPublisher, useValue: events },
       ],
     }).compile();

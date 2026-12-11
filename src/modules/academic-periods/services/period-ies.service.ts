@@ -7,10 +7,8 @@ import {
 } from '@nestjs/common';
 import type { AuthUser } from '../../../common/decorators/index.js';
 import { ScopeService } from '../../auth/index.js';
-import {
-  AuditLogger,
-  type AuditedAction,
-} from '../../../common/ports/audit-logger.js';
+import { AuditLogWriter } from '../../../common/ports/audit-log-writer.js';
+import type { AuditAction } from '../../../generated/prisma/enums.js';
 import {
   TransactionRunner,
   type Transaction,
@@ -36,7 +34,7 @@ const AUDIT_ENTITY = 'period_ies_configs';
 interface ChangeContext {
   user: AuthUser;
   previous: PeriodIesConfig | null;
-  action: AuditedAction;
+  action: AuditAction;
   reason?: string | null;
 }
 
@@ -50,7 +48,7 @@ export class PeriodIesService {
     private readonly ies: IesService,
     private readonly scope: ScopeService,
     private readonly transactions: TransactionRunner,
-    private readonly audit: AuditLogger,
+    private readonly audit: AuditLogWriter,
   ) {}
 
   /** Gives an IES more time to submit its grades. */
@@ -150,6 +148,7 @@ export class PeriodIesService {
     await this.audit.record(
       {
         userId: user.id,
+        userRole: user.role,
         action,
         entity: AUDIT_ENTITY,
         entityId: saved.id,
