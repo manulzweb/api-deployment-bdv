@@ -6,8 +6,9 @@ import {
   Patch,
   Post,
   Query,
-  Req,
 } from '@nestjs/common';
+import { CurrentUser } from '@nestjs/authentication';
+import { Can } from '@nestjs/authorization';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
@@ -17,119 +18,104 @@ import {
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
-  ApiParam,
   ApiTags,
 } from '@nestjs/swagger';
-import type { Request } from 'express';
-import { CreateIesDto } from './dto/create-ies.dto.js';
-import { IesResponseDto } from './dto/ies-response.dto.js';
-import { ListIesQueryDto } from './dto/list-ies-query.dto.js';
-import { UpdateIesDto } from './dto/update-ies.dto.js';
+import { Permiso, Requiere, type Usuario } from '../auth/index.js';
+import { identifierSchema } from '../common/schemas/text.schema.js';
+import type { CreateIesDto } from './dto/create-ies.dto.js';
+import type { IesQueryDto } from './dto/ies-query.dto.js';
+import type { UpdateIesDto } from './dto/update-ies.dto.js';
 import { IesService } from './ies.service.js';
-import type { IesEntity, RequestActor } from './ies.types.js';
-
-interface AuthenticatedRequest extends Request {
-  user?: RequestActor;
-}
+import type { Ies } from './ies.types.js';
+import { createIesSchema } from './schemas/create-ies.schema.js';
+import { iesQuerySchema } from './schemas/ies-query.schema.js';
+import {
+  iesListResponseSchema,
+  iesResponseSchema,
+} from './schemas/ies-response.schema.js';
+import { updateIesSchema } from './schemas/update-ies.schema.js';
 
 @ApiTags('IES')
 @ApiBearerAuth()
-@Controller('api/ies')
+@ApiBadRequestResponse({ description: 'Datos de entrada inválidos.' })
+@Controller('ies')
 export class IesController {
   constructor(private readonly iesService: IesService) {}
 
   @Post()
+  @Requiere(Permiso.IES_CONFIGURAR)
   @ApiOperation({
-    summary: 'Registrar una nueva IES',
-    description:
-      'Crea una Institución de Educación Superior en estado BORRADOR validando unicidad de NIT.',
+    summary: 'Registrar una IES',
+    description: 'Crea una IES en estado BORRADOR con un NIT único.',
   })
   @ApiCreatedResponse({
-    description: 'IES creada exitosamente en estado BORRADOR.',
-    type: IesResponseDto,
+    description: 'IES creada.',
+    standardSchema: iesResponseSchema,
   })
-  @ApiBadRequestResponse({ description: 'Datos de entrada inválidos.' })
-  @ApiForbiddenResponse({
-    description: 'El rol autenticado no tiene permisos para crear IES.',
-  })
-  @ApiConflictResponse({
-    description: 'Ya existe una IES registrada con el mismo NIT.',
-  })
-  async create(
-    @Body() dto: CreateIesDto,
-    @Req() req?: AuthenticatedRequest,
-  ): Promise<IesEntity> {
-    return this.iesService.create(dto, req?.user);
+  @ApiForbiddenResponse({ description: 'Requiere el rol ADMIN.' })
+  @ApiConflictResponse({ description: 'El NIT ya está registrado.' })
+  create(
+    @Body({ schema: createIesSchema }) dto: CreateIesDto,
+    @CurrentUser() user: Usuario,
+  ): Promise<Ies> {
+    return this.iesService.create(dto, user);
   }
 
   @Get()
+  @Can.Anyone()
   @ApiOperation({
     summary: 'Listar IES',
-    description:
-      'Lista las IES registradas. Para OPERADOR_IES solo retorna su propia institución.',
+    description: 'Un OPERADOR solo obtiene su propia IES.',
   })
   @ApiOkResponse({
-    description: 'Listado de IES obtenido exitosamente.',
-    type: [IesResponseDto],
+    description: 'IES dentro del alcance del usuario.',
+    standardSchema: iesListResponseSchema,
   })
-  @ApiBadRequestResponse({ description: 'Parámetros de consulta inválidos.' })
-  @ApiForbiddenResponse({
-    description: 'Usuario OPERADOR_IES sin iesId asignado.',
-  })
-  async findAll(
-    @Query() query: ListIesQueryDto,
-    @Req() req?: AuthenticatedRequest,
-  ): Promise<IesEntity[]> {
-    return this.iesService.findAll(query, req?.user);
+  findAll(
+    @Query({ schema: iesQuerySchema }) query: IesQueryDto,
+    @CurrentUser() user: Usuario,
+  ): Promise<Ies[]> {
+    return this.iesService.findAll(query, user);
   }
 
   @Get(':id')
+  @Can.Anyone()
   @ApiOperation({
-    summary: 'Consultar detalle de una IES',
-    description:
-      'Obtiene una IES por identificador. Un OPERADOR_IES solo puede consultar su propia IES.',
+    summary: 'Consultar una IES',
+    description: 'Responde 404 si la IES está fuera del alcance del usuario.',
   })
-  @ApiParam({ name: 'id', description: 'Identificador único de la IES' })
   @ApiOkResponse({
-    description: 'Detalle de la IES encontrado.',
-    type: IesResponseDto,
-  })
-  @ApiForbiddenResponse({
-    description: 'Intento de acceso a una IES diferente a la asignada.',
+    description: 'Detalle de la IES.',
+    standardSchema: iesResponseSchema,
   })
   @ApiNotFoundResponse({ description: 'IES no encontrada.' })
-  async findOne(
-    @Param('id') id: string,
-    @Req() req?: AuthenticatedRequest,
-  ): Promise<IesEntity> {
-    return this.iesService.findOne(id, req?.user);
+  findOne(
+    @Param('id', { schema: identifierSchema }) id: string,
+    @CurrentUser() user: Usuario,
+  ): Promise<Ies> {
+    return this.iesService.findOne(id, user);
   }
 
   @Patch(':id')
+  @Requiere(Permiso.IES_CONFIGURAR)
   @ApiOperation({
     summary: 'Actualizar una IES',
-    description:
-      'Actualiza nombre, NIT, datos de contacto o estado. No permite pasar manualmente a ACTIVA sin un modelo PUBLICADO.',
+    description: 'Pasar a ACTIVA exige un modelo de calificación PUBLICADO.',
   })
-  @ApiParam({ name: 'id', description: 'Identificador único de la IES' })
   @ApiOkResponse({
-    description: 'IES actualizada exitosamente.',
-    type: IesResponseDto,
+    description: 'IES actualizada.',
+    standardSchema: iesResponseSchema,
   })
-  @ApiBadRequestResponse({ description: 'Datos de actualización inválidos.' })
-  @ApiForbiddenResponse({
-    description: 'El rol autenticado no puede modificar IES.',
-  })
+  @ApiForbiddenResponse({ description: 'Requiere el rol ADMIN.' })
   @ApiNotFoundResponse({ description: 'IES no encontrada.' })
   @ApiConflictResponse({
-    description:
-      'NIT duplicado o intento de activar la IES sin un modelo de calificación publicado.',
+    description: 'NIT duplicado o IES sin modelo PUBLICADO.',
   })
-  async update(
-    @Param('id') id: string,
-    @Body() dto: UpdateIesDto,
-    @Req() req?: AuthenticatedRequest,
-  ): Promise<IesEntity> {
-    return this.iesService.update(id, dto, req?.user);
+  update(
+    @Param('id', { schema: identifierSchema }) id: string,
+    @Body({ schema: updateIesSchema }) dto: UpdateIesDto,
+    @CurrentUser() user: Usuario,
+  ): Promise<Ies> {
+    return this.iesService.update(id, dto, user);
   }
 }

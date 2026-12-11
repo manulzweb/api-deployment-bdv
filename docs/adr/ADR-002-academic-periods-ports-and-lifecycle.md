@@ -1,6 +1,6 @@
 # ADR-002: Puertos desacoplados, ventanas estructuradas y ciclo de vida en Periodos Académicos (HU-05)
 
-- **Estado:** Aceptada (transitoria)
+- **Estado:** Aceptada; el punto 1 queda sustituido por ADR-003
 - **Fecha:** 2026-12-10
 - **Contexto:** `feat/hu-05-gestion-de-periodos` se desarrolla antes de contar con `schema.prisma` (Backend 1), la librería de schemas de validación, Better Auth/Guards (`hu-23`/`hu-21`), `AuditService` (`hu-22`) y `@nestjs/event-emitter`. Además, el Backlog (`HU-BE-04.1`) menciona ventanas de carga de cortes y autorreportes mientras el Diseño Funcional (Sec. 10) solo esboza `ventana_cortes`.
 - **Decisión:**

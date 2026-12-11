@@ -1,28 +1,37 @@
 # HU-05: Gestión de Periodos Académicos y Ventanas Operativas
 
-## Alcance implementado
+Alineado con `EP-BE-04` (`HU-BE-04.1` a `HU-BE-04.4`) del Backlog de Backend, el flujo `F2` y las secciones 10, 11 y 12 del Diseño Funcional v1.0.
 
-Alineado con `EP-BE-04` (`HU-BE-04.1` a `HU-BE-04.4`) del Backlog de Backend y el Flujo `F2` + secciones `10`, `11` y `12` del Diseño Funcional v1.0.
+## Endpoints (`src/academic-periods/academic-periods.controller.ts`)
 
-### Endpoints expuestos (`src/academic-periods/academic-periods.controller.ts`)
+Todas las rutas exigen sesión (`401` sin token) y responden `200` salvo la creación (`201`).
 
-- `POST /api/periodos`: Crea periodo en estado inicial `PROGRAMADO` validando unicidad de `codigo` (`409 Conflict`) y coherencia cronológica (`fechaInicio < fechaFin`, `fechaInicio < fechaCierre <= fechaFin` y ventanas de cortes/autorreportes contenidas dentro del periodo).
-- `GET /api/periodos`: Lista periodos académicos con filtros opcionales (`estado`, `search`).
-- `GET /api/periodos/:id`: Consulta detalle de un periodo (`404 Not Found` si no existe).
-- `PATCH /api/periodos/:id`: Actualiza datos del periodo revalidando coherencia cronológica; bloquea la edición de fechas estructurales si el periodo está en estado `CERRADO` (`409 Conflict`).
-- `POST /api/periodos/:id/abrir`: Cambia de `PROGRAMADO` a `ABIERTO` (solo `ADMIN`), registra en bitácora y emite el evento interno `academic-period.opened`.
-- `POST /api/periodos/:periodoId/ies/:iesId/ampliar-plazo`: Solo `ADMIN`; exige `nuevaFechaLimite` estrictamente posterior al límite vigente y `motivo` obligatorio; crea o actualiza `periodos_ies_config` y registra en bitácora.
-- `POST /api/periodos/:id/cerrar`: Cierre global de un periodo `ABIERTO` a `CERRADO` con registro en bitácora.
-- `POST /api/periodos/:periodoId/ies/:iesId/cerrar`: Cierre puntual para una IES en `periodos_ies_config` (`ADMIN` o `OPERADOR_IES` de su propia `iesId`) con registro en bitácora.
-- `POST /api/periodos/:id/reabrir`: Solo `ADMIN` con `motivo` obligatorio; reabre un periodo `CERRADO` a `ABIERTO` y registra en bitácora.
-- **Método exportado `AcademicPeriodsService.canWriteGrades(periodoId, iesId, referenceDate?)`:** Valida si el periodo está `ABIERTO`, si la IES no cerró puntualmente y si la fecha está dentro del plazo efectivo (considerando `periodos_ies_config.fechaLimiteExtendida`).
-- **Swagger:** Configurado en `/api/docs` con soporte Bearer Auth (`src/main.ts`) y DTOs decorados (`src/academic-periods/dto/*`).
+| Método y ruta                                               | Permiso                                               | Comportamiento                                                                         |
+| ----------------------------------------------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `POST /api/v1/periodos`                                     | `ies:configurar` (ADMIN)                              | Crea el periodo en `PROGRAMADO`. Código único sin distinguir mayúsculas (`409`).       |
+| `GET /api/v1/periodos`                                      | cualquier usuario                                     | Filtros `estado` y `search` (código); del más reciente al más antiguo.                 |
+| `GET /api/v1/periodos/:id`                                  | cualquier usuario                                     | `404` si no existe.                                                                    |
+| `PATCH /api/v1/periodos/:id`                                | `ies:configurar` (ADMIN)                              | No acepta `estado`. Las fechas de un periodo `CERRADO` no se pueden editar (`409`).    |
+| `POST /api/v1/periodos/:id/abrir`                           | `ies:configurar` (ADMIN)                              | `PROGRAMADO` → `ABIERTO`; publica `academic-period.opened` al terminar la transacción. |
+| `POST /api/v1/periodos/:id/cerrar`                          | `periodo:cierre:aprobar` (ADMIN)                      | `ABIERTO` → `CERRADO` para todas las IES; `motivo` opcional.                           |
+| `POST /api/v1/periodos/:id/reabrir`                         | `periodo:reabrir` (ADMIN)                             | `CERRADO` → `ABIERTO`; `motivo` obligatorio.                                           |
+| `POST /api/v1/periodos/:periodoId/ies/:iesId/ampliar-plazo` | `ies:configurar` (ADMIN)                              | Fecha estrictamente posterior al plazo vigente de la IES y `motivo` obligatorio.       |
+| `POST /api/v1/periodos/:periodoId/ies/:iesId/cerrar`        | `periodo:cierre:aprobar` o `periodo:cierre:solicitar` | Cierra un periodo `ABIERTO` para una IES. Un OPERADOR solo la suya (`404` para otra).  |
 
-## Pendiente por conectar cuando existan los módulos transversales
+Reglas de fechas: `fechaInicio < fechaCierre <= fechaFin`, y cada ventana de cortes o autorreportes empieza antes de terminar y cabe en el periodo. Las fechas aceptan ISO 8601 con o sin hora.
 
-1. **`schema.prisma` + `DatabaseModule`:** Reemplazar `InMemoryPeriodosRepository`, `InMemoryPeriodosIesConfigRepository` y `NoopPeriodTransactionRunner` por Prisma sobre `periodos`, `periodos_ies_config` y `prisma.$transaction`.
-2. **Bitácora (`AuditService`):** Conectar `PERIODOS_AUDIT_LOGGER` a `AuditService`.
-3. **Verificación de IES (`IesService`):** Conectar `PERIODOS_IES_EXISTENCE_CHECKER` al repositorio real de `ies`.
-4. **Bus de eventos (`@nestjs/event-emitter`):** Conectar `PERIODOS_EVENT_EMITTER` para publicar `academic-period.opened` al módulo de estudiantes/fichas.
-5. **Better Auth + Guards (`RolesGuard`, `IesScopeGuard`) y DTO schemas:** Añadir decorators/guards cuando se entreguen `hu-23`, `hu-21` y la librería de validación.
-6. **Clarificación funcional pendiente (`HU-BE-04.4` vs Sec. 11):** Confirmar si `OPERADOR_IES` puede cerrar directamente su IES en `POST /api/periodos/:periodoId/ies/:iesId/cerrar` o si debe pasar por un estado de solicitud previa aprobado por `ADMIN`.
+`PeriodIesService.canWriteGrades({ periodoId, iesId }, fecha?)` indica a otros módulos si una IES puede cargar notas: periodo `ABIERTO`, IES sin cierre propio y fecha dentro del plazo efectivo (la ampliación si es posterior al cierre ordinario).
+
+## Estructura
+
+- `services/academic-periods.service.ts`: alta, consultas y edición.
+- `services/period-lifecycle.service.ts`: abrir, cerrar y reabrir mediante una única transición auditada.
+- `services/period-ies.service.ts`: ampliación de plazo, cierre por IES y `canWriteGrades`.
+- `rules/`: reglas puras del calendario y del plazo efectivo.
+- `schemas/`, `dto/` y `repositories/` siguen la misma estructura que IES y beneficiarios.
+
+## Pendiente
+
+1. Tablas `periodos` y `periodos_ies_config` en `schema.prisma` con sus repositorios Prisma (hoy en memoria).
+2. Conectar `AuditLogger` a la bitácora de HU-24 y `EventPublisher` a un bus de eventos cuando haya suscriptores.
+3. Decisión funcional (`HU-BE-04.4` frente a la sección 11): si el OPERADOR cierra directamente su IES o solo lo solicita para que ADMIN lo apruebe. Hoy puede cerrarlo directamente, como en la versión original.

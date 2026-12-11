@@ -1,266 +1,164 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  GRADING_MODEL_AVAILABILITY,
-  type GradingModelAvailabilityPort,
-  IES_AUDIT_LOGGER,
-  IES_ESTADOS,
-  IES_ROLES,
-  IES_TRANSACTION_RUNNER,
-  type IesAuditEntry,
-  type IesAuditLoggerPort,
-  IesModule,
-  IesService,
-  type RequestActor,
-  type TransactionRunnerPort,
-} from './index.js';
-
-const adminActor: RequestActor = {
-  id: 'admin-1',
-  role: IES_ROLES.ADMIN,
-  iesId: null,
-};
+  FakeTransactionRunner,
+  RecordingAuditLogger,
+} from '../../test/support/recording-ports.js';
+import { adminUser, operatorOf } from '../../test/support/users.js';
+import { AlcanceService } from '../auth/index.js';
+import { AuditLogger } from '../common/audit/audit-logger.js';
+import { TransactionRunner } from '../common/persistence/transaction-runner.js';
+import { GradingModelAvailability } from './grading-model-availability.js';
+import { IesService } from './ies.service.js';
+import { IesRepository } from './repositories/ies.repository.js';
+import { InMemoryIesRepository } from './repositories/in-memory-ies.repository.js';
 
 describe('IesService', () => {
+  const gradingModels = { hasPublishedModel: vi.fn() };
+  const scope = { asegurarIes: vi.fn() };
+  let transactions: FakeTransactionRunner;
+  let audit: RecordingAuditLogger;
   let service: IesService;
-  let auditEntries: Array<{ entry: IesAuditEntry; tx: unknown }>;
-  let hasPublishedModelMock: ReturnType<
-    typeof vi.fn<GradingModelAvailabilityPort['hasPublishedModel']>
-  >;
-  const txSentinel = { __tx: 'ies-tx-1' };
+
+  const createIes = (nombre: string, nit: string) =>
+    service.create({ nombre, nit }, adminUser);
 
   beforeEach(async () => {
-    auditEntries = [];
-    hasPublishedModelMock = vi
-      .fn<GradingModelAvailabilityPort['hasPublishedModel']>()
-      .mockResolvedValue(false);
-
-    const auditLoggerMock: IesAuditLoggerPort = {
-      record: async (entry, tx) => {
-        auditEntries.push({ entry, tx });
-      },
-    };
-
-    const txRunnerMock: TransactionRunnerPort = {
-      run: async (work) => work(txSentinel),
-    };
+    gradingModels.hasPublishedModel.mockReset().mockResolvedValue(false);
+    scope.asegurarIes.mockReset().mockResolvedValue(undefined);
+    transactions = new FakeTransactionRunner();
+    audit = new RecordingAuditLogger();
 
     const moduleRef = await Test.createTestingModule({
-      imports: [IesModule],
-    })
-      .overrideProvider(IES_AUDIT_LOGGER)
-      .useValue(auditLoggerMock)
-      .overrideProvider(IES_TRANSACTION_RUNNER)
-      .useValue(txRunnerMock)
-      .overrideProvider(GRADING_MODEL_AVAILABILITY)
-      .useValue({ hasPublishedModel: hasPublishedModelMock })
-      .compile();
-
+      providers: [
+        IesService,
+        { provide: IesRepository, useClass: InMemoryIesRepository },
+        { provide: TransactionRunner, useValue: transactions },
+        { provide: AuditLogger, useValue: audit },
+        { provide: GradingModelAvailability, useValue: gradingModels },
+        { provide: AlcanceService, useValue: scope },
+      ],
+    }).compile();
     service = moduleRef.get(IesService);
   });
 
-  it('should create an IES automatically in BORRADOR state and log in bitácora transactionally', async () => {
-    const created = await service.create(
-      {
-        nombre: '  Universidad del Atlántico  ',
-        nit: ' 890102257 - 3 ',
-        datosContacto: {
-          nombreContacto: '  Coordinación Becas ',
-          correo: ' becas@uniatlantico.edu.co ',
-        },
-      },
-      adminActor,
-    );
+  it('creates the IES as BORRADOR and audits it in the same transaction', async () => {
+    const created = await createIes('Universidad del Atlántico', '890102257-3');
 
-    expect(created.id).toBeTruthy();
-    expect(created.nombre).toBe('Universidad del Atlántico');
-    expect(created.nit).toBe('890102257-3');
-    expect(created.estado).toBe(IES_ESTADOS.BORRADOR);
-    expect(created.datosContacto).toEqual({
-      nombreContacto: 'Coordinación Becas',
-      correo: 'becas@uniatlantico.edu.co',
-    });
-
-    expect(auditEntries).toHaveLength(1);
-    expect(auditEntries[0]?.tx).toBe(txSentinel);
-    expect(auditEntries[0]?.entry).toMatchObject({
-      usuarioId: 'admin-1',
-      accion: 'CREATE',
-      entidad: 'ies',
-      entidadId: created.id,
-      valorAnterior: null,
-    });
+    expect(created).toMatchObject({ estado: 'BORRADOR', datosContacto: null });
+    expect(audit.entries).toMatchObject([
+      { action: 'CREATE', userId: adminUser.id, entityId: created.id },
+    ]);
+    expect(audit.transactions).toEqual([transactions.tx]);
   });
 
-  it('should throw 409 Conflict when creating an IES with a duplicate NIT', async () => {
-    await service.create(
-      { nombre: 'Universidad A', nit: '890101000-1' },
-      adminActor,
-    );
+  it('rejects a NIT that is already registered, ignoring case', async () => {
+    await createIes('Uno', '111-A');
+    const other = await createIes('Dos', '222-B');
 
+    await expect(createIes('Tres', '111-a')).rejects.toThrow(ConflictException);
     await expect(
-      service.create(
-        { nombre: 'Universidad B', nit: ' 890101000-1 ' },
-        adminActor,
-      ),
+      service.update(other.id, { nit: '111-A' }, adminUser),
     ).rejects.toThrow(ConflictException);
   });
 
-  it('should restrict OPERADOR_IES to GET only their own IES and reject others with 403', async () => {
-    const iesA = await service.create(
-      { nombre: 'IES Alfa', nit: '900111222-1' },
-      adminActor,
-    );
-    const iesB = await service.create(
-      { nombre: 'IES Beta', nit: '900333444-2' },
-      adminActor,
-    );
-
-    const operatorA: RequestActor = {
-      id: 'op-1',
-      role: IES_ROLES.OPERADOR_IES,
-      iesId: iesA.id,
-    };
-
-    const listForOperator = await service.findAll({}, operatorA);
-    expect(listForOperator.map((item) => item.id)).toEqual([iesA.id]);
-
-    const ownDetail = await service.findOne(iesA.id, operatorA);
-    expect(ownDetail.id).toBe(iesA.id);
-
-    await expect(service.findOne(iesB.id, operatorA)).rejects.toThrow(
-      ForbiddenException,
-    );
-    await expect(
-      service.create({ nombre: 'Otra', nit: '900555666-3' }, operatorA),
-    ).rejects.toThrow(ForbiddenException);
-    await expect(
-      service.update(iesA.id, { nombre: 'Hack' }, operatorA),
-    ).rejects.toThrow(ForbiddenException);
-  });
-
-  it('should reject OPERADOR_IES without an assigned iesId', async () => {
-    const brokenOperator: RequestActor = {
-      id: 'op-broken',
-      role: IES_ROLES.OPERADOR_IES,
-      iesId: null,
-    };
-
-    await expect(service.findAll({}, brokenOperator)).rejects.toThrow(
-      ForbiddenException,
-    );
-  });
-
-  it('should block manual transition to ACTIVA when the IES has no published grading model', async () => {
-    const created = await service.create(
-      { nombre: 'IES Sin Modelo', nit: '800123456-7' },
-      adminActor,
-    );
-    hasPublishedModelMock.mockResolvedValueOnce(false);
+  it('lets an IES keep its own NIT on update', async () => {
+    const ies = await createIes('Uno', '111-A');
 
     await expect(
-      service.update(created.id, { estado: IES_ESTADOS.ACTIVA }, adminActor),
-    ).rejects.toThrow(ConflictException);
+      service.update(ies.id, { nit: '111-a' }, adminUser),
+    ).resolves.toMatchObject({ nit: '111-a' });
   });
 
-  it('should allow transition to ACTIVA when a published grading model exists and audit the change', async () => {
-    const created = await service.create(
-      { nombre: 'IES Con Modelo', nit: '800987654-1' },
-      adminActor,
-    );
-    hasPublishedModelMock.mockResolvedValueOnce(true);
+  it('lists only the operator own IES', async () => {
+    const own = await createIes('Alfa', '1');
+    await createIes('Beta', '2');
 
-    const updated = await service.update(
-      created.id,
-      {
-        estado: IES_ESTADOS.ACTIVA,
-        motivo: 'Modelo inicial verificado',
-      },
-      adminActor,
-    );
+    const listed = await service.findAll({}, operatorOf(own.id));
 
-    expect(updated.estado).toBe(IES_ESTADOS.ACTIVA);
-    expect(auditEntries).toHaveLength(2);
-    expect(auditEntries[1]?.entry).toMatchObject({
-      accion: 'STATE_CHANGE',
-      entidad: 'ies',
-      entidadId: created.id,
-      motivo: 'Modelo inicial verificado',
-      valorAnterior: expect.objectContaining({ estado: IES_ESTADOS.BORRADOR }),
-      valorNuevo: expect.objectContaining({ estado: IES_ESTADOS.ACTIVA }),
-    });
+    expect(listed.map(({ id }) => id)).toEqual([own.id]);
+    await expect(
+      service.findAll({ search: 'beta' }, operatorOf(own.id)),
+    ).resolves.toEqual([]);
   });
 
-  it('should prevent updating NIT to one already used by another IES', async () => {
-    await service.create({ nombre: 'IES Uno', nit: '111111111-1' }, adminActor);
-    const iesTwo = await service.create(
-      { nombre: 'IES Dos', nit: '222222222-2' },
-      adminActor,
+  it('checks the scope before returning a detail', async () => {
+    const ies = await createIes('Alfa', '1');
+    scope.asegurarIes.mockRejectedValueOnce(new NotFoundException());
+
+    await expect(service.findOne(ies.id, operatorOf('other'))).rejects.toThrow(
+      NotFoundException,
     );
+  });
+
+  it('filters by status and by name or NIT', async () => {
+    const ies = await createIes('Corporación Universitaria', '444-4');
 
     await expect(
-      service.update(iesTwo.id, { nit: '111111111-1' }, adminActor),
-    ).rejects.toThrow(ConflictException);
+      service.findAll({ search: 'corporación' }, adminUser),
+    ).resolves.toEqual([ies]);
+    await expect(
+      service.findAll({ search: '444' }, adminUser),
+    ).resolves.toEqual([ies]);
+    await expect(
+      service.findAll({ estado: 'ACTIVA' }, adminUser),
+    ).resolves.toEqual([]);
   });
 
-  it('should transition IES from BORRADOR to ACTIVA on grading-model.published idempotently', async () => {
-    const created = await service.create(
-      { nombre: 'IES Evento', nit: '333333333-3' },
-      adminActor,
-    );
-
-    const activated = await service.handleGradingModelPublished({
-      iesId: created.id,
-      modeloId: 'model-1',
-      version: 1,
-      usuarioId: 'admin-1',
-    });
-    expect(activated.estado).toBe(IES_ESTADOS.ACTIVA);
-
-    // Calling twice must be idempotent without extra audit entries
-    const secondCall = await service.handleGradingModelPublished({
-      iesId: created.id,
-      modeloId: 'model-1',
-      version: 1,
-      usuarioId: 'admin-1',
-    });
-    expect(secondCall.estado).toBe(IES_ESTADOS.ACTIVA);
-    expect(auditEntries).toHaveLength(2);
-  });
-
-  it('should filter list by estado and search query, and throw 404/400 on invalid inputs', async () => {
+  it('keeps the omitted fields and clears the contact data sent as null', async () => {
     const ies = await service.create(
-      { nombre: 'Corporación Universitaria', nit: '444444444-4' },
-      adminActor,
+      { nombre: 'Uno', nit: '1', datosContacto: { telefono: '300' } },
+      adminUser,
     );
 
-    const bySearch = await service.findAll(
-      { search: 'Corporación' },
-      adminActor,
-    );
-    expect(bySearch).toHaveLength(1);
-    expect(bySearch[0]?.id).toBe(ies.id);
+    const renamed = await service.update(ies.id, { nombre: 'Dos' }, adminUser);
+    expect(renamed.datosContacto).toEqual({ telefono: '300' });
 
-    const byEstado = await service.findAll(
-      { estado: IES_ESTADOS.ACTIVA },
-      adminActor,
+    const cleared = await service.update(
+      ies.id,
+      { datosContacto: null },
+      adminUser,
     );
-    expect(byEstado).toHaveLength(0);
+    expect(cleared).toMatchObject({ nombre: 'Dos', datosContacto: null });
+  });
 
-    await expect(
-      service.findOne('non-existent-id', adminActor),
-    ).rejects.toThrow(NotFoundException);
-    await expect(service.update(ies.id, {}, adminActor)).rejects.toThrow(
-      BadRequestException,
+  it('only activates an IES that has a published grading model', async () => {
+    const ies = await createIes('Uno', '1');
+    const activate = () =>
+      service.update(
+        ies.id,
+        { estado: 'ACTIVA', motivo: 'Modelo verificado' },
+        adminUser,
+      );
+
+    await expect(activate()).rejects.toThrow(ConflictException);
+
+    gradingModels.hasPublishedModel.mockResolvedValue(true);
+    await expect(activate()).resolves.toMatchObject({ estado: 'ACTIVA' });
+    expect(audit.entries.at(-1)).toMatchObject({
+      action: 'STATUS_CHANGE',
+      reason: 'Modelo verificado',
+      oldValue: { estado: 'BORRADOR' },
+      newValue: { estado: 'ACTIVA' },
+    });
+  });
+
+  it('activates the IES once when its grading model is published', async () => {
+    const ies = await createIes('Uno', '1');
+    const event = { iesId: ies.id, modeloId: 'model-1', version: 1 };
+
+    await service.handleGradingModelPublished(event);
+    const repeated = await service.handleGradingModelPublished(event);
+
+    expect(repeated.estado).toBe('ACTIVA');
+    expect(audit.entries).toHaveLength(2);
+  });
+
+  it('answers 404 when the IES does not exist', async () => {
+    await expect(service.findOne('missing', adminUser)).rejects.toThrow(
+      NotFoundException,
     );
-    await expect(
-      service.create({ nombre: '   ', nit: '555555555-5' }, adminActor),
-    ).rejects.toThrow(BadRequestException);
+    await expect(service.exists('missing')).resolves.toBe(false);
   });
 });

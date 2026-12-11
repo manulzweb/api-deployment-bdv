@@ -1,68 +1,59 @@
-import { type INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
-import request from 'supertest';
-import { type App } from 'supertest/types.js';
-import { AppModule } from '../src/app.module.js';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Rol } from '../src/auth/index.js';
+import { IesModule } from '../src/ies/ies.module.js';
+import { TestApi, type ApiSession } from './support/test-api.js';
 
-describe('IES Controller (e2e)', () => {
-  let app: INestApplication<App>;
+describe('IES (e2e)', () => {
+  let api: TestApi;
+  let admin: ApiSession;
 
-  beforeEach(async () => {
-    const moduleFixture = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
+  const createIes = async (nombre: string, nit: string): Promise<string> => {
+    const response = await admin.post('/ies', { nombre, nit }).expect(201);
+    return (response.body as { id: string }).id;
+  };
 
-    app = moduleFixture.createNestApplication();
-    await app.init();
+  beforeAll(async () => {
+    api = await TestApi.start([IesModule]);
+    admin = await api.signInAs(Rol.ADMIN);
   });
 
-  afterEach(async () => {
-    await app.close();
+  afterAll(() => api?.close());
+
+  it('rejects requests without a token', async () => {
+    await api.anonymous().get('/ies').expect(401);
+    await api.anonymous().post('/ies', { nombre: 'X', nit: '1' }).expect(401);
   });
 
-  it('should support full IES lifecycle (POST -> 409 duplicate NIT -> GET -> PATCH)', async () => {
-    const createRes = await request(app.getHttpServer())
-      .post('/api/ies')
-      .send({
-        nombre: 'Universidad de Prueba',
-        nit: '890123456-0',
-        datosContacto: {
-          correo: 'contacto@prueba.edu.co',
-          telefono: '3001234567',
-        },
-      })
-      .expect(201);
+  it('supports the lifecycle for an administrator', async () => {
+    const id = await createIes('Universidad de Prueba', '890123456-0');
 
-    const createdId = (createRes.body as { id: string }).id;
-    expect(createdId).toBeTruthy();
-    expect((createRes.body as { estado: string }).estado).toBe('BORRADOR');
-
-    await request(app.getHttpServer())
-      .post('/api/ies')
-      .send({
-        nombre: 'Universidad Duplicada',
-        nit: '890123456-0',
-      })
+    await admin
+      .post('/ies', { nombre: 'Duplicada', nit: '890123456-0' })
       .expect(409);
+    await admin.get(`/ies/${id}`).expect(200);
+    await admin.patch(`/ies/${id}`, { estado: 'ACTIVA' }).expect(409);
 
-    const listRes = await request(app.getHttpServer())
-      .get('/api/ies')
+    const updated = await admin
+      .patch(`/ies/${id}`, { nombre: 'Universidad Actualizada' })
       .expect(200);
-    expect(listRes.body as Array<{ id: string }>).toHaveLength(1);
+    expect(updated.body).toMatchObject({ nombre: 'Universidad Actualizada' });
+  });
 
-    await request(app.getHttpServer()).get(`/api/ies/${createdId}`).expect(200);
+  it('answers 400 for invalid data', async () => {
+    await admin.post('/ies', { nombre: ' ', nit: '1' }).expect(400);
+    await admin.get('/ies?estado=OTRO').expect(400);
+  });
 
-    await request(app.getHttpServer())
-      .patch(`/api/ies/${createdId}`)
-      .send({ estado: 'ACTIVA' })
-      .expect(409);
+  it('limits an operator to reading their own IES', async () => {
+    const own = await createIes('Propia', '900111222-1');
+    const other = await createIes('Ajena', '900333444-2');
+    const operator = await api.signInAs(Rol.OPERADOR, own);
 
-    const patchRes = await request(app.getHttpServer())
-      .patch(`/api/ies/${createdId}`)
-      .send({ nombre: 'Universidad Actualizada' })
-      .expect(200);
-    expect((patchRes.body as { nombre: string }).nombre).toBe(
-      'Universidad Actualizada',
-    );
+    const list = await operator.get('/ies').expect(200);
+    expect(list.body).toMatchObject([{ id: own }]);
+    await operator.get(`/ies/${own}`).expect(200);
+    await operator.get(`/ies/${other}`).expect(404);
+    await operator.post('/ies', { nombre: 'Otra', nit: '9' }).expect(403);
+    await operator.patch(`/ies/${own}`, { nombre: 'Hack' }).expect(403);
   });
 });

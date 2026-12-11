@@ -41,13 +41,13 @@ Develop the backend functionalities required for beneficiary registration and ma
 
 ## 5. Implemented API Contracts
 
-| Method | Endpoint                  | Description                                     |
-| ------ | ------------------------- | ----------------------------------------------- |
-| POST   | /beneficiaries            | Individual beneficiary registration.            |
-| GET    | /beneficiaries            | Beneficiary listing, filtering, and pagination. |
-| GET    | /beneficiaries/:id        | Individual beneficiary retrieval.               |
-| PATCH  | /beneficiaries/:id        | Partial beneficiary update.                     |
-| PATCH  | /beneficiaries/:id/status | Beneficiary status update.                      |
+| Method | Endpoint                         | Description                                     |
+| ------ | -------------------------------- | ----------------------------------------------- |
+| POST   | /api/v1/beneficiaries            | Individual beneficiary registration.            |
+| GET    | /api/v1/beneficiaries            | Beneficiary listing, filtering, and pagination. |
+| GET    | /api/v1/beneficiaries/:id        | Individual beneficiary retrieval.               |
+| PATCH  | /api/v1/beneficiaries/:id        | Partial beneficiary update.                     |
+| PATCH  | /api/v1/beneficiaries/:id/status | Beneficiary status update.                      |
 
 All endpoints implement request validation. Actual database operations remain pending.
 
@@ -137,6 +137,8 @@ Business rules and permitted status transitions remain pending.
 | 400    | Invalid request data           | Implemented              |
 | 501    | Persistence not implemented    | Implemented temporarily  |
 
+Every route requires a session (401 without a token) and the `estudiantes:gestionar` permission (403 otherwise).
+
 Valid requests currently return HTTP 501.
 
 Validation failures return HTTP 400.
@@ -147,8 +149,8 @@ No records are persisted, and no simulated beneficiaries or mock persistence mec
 
 The API contract is dynamically generated from controller decorators and Zod schemas.
 
-- Swagger UI: http://localhost:3002/api
-- OpenAPI JSON: http://localhost:3002/api-json
+- Swagger UI: http://localhost:3002/api/docs
+- OpenAPI JSON: http://localhost:3002/api/docs-json
 
 No static OpenAPI document is maintained.
 

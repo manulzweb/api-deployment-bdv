@@ -1,338 +1,163 @@
 import {
-  BadRequestException,
   ConflictException,
-  ForbiddenException,
-  Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { AlcanceService, type Usuario } from '../auth/index.js';
+import { AuditLogger } from '../common/audit/audit-logger.js';
+import {
+  TransactionRunner,
+  type Transaction,
+} from '../common/persistence/transaction-runner.js';
 import type { CreateIesDto } from './dto/create-ies.dto.js';
-import type { ListIesQueryDto } from './dto/list-ies-query.dto.js';
+import type { IesQueryDto } from './dto/ies-query.dto.js';
 import type { UpdateIesDto } from './dto/update-ies.dto.js';
-import {
-  GRADING_MODEL_AVAILABILITY,
-  type GradingModelAvailabilityPort,
-  IES_AUDIT_LOGGER,
-  IES_REPOSITORY,
-  IES_TRANSACTION_RUNNER,
-  type IesAuditLoggerPort,
-  type IesRepositoryPort,
-  type TransactionRunnerPort,
-} from './ies.ports.js';
-import {
-  type GradingModelPublishedEvent,
-  IES_ESTADOS,
-  IES_ROLES,
-  type IesEntity,
-  type IesEstado,
-  type RequestActor,
-} from './ies.types.js';
-import {
-  ensureObjectPayload,
-  normalizeContactData,
-  normalizeNit,
-  normalizeOptionalText,
-  normalizeRequiredText,
-  validateIesEstado,
-} from './ies.validation.js';
+import { GradingModelAvailability } from './grading-model-availability.js';
+import type { GradingModelPublishedEvent, Ies } from './ies.types.js';
+import { IesRepository } from './repositories/ies.repository.js';
 
-const IES_AUDIT_ENTITY = 'ies';
+const AUDIT_ENTITY = 'ies';
 
 @Injectable()
 export class IesService {
   constructor(
-    @Inject(IES_REPOSITORY)
-    private readonly iesRepository: IesRepositoryPort,
-    @Inject(IES_TRANSACTION_RUNNER)
-    private readonly transactionRunner: TransactionRunnerPort,
-    @Inject(IES_AUDIT_LOGGER)
-    private readonly auditLogger: IesAuditLoggerPort,
-    @Inject(GRADING_MODEL_AVAILABILITY)
-    private readonly gradingModelAvailability: GradingModelAvailabilityPort,
+    private readonly repository: IesRepository,
+    private readonly transactions: TransactionRunner,
+    private readonly audit: AuditLogger,
+    private readonly gradingModels: GradingModelAvailability,
+    private readonly scope: AlcanceService,
   ) {}
 
-  /**
-   * Registers a new IES in BORRADOR state, enforcing unique NIT and transactional audit logging.
-   */
-  async create(dto: CreateIesDto, actor?: RequestActor): Promise<IesEntity> {
-    assertAdminWriteAccess(actor);
+  /** Registers an IES, which starts as BORRADOR. */
+  create(dto: CreateIesDto, user: Usuario): Promise<Ies> {
+    return this.transactions.run(async (tx) => {
+      await this.assertNitIsAvailable(dto.nit, tx);
 
-    const payload = ensureObjectPayload(dto, 'crear IES');
-    const nombre = normalizeRequiredText(payload.nombre, 'nombre');
-    const nit = normalizeNit(payload.nit);
-    const datosContacto = normalizeContactData(payload.datosContacto) ?? null;
-
-    return this.transactionRunner.run(async (tx) => {
-      const existing = await this.iesRepository.findByNit(nit, tx);
-      if (existing) {
-        throw new ConflictException(
-          `Ya existe una IES registrada con el NIT "${nit}".`,
-        );
-      }
-
-      const created = await this.iesRepository.create(
+      const created = await this.repository.create(
         {
-          nombre,
-          nit,
-          datosContacto,
-          estado: IES_ESTADOS.BORRADOR,
+          ...dto,
+          datosContacto: dto.datosContacto ?? null,
+          estado: 'BORRADOR',
         },
         tx,
       );
-
-      await this.auditLogger.record(
+      await this.audit.record(
         {
-          usuarioId: actor?.id ?? null,
-          accion: 'CREATE',
-          entidad: IES_AUDIT_ENTITY,
-          entidadId: created.id,
-          valorAnterior: null,
-          valorNuevo: toAuditSnapshot(created),
-          fecha: new Date(),
+          userId: user.id,
+          action: 'CREATE',
+          entity: AUDIT_ENTITY,
+          entityId: created.id,
+          iesId: created.id,
+          newValue: created,
         },
         tx,
       );
-
       return created;
     });
   }
 
-  /**
-   * Lists IES records. When invoked by an OPERADOR_IES, restricts results strictly to their own IES.
-   */
-  async findAll(
-    query: ListIesQueryDto = {},
-    actor?: RequestActor,
-  ): Promise<IesEntity[]> {
-    const estado =
-      query.estado !== undefined ? validateIesEstado(query.estado) : undefined;
-    const search =
-      typeof query.search === 'string' && query.search.trim().length > 0
-        ? query.search.trim()
-        : undefined;
-
-    if (actor?.role === IES_ROLES.OPERADOR_IES) {
-      const ownIesId = requireOperadorIesId(actor);
-      const ownIes = await this.iesRepository.findById(ownIesId);
-      if (!ownIes) {
+  /** Lists every IES for global users and only their own for operators. */
+  async findAll(query: IesQueryDto, user: Usuario): Promise<Ies[]> {
+    switch (user.alcance.tipo) {
+      case 'GLOBAL':
+        return this.repository.findAll(query);
+      case 'IES':
+        return this.repository.findAll({ ...query, id: user.alcance.iesId });
+      case 'ESTUDIANTE':
         return [];
-      }
-      if (estado !== undefined && ownIes.estado !== estado) {
-        return [];
-      }
-      if (search && !matchesSearch(ownIes, search)) {
-        return [];
-      }
-      return [ownIes];
     }
-
-    return this.iesRepository.findAll({ estado, search });
   }
 
-  /**
-   * Finds a single IES by ID. Enforces IES scope isolation for OPERADOR_IES.
-   */
-  async findOne(id: string, actor?: RequestActor): Promise<IesEntity> {
-    const cleanId = normalizeRequiredText(id, 'id');
-
-    if (actor?.role === IES_ROLES.OPERADOR_IES) {
-      const ownIesId = requireOperadorIesId(actor);
-      if (ownIesId !== cleanId) {
-        throw new ForbiddenException(
-          'Un OPERADOR_IES solo puede consultar los datos de su propia IES.',
-        );
-      }
-    }
-
-    const found = await this.iesRepository.findById(cleanId);
-    if (!found) {
-      throw new NotFoundException(`No existe una IES con id "${cleanId}".`);
-    }
-    return found;
+  /** Answers 404 outside the user's scope, so the record is not revealed. */
+  async findOne(id: string, user: Usuario): Promise<Ies> {
+    await this.scope.asegurarIes(user, id);
+    return this.getById(id);
   }
 
-  /**
-   * Updates IES details or state. Blocks manual transition to ACTIVA without a published grading model.
-   */
-  async update(
+  async exists(id: string, tx?: Transaction): Promise<boolean> {
+    return (await this.repository.findById(id, tx)) !== null;
+  }
+
+  update(id: string, dto: UpdateIesDto, user: Usuario): Promise<Ies> {
+    const { motivo, ...changes } = dto;
+
+    return this.transactions.run(async (tx) => {
+      const current = await this.getById(id, tx);
+      if (changes.nit) await this.assertNitIsAvailable(changes.nit, tx, id);
+      if (changes.estado === 'ACTIVA' && current.estado !== 'ACTIVA') {
+        await this.assertHasPublishedModel(id, tx);
+      }
+
+      return this.applyChanges(current, changes, tx, {
+        userId: user.id,
+        reason: motivo,
+      });
+    });
+  }
+
+  /** Activates a BORRADOR IES when its first model is published. Idempotent. */
+  handleGradingModelPublished(event: GradingModelPublishedEvent): Promise<Ies> {
+    return this.transactions.run(async (tx) => {
+      const current = await this.getById(event.iesId, tx);
+      if (current.estado !== 'BORRADOR') return current;
+
+      return this.applyChanges(current, { estado: 'ACTIVA' }, tx, {
+        userId: event.usuarioId ?? null,
+        reason: `Activación automática por publicación del modelo ${event.modeloId} (v${event.version}).`,
+      });
+    });
+  }
+
+  private async applyChanges(
+    current: Ies,
+    changes: Omit<UpdateIesDto, 'motivo'>,
+    tx: Transaction,
+    author: { userId: string | null; reason?: string | null },
+  ): Promise<Ies> {
+    const updated = await this.repository.update(current.id, changes, tx);
+
+    await this.audit.record(
+      {
+        ...author,
+        action: current.estado === updated.estado ? 'UPDATE' : 'STATUS_CHANGE',
+        entity: AUDIT_ENTITY,
+        entityId: updated.id,
+        iesId: updated.id,
+        oldValue: current,
+        newValue: updated,
+      },
+      tx,
+    );
+    return updated;
+  }
+
+  private async getById(id: string, tx?: Transaction): Promise<Ies> {
+    const ies = await this.repository.findById(id, tx);
+    if (!ies) throw new NotFoundException(`No existe una IES con id "${id}".`);
+    return ies;
+  }
+
+  private async assertNitIsAvailable(
+    nit: string,
+    tx: Transaction,
+    ownId?: string,
+  ): Promise<void> {
+    const existing = await this.repository.findByNit(nit, tx);
+    if (existing && existing.id !== ownId) {
+      throw new ConflictException(
+        `Ya existe una IES registrada con el NIT "${nit}".`,
+      );
+    }
+  }
+
+  private async assertHasPublishedModel(
     id: string,
-    dto: UpdateIesDto,
-    actor?: RequestActor,
-  ): Promise<IesEntity> {
-    assertAdminWriteAccess(actor);
-
-    const cleanId = normalizeRequiredText(id, 'id');
-    const payload = ensureObjectPayload(dto, 'actualizar IES');
-
-    const nombre =
-      payload.nombre !== undefined
-        ? normalizeRequiredText(payload.nombre, 'nombre')
-        : undefined;
-    const nit =
-      payload.nit !== undefined ? normalizeNit(payload.nit) : undefined;
-    const datosContacto = normalizeContactData(payload.datosContacto);
-    const estado =
-      payload.estado !== undefined
-        ? validateIesEstado(payload.estado)
-        : undefined;
-    const motivo = normalizeOptionalText(payload.motivo, 'motivo');
-
-    if (
-      nombre === undefined &&
-      nit === undefined &&
-      datosContacto === undefined &&
-      estado === undefined
-    ) {
-      throw new BadRequestException(
-        'Debe proporcionar al menos un campo modificable (nombre, nit, datosContacto o estado).',
+    tx: Transaction,
+  ): Promise<void> {
+    if (!(await this.gradingModels.hasPublishedModel(id, tx))) {
+      throw new ConflictException(
+        'Una IES no puede pasar a ACTIVA sin un modelo de calificación PUBLICADO.',
       );
     }
-
-    return this.transactionRunner.run(async (tx) => {
-      const current = await this.iesRepository.findById(cleanId, tx);
-      if (!current) {
-        throw new NotFoundException(`No existe una IES con id "${cleanId}".`);
-      }
-
-      if (
-        nit !== undefined &&
-        nit.toLowerCase() !== current.nit.toLowerCase()
-      ) {
-        const duplicate = await this.iesRepository.findByNit(nit, tx);
-        if (duplicate && duplicate.id !== cleanId) {
-          throw new ConflictException(
-            `Ya existe otra IES registrada con el NIT "${nit}".`,
-          );
-        }
-      }
-
-      if (
-        estado === IES_ESTADOS.ACTIVA &&
-        current.estado !== IES_ESTADOS.ACTIVA
-      ) {
-        const hasPublished =
-          await this.gradingModelAvailability.hasPublishedModel(cleanId, tx);
-        if (!hasPublished) {
-          throw new ConflictException(
-            'Una IES no puede pasar manualmente a ACTIVA si no posee al menos un modelo de calificación en estado PUBLICADO.',
-          );
-        }
-      }
-
-      const updated = await this.iesRepository.update(
-        cleanId,
-        {
-          nombre,
-          nit,
-          datosContacto,
-          estado,
-        },
-        tx,
-      );
-
-      await this.auditLogger.record(
-        {
-          usuarioId: actor?.id ?? null,
-          accion: resolveUpdateAuditAction(current.estado, updated.estado),
-          entidad: IES_AUDIT_ENTITY,
-          entidadId: updated.id,
-          valorAnterior: toAuditSnapshot(current),
-          valorNuevo: toAuditSnapshot(updated),
-          motivo: motivo ?? null,
-          fecha: new Date(),
-        },
-        tx,
-      );
-
-      return updated;
-    });
   }
-
-  /**
-   * Handles the internal `grading-model.published` event (HU-BE-03.3) to transition
-   * an IES automatically from BORRADOR to ACTIVA in an idempotent and audited way.
-   */
-  async handleGradingModelPublished(
-    event: GradingModelPublishedEvent,
-  ): Promise<IesEntity> {
-    const iesId = normalizeRequiredText(event.iesId, 'iesId');
-
-    return this.transactionRunner.run(async (tx) => {
-      const current = await this.iesRepository.findById(iesId, tx);
-      if (!current) {
-        throw new NotFoundException(`No existe una IES con id "${iesId}".`);
-      }
-
-      if (current.estado !== IES_ESTADOS.BORRADOR) {
-        return current;
-      }
-
-      const updated = await this.iesRepository.update(
-        iesId,
-        { estado: IES_ESTADOS.ACTIVA },
-        tx,
-      );
-
-      await this.auditLogger.record(
-        {
-          usuarioId: event.usuarioId ?? null,
-          accion: 'STATE_CHANGE',
-          entidad: IES_AUDIT_ENTITY,
-          entidadId: updated.id,
-          valorAnterior: toAuditSnapshot(current),
-          valorNuevo: toAuditSnapshot(updated),
-          motivo: `Activación automática por publicación del modelo ${event.modeloId} (v${event.version}).`,
-          fecha: new Date(),
-        },
-        tx,
-      );
-
-      return updated;
-    });
-  }
-}
-
-function assertAdminWriteAccess(actor?: RequestActor): void {
-  if (!actor || actor.role === undefined || actor.role === null) {
-    return;
-  }
-  if (actor.role !== IES_ROLES.ADMIN) {
-    throw new ForbiddenException(
-      'Solo el rol ADMIN puede crear o modificar instituciones de educación superior.',
-    );
-  }
-}
-
-function requireOperadorIesId(actor: RequestActor): string {
-  if (!actor.iesId || actor.iesId.trim().length === 0) {
-    throw new ForbiddenException(
-      'El usuario OPERADOR_IES no tiene una institución (iesId) asignada.',
-    );
-  }
-  return actor.iesId.trim();
-}
-
-function matchesSearch(entity: IesEntity, search: string): boolean {
-  const normalized = search.toLowerCase();
-  return (
-    entity.nombre.toLowerCase().includes(normalized) ||
-    entity.nit.toLowerCase().includes(normalized)
-  );
-}
-
-function resolveUpdateAuditAction(
-  previousState: IesEstado,
-  nextState: IesEstado,
-): string {
-  return previousState !== nextState ? 'STATE_CHANGE' : 'UPDATE';
-}
-
-function toAuditSnapshot(entity: IesEntity): Record<string, unknown> {
-  return {
-    id: entity.id,
-    nombre: entity.nombre,
-    nit: entity.nit,
-    datosContacto: entity.datosContacto,
-    estado: entity.estado,
-  };
 }

@@ -1,20 +1,15 @@
-import { Test } from '@nestjs/testing';
-import type { NestExpressApplication } from '@nestjs/platform-express';
-
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-
-import request from 'supertest';
-
-import { configureApp } from '../src/app.setup.js';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Rol } from '../src/auth/index.js';
 import { BeneficiariesModule } from '../src/beneficiaries/beneficiaries.module.js';
-
+import { TestApi, type ApiSession } from './support/test-api.js';
 import {
   beneficiaryValidationErrorSchema,
   beneficiaryNotImplementedErrorSchema,
 } from '../src/beneficiaries/schemas/beneficiary-error.schema.js';
 
 describe('Beneficiaries (e2e)', () => {
-  let app: NestExpressApplication;
+  let api: TestApi;
+  let admin: ApiSession;
 
   const validBeneficiary = {
     fullName: 'Estudiante de prueba',
@@ -30,22 +25,20 @@ describe('Beneficiaries (e2e)', () => {
   };
 
   beforeAll(async () => {
-    const moduleFixture = await Test.createTestingModule({
-      imports: [BeneficiariesModule],
-    }).compile();
-
-    app = moduleFixture.createNestApplication<NestExpressApplication>();
-    configureApp(app);
-
-    await app.init();
+    api = await TestApi.start([BeneficiariesModule]);
+    admin = await api.signInAs(Rol.ADMIN);
   });
 
-  afterAll(async () => {
-    await app?.close();
+  afterAll(() => api?.close());
+
+  it('should require a role that manages students', async () => {
+    await api.anonymous().get('/beneficiaries').expect(401);
+    const supervisor = await api.signInAs(Rol.SUPERVISOR);
+    await supervisor.get('/beneficiaries').expect(403);
   });
 
   it('should return 501 for valid beneficiary data', async () => {
-    const response = await request(app.getHttpServer())
+    const response = await admin
       .post('/beneficiaries')
       .send(validBeneficiary)
       .expect(501);
@@ -56,7 +49,7 @@ describe('Beneficiaries (e2e)', () => {
   });
 
   it('should return 400 for an invalid email', async () => {
-    const response = await request(app.getHttpServer())
+    const response = await admin
       .post('/beneficiaries')
       .send({
         ...validBeneficiary,
@@ -72,7 +65,7 @@ describe('Beneficiaries (e2e)', () => {
   });
 
   it('should return 400 for a negative semester', async () => {
-    await request(app.getHttpServer())
+    await admin
       .post('/beneficiaries')
       .send({
         ...validBeneficiary,
@@ -82,7 +75,7 @@ describe('Beneficiaries (e2e)', () => {
   });
 
   it('should return 400 for a missing document number', async () => {
-    await request(app.getHttpServer())
+    await admin
       .post('/beneficiaries')
       .send({
         ...validBeneficiary,
@@ -92,7 +85,7 @@ describe('Beneficiaries (e2e)', () => {
   });
 
   it('should reject unknown properties', async () => {
-    await request(app.getHttpServer())
+    await admin
       .post('/beneficiaries')
       .send({
         ...validBeneficiary,
@@ -102,7 +95,7 @@ describe('Beneficiaries (e2e)', () => {
   });
 
   it('should return multiple validation errors', async () => {
-    const response = await request(app.getHttpServer())
+    const response = await admin
       .post('/beneficiaries')
       .send({
         ...validBeneficiary,
@@ -130,7 +123,7 @@ describe('Beneficiaries (e2e)', () => {
   });
 
   it('should accept a name with surrounding spaces', async () => {
-    await request(app.getHttpServer())
+    await admin
       .post('/beneficiaries')
       .send({
         ...validBeneficiary,
@@ -140,7 +133,7 @@ describe('Beneficiaries (e2e)', () => {
   });
 
   it('should reject an invalid admission date', async () => {
-    await request(app.getHttpServer())
+    await admin
       .post('/beneficiaries')
       .send({
         ...validBeneficiary,
@@ -149,31 +142,26 @@ describe('Beneficiaries (e2e)', () => {
       .expect(400);
   });
   it('should accept valid list parameters', async () => {
-    await request(app.getHttpServer())
+    await admin
       .get('/beneficiaries')
       .query({ page: '1', limit: '20' })
       .expect(501);
   });
 
   it('should reject invalid pagination', async () => {
-    await request(app.getHttpServer())
-      .get('/beneficiaries')
-      .query({ page: '0' })
-      .expect(400);
+    await admin.get('/beneficiaries').query({ page: '0' }).expect(400);
   });
 
   it('should accept a valid beneficiary identifier', async () => {
-    await request(app.getHttpServer())
-      .get('/beneficiaries/beneficiary-1')
-      .expect(501);
+    await admin.get('/beneficiaries/beneficiary-1').expect(501);
   });
 
   it('should reject whitespace-only identifiers', async () => {
-    await request(app.getHttpServer()).get('/beneficiaries/%20%20').expect(400);
+    await admin.get('/beneficiaries/%20%20').expect(400);
   });
 
   it('should accept valid beneficiary updates', async () => {
-    await request(app.getHttpServer())
+    await admin
       .patch('/beneficiaries/beneficiary-1')
       .send({
         phone: '3007654321',
@@ -182,14 +170,11 @@ describe('Beneficiaries (e2e)', () => {
   });
 
   it('should reject empty beneficiary updates', async () => {
-    await request(app.getHttpServer())
-      .patch('/beneficiaries/beneficiary-1')
-      .send({})
-      .expect(400);
+    await admin.patch('/beneficiaries/beneficiary-1').send({}).expect(400);
   });
 
   it('should reject restricted beneficiary updates', async () => {
-    await request(app.getHttpServer())
+    await admin
       .patch('/beneficiaries/beneficiary-1')
       .send({
         currentSemester: 5,
@@ -198,7 +183,7 @@ describe('Beneficiaries (e2e)', () => {
   });
 
   it('should accept valid status changes', async () => {
-    await request(app.getHttpServer())
+    await admin
       .patch('/beneficiaries/beneficiary-1/status')
       .send({
         status: 'SUSPENDED',
@@ -209,7 +194,7 @@ describe('Beneficiaries (e2e)', () => {
   });
 
   it('should reject invalid status changes', async () => {
-    await request(app.getHttpServer())
+    await admin
       .patch('/beneficiaries/beneficiary-1/status')
       .send({
         status: 'UNKNOWN',

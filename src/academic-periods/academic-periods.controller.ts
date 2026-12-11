@@ -8,282 +8,242 @@ import {
   Patch,
   Post,
   Query,
-  Req,
 } from '@nestjs/common';
+import { CurrentUser } from '@nestjs/authentication';
+import { Can } from '@nestjs/authorization';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
-  ApiBody,
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
-  ApiParam,
   ApiTags,
 } from '@nestjs/swagger';
-import type { Request } from 'express';
-import { AcademicPeriodsService } from './academic-periods.service.js';
+import { Permiso, Requiere, type Usuario } from '../auth/index.js';
+import { identifierSchema } from '../common/schemas/text.schema.js';
 import type {
-  PeriodRequestActor,
-  PeriodoEntity,
-  PeriodoIesConfigEntity,
+  AcademicPeriod,
+  PeriodIesConfig,
 } from './academic-periods.types.js';
+import type { ClosePeriodDto } from './dto/close-period.dto.js';
+import type { CreatePeriodDto } from './dto/create-period.dto.js';
+import type { ExtendDeadlineDto } from './dto/extend-deadline.dto.js';
+import type { PeriodQueryDto } from './dto/period-query.dto.js';
+import type { ReopenPeriodDto } from './dto/reopen-period.dto.js';
+import type { UpdatePeriodDto } from './dto/update-period.dto.js';
+import { closePeriodSchema } from './schemas/close-period.schema.js';
+import { createPeriodSchema } from './schemas/create-period.schema.js';
+import { extendDeadlineSchema } from './schemas/extend-deadline.schema.js';
+import { periodQuerySchema } from './schemas/period-query.schema.js';
 import {
-  ClosePeriodoDto,
-  ReopenPeriodoDto,
-} from './dto/close-reopen-periodo.dto.js';
-import { CreatePeriodoDto } from './dto/create-periodo.dto.js';
-import { ExtendDeadlineDto } from './dto/extend-deadline.dto.js';
-import { ListPeriodosQueryDto } from './dto/list-periodos-query.dto.js';
-import {
-  PeriodoIesConfigResponseDto,
-  PeriodoResponseDto,
-} from './dto/periodo-response.dto.js';
-import { UpdatePeriodoDto } from './dto/update-periodo.dto.js';
-
-interface AuthenticatedRequest extends Request {
-  user?: PeriodRequestActor;
-}
+  periodIesConfigResponseSchema,
+  periodListResponseSchema,
+  periodResponseSchema,
+} from './schemas/period-response.schema.js';
+import { reopenPeriodSchema } from './schemas/reopen-period.schema.js';
+import { updatePeriodSchema } from './schemas/update-period.schema.js';
+import { AcademicPeriodsService } from './services/academic-periods.service.js';
+import { PeriodIesService } from './services/period-ies.service.js';
+import { PeriodLifecycleService } from './services/period-lifecycle.service.js';
 
 @ApiTags('Periodos Académicos')
 @ApiBearerAuth()
-@Controller('api/periodos')
+@ApiBadRequestResponse({ description: 'Datos de entrada inválidos.' })
+@ApiForbiddenResponse({ description: 'El rol no tiene el permiso.' })
+@Controller('periodos')
 export class AcademicPeriodsController {
   constructor(
-    private readonly academicPeriodsService: AcademicPeriodsService,
+    private readonly periods: AcademicPeriodsService,
+    private readonly lifecycle: PeriodLifecycleService,
+    private readonly periodIes: PeriodIesService,
   ) {}
 
   @Post()
+  @Requiere(Permiso.IES_CONFIGURAR)
   @ApiOperation({
-    summary: 'Crear periodo académico',
+    summary: 'Crear un periodo académico',
     description:
-      'Crea un periodo académico en estado PROGRAMADO validando unicidad de código y coherencia cronológica.',
+      'Crea el periodo en estado PROGRAMADO con un código único y fechas coherentes.',
   })
   @ApiCreatedResponse({
-    description: 'Periodo académico creado exitosamente.',
-    type: PeriodoResponseDto,
+    description: 'Periodo creado.',
+    standardSchema: periodResponseSchema,
   })
-  @ApiBadRequestResponse({
-    description: 'Fechas inválidas o inconsistentes cronológicamente.',
-  })
-  @ApiForbiddenResponse({ description: 'Requiere rol ADMIN.' })
-  @ApiConflictResponse({ description: 'El código del periodo ya existe.' })
-  async create(
-    @Body() dto: CreatePeriodoDto,
-    @Req() req?: AuthenticatedRequest,
-  ): Promise<PeriodoEntity> {
-    return this.academicPeriodsService.create(dto, req?.user);
+  @ApiConflictResponse({ description: 'El código ya existe.' })
+  create(
+    @Body({ schema: createPeriodSchema }) dto: CreatePeriodDto,
+    @CurrentUser() user: Usuario,
+  ): Promise<AcademicPeriod> {
+    return this.periods.create(dto, user);
   }
 
   @Get()
+  @Can.Anyone()
   @ApiOperation({
     summary: 'Listar periodos académicos',
-    description:
-      'Lista los periodos académicos con filtros opcionales por estado o código.',
+    description: 'Filtra por estado o código, del más reciente al más antiguo.',
   })
   @ApiOkResponse({
-    description: 'Listado de periodos académicos.',
-    type: [PeriodoResponseDto],
+    description: 'Periodos encontrados.',
+    standardSchema: periodListResponseSchema,
   })
-  @ApiBadRequestResponse({ description: 'Parámetros de consulta inválidos.' })
-  async findAll(
-    @Query() query: ListPeriodosQueryDto,
-  ): Promise<PeriodoEntity[]> {
-    return this.academicPeriodsService.findAll(query);
+  findAll(
+    @Query({ schema: periodQuerySchema }) query: PeriodQueryDto,
+  ): Promise<AcademicPeriod[]> {
+    return this.periods.findAll(query);
   }
 
   @Get(':id')
+  @Can.Anyone()
   @ApiOperation({
-    summary: 'Consultar detalle de periodo académico',
-    description: 'Obtiene el detalle de un periodo académico por su ID.',
+    summary: 'Consultar un periodo académico',
+    description: 'Obtiene el detalle de un periodo.',
   })
-  @ApiParam({ name: 'id', description: 'Identificador del periodo académico' })
   @ApiOkResponse({
-    description: 'Periodo académico encontrado.',
-    type: PeriodoResponseDto,
+    description: 'Detalle del periodo.',
+    standardSchema: periodResponseSchema,
   })
-  @ApiNotFoundResponse({ description: 'Periodo académico no encontrado.' })
-  async findOne(@Param('id') id: string): Promise<PeriodoEntity> {
-    return this.academicPeriodsService.findOne(id);
+  @ApiNotFoundResponse({ description: 'Periodo no encontrado.' })
+  findOne(
+    @Param('id', { schema: identifierSchema }) id: string,
+  ): Promise<AcademicPeriod> {
+    return this.periods.findOne(id);
   }
 
   @Patch(':id')
+  @Requiere(Permiso.IES_CONFIGURAR)
   @ApiOperation({
-    summary: 'Actualizar periodo académico',
-    description:
-      'Actualiza un periodo académico. No permite editar fechas estructurales si ya está en estado CERRADO.',
+    summary: 'Actualizar un periodo académico',
+    description: 'Las fechas de un periodo CERRADO no se pueden editar.',
   })
-  @ApiParam({ name: 'id', description: 'Identificador del periodo académico' })
   @ApiOkResponse({
-    description: 'Periodo académico actualizado.',
-    type: PeriodoResponseDto,
+    description: 'Periodo actualizado.',
+    standardSchema: periodResponseSchema,
   })
-  @ApiBadRequestResponse({ description: 'Datos de actualización inválidos.' })
-  @ApiForbiddenResponse({ description: 'Requiere rol ADMIN.' })
-  @ApiNotFoundResponse({ description: 'Periodo académico no encontrado.' })
-  @ApiConflictResponse({
-    description:
-      'Código duplicado o intento de editar fechas de un periodo CERRADO.',
-  })
-  async update(
-    @Param('id') id: string,
-    @Body() dto: UpdatePeriodoDto,
-    @Req() req?: AuthenticatedRequest,
-  ): Promise<PeriodoEntity> {
-    return this.academicPeriodsService.update(id, dto, req?.user);
+  @ApiNotFoundResponse({ description: 'Periodo no encontrado.' })
+  @ApiConflictResponse({ description: 'Código duplicado o periodo CERRADO.' })
+  update(
+    @Param('id', { schema: identifierSchema }) id: string,
+    @Body({ schema: updatePeriodSchema }) dto: UpdatePeriodDto,
+    @CurrentUser() user: Usuario,
+  ): Promise<AcademicPeriod> {
+    return this.periods.update(id, dto, user);
   }
 
   @Post(':id/abrir')
   @HttpCode(HttpStatus.OK)
+  @Requiere(Permiso.IES_CONFIGURAR)
   @ApiOperation({
-    summary: 'Abrir periodo académico',
+    summary: 'Abrir un periodo académico',
     description:
-      'Cambia un periodo PROGRAMADO a ABIERTO, registra en bitácora y emite el evento `academic-period.opened` (solo ADMIN).',
+      'Pasa el periodo de PROGRAMADO a ABIERTO y avisa a los demás módulos.',
   })
-  @ApiParam({ name: 'id', description: 'Identificador del periodo académico' })
   @ApiOkResponse({
-    description: 'Periodo abierto exitosamente.',
-    type: PeriodoResponseDto,
+    description: 'Periodo abierto.',
+    standardSchema: periodResponseSchema,
   })
-  @ApiForbiddenResponse({ description: 'Solo rol ADMIN puede abrir periodos.' })
-  @ApiNotFoundResponse({ description: 'Periodo académico no encontrado.' })
-  @ApiConflictResponse({
-    description: 'El periodo no está en estado PROGRAMADO.',
-  })
-  async open(
-    @Param('id') id: string,
-    @Req() req?: AuthenticatedRequest,
-  ): Promise<PeriodoEntity> {
-    return this.academicPeriodsService.open(id, req?.user);
-  }
-
-  @Post(':periodoId/ies/:iesId/ampliar-plazo')
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({
-    summary: 'Ampliar plazo de carga de un periodo para una IES',
-    description:
-      'Crea o actualiza la configuración excepcional de plazo en `periodos_ies_config` con motivo obligatorio (solo ADMIN).',
-  })
-  @ApiParam({
-    name: 'periodoId',
-    description: 'Identificador del periodo académico',
-  })
-  @ApiParam({ name: 'iesId', description: 'Identificador de la IES' })
-  @ApiOkResponse({
-    description: 'Plazo ampliado para la IES exitosamente.',
-    type: PeriodoIesConfigResponseDto,
-  })
-  @ApiBadRequestResponse({
-    description: 'nuevaFechaLimite no es posterior o falta motivo obligatorio.',
-  })
-  @ApiForbiddenResponse({ description: 'Solo rol ADMIN puede ampliar plazos.' })
-  @ApiNotFoundResponse({ description: 'Periodo o IES no encontrada.' })
-  @ApiConflictResponse({
-    description: 'El periodo está cerrado globalmente o ya cerró para esa IES.',
-  })
-  async extendDeadline(
-    @Param('periodoId') periodoId: string,
-    @Param('iesId') iesId: string,
-    @Body() dto: ExtendDeadlineDto,
-    @Req() req?: AuthenticatedRequest,
-  ): Promise<PeriodoIesConfigEntity> {
-    return this.academicPeriodsService.extendDeadline(
-      periodoId,
-      iesId,
-      dto,
-      req?.user,
-    );
+  @ApiNotFoundResponse({ description: 'Periodo no encontrado.' })
+  @ApiConflictResponse({ description: 'El periodo no está PROGRAMADO.' })
+  open(
+    @Param('id', { schema: identifierSchema }) id: string,
+    @CurrentUser() user: Usuario,
+  ): Promise<AcademicPeriod> {
+    return this.lifecycle.open(id, user);
   }
 
   @Post(':id/cerrar')
   @HttpCode(HttpStatus.OK)
+  @Requiere(Permiso.PERIODO_CIERRE_APROBAR)
   @ApiOperation({
-    summary: 'Cerrar periodo académico globalmente',
+    summary: 'Cerrar un periodo académico',
     description:
-      'Cambia un periodo ABIERTO a CERRADO para toda la plataforma y registra en bitácora.',
+      'Pasa el periodo de ABIERTO a CERRADO para toda la plataforma.',
   })
-  @ApiParam({ name: 'id', description: 'Identificador del periodo académico' })
-  @ApiBody({ type: ClosePeriodoDto, required: false })
   @ApiOkResponse({
-    description: 'Periodo cerrado globalmente.',
-    type: PeriodoResponseDto,
+    description: 'Periodo cerrado.',
+    standardSchema: periodResponseSchema,
   })
-  @ApiForbiddenResponse({ description: 'Requiere rol ADMIN.' })
-  @ApiNotFoundResponse({ description: 'Periodo académico no encontrado.' })
-  @ApiConflictResponse({ description: 'El periodo no está en estado ABIERTO.' })
-  async closeGlobal(
-    @Param('id') id: string,
-    @Body() dto?: ClosePeriodoDto,
-    @Req() req?: AuthenticatedRequest,
-  ): Promise<PeriodoEntity> {
-    return this.academicPeriodsService.closeGlobal(id, dto, req?.user);
-  }
-
-  @Post(':periodoId/ies/:iesId/cerrar')
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({
-    summary: 'Cerrar periodo académico para una IES puntual',
-    description:
-      'Marca el periodo como cerrado para una IES específica en `periodos_ies_config` y registra en bitácora.',
-  })
-  @ApiParam({
-    name: 'periodoId',
-    description: 'Identificador del periodo académico',
-  })
-  @ApiParam({ name: 'iesId', description: 'Identificador de la IES' })
-  @ApiBody({ type: ClosePeriodoDto, required: false })
-  @ApiOkResponse({
-    description: 'Periodo cerrado para la IES exitosamente.',
-    type: PeriodoIesConfigResponseDto,
-  })
-  @ApiForbiddenResponse({
-    description: 'Sin permiso para cerrar el periodo de esta IES.',
-  })
-  @ApiNotFoundResponse({ description: 'Periodo o IES no encontrada.' })
-  @ApiConflictResponse({
-    description: 'El periodo no está ABIERTO o ya está cerrado para esa IES.',
-  })
-  async closeForIes(
-    @Param('periodoId') periodoId: string,
-    @Param('iesId') iesId: string,
-    @Body() dto?: ClosePeriodoDto,
-    @Req() req?: AuthenticatedRequest,
-  ): Promise<PeriodoIesConfigEntity> {
-    return this.academicPeriodsService.closeForIes(
-      periodoId,
-      iesId,
-      dto,
-      req?.user,
-    );
+  @ApiNotFoundResponse({ description: 'Periodo no encontrado.' })
+  @ApiConflictResponse({ description: 'El periodo no está ABIERTO.' })
+  close(
+    @Param('id', { schema: identifierSchema }) id: string,
+    @Body({ schema: closePeriodSchema }) dto: ClosePeriodDto,
+    @CurrentUser() user: Usuario,
+  ): Promise<AcademicPeriod> {
+    return this.lifecycle.close(id, dto, user);
   }
 
   @Post(':id/reabrir')
   @HttpCode(HttpStatus.OK)
+  @Requiere(Permiso.PERIODO_REABRIR)
   @ApiOperation({
-    summary: 'Reabrir periodo académico cerrado',
+    summary: 'Reabrir un periodo académico',
     description:
-      'Reabre excepcionalmente un periodo CERRADO exigiendo rol ADMIN y motivo obligatorio.',
+      'Pasa el periodo de CERRADO a ABIERTO con un motivo obligatorio.',
   })
-  @ApiParam({ name: 'id', description: 'Identificador del periodo académico' })
   @ApiOkResponse({
-    description: 'Periodo reabierto exitosamente.',
-    type: PeriodoResponseDto,
+    description: 'Periodo reabierto.',
+    standardSchema: periodResponseSchema,
   })
-  @ApiBadRequestResponse({
-    description: 'El motivo de reapertura es obligatorio.',
+  @ApiNotFoundResponse({ description: 'Periodo no encontrado.' })
+  @ApiConflictResponse({ description: 'El periodo no está CERRADO.' })
+  reopen(
+    @Param('id', { schema: identifierSchema }) id: string,
+    @Body({ schema: reopenPeriodSchema }) dto: ReopenPeriodDto,
+    @CurrentUser() user: Usuario,
+  ): Promise<AcademicPeriod> {
+    return this.lifecycle.reopen(id, dto, user);
+  }
+
+  @Post(':periodoId/ies/:iesId/ampliar-plazo')
+  @HttpCode(HttpStatus.OK)
+  @Requiere(Permiso.IES_CONFIGURAR)
+  @ApiOperation({
+    summary: 'Ampliar el plazo de carga de una IES',
+    description:
+      'Exige un motivo y una fecha posterior al plazo vigente de la IES.',
   })
-  @ApiForbiddenResponse({
-    description: 'Solo rol ADMIN puede reabrir periodos.',
+  @ApiOkResponse({
+    description: 'Plazo ampliado.',
+    standardSchema: periodIesConfigResponseSchema,
   })
-  @ApiNotFoundResponse({ description: 'Periodo académico no encontrado.' })
-  @ApiConflictResponse({ description: 'El periodo no está en estado CERRADO.' })
-  async reopen(
-    @Param('id') id: string,
-    @Body() dto: ReopenPeriodoDto,
-    @Req() req?: AuthenticatedRequest,
-  ): Promise<PeriodoEntity> {
-    return this.academicPeriodsService.reopen(id, dto, req?.user);
+  @ApiNotFoundResponse({ description: 'Periodo o IES no encontrados.' })
+  @ApiConflictResponse({
+    description: 'El periodo está cerrado, en general o para la IES.',
+  })
+  extendDeadline(
+    @Param('periodoId', { schema: identifierSchema }) periodoId: string,
+    @Param('iesId', { schema: identifierSchema }) iesId: string,
+    @Body({ schema: extendDeadlineSchema }) dto: ExtendDeadlineDto,
+    @CurrentUser() user: Usuario,
+  ): Promise<PeriodIesConfig> {
+    return this.periodIes.extendDeadline({ periodoId, iesId }, dto, user);
+  }
+
+  @Post(':periodoId/ies/:iesId/cerrar')
+  @HttpCode(HttpStatus.OK)
+  @Requiere(Permiso.PERIODO_CIERRE_APROBAR, Permiso.PERIODO_CIERRE_SOLICITAR)
+  @ApiOperation({
+    summary: 'Cerrar un periodo académico para una IES',
+    description: 'Un OPERADOR solo puede cerrar el periodo de su propia IES.',
+  })
+  @ApiOkResponse({
+    description: 'Periodo cerrado para la IES.',
+    standardSchema: periodIesConfigResponseSchema,
+  })
+  @ApiNotFoundResponse({ description: 'Periodo o IES no encontrados.' })
+  @ApiConflictResponse({
+    description: 'El periodo no está ABIERTO o la IES ya lo cerró.',
+  })
+  closeForIes(
+    @Param('periodoId', { schema: identifierSchema }) periodoId: string,
+    @Param('iesId', { schema: identifierSchema }) iesId: string,
+    @Body({ schema: closePeriodSchema }) dto: ClosePeriodDto,
+    @CurrentUser() user: Usuario,
+  ): Promise<PeriodIesConfig> {
+    return this.periodIes.close({ periodoId, iesId }, dto, user);
   }
 }

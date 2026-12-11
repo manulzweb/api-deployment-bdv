@@ -1,27 +1,8 @@
-export const PERIODO_ESTADOS = {
-  PROGRAMADO: 'PROGRAMADO',
-  ABIERTO: 'ABIERTO',
-  CERRADO: 'CERRADO',
-} as const;
+import type { z } from 'zod';
+import type { StoredRecord } from '../common/persistence/in-memory-store.js';
+import type { periodStatusSchema } from './schemas/period-response.schema.js';
 
-export type PeriodoEstado =
-  (typeof PERIODO_ESTADOS)[keyof typeof PERIODO_ESTADOS];
-
-export const PERIOD_ROLES = {
-  ADMIN: 'ADMIN',
-  SUPERVISOR: 'SUPERVISOR',
-  OPERADOR_IES: 'OPERADOR_IES',
-  ESTUDIANTE: 'ESTUDIANTE',
-  CONSULTA: 'CONSULTA',
-} as const;
-
-export type PeriodActorRole = (typeof PERIOD_ROLES)[keyof typeof PERIOD_ROLES];
-
-export interface PeriodRequestActor {
-  id?: string | null;
-  role?: PeriodActorRole | null;
-  iesId?: string | null;
-}
+export type PeriodStatus = z.infer<typeof periodStatusSchema>;
 
 export interface DateWindow {
   nombre?: string;
@@ -30,21 +11,23 @@ export interface DateWindow {
   fechaFin: Date;
 }
 
-export interface PeriodoEntity {
-  id: string;
-  codigo: string;
+/** Dates that define the calendar of a period. */
+export interface PeriodCalendar {
   fechaInicio: Date;
   fechaFin: Date;
+  /** Ordinary deadline to submit grades. */
+  fechaCierre: Date;
   ventanasCargaCortes: DateWindow[];
   ventanasAutorreportes: DateWindow[];
-  fechaCierre: Date;
-  estado: PeriodoEstado;
-  createdAt: Date;
-  updatedAt: Date;
 }
 
-export interface PeriodoIesConfigEntity {
-  id: string;
+export interface AcademicPeriod extends StoredRecord, PeriodCalendar {
+  codigo: string;
+  estado: PeriodStatus;
+}
+
+/** Exceptions of a period for one IES (`periodos_ies_config`). */
+export interface PeriodIesConfig extends StoredRecord {
   periodoId: string;
   iesId: string;
   fechaLimiteExtendida: Date | null;
@@ -52,20 +35,15 @@ export interface PeriodoIesConfigEntity {
   cerrado: boolean;
   fechaCierreIes: Date | null;
   motivoCierre: string | null;
-  createdAt: Date;
-  updatedAt: Date;
 }
 
-export interface ListPeriodosFilter {
-  estado?: PeriodoEstado;
-  search?: string;
-}
+export const PERIOD_AUDIT_ENTITY = 'periodos';
 
 export const ACADEMIC_PERIOD_OPENED_EVENT = 'academic-period.opened';
 
 export interface AcademicPeriodOpenedEvent {
   periodoId: string;
   codigo: string;
-  usuarioId?: string | null;
+  usuarioId: string;
   openedAt: Date;
 }

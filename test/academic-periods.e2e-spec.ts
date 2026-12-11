@@ -1,97 +1,90 @@
-import { type INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
-import request from 'supertest';
-import { type App } from 'supertest/types.js';
-import { AppModule } from '../src/app.module.js';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { AcademicPeriodsModule } from '../src/academic-periods/academic-periods.module.js';
+import { Rol } from '../src/auth/index.js';
+import { TestApi, type ApiSession } from './support/test-api.js';
 
-describe('AcademicPeriods Controller (e2e)', () => {
-  let app: INestApplication<App>;
+describe('Academic periods (e2e)', () => {
+  let api: TestApi;
+  let admin: ApiSession;
 
-  beforeEach(async () => {
-    const moduleFixture = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
-
-    app = moduleFixture.createNestApplication();
-    await app.init();
+  const periodBody = (codigo: string) => ({
+    codigo,
+    fechaInicio: '2027-01-15',
+    fechaFin: '2027-06-30T23:59:59Z',
+    fechaCierre: '2027-06-15',
   });
-
-  afterEach(async () => {
-    await app.close();
-  });
-
-  it('should support full period lifecycle (create -> open -> extend -> close -> reopen)', async () => {
-    const createRes = await request(app.getHttpServer())
-      .post('/api/periodos')
-      .send({
-        codigo: '2027-01',
-        fechaInicio: '2027-01-15T00:00:00.000Z',
-        fechaFin: '2027-06-30T23:59:59.000Z',
-        fechaCierre: '2027-06-20T23:59:59.000Z',
-        ventanasCargaCortes: [
-          {
-            nombre: 'Corte 1',
-            corteOrden: 1,
-            fechaInicio: '2027-02-15T00:00:00.000Z',
-            fechaFin: '2027-03-10T23:59:59.000Z',
-          },
-        ],
-      })
+  const createPeriod = async (codigo: string): Promise<string> => {
+    const response = await admin
+      .post('/periodos', periodBody(codigo))
       .expect(201);
+    return (response.body as { id: string }).id;
+  };
+  const createIes = async (nit: string): Promise<string> => {
+    const response = await admin
+      .post('/ies', { nombre: 'Universidad', nit })
+      .expect(201);
+    return (response.body as { id: string }).id;
+  };
 
-    const periodId = (createRes.body as { id: string }).id;
-    expect((createRes.body as { estado: string }).estado).toBe('PROGRAMADO');
+  beforeAll(async () => {
+    api = await TestApi.start([AcademicPeriodsModule]);
+    admin = await api.signInAs(Rol.ADMIN);
+  });
 
-    await request(app.getHttpServer())
-      .post('/api/periodos')
-      .send({
-        codigo: '2027-01',
-        fechaInicio: '2027-01-15T00:00:00.000Z',
-        fechaFin: '2027-06-30T23:59:59.000Z',
-        fechaCierre: '2027-06-20T23:59:59.000Z',
-      })
-      .expect(409);
+  afterAll(() => api?.close());
 
-    const openRes = await request(app.getHttpServer())
-      .post(`/api/periodos/${periodId}/abrir`)
+  it('rejects requests without a token', async () => {
+    await api.anonymous().get('/periodos').expect(401);
+  });
+
+  it('supports the lifecycle for an administrator', async () => {
+    const id = await createPeriod('2027-01');
+
+    await admin.post('/periodos', periodBody('2027-01')).expect(409);
+    await admin.post(`/periodos/${id}/abrir`).expect(200);
+    await admin.post(`/periodos/${id}/cerrar`).expect(200);
+    await admin.post(`/periodos/${id}/reabrir`, {}).expect(400);
+    const reopened = await admin
+      .post(`/periodos/${id}/reabrir`, { motivo: 'Corrección' })
       .expect(200);
-    expect((openRes.body as { estado: string }).estado).toBe('ABIERTO');
+    expect(reopened.body).toMatchObject({ id, estado: 'ABIERTO' });
+  });
 
-    const extendRes = await request(app.getHttpServer())
-      .post(`/api/periodos/${periodId}/ies/ies-123/ampliar-plazo`)
-      .send({
-        nuevaFechaLimite: '2027-07-05T23:59:59.000Z',
-        motivo: 'Contingencia técnica',
-      })
-      .expect(200);
-    expect((extendRes.body as { iesId: string }).iesId).toBe('ies-123');
-
-    const closeIesRes = await request(app.getHttpServer())
-      .post(`/api/periodos/${periodId}/ies/ies-123/cerrar`)
-      .send({ motivo: 'Cierre puntual IES' })
-      .expect(200);
-    expect((closeIesRes.body as { cerrado: boolean }).cerrado).toBe(true);
-
-    const closeRes = await request(app.getHttpServer())
-      .post(`/api/periodos/${periodId}/cerrar`)
-      .send({ motivo: 'Cierre global' })
-      .expect(200);
-    expect((closeRes.body as { estado: string }).estado).toBe('CERRADO');
-
-    await request(app.getHttpServer())
-      .patch(`/api/periodos/${periodId}`)
-      .send({ fechaCierre: '2027-06-25T23:59:59.000Z' })
-      .expect(409);
-
-    await request(app.getHttpServer())
-      .post(`/api/periodos/${periodId}/reabrir`)
-      .send({ motivo: '' })
+  it('answers 400 for invalid data', async () => {
+    await admin
+      .post('/periodos', { ...periodBody('X'), fechaInicio: 'ayer' })
       .expect(400);
+    await admin
+      .post('/periodos', { ...periodBody('X'), fechaFin: '2026-01-01' })
+      .expect(400);
+    const id = await createPeriod('2027-02');
+    await admin.patch(`/periodos/${id}`, { estado: 'CERRADO' }).expect(400);
+  });
 
-    const reopenRes = await request(app.getHttpServer())
-      .post(`/api/periodos/${periodId}/reabrir`)
-      .send({ motivo: 'Reapertura autorizada' })
+  it('lets an operator close the period only for their own IES', async () => {
+    const own = await createIes('1');
+    const other = await createIes('2');
+    const id = await createPeriod('2027-03');
+    await admin.post(`/periodos/${id}/abrir`).expect(200);
+    const operator = await api.signInAs(Rol.OPERADOR, own);
+
+    await operator.get(`/periodos/${id}`).expect(200);
+    await operator.post('/periodos', periodBody('2027-04')).expect(403);
+    await operator.post(`/periodos/${id}/cerrar`).expect(403);
+    await operator.post(`/periodos/${id}/ies/${other}/cerrar`).expect(404);
+    await operator.post(`/periodos/${id}/ies/${own}/cerrar`).expect(200);
+  });
+
+  it('extends the deadline of an existing IES', async () => {
+    const iesId = await createIes('3');
+    const id = await createPeriod('2027-05');
+    const body = { nuevaFechaLimite: '2027-06-25', motivo: 'Solicitud' };
+
+    await admin
+      .post(`/periodos/${id}/ies/missing/ampliar-plazo`, body)
+      .expect(404);
+    await admin
+      .post(`/periodos/${id}/ies/${iesId}/ampliar-plazo`, body)
       .expect(200);
-    expect((reopenRes.body as { estado: string }).estado).toBe('ABIERTO');
   });
 });

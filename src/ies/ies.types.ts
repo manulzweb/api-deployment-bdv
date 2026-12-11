@@ -1,52 +1,18 @@
-export const IES_ESTADOS = {
-  BORRADOR: 'BORRADOR',
-  ACTIVA: 'ACTIVA',
-  INACTIVA: 'INACTIVA',
-} as const;
+import type { StoredRecord } from '../common/persistence/in-memory-store.js';
+import type { CreateIesDto } from './dto/create-ies.dto.js';
+import type { z } from 'zod';
+import type { iesStatusSchema } from './schemas/ies-response.schema.js';
 
-export type IesEstado = (typeof IES_ESTADOS)[keyof typeof IES_ESTADOS];
+type IesStatus = z.infer<typeof iesStatusSchema>;
 
-export const IES_ROLES = {
-  ADMIN: 'ADMIN',
-  SUPERVISOR: 'SUPERVISOR',
-  OPERADOR_IES: 'OPERADOR_IES',
-  ESTUDIANTE: 'ESTUDIANTE',
-  CONSULTA: 'CONSULTA',
-} as const;
-
-export type IesActorRole = (typeof IES_ROLES)[keyof typeof IES_ROLES];
-
-export interface RequestActor {
-  id?: string | null;
-  role?: IesActorRole | null;
-  iesId?: string | null;
-}
-
-export interface IesContactData {
-  nombreContacto?: string;
-  correo?: string;
-  telefono?: string;
-  direccion?: string;
-  sitioWeb?: string;
-}
-
-export interface IesEntity {
-  id: string;
+export interface Ies extends StoredRecord {
   nombre: string;
   nit: string;
-  datosContacto: IesContactData | null;
-  estado: IesEstado;
-  createdAt: Date;
-  updatedAt: Date;
+  datosContacto: NonNullable<CreateIesDto['datosContacto']> | null;
+  estado: IesStatus;
 }
 
-export interface ListIesFilter {
-  estado?: IesEstado;
-  search?: string;
-}
-
-export const GRADING_MODEL_PUBLISHED_EVENT = 'grading-model.published';
-
+/** Payload of the `grading-model.published` event (HU-BE-03.3). */
 export interface GradingModelPublishedEvent {
   iesId: string;
   modeloId: string;

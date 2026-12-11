@@ -1,6 +1,6 @@
 # ADR-001: Puertos desacoplados y validación diferida para el módulo IES (HU-01)
 
-- **Estado:** Aceptada (transitoria)
+- **Estado:** Sustituida por ADR-003
 - **Fecha:** 2026-12-10
 - **Contexto:** La rama `feat/HU-01-admin-instituciones` se implementa antes de que estén disponibles `schema.prisma` (a cargo de Backend 1), la librería de schemas de validación, los módulos transversales de autenticación/permisos (`hu-23` / `hu-21`), auditoría (`hu-22`) y modelos de calificación (`hu-03`).
 - **Decisión:**

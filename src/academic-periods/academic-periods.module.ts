@@ -1,54 +1,31 @@
 import { Module } from '@nestjs/common';
+import { CommonModule } from '../common/common.module.js';
+import { IesModule } from '../ies/ies.module.js';
 import { AcademicPeriodsController } from './academic-periods.controller.js';
-import {
-  DefaultIesExistenceChecker,
-  InMemoryPeriodosIesConfigRepository,
-  InMemoryPeriodosRepository,
-  NoopPeriodAuditLogger,
-  NoopPeriodEventEmitter,
-  NoopPeriodTransactionRunner,
-  PERIODOS_AUDIT_LOGGER,
-  PERIODOS_EVENT_EMITTER,
-  PERIODOS_IES_CONFIG_REPOSITORY,
-  PERIODOS_IES_EXISTENCE_CHECKER,
-  PERIODOS_REPOSITORY,
-  PERIODOS_TRANSACTION_RUNNER,
-} from './academic-periods.ports.js';
-import { AcademicPeriodsService } from './academic-periods.service.js';
+import { AcademicPeriodsRepository } from './repositories/academic-periods.repository.js';
+import { InMemoryAcademicPeriodsRepository } from './repositories/in-memory-academic-periods.repository.js';
+import { InMemoryPeriodIesConfigRepository } from './repositories/in-memory-period-ies-config.repository.js';
+import { PeriodIesConfigRepository } from './repositories/period-ies-config.repository.js';
+import { AcademicPeriodsService } from './services/academic-periods.service.js';
+import { PeriodIesService } from './services/period-ies.service.js';
+import { PeriodLifecycleService } from './services/period-lifecycle.service.js';
 
 @Module({
+  imports: [CommonModule, IesModule],
   controllers: [AcademicPeriodsController],
   providers: [
-    {
-      provide: PERIODOS_REPOSITORY,
-      useClass: InMemoryPeriodosRepository,
-    },
-    {
-      provide: PERIODOS_IES_CONFIG_REPOSITORY,
-      useClass: InMemoryPeriodosIesConfigRepository,
-    },
-    {
-      provide: PERIODOS_TRANSACTION_RUNNER,
-      useClass: NoopPeriodTransactionRunner,
-    },
-    {
-      provide: PERIODOS_AUDIT_LOGGER,
-      useClass: NoopPeriodAuditLogger,
-    },
-    {
-      provide: PERIODOS_EVENT_EMITTER,
-      useClass: NoopPeriodEventEmitter,
-    },
-    {
-      provide: PERIODOS_IES_EXISTENCE_CHECKER,
-      useClass: DefaultIesExistenceChecker,
-    },
     AcademicPeriodsService,
+    PeriodLifecycleService,
+    PeriodIesService,
+    {
+      provide: AcademicPeriodsRepository,
+      useClass: InMemoryAcademicPeriodsRepository,
+    },
+    {
+      provide: PeriodIesConfigRepository,
+      useClass: InMemoryPeriodIesConfigRepository,
+    },
   ],
-  exports: [
-    AcademicPeriodsService,
-    PERIODOS_REPOSITORY,
-    PERIODOS_IES_CONFIG_REPOSITORY,
-  ],
+  exports: [AcademicPeriodsService, PeriodIesService],
 })
 export class AcademicPeriodsModule {}

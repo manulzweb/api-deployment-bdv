@@ -1,38 +1,25 @@
 import { Module } from '@nestjs/common';
-import { IesController } from './ies.controller.js';
+import { CommonModule } from '../common/common.module.js';
 import {
-  DefaultGradingModelAvailability,
-  GRADING_MODEL_AVAILABILITY,
-  IES_AUDIT_LOGGER,
-  IES_REPOSITORY,
-  IES_TRANSACTION_RUNNER,
-  InMemoryIesRepository,
-  NoopIesAuditLogger,
-  NoopTransactionRunner,
-} from './ies.ports.js';
+  GradingModelAvailability,
+  PendingGradingModelAvailability,
+} from './grading-model-availability.js';
+import { IesController } from './ies.controller.js';
 import { IesService } from './ies.service.js';
+import { IesRepository } from './repositories/ies.repository.js';
+import { InMemoryIesRepository } from './repositories/in-memory-ies.repository.js';
 
 @Module({
+  imports: [CommonModule],
   controllers: [IesController],
   providers: [
-    {
-      provide: IES_REPOSITORY,
-      useClass: InMemoryIesRepository,
-    },
-    {
-      provide: IES_TRANSACTION_RUNNER,
-      useClass: NoopTransactionRunner,
-    },
-    {
-      provide: IES_AUDIT_LOGGER,
-      useClass: NoopIesAuditLogger,
-    },
-    {
-      provide: GRADING_MODEL_AVAILABILITY,
-      useClass: DefaultGradingModelAvailability,
-    },
     IesService,
+    { provide: IesRepository, useClass: InMemoryIesRepository },
+    {
+      provide: GradingModelAvailability,
+      useClass: PendingGradingModelAvailability,
+    },
   ],
-  exports: [IesService, IES_REPOSITORY],
+  exports: [IesService],
 })
 export class IesModule {}
