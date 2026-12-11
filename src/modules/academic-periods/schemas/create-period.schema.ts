@@ -1,5 +1,8 @@
 import { z } from 'zod';
-import { dateInputSchema } from '../../../common/schemas/date.schema.js';
+import {
+  dateInputSchema,
+  endOfDayInputSchema,
+} from '../../../common/schemas/date.schema.js';
 
 export const windowLabelSchema = z.strictObject({
   name: z.string().trim().min(1).max(150).optional(),
@@ -8,7 +11,7 @@ export const windowLabelSchema = z.strictObject({
 
 const dateWindowSchema = windowLabelSchema.extend({
   startDate: dateInputSchema,
-  endDate: dateInputSchema,
+  endDate: endOfDayInputSchema,
 });
 
 export const periodCodeSchema = z
@@ -21,8 +24,8 @@ export const periodCodeSchema = z
 export const createPeriodSchema = z.strictObject({
   code: periodCodeSchema,
   startDate: dateInputSchema,
-  endDate: dateInputSchema,
-  gradeDeadline: dateInputSchema,
+  endDate: endOfDayInputSchema,
+  gradeDeadline: endOfDayInputSchema,
   gradeCutoffWindows: z.array(dateWindowSchema).optional(),
   selfReportWindows: z.array(dateWindowSchema).optional(),
 });

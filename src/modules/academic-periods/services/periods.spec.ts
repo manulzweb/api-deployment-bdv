@@ -22,6 +22,7 @@ import { InMemoryAcademicPeriodsRepository } from '../repositories/in-memory-aca
 import { InMemoryPeriodIesConfigRepository } from '../repositories/in-memory-period-ies-config.repository.js';
 import { PeriodIesConfigRepository } from '../repositories/period-ies-config.repository.js';
 import { AcademicPeriodsService } from './academic-periods.service.js';
+import { createPeriodSchema } from '../schemas/create-period.schema.js';
 import { PeriodIesService } from './period-ies.service.js';
 import { PeriodLifecycleService } from './period-lifecycle.service.js';
 
@@ -232,6 +233,25 @@ describe('Academic period services', () => {
           { periodId: id, iesId: 'ies-2' },
           afterOrdinaryDeadline,
         ),
+      ).resolves.toBe(false);
+    });
+
+    it('lets the IES write grades during the whole deadline day', async () => {
+      const dates = createPeriodSchema.parse({
+        code: '2027-02',
+        startDate: '2027-01-15',
+        endDate: '2027-06-30',
+        gradeDeadline: '2027-06-15',
+      });
+      const created = await periods.create(dates, adminUser);
+      await lifecycle.open(created.id, adminUser);
+      const key = { periodId: created.id, iesId: 'ies-1' };
+
+      await expect(
+        periodIes.canWriteGrades(key, new Date('2027-06-15T23:00:00-05:00')),
+      ).resolves.toBe(true);
+      await expect(
+        periodIes.canWriteGrades(key, new Date('2027-06-16T00:00:00-05:00')),
       ).resolves.toBe(false);
     });
 
