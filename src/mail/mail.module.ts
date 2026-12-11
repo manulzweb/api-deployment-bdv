@@ -40,6 +40,11 @@ function readEnv(
         ]);
         const from = readEnv(configService, ['SMTP_FROM', 'MAIL_FROM']) ?? user;
 
+        if (!host && configService.get<string>('NODE_ENV') !== 'production') {
+          // CI and test containers have no SMTP server: build the message
+          // without sending it so the app can still start.
+          return { transport: { jsonTransport: true } };
+        }
         if (!host) {
           throw new Error(
             'SMTP_HOST (or MAIL_HOST) is required to configure the mail transport.',

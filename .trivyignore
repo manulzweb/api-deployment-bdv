@@ -1,0 +1,4 @@
+# .trivyignore
+# effect (via prisma): fixed in package-lock.json through "overrides";
+# still present in mock/, a read-only reference copy that is never installed.
+CVE-2026-121707

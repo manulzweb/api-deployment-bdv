@@ -6,8 +6,10 @@ import {
   SwaggerModule,
   type OpenAPIObject,
 } from '@nestjs/swagger';
-import type { BetterAuth } from './auth/config/better-auth.config.js';
-import { BETTER_AUTH } from './auth/constants/auth.tokens.js';
+import { memoryAdapter } from 'better-auth/adapters/memory';
+import type { AuthConfig } from './auth/config/auth.config.js';
+import { crearBetterAuth } from './auth/config/better-auth.config.js';
+import { AUTH_CONFIG } from './auth/constants/auth.tokens.js';
 
 /**
  * Builds the contract for NestJS and the Better Auth password reset routes.
@@ -39,8 +41,13 @@ export async function createOpenApiDocument(
     '/reset-password',
     '/reset-password/{token}',
   ]);
-  // Instance created by AuthModule (HU-23) and mounted by montarBetterAuth().
-  const auth = app.get<BetterAuth>(BETTER_AUTH);
+  // Better Auth opens a DB transaction for every API call, including schema
+  // generation. The schema depends only on config and plugins, so build it
+  // from an in-memory instance: no PostgreSQL needed (CI contract job).
+  const auth = crearBetterAuth(
+    app.get<AuthConfig>(AUTH_CONFIG),
+    memoryAdapter({}),
+  );
   const authOpenApi = await auth.api.generateOpenAPISchema();
   for (const [path, operations] of Object.entries(authOpenApi.paths ?? {})) {
     if (!PASSWORD_RESET_PATHS.has(path)) continue;

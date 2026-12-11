@@ -21,7 +21,13 @@ export interface AuthConfig {
 export function leerAuthConfig(
   env: NodeJS.ProcessEnv = process.env,
 ): AuthConfig {
-  const baseURL = obligatoria(env, 'BETTER_AUTH_URL').replace(/\/$/, '');
+  // Fuera de producción (CI, contenedores de prueba) se admite un valor por
+  // defecto; en producción es obligatoria para no generar enlaces a localhost.
+  const baseURL = (
+    env.NODE_ENV === 'production' || env.BETTER_AUTH_URL
+      ? obligatoria(env, 'BETTER_AUTH_URL')
+      : `http://localhost:${env.PORT ?? '3000'}`
+  ).replace(/\/$/, '');
   const secret = obligatoria(env, 'BETTER_AUTH_SECRET');
   const databaseUrl = obligatoria(env, 'DATABASE_URL');
 
