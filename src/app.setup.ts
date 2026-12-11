@@ -133,6 +133,14 @@ function configureCsrf(app: NestExpressApplication, production: boolean): void {
     return csrfProtection(req, res, next);
   });
 
+  // Issue a token tied to the signed CSRF cookie for subsequent writes.
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (req.method !== 'GET' || req.path !== '/api/csrf-token') return next();
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ csrfToken: req.csrfToken() });
+  });
+
   // Return a JSON 403 for invalid CSRF tokens.
   app.use(
     (
