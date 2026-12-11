@@ -1,1 +1,3 @@
+# .spectral.yaml
+
 extends: spectral:oas

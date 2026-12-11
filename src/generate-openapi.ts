@@ -1,3 +1,5 @@
+// src/generate-openapi.ts
+
 import { mkdir, writeFile } from 'node:fs/promises';
 import { NestFactory } from '@nestjs/core';
 import { format } from 'prettier';

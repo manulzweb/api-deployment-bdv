@@ -1,3 +1,5 @@
+// test/app.integration-spec.ts
+
 import { GenericContainer, Wait } from 'testcontainers';
 import { expect, it } from 'vitest';
 

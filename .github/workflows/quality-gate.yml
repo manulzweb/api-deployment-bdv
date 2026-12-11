@@ -1,3 +1,5 @@
+# .github/workflows/quality-gate.yml
+
 name: CI - PR Quality Gate
 on:
   pull_request:
