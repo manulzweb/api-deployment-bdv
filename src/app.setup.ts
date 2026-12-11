@@ -1,0 +1,159 @@
+import { RequestMethod, ValidationPipe, VersioningType } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { NestExpressApplication } from '@nestjs/platform-express';
+import {
+  DocumentBuilder,
+  SwaggerModule,
+  type OpenAPIObject,
+} from '@nestjs/swagger';
+import type { NextFunction, Request, Response } from 'express';
+import cookieParser from 'cookie-parser';
+import csurf from 'csurf';
+import helmet from 'helmet';
+
+export function configureApp(app: NestExpressApplication): void {
+  app.setGlobalPrefix('api', {
+    exclude: [{ path: 'health', method: RequestMethod.GET }],
+  });
+
+  app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
+
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      forbidUnknownValues: true,
+      transform: true,
+      validationError: { target: false, value: false },
+    }),
+  );
+}
+
+export function configureSecurity(
+  app: NestExpressApplication,
+  config: ConfigService,
+): void {
+  const production = config.get('NODE_ENV') === 'production';
+  const cookieSecret = config.getOrThrow<string>('COOKIE_SECRET');
+  const origins = config
+    .get<string>('CORS_ORIGINS', '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
+  if (cookieSecret.length < 32)
+    throw new Error('COOKIE_SECRET must contain at least 32 characters');
+
+  if (production && !origins.length)
+    throw new Error('CORS_ORIGINS is required in production');
+
+  if (origins.includes('*'))
+    throw new Error('Wildcard CORS origins are not allowed');
+
+  app.use(
+    helmet({
+      contentSecurityPolicy: production ? undefined : false,
+      strictTransportSecurity: production
+        ? { maxAge: 31536000, includeSubDomains: true }
+        : false,
+    }),
+  );
+
+  app.enableCors({
+    origin: origins,
+    credentials: true,
+    methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      'X-CSRF-Token',
+      'X-API-Key',
+    ],
+    maxAge: 600,
+    optionsSuccessStatus: 204,
+  });
+
+  app.use(cookieParser(cookieSecret));
+
+  configureCsrf(app, production);
+}
+
+function configureCsrf(app: NestExpressApplication, production: boolean): void {
+  const csrfProtection = csurf({
+    cookie: {
+      key: production ? '__Host-csrf_secret' : 'csrf_secret',
+      httpOnly: true,
+      secure: production,
+      sameSite: 'lax',
+      signed: true,
+      path: '/',
+    },
+    value: (req: Request) => req.get('X-CSRF-Token') ?? '',
+  });
+
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    const isHealthCheck =
+      req.path === '/health' && ['GET', 'HEAD'].includes(req.method);
+
+    if (isHealthCheck) return next();
+
+    return csrfProtection(req, res, next);
+  });
+
+  app.use(
+    (
+      error: Error & { code?: string },
+      _req: Request,
+      res: Response,
+      next: NextFunction,
+    ) => {
+      if (error.code !== 'EBADCSRFTOKEN') return next(error);
+
+      return res.status(403).json({
+        statusCode: 403,
+        code: 'INVALID_CSRF_TOKEN',
+        message: 'Invalid or missing CSRF token',
+      });
+    },
+  );
+}
+
+export function createOpenApiDocument(
+  app: NestExpressApplication,
+): OpenAPIObject {
+  const swaggerConfig = new DocumentBuilder()
+    .setTitle('Beca de tu Vida API')
+    .setDescription('API REST para la plataforma Beca de tu Vida.')
+    .setVersion('1.0')
+    .addServer('/')
+    .addTag('status', 'Estado de la API')
+    .addBearerAuth()
+    .addCookieAuth('access_token')
+    .addApiKey(
+      { type: 'apiKey', name: 'X-CSRF-Token', in: 'header' },
+      'CSRF-Token',
+    )
+    .addApiKey({ type: 'apiKey', name: 'X-API-Key', in: 'header' }, 'API-Key')
+    .build();
+
+  return SwaggerModule.createDocument(app, swaggerConfig);
+}
+
+export function setupSwagger(
+  app: NestExpressApplication,
+  config: ConfigService,
+): boolean {
+  if (config.get('NODE_ENV') === 'production') return false;
+
+  SwaggerModule.setup('api/docs', app, createOpenApiDocument(app), {
+    customSiteTitle: 'Beca de tu Vida API',
+    swaggerOptions: {
+      persistAuthorization: false,
+      withCredentials: true,
+      displayRequestDuration: true,
+      docExpansion: 'none',
+    },
+  });
+
+  return true;
+}

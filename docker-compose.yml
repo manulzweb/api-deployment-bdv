@@ -5,7 +5,7 @@ services:
       dockerfile: Dockerfile
     container_name: dbv-backend-1
     ports:
-      - "${APP_PORT:-3002}:${APP_PORT:-3002}"
+      - '${APP_PORT:-3002}:${APP_PORT:-3002}'
     volumes:
       - .:/app
       - /app/node_modules
@@ -22,7 +22,7 @@ services:
     deploy:
       resources:
         limits:
-          cpus: "${APP_CPU_LIMIT:-2}"
+          cpus: '${APP_CPU_LIMIT:-2}'
           memory: ${APP_MEM_LIMIT:-512M}
     networks:
       - backend
@@ -31,9 +31,9 @@ services:
 
   db:
     image: postgres:16-alpine
-    container_name: "${DB_CONTAINER_NAME:-dbv-postgres}"
+    container_name: '${DB_CONTAINER_NAME:-dbv-postgres}'
     ports:
-      - "${POSTGRES_PORT:-5434}:5432"
+      - '${POSTGRES_PORT:-5434}:5432'
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-nodejs}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-123456}
@@ -41,14 +41,18 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-nodejs} -d ${POSTGRES_DB:-postgres}"]
+      test:
+        [
+          'CMD-SHELL',
+          'pg_isready -U ${POSTGRES_USER:-nodejs} -d ${POSTGRES_DB:-postgres}',
+        ]
       interval: 5s
       timeout: 5s
       retries: 10
     deploy:
       resources:
         limits:
-          cpus: "${DB_CPU_LIMIT:-2}"
+          cpus: '${DB_CPU_LIMIT:-2}'
           memory: ${DB_MEM_LIMIT:-512M}
     networks:
       - backend

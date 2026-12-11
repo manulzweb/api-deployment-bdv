@@ -1,0 +1,6 @@
+/.github/workflows/       @manulzweb
+/.github/CODEOWNERS       @manulzweb
+/.husky/                  @manulzweb
+/commitlint.config.mjs    @manulzweb
+/package.json            @manulzweb
+/package-lock.json       @manulzweb
