@@ -5,3 +5,4 @@
 6369da12677aa8436603b77023c81e51373a8592:src/auth/controllers/auth.controller.spec.ts:generic-api-key:20
 6369da12677aa8436603b77023c81e51373a8592:src/auth/auth.integration.spec.ts:generic-api-key:127
 d2c52f2815791b02021ab3f1ca014a25d899ba39:README.md:generic-api-key:5
+7e6e37e36da942122e26d68fe8c759b68dbe20fc:test/support/test-api.ts:generic-api-key:17
