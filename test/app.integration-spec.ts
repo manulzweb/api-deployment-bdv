@@ -1,5 +1,4 @@
 // test/app.integration-spec.ts
-// Verify that the Docker image serves the versioned API.
 
 import { GenericContainer, Wait } from 'testcontainers';
 import { expect, it } from 'vitest';

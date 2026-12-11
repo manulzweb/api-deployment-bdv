@@ -1,5 +1,4 @@
 // vitest.config.integration.ts
-// Configure the integration suite and allow time for Docker builds.
 
 import { defineConfig } from 'vitest/config';
 

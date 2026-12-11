@@ -1,5 +1,4 @@
 # .github/workflows/security.yml
-# Scan Git history for secrets and scan the repository and image with Trivy.
 
 name: Security
 on:

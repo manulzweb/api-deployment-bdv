@@ -1,5 +1,4 @@
 # docker-compose.yml
-# Define the services used for local development.
 
 services:
   api:

@@ -1,5 +1,4 @@
 # .github/workflows/commit-validation.yml
-# Check every PR commit and the PR title with Commitlint.
 
 name: CI - Conventional Commits
 

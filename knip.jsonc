@@ -1,5 +1,4 @@
 // knip.jsonc
-// Declare project entry points for unused dependency and export checks.
 
 {
   "entry": ["src/main.ts", "src/generate-openapi.ts"],

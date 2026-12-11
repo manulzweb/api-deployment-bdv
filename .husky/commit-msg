@@ -1,4 +1,3 @@
 # .husky/commit-msg
-# Validate the Git commit message before accepting it.
 
 npx --no-install commitlint --edit "$1"

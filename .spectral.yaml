@@ -1,4 +1,3 @@
 # .spectral.yaml
-# Apply the standard Spectral rules for OpenAPI.
 
 extends: spectral:oas

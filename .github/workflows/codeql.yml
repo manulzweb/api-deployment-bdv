@@ -1,5 +1,4 @@
 # .github/workflows/codeql.yml
-# Run CodeQL analysis for JavaScript and TypeScript.
 
 name: CodeQL
 on:

@@ -1,5 +1,4 @@
 // commitlint.config.mjs
-// Enforce Conventional Commits with a required scope.
 
 export default {
   extends: ['@commitlint/config-conventional'],

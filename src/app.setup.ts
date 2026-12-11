@@ -1,5 +1,4 @@
 // src/app.setup.ts
-// Configure API routing, security middleware, and documentation.
 
 import { RequestMethod, ValidationPipe, VersioningType } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -14,6 +13,11 @@ import cookieParser from 'cookie-parser';
 import csurf from 'csurf';
 import helmet from 'helmet';
 
+/**
+ * Sets the API prefix and URI version, then registers global request validation.
+ *
+ * @param app - NestJS application to configure.
+ */
 export function configureApp(app: NestExpressApplication): void {
   app.setGlobalPrefix('api', {
     exclude: [{ path: 'health', method: RequestMethod.GET }],
@@ -32,6 +36,13 @@ export function configureApp(app: NestExpressApplication): void {
   );
 }
 
+/**
+ * Applies security headers, CORS, signed cookies, and CSRF protection.
+ *
+ * @param app - NestJS application that receives the middleware.
+ * @param config - Runtime settings for the environment, cookie secret, and origins.
+ * @throws If the cookie secret or the CORS settings are invalid.
+ */
 export function configureSecurity(
   app: NestExpressApplication,
   config: ConfigService,
@@ -81,6 +92,12 @@ export function configureSecurity(
   configureCsrf(app, production);
 }
 
+/**
+ * Protects requests with CSRF tokens and sends a JSON response for invalid tokens.
+ *
+ * @param app - NestJS application that receives the middleware.
+ * @param production - Whether to require secure cookies and use the host prefix.
+ */
 function configureCsrf(app: NestExpressApplication, production: boolean): void {
   const csrfProtection = csurf({
     cookie: {
@@ -121,6 +138,12 @@ function configureCsrf(app: NestExpressApplication, production: boolean): void {
   );
 }
 
+/**
+ * Builds the OpenAPI contract from NestJS routes and Swagger metadata.
+ *
+ * @param app - NestJS application with routing and versioning configured.
+ * @returns The contract shared by Swagger UI and the export script.
+ */
 export function createOpenApiDocument(
   app: NestExpressApplication,
 ): OpenAPIObject {
@@ -142,6 +165,13 @@ export function createOpenApiDocument(
   return SwaggerModule.createDocument(app, swaggerConfig);
 }
 
+/**
+ * Serves Swagger UI under the API prefix outside production.
+ *
+ * @param app - NestJS application that serves the documentation.
+ * @param config - Runtime settings used to determine the environment.
+ * @returns Whether Swagger UI was registered.
+ */
 export function setupSwagger(
   app: NestExpressApplication,
   config: ConfigService,
