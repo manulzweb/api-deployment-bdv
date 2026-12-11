@@ -99,7 +99,7 @@ El recolector de la skill no pudo lanzar ESLint ni `tsc` en Windows (`spawnSync 
 - **SEC-001:** `csurf` reemplazado por `csrf-csrf` en `src/app.setup.ts`, con el token ligado a un identificador del navegador en una cookie firmada. Pruebas: `test/csrf.e2e-spec.ts` (token válido, ausente, de otro navegador y alterado). `npm audit --omit=dev` pasa de 5 a 3 avisos (2 bajos menos).
 - **TOOL-001:** `.agents/**` y `.claude/**` añadidos a `ignores` en `eslint.config.mjs`.
 
-ARCH-001 y OOP-001 siguen pendientes.
+ARCH-001 y OOP-001 siguen pendientes: son trabajo de las historias HU-01 y HU-05. Hay una propuesta, sin fusionar, en la rama `feature/prisma-persistence-ies-periods` para que la revisen sus dueños.
 
 ## Por verificar
 
