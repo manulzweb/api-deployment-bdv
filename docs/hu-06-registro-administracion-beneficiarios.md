@@ -137,7 +137,7 @@ Business rules and permitted status transitions remain pending.
 | 400    | Invalid request data           | Implemented              |
 | 501    | Persistence not implemented    | Implemented temporarily  |
 
-Every route requires a session (401 without a token) and the `estudiantes:gestionar` permission (403 otherwise).
+Every route requires a session (401 without a token) and the `students:manage` permission (403 otherwise).
 
 Valid requests currently return HTTP 501.
 

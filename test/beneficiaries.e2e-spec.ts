@@ -1,22 +1,22 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Rol } from '../src/auth/index.js';
-import { BeneficiariesModule } from '../src/beneficiaries/beneficiaries.module.js';
+import { Role } from '../src/modules/auth/index.js';
+import { BeneficiariesModule } from '../src/modules/beneficiaries/beneficiaries.module.js';
 import { TestApi, type ApiSession } from './support/test-api.js';
 import {
   beneficiaryValidationErrorSchema,
   beneficiaryNotImplementedErrorSchema,
-} from '../src/beneficiaries/schemas/beneficiary-error.schema.js';
+} from '../src/modules/beneficiaries/schemas/beneficiary-error.schema.js';
 
 describe('Beneficiaries (e2e)', () => {
   let api: TestApi;
   let admin: ApiSession;
 
   const validBeneficiary = {
-    fullName: 'Estudiante de prueba',
+    fullName: 'Test Student',
     documentNumber: '1000000001',
-    email: 'estudiante@example.com',
+    email: 'student@example.com',
     phone: '3001234567',
-    originSchool: 'Colegio de prueba',
+    originSchool: 'Test School',
     iesId: 'ies-example-id',
     programId: 'program-example-id',
     currentSemester: 1,
@@ -26,14 +26,14 @@ describe('Beneficiaries (e2e)', () => {
 
   beforeAll(async () => {
     api = await TestApi.start([BeneficiariesModule]);
-    admin = await api.signInAs(Rol.ADMIN);
+    admin = await api.signInAs(Role.ADMIN);
   });
 
   afterAll(() => api?.close());
 
   it('should require a role that manages students', async () => {
     await api.anonymous().get('/beneficiaries').expect(401);
-    const supervisor = await api.signInAs(Rol.SUPERVISOR);
+    const supervisor = await api.signInAs(Role.SUPERVISOR);
     await supervisor.get('/beneficiaries').expect(403);
   });
 
@@ -127,7 +127,7 @@ describe('Beneficiaries (e2e)', () => {
       .post('/beneficiaries')
       .send({
         ...validBeneficiary,
-        fullName: '  Estudiante de prueba  ',
+        fullName: '  Test Student  ',
       })
       .expect(501);
   });

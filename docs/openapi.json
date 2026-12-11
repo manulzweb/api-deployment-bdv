@@ -3,7 +3,7 @@
   "paths": {
     "/api/v1/audit": {
       "get": {
-        "description": "Registros de auditoría dentro del alcance del usuario.",
+        "description": "Audit records within the scope of the user.",
         "operationId": "AuditController_list_v1",
         "parameters": [
           {
@@ -119,7 +119,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Página de registros.",
+            "description": "Page of records.",
             "content": {
               "application/json": {
                 "schema": {
@@ -252,7 +252,7 @@
             }
           },
           "400": {
-            "description": "Filtros inválidos."
+            "description": "Invalid filters."
           }
         },
         "security": [
@@ -260,13 +260,13 @@
             "bearer": []
           }
         ],
-        "summary": "Consultar la bitácora",
+        "summary": "Query the audit log",
         "tags": ["Audit"]
       }
     },
     "/api/v1/audit/student/{studentId}": {
       "get": {
-        "description": "Registros de auditoría de un estudiante, del más reciente al más antiguo.",
+        "description": "Audit records of a student, newest first.",
         "operationId": "AuditController_history_v1",
         "parameters": [
           {
@@ -304,7 +304,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Página de registros.",
+            "description": "Page of records.",
             "content": {
               "application/json": {
                 "schema": {
@@ -437,7 +437,7 @@
             }
           },
           "400": {
-            "description": "Filtros inválidos."
+            "description": "Invalid filters."
           }
         },
         "security": [
@@ -445,13 +445,13 @@
             "bearer": []
           }
         ],
-        "summary": "Consultar el historial de un estudiante",
+        "summary": "Get the history of a student",
         "tags": ["Audit"]
       }
     },
     "/auth/login": {
       "post": {
-        "description": "Verifica las credenciales y crea una sesión.",
+        "description": "Checks the credentials and creates a session.",
         "operationId": "AuthController_login",
         "parameters": [],
         "requestBody": {
@@ -465,13 +465,13 @@
                     "type": "string",
                     "format": "email",
                     "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
-                    "example": "op@ies-a.edu.co"
+                    "example": "operator@ies-a.edu.co"
                   },
                   "password": {
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 128,
-                    "example": "ClaveSegura123"
+                    "example": "SecurePassword123"
                   },
                   "rememberMe": {
                     "type": "boolean"
@@ -484,22 +484,22 @@
         },
         "responses": {
           "200": {
-            "description": "Sesión creada; responde con la cookie de sesión."
+            "description": "Session created; answers with the session cookie."
           },
           "400": {
-            "description": "Body inválido (email, password)."
+            "description": "Invalid body (email, password)."
           },
           "401": {
-            "description": "Correo o contraseña incorrectos."
+            "description": "Wrong email or password."
           }
         },
-        "summary": "Inicia sesión con correo y contraseña",
+        "summary": "Sign in with email and password",
         "tags": ["auth"]
       }
     },
     "/auth/refresh": {
       "post": {
-        "description": "Emite un JWT para la sesión activa.",
+        "description": "Issues a JWT for the active session.",
         "operationId": "AuthController_refresh",
         "parameters": [],
         "responses": {
@@ -507,38 +507,38 @@
             "description": "{ \"token\": \"<jwt>\" }"
           },
           "401": {
-            "description": "No hay una sesión activa."
+            "description": "There is no active session."
           }
         },
-        "summary": "Renueva el access token (JWT de 10 min) usando la cookie de sesión",
+        "summary": "Issue a 10-minute access token (JWT) from the session cookie",
         "tags": ["auth"]
       }
     },
     "/auth/logout": {
       "post": {
-        "description": "Revoca la sesión asociada a la cookie de la petición.",
+        "description": "Revokes the session of the request cookie.",
         "operationId": "AuthController_logout",
         "parameters": [],
         "responses": {
           "200": {
-            "description": "Sesión cerrada."
+            "description": "Session closed."
           }
         },
-        "summary": "Cierra la sesión actual",
+        "summary": "Sign out of the current session",
         "tags": ["auth"]
       }
     },
     "/auth/me": {
       "get": {
-        "description": "Devuelve el rol, el alcance y los permisos del usuario actual.",
+        "description": "Returns the role, scope and permissions of the current user.",
         "operationId": "AuthController_me",
         "parameters": [],
         "responses": {
           "200": {
-            "description": "El usuario, con su rol, alcance y permisos."
+            "description": "The user, with its role, scope and permissions."
           },
           "401": {
-            "description": "JWT ausente, inválido o vencido."
+            "description": "Missing, invalid or expired JWT."
           }
         },
         "security": [
@@ -546,13 +546,13 @@
             "bearer": []
           }
         ],
-        "summary": "Datos del usuario autenticado (rol leído de la BD)",
+        "summary": "Current user (role read from the database)",
         "tags": ["auth"]
       }
     },
     "/auth/forgot-password": {
       "post": {
-        "description": "Envía por correo un enlace de un solo uso que vence en 15 minutos. La respuesta no revela si el correo está registrado.",
+        "description": "Emails a single-use link that expires in 15 minutes. The answer does not reveal whether the email is registered.",
         "operationId": "PasswordRecoveryController_forgotPassword",
         "parameters": [],
         "requestBody": {
@@ -563,7 +563,7 @@
                 "type": "object",
                 "properties": {
                   "email": {
-                    "example": "usuario@ejemplo.com",
+                    "example": "user@example.com",
                     "type": "string"
                   }
                 },
@@ -575,7 +575,7 @@
         },
         "responses": {
           "200": {
-            "description": "Respuesta genérica.",
+            "description": "Generic answer.",
             "content": {
               "application/json": {
                 "schema": {
@@ -592,16 +592,16 @@
             }
           },
           "400": {
-            "description": "Datos de entrada inválidos."
+            "description": "Invalid input data."
           }
         },
-        "summary": "Solicita un enlace de recuperación de contraseña",
+        "summary": "Request a password recovery link",
         "tags": ["auth"]
       }
     },
     "/auth/reset-password": {
       "post": {
-        "description": "Valida el token del enlace, cambia la contraseña y lo registra en la bitácora.",
+        "description": "Validates the link token, changes the password and records it in the audit log.",
         "operationId": "PasswordRecoveryController_resetPassword",
         "parameters": [],
         "requestBody": {
@@ -630,7 +630,7 @@
         },
         "responses": {
           "200": {
-            "description": "Contraseña actualizada.",
+            "description": "Password updated.",
             "content": {
               "application/json": {
                 "schema": {
@@ -647,10 +647,10 @@
             }
           },
           "400": {
-            "description": "Datos de entrada inválidos."
+            "description": "Invalid input data."
           }
         },
-        "summary": "Restablece la contraseña con el token del correo",
+        "summary": "Reset the password with the emailed token",
         "tags": ["auth"]
       }
     },
@@ -1802,7 +1802,7 @@
     },
     "/api/v1/ies": {
       "post": {
-        "description": "Crea una IES en estado BORRADOR con un NIT único.",
+        "description": "Creates an IES as DRAFT with a unique tax id.",
         "operationId": "IesController_create_v1",
         "parameters": [],
         "requestBody": {
@@ -1812,43 +1812,43 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "nombre": {
+                  "name": {
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 200,
                     "example": "Universidad del Atlántico"
                   },
-                  "nit": {
+                  "taxId": {
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 30,
                     "example": "890102257-3"
                   },
-                  "datosContacto": {
+                  "contactInfo": {
                     "nullable": true,
                     "type": "object",
                     "properties": {
-                      "nombreContacto": {
+                      "contactName": {
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 150
                       },
-                      "correo": {
+                      "email": {
                         "type": "string",
                         "format": "email",
                         "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
                       },
-                      "telefono": {
+                      "phone": {
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 30
                       },
-                      "direccion": {
+                      "address": {
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 200
                       },
-                      "sitioWeb": {
+                      "website": {
                         "type": "string",
                         "format": "uri"
                       }
@@ -1856,7 +1856,7 @@
                     "additionalProperties": false
                   }
                 },
-                "required": ["nombre", "nit"],
+                "required": ["name", "taxId"],
                 "additionalProperties": false
               }
             }
@@ -1864,49 +1864,49 @@
         },
         "responses": {
           "201": {
-            "description": "IES creada.",
+            "description": "IES created.",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "nombre": {
+                    "name": {
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 200,
                       "example": "Universidad del Atlántico"
                     },
-                    "nit": {
+                    "taxId": {
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 30,
                       "example": "890102257-3"
                     },
-                    "datosContacto": {
+                    "contactInfo": {
                       "nullable": true,
                       "type": "object",
                       "properties": {
-                        "nombreContacto": {
+                        "contactName": {
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 150
                         },
-                        "correo": {
+                        "email": {
                           "type": "string",
                           "format": "email",
                           "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
                         },
-                        "telefono": {
+                        "phone": {
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 30
                         },
-                        "direccion": {
+                        "address": {
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 200
                         },
-                        "sitioWeb": {
+                        "website": {
                           "type": "string",
                           "format": "uri"
                         }
@@ -1916,9 +1916,9 @@
                     "id": {
                       "type": "string"
                     },
-                    "estado": {
+                    "status": {
                       "type": "string",
-                      "enum": ["BORRADOR", "ACTIVA", "INACTIVA"]
+                      "enum": ["DRAFT", "ACTIVE", "INACTIVE"]
                     },
                     "createdAt": {
                       "type": "string",
@@ -1932,11 +1932,11 @@
                     }
                   },
                   "required": [
-                    "nombre",
-                    "nit",
-                    "datosContacto",
+                    "name",
+                    "taxId",
+                    "contactInfo",
                     "id",
-                    "estado",
+                    "status",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -1946,13 +1946,13 @@
             }
           },
           "400": {
-            "description": "Datos de entrada inválidos."
+            "description": "Invalid input data."
           },
           "403": {
-            "description": "Requiere el rol ADMIN."
+            "description": "Requires the ADMIN role."
           },
           "409": {
-            "description": "El NIT ya está registrado."
+            "description": "The tax id is already registered."
           }
         },
         "security": [
@@ -1960,20 +1960,20 @@
             "bearer": []
           }
         ],
-        "summary": "Registrar una IES",
+        "summary": "Register an IES",
         "tags": ["IES"]
       },
       "get": {
-        "description": "Un OPERADOR solo obtiene su propia IES.",
+        "description": "An IES_OPERATOR only gets its own IES.",
         "operationId": "IesController_findAll_v1",
         "parameters": [
           {
-            "name": "estado",
+            "name": "status",
             "required": false,
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": ["BORRADOR", "ACTIVA", "INACTIVA"]
+              "enum": ["DRAFT", "ACTIVE", "INACTIVE"]
             }
           },
           {
@@ -1989,7 +1989,7 @@
         ],
         "responses": {
           "200": {
-            "description": "IES dentro del alcance del usuario.",
+            "description": "IES within the scope of the user.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1997,43 +1997,43 @@
                   "items": {
                     "type": "object",
                     "properties": {
-                      "nombre": {
+                      "name": {
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 200,
                         "example": "Universidad del Atlántico"
                       },
-                      "nit": {
+                      "taxId": {
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 30,
                         "example": "890102257-3"
                       },
-                      "datosContacto": {
+                      "contactInfo": {
                         "nullable": true,
                         "type": "object",
                         "properties": {
-                          "nombreContacto": {
+                          "contactName": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 150
                           },
-                          "correo": {
+                          "email": {
                             "type": "string",
                             "format": "email",
                             "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
                           },
-                          "telefono": {
+                          "phone": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 30
                           },
-                          "direccion": {
+                          "address": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 200
                           },
-                          "sitioWeb": {
+                          "website": {
                             "type": "string",
                             "format": "uri"
                           }
@@ -2043,9 +2043,9 @@
                       "id": {
                         "type": "string"
                       },
-                      "estado": {
+                      "status": {
                         "type": "string",
-                        "enum": ["BORRADOR", "ACTIVA", "INACTIVA"]
+                        "enum": ["DRAFT", "ACTIVE", "INACTIVE"]
                       },
                       "createdAt": {
                         "type": "string",
@@ -2059,11 +2059,11 @@
                       }
                     },
                     "required": [
-                      "nombre",
-                      "nit",
-                      "datosContacto",
+                      "name",
+                      "taxId",
+                      "contactInfo",
                       "id",
-                      "estado",
+                      "status",
                       "createdAt",
                       "updatedAt"
                     ],
@@ -2074,7 +2074,7 @@
             }
           },
           "400": {
-            "description": "Datos de entrada inválidos."
+            "description": "Invalid input data."
           }
         },
         "security": [
@@ -2082,13 +2082,13 @@
             "bearer": []
           }
         ],
-        "summary": "Listar IES",
+        "summary": "List IES",
         "tags": ["IES"]
       }
     },
     "/api/v1/ies/{id}": {
       "get": {
-        "description": "Responde 404 si la IES está fuera del alcance del usuario.",
+        "description": "Answers 404 when the IES is outside the scope of the user.",
         "operationId": "IesController_findOne_v1",
         "parameters": [
           {
@@ -2104,49 +2104,49 @@
         ],
         "responses": {
           "200": {
-            "description": "Detalle de la IES.",
+            "description": "IES details.",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "nombre": {
+                    "name": {
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 200,
                       "example": "Universidad del Atlántico"
                     },
-                    "nit": {
+                    "taxId": {
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 30,
                       "example": "890102257-3"
                     },
-                    "datosContacto": {
+                    "contactInfo": {
                       "nullable": true,
                       "type": "object",
                       "properties": {
-                        "nombreContacto": {
+                        "contactName": {
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 150
                         },
-                        "correo": {
+                        "email": {
                           "type": "string",
                           "format": "email",
                           "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
                         },
-                        "telefono": {
+                        "phone": {
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 30
                         },
-                        "direccion": {
+                        "address": {
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 200
                         },
-                        "sitioWeb": {
+                        "website": {
                           "type": "string",
                           "format": "uri"
                         }
@@ -2156,9 +2156,9 @@
                     "id": {
                       "type": "string"
                     },
-                    "estado": {
+                    "status": {
                       "type": "string",
-                      "enum": ["BORRADOR", "ACTIVA", "INACTIVA"]
+                      "enum": ["DRAFT", "ACTIVE", "INACTIVE"]
                     },
                     "createdAt": {
                       "type": "string",
@@ -2172,11 +2172,11 @@
                     }
                   },
                   "required": [
-                    "nombre",
-                    "nit",
-                    "datosContacto",
+                    "name",
+                    "taxId",
+                    "contactInfo",
                     "id",
-                    "estado",
+                    "status",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -2186,10 +2186,10 @@
             }
           },
           "400": {
-            "description": "Datos de entrada inválidos."
+            "description": "Invalid input data."
           },
           "404": {
-            "description": "IES no encontrada."
+            "description": "IES not found."
           }
         },
         "security": [
@@ -2197,11 +2197,11 @@
             "bearer": []
           }
         ],
-        "summary": "Consultar una IES",
+        "summary": "Get an IES",
         "tags": ["IES"]
       },
       "patch": {
-        "description": "Pasar a ACTIVA exige un modelo de calificación PUBLICADO.",
+        "description": "Becoming ACTIVE requires a PUBLISHED grading model.",
         "operationId": "IesController_update_v1",
         "parameters": [
           {
@@ -2222,54 +2222,54 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "nombre": {
+                  "name": {
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 200,
                     "example": "Universidad del Atlántico"
                   },
-                  "nit": {
+                  "taxId": {
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 30,
                     "example": "890102257-3"
                   },
-                  "datosContacto": {
+                  "contactInfo": {
                     "nullable": true,
                     "type": "object",
                     "properties": {
-                      "nombreContacto": {
+                      "contactName": {
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 150
                       },
-                      "correo": {
+                      "email": {
                         "type": "string",
                         "format": "email",
                         "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
                       },
-                      "telefono": {
+                      "phone": {
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 30
                       },
-                      "direccion": {
+                      "address": {
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 200
                       },
-                      "sitioWeb": {
+                      "website": {
                         "type": "string",
                         "format": "uri"
                       }
                     },
                     "additionalProperties": false
                   },
-                  "estado": {
+                  "status": {
                     "type": "string",
-                    "enum": ["BORRADOR", "ACTIVA", "INACTIVA"]
+                    "enum": ["DRAFT", "ACTIVE", "INACTIVE"]
                   },
-                  "motivo": {
+                  "reason": {
                     "nullable": true,
                     "type": "string",
                     "minLength": 1,
@@ -2283,49 +2283,49 @@
         },
         "responses": {
           "200": {
-            "description": "IES actualizada.",
+            "description": "IES updated.",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "nombre": {
+                    "name": {
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 200,
                       "example": "Universidad del Atlántico"
                     },
-                    "nit": {
+                    "taxId": {
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 30,
                       "example": "890102257-3"
                     },
-                    "datosContacto": {
+                    "contactInfo": {
                       "nullable": true,
                       "type": "object",
                       "properties": {
-                        "nombreContacto": {
+                        "contactName": {
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 150
                         },
-                        "correo": {
+                        "email": {
                           "type": "string",
                           "format": "email",
                           "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
                         },
-                        "telefono": {
+                        "phone": {
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 30
                         },
-                        "direccion": {
+                        "address": {
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 200
                         },
-                        "sitioWeb": {
+                        "website": {
                           "type": "string",
                           "format": "uri"
                         }
@@ -2335,9 +2335,9 @@
                     "id": {
                       "type": "string"
                     },
-                    "estado": {
+                    "status": {
                       "type": "string",
-                      "enum": ["BORRADOR", "ACTIVA", "INACTIVA"]
+                      "enum": ["DRAFT", "ACTIVE", "INACTIVE"]
                     },
                     "createdAt": {
                       "type": "string",
@@ -2351,11 +2351,11 @@
                     }
                   },
                   "required": [
-                    "nombre",
-                    "nit",
-                    "datosContacto",
+                    "name",
+                    "taxId",
+                    "contactInfo",
                     "id",
-                    "estado",
+                    "status",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -2365,16 +2365,16 @@
             }
           },
           "400": {
-            "description": "Datos de entrada inválidos."
+            "description": "Invalid input data."
           },
           "403": {
-            "description": "Requiere el rol ADMIN."
+            "description": "Requires the ADMIN role."
           },
           "404": {
-            "description": "IES no encontrada."
+            "description": "IES not found."
           },
           "409": {
-            "description": "NIT duplicado o IES sin modelo PUBLICADO."
+            "description": "Duplicate tax id or IES without a PUBLISHED model."
           }
         },
         "security": [
@@ -2382,13 +2382,13 @@
             "bearer": []
           }
         ],
-        "summary": "Actualizar una IES",
+        "summary": "Update an IES",
         "tags": ["IES"]
       }
     },
-    "/api/v1/periodos": {
+    "/api/v1/academic-periods": {
       "post": {
-        "description": "Crea el periodo en estado PROGRAMADO con un código único y fechas coherentes.",
+        "description": "Creates the period as SCHEDULED with a unique code and consistent dates.",
         "operationId": "AcademicPeriodsController_create_v1",
         "parameters": [],
         "requestBody": {
@@ -2398,13 +2398,13 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "codigo": {
+                  "code": {
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 30,
                     "example": "2027-01"
                   },
-                  "fechaInicio": {
+                  "startDate": {
                     "anyOf": [
                       {
                         "type": "string",
@@ -2418,7 +2418,7 @@
                       }
                     ]
                   },
-                  "fechaFin": {
+                  "endDate": {
                     "anyOf": [
                       {
                         "type": "string",
@@ -2432,7 +2432,7 @@
                       }
                     ]
                   },
-                  "fechaCierre": {
+                  "gradeDeadline": {
                     "anyOf": [
                       {
                         "type": "string",
@@ -2446,22 +2446,22 @@
                       }
                     ]
                   },
-                  "ventanasCargaCortes": {
+                  "gradeCutoffWindows": {
                     "type": "array",
                     "items": {
                       "type": "object",
                       "properties": {
-                        "nombre": {
+                        "name": {
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 150
                         },
-                        "corteOrden": {
+                        "cutoffOrder": {
                           "type": "integer",
                           "minimum": 1,
                           "maximum": 9007199254740991
                         },
-                        "fechaInicio": {
+                        "startDate": {
                           "anyOf": [
                             {
                               "type": "string",
@@ -2475,7 +2475,7 @@
                             }
                           ]
                         },
-                        "fechaFin": {
+                        "endDate": {
                           "anyOf": [
                             {
                               "type": "string",
@@ -2490,26 +2490,26 @@
                           ]
                         }
                       },
-                      "required": ["fechaInicio", "fechaFin"],
+                      "required": ["startDate", "endDate"],
                       "additionalProperties": false
                     }
                   },
-                  "ventanasAutorreportes": {
+                  "selfReportWindows": {
                     "type": "array",
                     "items": {
                       "type": "object",
                       "properties": {
-                        "nombre": {
+                        "name": {
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 150
                         },
-                        "corteOrden": {
+                        "cutoffOrder": {
                           "type": "integer",
                           "minimum": 1,
                           "maximum": 9007199254740991
                         },
-                        "fechaInicio": {
+                        "startDate": {
                           "anyOf": [
                             {
                               "type": "string",
@@ -2523,7 +2523,7 @@
                             }
                           ]
                         },
-                        "fechaFin": {
+                        "endDate": {
                           "anyOf": [
                             {
                               "type": "string",
@@ -2538,17 +2538,12 @@
                           ]
                         }
                       },
-                      "required": ["fechaInicio", "fechaFin"],
+                      "required": ["startDate", "endDate"],
                       "additionalProperties": false
                     }
                   }
                 },
-                "required": [
-                  "codigo",
-                  "fechaInicio",
-                  "fechaFin",
-                  "fechaCierre"
-                ],
+                "required": ["code", "startDate", "endDate", "gradeDeadline"],
                 "additionalProperties": false
               }
             }
@@ -2556,7 +2551,7 @@
         },
         "responses": {
           "201": {
-            "description": "Periodo creado.",
+            "description": "Period created.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2565,90 +2560,90 @@
                     "id": {
                       "type": "string"
                     },
-                    "codigo": {
+                    "code": {
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 30,
                       "example": "2027-01"
                     },
-                    "fechaInicio": {
+                    "startDate": {
                       "type": "string",
                       "format": "date-time",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                     },
-                    "fechaFin": {
+                    "endDate": {
                       "type": "string",
                       "format": "date-time",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                     },
-                    "fechaCierre": {
+                    "gradeDeadline": {
                       "type": "string",
                       "format": "date-time",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                     },
-                    "ventanasCargaCortes": {
+                    "gradeCutoffWindows": {
                       "type": "array",
                       "items": {
                         "type": "object",
                         "properties": {
-                          "nombre": {
+                          "name": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 150
                           },
-                          "corteOrden": {
+                          "cutoffOrder": {
                             "type": "integer",
                             "minimum": 1,
                             "maximum": 9007199254740991
                           },
-                          "fechaInicio": {
+                          "startDate": {
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                           },
-                          "fechaFin": {
+                          "endDate": {
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                           }
                         },
-                        "required": ["fechaInicio", "fechaFin"],
+                        "required": ["startDate", "endDate"],
                         "additionalProperties": false
                       }
                     },
-                    "ventanasAutorreportes": {
+                    "selfReportWindows": {
                       "type": "array",
                       "items": {
                         "type": "object",
                         "properties": {
-                          "nombre": {
+                          "name": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 150
                           },
-                          "corteOrden": {
+                          "cutoffOrder": {
                             "type": "integer",
                             "minimum": 1,
                             "maximum": 9007199254740991
                           },
-                          "fechaInicio": {
+                          "startDate": {
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                           },
-                          "fechaFin": {
+                          "endDate": {
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                           }
                         },
-                        "required": ["fechaInicio", "fechaFin"],
+                        "required": ["startDate", "endDate"],
                         "additionalProperties": false
                       }
                     },
-                    "estado": {
+                    "status": {
                       "type": "string",
-                      "enum": ["PROGRAMADO", "ABIERTO", "CERRADO"]
+                      "enum": ["SCHEDULED", "OPEN", "CLOSED"]
                     },
                     "createdAt": {
                       "type": "string",
@@ -2663,13 +2658,13 @@
                   },
                   "required": [
                     "id",
-                    "codigo",
-                    "fechaInicio",
-                    "fechaFin",
-                    "fechaCierre",
-                    "ventanasCargaCortes",
-                    "ventanasAutorreportes",
-                    "estado",
+                    "code",
+                    "startDate",
+                    "endDate",
+                    "gradeDeadline",
+                    "gradeCutoffWindows",
+                    "selfReportWindows",
+                    "status",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -2679,13 +2674,13 @@
             }
           },
           "400": {
-            "description": "Datos de entrada inválidos."
+            "description": "Invalid input data."
           },
           "403": {
-            "description": "El rol no tiene el permiso."
+            "description": "The role lacks the permission."
           },
           "409": {
-            "description": "El código ya existe."
+            "description": "The code already exists."
           }
         },
         "security": [
@@ -2693,20 +2688,20 @@
             "bearer": []
           }
         ],
-        "summary": "Crear un periodo académico",
-        "tags": ["Periodos Académicos"]
+        "summary": "Create an academic period",
+        "tags": ["Academic Periods"]
       },
       "get": {
-        "description": "Filtra por estado o código, del más reciente al más antiguo.",
+        "description": "Filters by status or code, newest first.",
         "operationId": "AcademicPeriodsController_findAll_v1",
         "parameters": [
           {
-            "name": "estado",
+            "name": "status",
             "required": false,
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": ["PROGRAMADO", "ABIERTO", "CERRADO"]
+              "enum": ["SCHEDULED", "OPEN", "CLOSED"]
             }
           },
           {
@@ -2722,7 +2717,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Periodos encontrados.",
+            "description": "Periods found.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2733,90 +2728,90 @@
                       "id": {
                         "type": "string"
                       },
-                      "codigo": {
+                      "code": {
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 30,
                         "example": "2027-01"
                       },
-                      "fechaInicio": {
+                      "startDate": {
                         "type": "string",
                         "format": "date-time",
                         "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                       },
-                      "fechaFin": {
+                      "endDate": {
                         "type": "string",
                         "format": "date-time",
                         "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                       },
-                      "fechaCierre": {
+                      "gradeDeadline": {
                         "type": "string",
                         "format": "date-time",
                         "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                       },
-                      "ventanasCargaCortes": {
+                      "gradeCutoffWindows": {
                         "type": "array",
                         "items": {
                           "type": "object",
                           "properties": {
-                            "nombre": {
+                            "name": {
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 150
                             },
-                            "corteOrden": {
+                            "cutoffOrder": {
                               "type": "integer",
                               "minimum": 1,
                               "maximum": 9007199254740991
                             },
-                            "fechaInicio": {
+                            "startDate": {
                               "type": "string",
                               "format": "date-time",
                               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                             },
-                            "fechaFin": {
+                            "endDate": {
                               "type": "string",
                               "format": "date-time",
                               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                             }
                           },
-                          "required": ["fechaInicio", "fechaFin"],
+                          "required": ["startDate", "endDate"],
                           "additionalProperties": false
                         }
                       },
-                      "ventanasAutorreportes": {
+                      "selfReportWindows": {
                         "type": "array",
                         "items": {
                           "type": "object",
                           "properties": {
-                            "nombre": {
+                            "name": {
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 150
                             },
-                            "corteOrden": {
+                            "cutoffOrder": {
                               "type": "integer",
                               "minimum": 1,
                               "maximum": 9007199254740991
                             },
-                            "fechaInicio": {
+                            "startDate": {
                               "type": "string",
                               "format": "date-time",
                               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                             },
-                            "fechaFin": {
+                            "endDate": {
                               "type": "string",
                               "format": "date-time",
                               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                             }
                           },
-                          "required": ["fechaInicio", "fechaFin"],
+                          "required": ["startDate", "endDate"],
                           "additionalProperties": false
                         }
                       },
-                      "estado": {
+                      "status": {
                         "type": "string",
-                        "enum": ["PROGRAMADO", "ABIERTO", "CERRADO"]
+                        "enum": ["SCHEDULED", "OPEN", "CLOSED"]
                       },
                       "createdAt": {
                         "type": "string",
@@ -2831,13 +2826,13 @@
                     },
                     "required": [
                       "id",
-                      "codigo",
-                      "fechaInicio",
-                      "fechaFin",
-                      "fechaCierre",
-                      "ventanasCargaCortes",
-                      "ventanasAutorreportes",
-                      "estado",
+                      "code",
+                      "startDate",
+                      "endDate",
+                      "gradeDeadline",
+                      "gradeCutoffWindows",
+                      "selfReportWindows",
+                      "status",
                       "createdAt",
                       "updatedAt"
                     ],
@@ -2848,10 +2843,10 @@
             }
           },
           "400": {
-            "description": "Datos de entrada inválidos."
+            "description": "Invalid input data."
           },
           "403": {
-            "description": "El rol no tiene el permiso."
+            "description": "The role lacks the permission."
           }
         },
         "security": [
@@ -2859,13 +2854,13 @@
             "bearer": []
           }
         ],
-        "summary": "Listar periodos académicos",
-        "tags": ["Periodos Académicos"]
+        "summary": "List academic periods",
+        "tags": ["Academic Periods"]
       }
     },
-    "/api/v1/periodos/{id}": {
+    "/api/v1/academic-periods/{id}": {
       "get": {
-        "description": "Obtiene el detalle de un periodo.",
+        "description": "Returns the details of a period.",
         "operationId": "AcademicPeriodsController_findOne_v1",
         "parameters": [
           {
@@ -2881,7 +2876,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Detalle del periodo.",
+            "description": "Period details.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2890,90 +2885,90 @@
                     "id": {
                       "type": "string"
                     },
-                    "codigo": {
+                    "code": {
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 30,
                       "example": "2027-01"
                     },
-                    "fechaInicio": {
+                    "startDate": {
                       "type": "string",
                       "format": "date-time",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                     },
-                    "fechaFin": {
+                    "endDate": {
                       "type": "string",
                       "format": "date-time",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                     },
-                    "fechaCierre": {
+                    "gradeDeadline": {
                       "type": "string",
                       "format": "date-time",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                     },
-                    "ventanasCargaCortes": {
+                    "gradeCutoffWindows": {
                       "type": "array",
                       "items": {
                         "type": "object",
                         "properties": {
-                          "nombre": {
+                          "name": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 150
                           },
-                          "corteOrden": {
+                          "cutoffOrder": {
                             "type": "integer",
                             "minimum": 1,
                             "maximum": 9007199254740991
                           },
-                          "fechaInicio": {
+                          "startDate": {
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                           },
-                          "fechaFin": {
+                          "endDate": {
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                           }
                         },
-                        "required": ["fechaInicio", "fechaFin"],
+                        "required": ["startDate", "endDate"],
                         "additionalProperties": false
                       }
                     },
-                    "ventanasAutorreportes": {
+                    "selfReportWindows": {
                       "type": "array",
                       "items": {
                         "type": "object",
                         "properties": {
-                          "nombre": {
+                          "name": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 150
                           },
-                          "corteOrden": {
+                          "cutoffOrder": {
                             "type": "integer",
                             "minimum": 1,
                             "maximum": 9007199254740991
                           },
-                          "fechaInicio": {
+                          "startDate": {
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                           },
-                          "fechaFin": {
+                          "endDate": {
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                           }
                         },
-                        "required": ["fechaInicio", "fechaFin"],
+                        "required": ["startDate", "endDate"],
                         "additionalProperties": false
                       }
                     },
-                    "estado": {
+                    "status": {
                       "type": "string",
-                      "enum": ["PROGRAMADO", "ABIERTO", "CERRADO"]
+                      "enum": ["SCHEDULED", "OPEN", "CLOSED"]
                     },
                     "createdAt": {
                       "type": "string",
@@ -2988,13 +2983,13 @@
                   },
                   "required": [
                     "id",
-                    "codigo",
-                    "fechaInicio",
-                    "fechaFin",
-                    "fechaCierre",
-                    "ventanasCargaCortes",
-                    "ventanasAutorreportes",
-                    "estado",
+                    "code",
+                    "startDate",
+                    "endDate",
+                    "gradeDeadline",
+                    "gradeCutoffWindows",
+                    "selfReportWindows",
+                    "status",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -3004,13 +2999,13 @@
             }
           },
           "400": {
-            "description": "Datos de entrada inválidos."
+            "description": "Invalid input data."
           },
           "403": {
-            "description": "El rol no tiene el permiso."
+            "description": "The role lacks the permission."
           },
           "404": {
-            "description": "Periodo no encontrado."
+            "description": "Period not found."
           }
         },
         "security": [
@@ -3018,11 +3013,11 @@
             "bearer": []
           }
         ],
-        "summary": "Consultar un periodo académico",
-        "tags": ["Periodos Académicos"]
+        "summary": "Get an academic period",
+        "tags": ["Academic Periods"]
       },
       "patch": {
-        "description": "Las fechas de un periodo CERRADO no se pueden editar.",
+        "description": "The dates of a CLOSED period cannot be edited.",
         "operationId": "AcademicPeriodsController_update_v1",
         "parameters": [
           {
@@ -3043,13 +3038,13 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "codigo": {
+                  "code": {
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 30,
                     "example": "2027-01"
                   },
-                  "fechaInicio": {
+                  "startDate": {
                     "anyOf": [
                       {
                         "type": "string",
@@ -3063,7 +3058,7 @@
                       }
                     ]
                   },
-                  "fechaFin": {
+                  "endDate": {
                     "anyOf": [
                       {
                         "type": "string",
@@ -3077,7 +3072,7 @@
                       }
                     ]
                   },
-                  "fechaCierre": {
+                  "gradeDeadline": {
                     "anyOf": [
                       {
                         "type": "string",
@@ -3091,22 +3086,22 @@
                       }
                     ]
                   },
-                  "ventanasCargaCortes": {
+                  "gradeCutoffWindows": {
                     "type": "array",
                     "items": {
                       "type": "object",
                       "properties": {
-                        "nombre": {
+                        "name": {
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 150
                         },
-                        "corteOrden": {
+                        "cutoffOrder": {
                           "type": "integer",
                           "minimum": 1,
                           "maximum": 9007199254740991
                         },
-                        "fechaInicio": {
+                        "startDate": {
                           "anyOf": [
                             {
                               "type": "string",
@@ -3120,7 +3115,7 @@
                             }
                           ]
                         },
-                        "fechaFin": {
+                        "endDate": {
                           "anyOf": [
                             {
                               "type": "string",
@@ -3135,26 +3130,26 @@
                           ]
                         }
                       },
-                      "required": ["fechaInicio", "fechaFin"],
+                      "required": ["startDate", "endDate"],
                       "additionalProperties": false
                     }
                   },
-                  "ventanasAutorreportes": {
+                  "selfReportWindows": {
                     "type": "array",
                     "items": {
                       "type": "object",
                       "properties": {
-                        "nombre": {
+                        "name": {
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 150
                         },
-                        "corteOrden": {
+                        "cutoffOrder": {
                           "type": "integer",
                           "minimum": 1,
                           "maximum": 9007199254740991
                         },
-                        "fechaInicio": {
+                        "startDate": {
                           "anyOf": [
                             {
                               "type": "string",
@@ -3168,7 +3163,7 @@
                             }
                           ]
                         },
-                        "fechaFin": {
+                        "endDate": {
                           "anyOf": [
                             {
                               "type": "string",
@@ -3183,11 +3178,11 @@
                           ]
                         }
                       },
-                      "required": ["fechaInicio", "fechaFin"],
+                      "required": ["startDate", "endDate"],
                       "additionalProperties": false
                     }
                   },
-                  "motivo": {
+                  "reason": {
                     "nullable": true,
                     "type": "string",
                     "minLength": 1,
@@ -3201,7 +3196,7 @@
         },
         "responses": {
           "200": {
-            "description": "Periodo actualizado.",
+            "description": "Period updated.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3210,90 +3205,90 @@
                     "id": {
                       "type": "string"
                     },
-                    "codigo": {
+                    "code": {
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 30,
                       "example": "2027-01"
                     },
-                    "fechaInicio": {
+                    "startDate": {
                       "type": "string",
                       "format": "date-time",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                     },
-                    "fechaFin": {
+                    "endDate": {
                       "type": "string",
                       "format": "date-time",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                     },
-                    "fechaCierre": {
+                    "gradeDeadline": {
                       "type": "string",
                       "format": "date-time",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                     },
-                    "ventanasCargaCortes": {
+                    "gradeCutoffWindows": {
                       "type": "array",
                       "items": {
                         "type": "object",
                         "properties": {
-                          "nombre": {
+                          "name": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 150
                           },
-                          "corteOrden": {
+                          "cutoffOrder": {
                             "type": "integer",
                             "minimum": 1,
                             "maximum": 9007199254740991
                           },
-                          "fechaInicio": {
+                          "startDate": {
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                           },
-                          "fechaFin": {
+                          "endDate": {
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                           }
                         },
-                        "required": ["fechaInicio", "fechaFin"],
+                        "required": ["startDate", "endDate"],
                         "additionalProperties": false
                       }
                     },
-                    "ventanasAutorreportes": {
+                    "selfReportWindows": {
                       "type": "array",
                       "items": {
                         "type": "object",
                         "properties": {
-                          "nombre": {
+                          "name": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 150
                           },
-                          "corteOrden": {
+                          "cutoffOrder": {
                             "type": "integer",
                             "minimum": 1,
                             "maximum": 9007199254740991
                           },
-                          "fechaInicio": {
+                          "startDate": {
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                           },
-                          "fechaFin": {
+                          "endDate": {
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                           }
                         },
-                        "required": ["fechaInicio", "fechaFin"],
+                        "required": ["startDate", "endDate"],
                         "additionalProperties": false
                       }
                     },
-                    "estado": {
+                    "status": {
                       "type": "string",
-                      "enum": ["PROGRAMADO", "ABIERTO", "CERRADO"]
+                      "enum": ["SCHEDULED", "OPEN", "CLOSED"]
                     },
                     "createdAt": {
                       "type": "string",
@@ -3308,13 +3303,13 @@
                   },
                   "required": [
                     "id",
-                    "codigo",
-                    "fechaInicio",
-                    "fechaFin",
-                    "fechaCierre",
-                    "ventanasCargaCortes",
-                    "ventanasAutorreportes",
-                    "estado",
+                    "code",
+                    "startDate",
+                    "endDate",
+                    "gradeDeadline",
+                    "gradeCutoffWindows",
+                    "selfReportWindows",
+                    "status",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -3324,16 +3319,16 @@
             }
           },
           "400": {
-            "description": "Datos de entrada inválidos."
+            "description": "Invalid input data."
           },
           "403": {
-            "description": "El rol no tiene el permiso."
+            "description": "The role lacks the permission."
           },
           "404": {
-            "description": "Periodo no encontrado."
+            "description": "Period not found."
           },
           "409": {
-            "description": "Código duplicado o periodo CERRADO."
+            "description": "Duplicate code or CLOSED period."
           }
         },
         "security": [
@@ -3341,13 +3336,13 @@
             "bearer": []
           }
         ],
-        "summary": "Actualizar un periodo académico",
-        "tags": ["Periodos Académicos"]
+        "summary": "Update an academic period",
+        "tags": ["Academic Periods"]
       }
     },
-    "/api/v1/periodos/{id}/abrir": {
+    "/api/v1/academic-periods/{id}/open": {
       "post": {
-        "description": "Pasa el periodo de PROGRAMADO a ABIERTO y avisa a los demás módulos.",
+        "description": "Moves the period from SCHEDULED to OPEN and notifies the other modules.",
         "operationId": "AcademicPeriodsController_open_v1",
         "parameters": [
           {
@@ -3363,7 +3358,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Periodo abierto.",
+            "description": "Period opened.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3372,90 +3367,90 @@
                     "id": {
                       "type": "string"
                     },
-                    "codigo": {
+                    "code": {
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 30,
                       "example": "2027-01"
                     },
-                    "fechaInicio": {
+                    "startDate": {
                       "type": "string",
                       "format": "date-time",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                     },
-                    "fechaFin": {
+                    "endDate": {
                       "type": "string",
                       "format": "date-time",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                     },
-                    "fechaCierre": {
+                    "gradeDeadline": {
                       "type": "string",
                       "format": "date-time",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                     },
-                    "ventanasCargaCortes": {
+                    "gradeCutoffWindows": {
                       "type": "array",
                       "items": {
                         "type": "object",
                         "properties": {
-                          "nombre": {
+                          "name": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 150
                           },
-                          "corteOrden": {
+                          "cutoffOrder": {
                             "type": "integer",
                             "minimum": 1,
                             "maximum": 9007199254740991
                           },
-                          "fechaInicio": {
+                          "startDate": {
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                           },
-                          "fechaFin": {
+                          "endDate": {
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                           }
                         },
-                        "required": ["fechaInicio", "fechaFin"],
+                        "required": ["startDate", "endDate"],
                         "additionalProperties": false
                       }
                     },
-                    "ventanasAutorreportes": {
+                    "selfReportWindows": {
                       "type": "array",
                       "items": {
                         "type": "object",
                         "properties": {
-                          "nombre": {
+                          "name": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 150
                           },
-                          "corteOrden": {
+                          "cutoffOrder": {
                             "type": "integer",
                             "minimum": 1,
                             "maximum": 9007199254740991
                           },
-                          "fechaInicio": {
+                          "startDate": {
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                           },
-                          "fechaFin": {
+                          "endDate": {
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                           }
                         },
-                        "required": ["fechaInicio", "fechaFin"],
+                        "required": ["startDate", "endDate"],
                         "additionalProperties": false
                       }
                     },
-                    "estado": {
+                    "status": {
                       "type": "string",
-                      "enum": ["PROGRAMADO", "ABIERTO", "CERRADO"]
+                      "enum": ["SCHEDULED", "OPEN", "CLOSED"]
                     },
                     "createdAt": {
                       "type": "string",
@@ -3470,13 +3465,13 @@
                   },
                   "required": [
                     "id",
-                    "codigo",
-                    "fechaInicio",
-                    "fechaFin",
-                    "fechaCierre",
-                    "ventanasCargaCortes",
-                    "ventanasAutorreportes",
-                    "estado",
+                    "code",
+                    "startDate",
+                    "endDate",
+                    "gradeDeadline",
+                    "gradeCutoffWindows",
+                    "selfReportWindows",
+                    "status",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -3486,16 +3481,16 @@
             }
           },
           "400": {
-            "description": "Datos de entrada inválidos."
+            "description": "Invalid input data."
           },
           "403": {
-            "description": "El rol no tiene el permiso."
+            "description": "The role lacks the permission."
           },
           "404": {
-            "description": "Periodo no encontrado."
+            "description": "Period not found."
           },
           "409": {
-            "description": "El periodo no está PROGRAMADO."
+            "description": "The period is not SCHEDULED."
           }
         },
         "security": [
@@ -3503,13 +3498,13 @@
             "bearer": []
           }
         ],
-        "summary": "Abrir un periodo académico",
-        "tags": ["Periodos Académicos"]
+        "summary": "Open an academic period",
+        "tags": ["Academic Periods"]
       }
     },
-    "/api/v1/periodos/{id}/cerrar": {
+    "/api/v1/academic-periods/{id}/close": {
       "post": {
-        "description": "Pasa el periodo de ABIERTO a CERRADO para toda la plataforma.",
+        "description": "Moves the period from OPEN to CLOSED for the whole platform.",
         "operationId": "AcademicPeriodsController_close_v1",
         "parameters": [
           {
@@ -3531,7 +3526,7 @@
                 "default": {},
                 "type": "object",
                 "properties": {
-                  "motivo": {
+                  "reason": {
                     "nullable": true,
                     "type": "string",
                     "minLength": 1,
@@ -3545,7 +3540,7 @@
         },
         "responses": {
           "200": {
-            "description": "Periodo cerrado.",
+            "description": "Period closed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3554,90 +3549,90 @@
                     "id": {
                       "type": "string"
                     },
-                    "codigo": {
+                    "code": {
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 30,
                       "example": "2027-01"
                     },
-                    "fechaInicio": {
+                    "startDate": {
                       "type": "string",
                       "format": "date-time",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                     },
-                    "fechaFin": {
+                    "endDate": {
                       "type": "string",
                       "format": "date-time",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                     },
-                    "fechaCierre": {
+                    "gradeDeadline": {
                       "type": "string",
                       "format": "date-time",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                     },
-                    "ventanasCargaCortes": {
+                    "gradeCutoffWindows": {
                       "type": "array",
                       "items": {
                         "type": "object",
                         "properties": {
-                          "nombre": {
+                          "name": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 150
                           },
-                          "corteOrden": {
+                          "cutoffOrder": {
                             "type": "integer",
                             "minimum": 1,
                             "maximum": 9007199254740991
                           },
-                          "fechaInicio": {
+                          "startDate": {
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                           },
-                          "fechaFin": {
+                          "endDate": {
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                           }
                         },
-                        "required": ["fechaInicio", "fechaFin"],
+                        "required": ["startDate", "endDate"],
                         "additionalProperties": false
                       }
                     },
-                    "ventanasAutorreportes": {
+                    "selfReportWindows": {
                       "type": "array",
                       "items": {
                         "type": "object",
                         "properties": {
-                          "nombre": {
+                          "name": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 150
                           },
-                          "corteOrden": {
+                          "cutoffOrder": {
                             "type": "integer",
                             "minimum": 1,
                             "maximum": 9007199254740991
                           },
-                          "fechaInicio": {
+                          "startDate": {
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                           },
-                          "fechaFin": {
+                          "endDate": {
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                           }
                         },
-                        "required": ["fechaInicio", "fechaFin"],
+                        "required": ["startDate", "endDate"],
                         "additionalProperties": false
                       }
                     },
-                    "estado": {
+                    "status": {
                       "type": "string",
-                      "enum": ["PROGRAMADO", "ABIERTO", "CERRADO"]
+                      "enum": ["SCHEDULED", "OPEN", "CLOSED"]
                     },
                     "createdAt": {
                       "type": "string",
@@ -3652,13 +3647,13 @@
                   },
                   "required": [
                     "id",
-                    "codigo",
-                    "fechaInicio",
-                    "fechaFin",
-                    "fechaCierre",
-                    "ventanasCargaCortes",
-                    "ventanasAutorreportes",
-                    "estado",
+                    "code",
+                    "startDate",
+                    "endDate",
+                    "gradeDeadline",
+                    "gradeCutoffWindows",
+                    "selfReportWindows",
+                    "status",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -3668,16 +3663,16 @@
             }
           },
           "400": {
-            "description": "Datos de entrada inválidos."
+            "description": "Invalid input data."
           },
           "403": {
-            "description": "El rol no tiene el permiso."
+            "description": "The role lacks the permission."
           },
           "404": {
-            "description": "Periodo no encontrado."
+            "description": "Period not found."
           },
           "409": {
-            "description": "El periodo no está ABIERTO."
+            "description": "The period is not OPEN."
           }
         },
         "security": [
@@ -3685,13 +3680,13 @@
             "bearer": []
           }
         ],
-        "summary": "Cerrar un periodo académico",
-        "tags": ["Periodos Académicos"]
+        "summary": "Close an academic period",
+        "tags": ["Academic Periods"]
       }
     },
-    "/api/v1/periodos/{id}/reabrir": {
+    "/api/v1/academic-periods/{id}/reopen": {
       "post": {
-        "description": "Pasa el periodo de CERRADO a ABIERTO con un motivo obligatorio.",
+        "description": "Moves the period from CLOSED to OPEN with a mandatory reason.",
         "operationId": "AcademicPeriodsController_reopen_v1",
         "parameters": [
           {
@@ -3712,13 +3707,13 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "motivo": {
+                  "reason": {
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 500
                   }
                 },
-                "required": ["motivo"],
+                "required": ["reason"],
                 "additionalProperties": false
               }
             }
@@ -3726,7 +3721,7 @@
         },
         "responses": {
           "200": {
-            "description": "Periodo reabierto.",
+            "description": "Period reopened.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3735,90 +3730,90 @@
                     "id": {
                       "type": "string"
                     },
-                    "codigo": {
+                    "code": {
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 30,
                       "example": "2027-01"
                     },
-                    "fechaInicio": {
+                    "startDate": {
                       "type": "string",
                       "format": "date-time",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                     },
-                    "fechaFin": {
+                    "endDate": {
                       "type": "string",
                       "format": "date-time",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                     },
-                    "fechaCierre": {
+                    "gradeDeadline": {
                       "type": "string",
                       "format": "date-time",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                     },
-                    "ventanasCargaCortes": {
+                    "gradeCutoffWindows": {
                       "type": "array",
                       "items": {
                         "type": "object",
                         "properties": {
-                          "nombre": {
+                          "name": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 150
                           },
-                          "corteOrden": {
+                          "cutoffOrder": {
                             "type": "integer",
                             "minimum": 1,
                             "maximum": 9007199254740991
                           },
-                          "fechaInicio": {
+                          "startDate": {
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                           },
-                          "fechaFin": {
+                          "endDate": {
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                           }
                         },
-                        "required": ["fechaInicio", "fechaFin"],
+                        "required": ["startDate", "endDate"],
                         "additionalProperties": false
                       }
                     },
-                    "ventanasAutorreportes": {
+                    "selfReportWindows": {
                       "type": "array",
                       "items": {
                         "type": "object",
                         "properties": {
-                          "nombre": {
+                          "name": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 150
                           },
-                          "corteOrden": {
+                          "cutoffOrder": {
                             "type": "integer",
                             "minimum": 1,
                             "maximum": 9007199254740991
                           },
-                          "fechaInicio": {
+                          "startDate": {
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                           },
-                          "fechaFin": {
+                          "endDate": {
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                           }
                         },
-                        "required": ["fechaInicio", "fechaFin"],
+                        "required": ["startDate", "endDate"],
                         "additionalProperties": false
                       }
                     },
-                    "estado": {
+                    "status": {
                       "type": "string",
-                      "enum": ["PROGRAMADO", "ABIERTO", "CERRADO"]
+                      "enum": ["SCHEDULED", "OPEN", "CLOSED"]
                     },
                     "createdAt": {
                       "type": "string",
@@ -3833,13 +3828,13 @@
                   },
                   "required": [
                     "id",
-                    "codigo",
-                    "fechaInicio",
-                    "fechaFin",
-                    "fechaCierre",
-                    "ventanasCargaCortes",
-                    "ventanasAutorreportes",
-                    "estado",
+                    "code",
+                    "startDate",
+                    "endDate",
+                    "gradeDeadline",
+                    "gradeCutoffWindows",
+                    "selfReportWindows",
+                    "status",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -3849,16 +3844,16 @@
             }
           },
           "400": {
-            "description": "Datos de entrada inválidos."
+            "description": "Invalid input data."
           },
           "403": {
-            "description": "El rol no tiene el permiso."
+            "description": "The role lacks the permission."
           },
           "404": {
-            "description": "Periodo no encontrado."
+            "description": "Period not found."
           },
           "409": {
-            "description": "El periodo no está CERRADO."
+            "description": "The period is not CLOSED."
           }
         },
         "security": [
@@ -3866,17 +3861,17 @@
             "bearer": []
           }
         ],
-        "summary": "Reabrir un periodo académico",
-        "tags": ["Periodos Académicos"]
+        "summary": "Reopen an academic period",
+        "tags": ["Academic Periods"]
       }
     },
-    "/api/v1/periodos/{periodoId}/ies/{iesId}/ampliar-plazo": {
+    "/api/v1/academic-periods/{periodId}/ies/{iesId}/extend-deadline": {
       "post": {
-        "description": "Exige un motivo y una fecha posterior al plazo vigente de la IES.",
+        "description": "Requires a reason and a date after the current deadline of the IES.",
         "operationId": "AcademicPeriodsController_extendDeadline_v1",
         "parameters": [
           {
-            "name": "periodoId",
+            "name": "periodId",
             "required": true,
             "in": "path",
             "schema": {
@@ -3903,7 +3898,7 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "nuevaFechaLimite": {
+                  "newDeadline": {
                     "anyOf": [
                       {
                         "type": "string",
@@ -3917,13 +3912,13 @@
                       }
                     ]
                   },
-                  "motivo": {
+                  "reason": {
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 500
                   }
                 },
-                "required": ["nuevaFechaLimite", "motivo"],
+                "required": ["newDeadline", "reason"],
                 "additionalProperties": false
               }
             }
@@ -3931,7 +3926,7 @@
         },
         "responses": {
           "200": {
-            "description": "Plazo ampliado.",
+            "description": "Deadline extended.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3940,32 +3935,32 @@
                     "id": {
                       "type": "string"
                     },
-                    "periodoId": {
+                    "periodId": {
                       "type": "string"
                     },
                     "iesId": {
                       "type": "string"
                     },
-                    "fechaLimiteExtendida": {
+                    "extendedDeadline": {
                       "nullable": true,
                       "type": "string",
                       "format": "date-time",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                     },
-                    "motivoAmpliacion": {
+                    "extensionReason": {
                       "nullable": true,
                       "type": "string"
                     },
-                    "cerrado": {
+                    "closed": {
                       "type": "boolean"
                     },
-                    "fechaCierreIes": {
+                    "closedAt": {
                       "nullable": true,
                       "type": "string",
                       "format": "date-time",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                     },
-                    "motivoCierre": {
+                    "closingReason": {
                       "nullable": true,
                       "type": "string"
                     },
@@ -3982,13 +3977,13 @@
                   },
                   "required": [
                     "id",
-                    "periodoId",
+                    "periodId",
                     "iesId",
-                    "fechaLimiteExtendida",
-                    "motivoAmpliacion",
-                    "cerrado",
-                    "fechaCierreIes",
-                    "motivoCierre",
+                    "extendedDeadline",
+                    "extensionReason",
+                    "closed",
+                    "closedAt",
+                    "closingReason",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -3998,16 +3993,16 @@
             }
           },
           "400": {
-            "description": "Datos de entrada inválidos."
+            "description": "Invalid input data."
           },
           "403": {
-            "description": "El rol no tiene el permiso."
+            "description": "The role lacks the permission."
           },
           "404": {
-            "description": "Periodo o IES no encontrados."
+            "description": "Period or IES not found."
           },
           "409": {
-            "description": "El periodo está cerrado, en general o para la IES."
+            "description": "The period is closed, globally or for the IES."
           }
         },
         "security": [
@@ -4015,17 +4010,17 @@
             "bearer": []
           }
         ],
-        "summary": "Ampliar el plazo de carga de una IES",
-        "tags": ["Periodos Académicos"]
+        "summary": "Extend the grade deadline of an IES",
+        "tags": ["Academic Periods"]
       }
     },
-    "/api/v1/periodos/{periodoId}/ies/{iesId}/cerrar": {
+    "/api/v1/academic-periods/{periodId}/ies/{iesId}/close": {
       "post": {
-        "description": "Un OPERADOR solo puede cerrar el periodo de su propia IES.",
+        "description": "An IES_OPERATOR can only close the period of its own IES.",
         "operationId": "AcademicPeriodsController_closeForIes_v1",
         "parameters": [
           {
-            "name": "periodoId",
+            "name": "periodId",
             "required": true,
             "in": "path",
             "schema": {
@@ -4053,7 +4048,7 @@
                 "default": {},
                 "type": "object",
                 "properties": {
-                  "motivo": {
+                  "reason": {
                     "nullable": true,
                     "type": "string",
                     "minLength": 1,
@@ -4067,7 +4062,7 @@
         },
         "responses": {
           "200": {
-            "description": "Periodo cerrado para la IES.",
+            "description": "Period closed for the IES.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4076,32 +4071,32 @@
                     "id": {
                       "type": "string"
                     },
-                    "periodoId": {
+                    "periodId": {
                       "type": "string"
                     },
                     "iesId": {
                       "type": "string"
                     },
-                    "fechaLimiteExtendida": {
+                    "extendedDeadline": {
                       "nullable": true,
                       "type": "string",
                       "format": "date-time",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                     },
-                    "motivoAmpliacion": {
+                    "extensionReason": {
                       "nullable": true,
                       "type": "string"
                     },
-                    "cerrado": {
+                    "closed": {
                       "type": "boolean"
                     },
-                    "fechaCierreIes": {
+                    "closedAt": {
                       "nullable": true,
                       "type": "string",
                       "format": "date-time",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                     },
-                    "motivoCierre": {
+                    "closingReason": {
                       "nullable": true,
                       "type": "string"
                     },
@@ -4118,13 +4113,13 @@
                   },
                   "required": [
                     "id",
-                    "periodoId",
+                    "periodId",
                     "iesId",
-                    "fechaLimiteExtendida",
-                    "motivoAmpliacion",
-                    "cerrado",
-                    "fechaCierreIes",
-                    "motivoCierre",
+                    "extendedDeadline",
+                    "extensionReason",
+                    "closed",
+                    "closedAt",
+                    "closingReason",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -4134,16 +4129,16 @@
             }
           },
           "400": {
-            "description": "Datos de entrada inválidos."
+            "description": "Invalid input data."
           },
           "403": {
-            "description": "El rol no tiene el permiso."
+            "description": "The role lacks the permission."
           },
           "404": {
-            "description": "Periodo o IES no encontrados."
+            "description": "Period or IES not found."
           },
           "409": {
-            "description": "El periodo no está ABIERTO o la IES ya lo cerró."
+            "description": "The period is not OPEN or the IES already closed it."
           }
         },
         "security": [
@@ -4151,37 +4146,37 @@
             "bearer": []
           }
         ],
-        "summary": "Cerrar un periodo académico para una IES",
-        "tags": ["Periodos Académicos"]
+        "summary": "Close an academic period for an IES",
+        "tags": ["Academic Periods"]
       }
     }
   },
   "info": {
     "title": "Beca de tu Vida API",
-    "description": "API backend para la plataforma Beca de tu Vida.",
+    "description": "Backend API of the Beca de tu Vida platform.",
     "version": "1.0",
     "contact": {}
   },
   "tags": [
     {
       "name": "auth",
-      "description": "Rutas de autenticación y sesión"
+      "description": "Authentication and session routes"
     },
     {
       "name": "Beneficiaries",
-      "description": "Registro y administración de beneficiarios"
+      "description": "Beneficiary registration and management"
     },
     {
       "name": "IES",
-      "description": "Instituciones de educación superior"
+      "description": "Higher education institutions"
     },
     {
-      "name": "Periodos Académicos",
-      "description": "Periodos académicos y sus plazos por IES"
+      "name": "Academic Periods",
+      "description": "Academic periods and their deadlines per IES"
     },
     {
       "name": "Audit",
-      "description": "Bitácora de auditoría"
+      "description": "Audit log"
     }
   ],
   "servers": [

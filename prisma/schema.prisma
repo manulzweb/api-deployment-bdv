@@ -1,9 +1,9 @@
-// Esquema de la base de datos.
+// Database schema.
 //
-// Las tablas user, session, account, verification y jwks son de better-auth:
-// sus nombres de tabla y columna deben coincidir con los que better-auth espera
-// (src/auth/config/better-auth.config.ts). better-auth genera los ids y las fechas.
-// La conexión (DATABASE_URL) se configura en prisma.config.ts.
+// The user, session, account, verification and jwks tables belong to better-auth:
+// their table and column names must match what better-auth expects
+// (src/modules/auth/config/better-auth.config.ts). better-auth generates ids and dates.
+// The connection (DATABASE_URL) is set in prisma.config.ts.
 
 generator client {
   provider = "prisma-client"
@@ -25,8 +25,8 @@ enum AuditAction {
   REPORT_EXPORT
 }
 
-// Bitácora de auditoría. Solo se inserta y se lee: la migración añade un
-// trigger que rechaza UPDATE, DELETE y TRUNCATE.
+// Audit log. Insert and read only: the migration adds a trigger that
+// rejects UPDATE, DELETE and TRUNCATE.
 model AuditLog {
   id        String      @id @default(uuid())
   userId    String      @map("user_id")
@@ -59,12 +59,12 @@ model User {
   image         String?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @default(now()) @updatedAt
-  /// Rol: ADMIN, SUPERVISOR, OPERADOR o ESTUDIANTE (ver constants/roles.constant.ts).
-  role          String    @default("ESTUDIANTE")
-  /// IES a la que pertenece un OPERADOR (o el ESTUDIANTE).
+  /// Role: ADMIN, SUPERVISOR, IES_OPERATOR or STUDENT (see constants/roles.constants.ts).
+  role          String    @default("STUDENT")
+  /// IES of an IES_OPERATOR (or of a STUDENT).
   iesId         String?
-  /// Registro del estudiante, para el rol ESTUDIANTE.
-  estudianteId  String?
+  /// Student record, for the STUDENT role.
+  studentId     String?
   sessions      Session[]
   accounts      Account[]
 
@@ -118,7 +118,7 @@ model Verification {
   @@map("verification")
 }
 
-/// Llaves Ed25519 con las que better-auth firma los JWT (plugin jwt).
+/// Ed25519 keys better-auth signs the JWTs with (jwt plugin).
 model Jwks {
   id         String    @id
   publicKey  String

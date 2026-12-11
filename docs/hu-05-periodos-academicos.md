@@ -2,25 +2,25 @@
 
 Alineado con `EP-BE-04` (`HU-BE-04.1` a `HU-BE-04.4`) del Backlog de Backend, el flujo `F2` y las secciones 10, 11 y 12 del Diseño Funcional v1.0.
 
-## Endpoints (`src/academic-periods/academic-periods.controller.ts`)
+## Endpoints (`src/modules/academic-periods/academic-periods.controller.ts`)
 
 Todas las rutas exigen sesión (`401` sin token) y responden `200` salvo la creación (`201`).
 
-| Método y ruta                                               | Permiso                                               | Comportamiento                                                                         |
-| ----------------------------------------------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `POST /api/v1/periodos`                                     | `ies:configurar` (ADMIN)                              | Crea el periodo en `PROGRAMADO`. Código único sin distinguir mayúsculas (`409`).       |
-| `GET /api/v1/periodos`                                      | cualquier usuario                                     | Filtros `estado` y `search` (código); del más reciente al más antiguo.                 |
-| `GET /api/v1/periodos/:id`                                  | cualquier usuario                                     | `404` si no existe.                                                                    |
-| `PATCH /api/v1/periodos/:id`                                | `ies:configurar` (ADMIN)                              | No acepta `estado`. Las fechas de un periodo `CERRADO` no se pueden editar (`409`).    |
-| `POST /api/v1/periodos/:id/abrir`                           | `ies:configurar` (ADMIN)                              | `PROGRAMADO` → `ABIERTO`; publica `academic-period.opened` al terminar la transacción. |
-| `POST /api/v1/periodos/:id/cerrar`                          | `periodo:cierre:aprobar` (ADMIN)                      | `ABIERTO` → `CERRADO` para todas las IES; `motivo` opcional.                           |
-| `POST /api/v1/periodos/:id/reabrir`                         | `periodo:reabrir` (ADMIN)                             | `CERRADO` → `ABIERTO`; `motivo` obligatorio.                                           |
-| `POST /api/v1/periodos/:periodoId/ies/:iesId/ampliar-plazo` | `ies:configurar` (ADMIN)                              | Fecha estrictamente posterior al plazo vigente de la IES y `motivo` obligatorio.       |
-| `POST /api/v1/periodos/:periodoId/ies/:iesId/cerrar`        | `periodo:cierre:aprobar` o `periodo:cierre:solicitar` | Cierra un periodo `ABIERTO` para una IES. Un OPERADOR solo la suya (`404` para otra).  |
+| Método y ruta                                                        | Permiso                                             | Comportamiento                                                                         |
+| -------------------------------------------------------------------- | --------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `POST /api/v1/academic-periods`                                      | `ies:configure` (ADMIN)                             | Crea el periodo en `SCHEDULED`. Código único sin distinguir mayúsculas (`409`).        |
+| `GET /api/v1/academic-periods`                                       | cualquier usuario                                   | Filtros `status` y `search` (código); del más reciente al más antiguo.                 |
+| `GET /api/v1/academic-periods/:id`                                   | cualquier usuario                                   | `404` si no existe.                                                                    |
+| `PATCH /api/v1/academic-periods/:id`                                 | `ies:configure` (ADMIN)                             | No acepta `status`. Las fechas de un periodo `CLOSED` no se pueden editar (`409`).     |
+| `POST /api/v1/academic-periods/:id/open`                             | `ies:configure` (ADMIN)                             | `SCHEDULED` → `OPEN`; publica `academic-period.opened` al terminar la transacción.     |
+| `POST /api/v1/academic-periods/:id/close`                            | `period-closure:approve` (ADMIN)                    | `OPEN` → `CLOSED` para todas las IES; `reason` opcional.                               |
+| `POST /api/v1/academic-periods/:id/reopen`                           | `period:reopen` (ADMIN)                             | `CLOSED` → `OPEN`; `reason` obligatorio.                                               |
+| `POST /api/v1/academic-periods/:periodId/ies/:iesId/extend-deadline` | `ies:configure` (ADMIN)                             | Fecha estrictamente posterior al plazo vigente de la IES y `reason` obligatorio.       |
+| `POST /api/v1/academic-periods/:periodId/ies/:iesId/close`           | `period-closure:approve` o `period-closure:request` | Cierra un periodo `OPEN` para una IES. Un IES_OPERATOR solo la suya (`404` para otra). |
 
-Reglas de fechas: `fechaInicio < fechaCierre <= fechaFin`, y cada ventana de cortes o autorreportes empieza antes de terminar y cabe en el periodo. Las fechas aceptan ISO 8601 con o sin hora.
+Reglas de fechas: `startDate < gradeDeadline <= endDate`, y cada ventana de cortes o autorreportes empieza antes de terminar y cabe en el periodo. Las fechas aceptan ISO 8601 con o sin hora.
 
-`PeriodIesService.canWriteGrades({ periodoId, iesId }, fecha?)` indica a otros módulos si una IES puede cargar notas: periodo `ABIERTO`, IES sin cierre propio y fecha dentro del plazo efectivo (la ampliación si es posterior al cierre ordinario).
+`PeriodIesService.canWriteGrades({ periodId, iesId }, date?)` indica a otros módulos si una IES puede cargar notas: periodo `OPEN`, IES sin cierre propio y fecha dentro del plazo efectivo (la ampliación si es posterior al cierre ordinario).
 
 ## Estructura
 
@@ -32,6 +32,6 @@ Reglas de fechas: `fechaInicio < fechaCierre <= fechaFin`, y cada ventana de cor
 
 ## Pendiente
 
-1. Tablas `periodos` y `periodos_ies_config` en `schema.prisma` con sus repositorios Prisma (hoy en memoria).
+1. Tablas `academic_periods` y `period_ies_configs` en `schema.prisma` con sus repositorios Prisma (hoy en memoria).
 2. Conectar `AuditLogger` a la bitácora de HU-24 y `EventPublisher` a un bus de eventos cuando haya suscriptores.
-3. Decisión funcional (`HU-BE-04.4` frente a la sección 11): si el OPERADOR cierra directamente su IES o solo lo solicita para que ADMIN lo apruebe. Hoy puede cerrarlo directamente, como en la versión original.
+3. Decisión funcional (`HU-BE-04.4` frente a la sección 11): si el IES_OPERATOR cierra directamente su IES o solo lo solicita para que ADMIN lo apruebe. Hoy puede cerrarlo directamente, como en la versión original.

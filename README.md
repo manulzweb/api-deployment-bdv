@@ -25,6 +25,12 @@
 
 [Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
 
+## Specs
+
+La especificación del proyecto está en [`specs/`](specs/): constitución, arquitectura, API, base de datos, seguridad, pruebas, requisitos, plan de implementación, decisiones y una carpeta por funcionalidad en [`specs/features/`](specs/features/) con `spec.md`, `plan.md` y `tasks.md`.
+
+`npm run check:structure` comprueba que el código respeta la arquitectura de [`specs/architecture.md`](specs/architecture.md).
+
 ## Project setup
 
 ```bash

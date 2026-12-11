@@ -1,22 +1,22 @@
 import {
-  PERMISOS_POR_ROL,
-  Rol,
-} from '../../src/auth/constants/roles.constant.js';
-import type { Alcance, Usuario } from '../../src/auth/index.js';
+  PERMISSIONS_BY_ROLE,
+  Role,
+} from '../../src/modules/auth/constants/roles.constants.js';
+import type { AccessScope, AuthUser } from '../../src/modules/auth/index.js';
 
-function buildUser(rol: Rol, alcance: Alcance): Usuario {
+function buildUser(role: Role, scope: AccessScope): AuthUser {
   return {
-    id: `user-${rol.toLowerCase()}`,
-    sesionId: 'session-1',
-    email: `${rol.toLowerCase()}@example.com`,
-    nombre: rol,
-    rol,
-    alcance,
-    permisos: PERMISOS_POR_ROL[rol],
+    id: `user-${role.toLowerCase()}`,
+    sessionId: 'session-1',
+    email: `${role.toLowerCase()}@example.com`,
+    name: role,
+    role,
+    scope,
+    permissions: PERMISSIONS_BY_ROLE[role],
   };
 }
 
-export const adminUser = buildUser(Rol.ADMIN, { tipo: 'GLOBAL' });
+export const adminUser = buildUser(Role.ADMIN, { type: 'GLOBAL' });
 
-export const operatorOf = (iesId: string): Usuario =>
-  buildUser(Rol.OPERADOR, { tipo: 'IES', iesId });
+export const operatorOf = (iesId: string): AuthUser =>
+  buildUser(Role.IES_OPERATOR, { type: 'IES', iesId });

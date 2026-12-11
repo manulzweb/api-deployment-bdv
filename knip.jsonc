@@ -4,11 +4,11 @@
   "entry": [
     "src/main.ts",
     "src/generate-openapi.ts",
-    "src/auth/index.ts",
+    "src/modules/auth/index.ts",
     // Decorator for the feature modules that audit their routes.
-    "src/audit/decorators/auditable.decorator.ts",
-    "src/beneficiaries/dto/beneficiary-response.dto.ts",
-    "src/beneficiaries/dto/beneficiary-list-response.dto.ts",
+    "src/modules/audit/decorators/auditable.decorator.ts",
+    "src/modules/beneficiaries/dto/beneficiary-response.dto.ts",
+    "src/modules/beneficiaries/dto/beneficiary-list-response.dto.ts",
   ],
   // Existing dependencies without a call site Knip can resolve.
   "ignoreDependencies": ["multer", "@nestjs/mau", "source-map-support"],

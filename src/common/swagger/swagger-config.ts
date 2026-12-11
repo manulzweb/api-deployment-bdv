@@ -8,14 +8,14 @@ import {
 export function createOpenApiDocument(app: INestApplication): OpenAPIObject {
   const config = new DocumentBuilder()
     .setTitle('Beca de tu Vida API')
-    .setDescription('API backend para la plataforma Beca de tu Vida.')
+    .setDescription('Backend API of the Beca de tu Vida platform.')
     .setVersion('1.0')
     .addServer('/')
-    .addTag('auth', 'Rutas de autenticación y sesión')
-    .addTag('Beneficiaries', 'Registro y administración de beneficiarios')
-    .addTag('IES', 'Instituciones de educación superior')
-    .addTag('Periodos Académicos', 'Periodos académicos y sus plazos por IES')
-    .addTag('Audit', 'Bitácora de auditoría')
+    .addTag('auth', 'Authentication and session routes')
+    .addTag('Beneficiaries', 'Beneficiary registration and management')
+    .addTag('IES', 'Higher education institutions')
+    .addTag('Academic Periods', 'Academic periods and their deadlines per IES')
+    .addTag('Audit', 'Audit log')
     .addBearerAuth()
     .build();
   return SwaggerModule.createDocument(app, config);

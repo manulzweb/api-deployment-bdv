@@ -1,6 +1,6 @@
 # HU-24: Recuperación de contraseña y bitácora de auditoría
 
-## Recuperación de contraseña (`src/password-recovery/`)
+## Recuperación de contraseña (`src/modules/password-recovery/`)
 
 Se apoya en la instancia de Better Auth de HU-23: no hay un segundo sistema de tokens.
 
@@ -15,10 +15,10 @@ Se apoya en la instancia de Better Auth de HU-23: no hay un segundo sistema de t
 - `PasswordResetNotifier` registra en `PasswordResetHooks` el envío del correo (`MailService`) y la auditoría del cambio; Better Auth se crea antes que el contenedor de Nest y los invoca a través de ese objeto.
 - Sin `SMTP_HOST` fuera de producción el correo se genera sin enviarse; en producción es obligatorio.
 
-## Bitácora (`src/audit/`)
+## Bitácora (`src/modules/audit/`)
 
 - Tabla `audit_logs`, solo de inserción: la migración `20261210162233_audit_logs` añade un trigger que rechaza `UPDATE`, `DELETE` y `TRUNCATE`.
-- `GET /api/v1/audit` y `GET /api/v1/audit/student/:studentId` exigen el permiso `bitacora:ver` (ADMIN). Un OPERADOR solo vería su IES.
+- `GET /api/v1/audit` y `GET /api/v1/audit/student/:studentId` exigen el permiso `audit-log:view` (ADMIN). Un IES_OPERATOR solo vería su IES.
 - Una ruta marcada con `@Auditable({ prismaModel, entity, action })` queda registrada por `AuditInterceptor` cuando termina bien. El valor anterior se lee del modelo Prisma y los datos se limpian de credenciales antes de guardarse (`sanitize-audit-value.ts`).
 
 ## Pendiente

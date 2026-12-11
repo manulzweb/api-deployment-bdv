@@ -26,6 +26,7 @@
     "format:check": "prettier --check .",
     "lint:eslint": "eslint . --max-warnings=0",
     "typecheck": "tsc --noEmit",
+    "check:structure": "sh scripts/check-structure.sh",
     "doctor": "nestjs-doctor .",
     "knip": "knip",
     "spellcheck": "cspell --no-progress \"src/**/*.ts\" \"test/**/*.ts\"",

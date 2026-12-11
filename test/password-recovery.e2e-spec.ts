@@ -1,10 +1,10 @@
 import { Global, Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { AuditService } from '../src/audit/audit.service.js';
-import { Rol } from '../src/auth/index.js';
-import { MailService } from '../src/mail/mail.service.js';
-import { PasswordRecoveryModule } from '../src/password-recovery/password-recovery.module.js';
+import { AuditService } from '../src/modules/audit/audit.service.js';
+import { Role } from '../src/modules/auth/index.js';
+import { MailService } from '../src/modules/mail/mail.service.js';
+import { PasswordRecoveryModule } from '../src/modules/password-recovery/password-recovery.module.js';
 import { TestApi } from './support/test-api.js';
 
 const sentLinks: string[] = [];
@@ -36,8 +36,8 @@ const auditedUsers: string[] = [];
 class FakeNotificationsModule {}
 
 describe('Password recovery (e2e)', () => {
-  const email = 'olvido@example.com';
-  const newPassword = 'NuevaClave#2027';
+  const email = 'forgot@example.com';
+  const newPassword = 'NewPassword#2027';
   let api: TestApi;
 
   const resetTokenFrom = (link: string): string =>
@@ -49,7 +49,7 @@ describe('Password recovery (e2e)', () => {
       FakeNotificationsModule,
       PasswordRecoveryModule,
     ]);
-    await api.createUser(email, Rol.ADMIN);
+    await api.createUser(email, Role.ADMIN);
   });
 
   beforeEach(() => {
@@ -68,7 +68,7 @@ describe('Password recovery (e2e)', () => {
     const unknown = await api
       .request()
       .post('/auth/forgot-password')
-      .send({ email: 'nadie@example.com' })
+      .send({ email: 'nobody@example.com' })
       .expect(200);
 
     expect(unknown.body).toEqual(known.body);
@@ -95,17 +95,17 @@ describe('Password recovery (e2e)', () => {
     await api
       .request()
       .post('/auth/forgot-password')
-      .send({ email: 'no-es-correo' })
+      .send({ email: 'not-an-email' })
       .expect(400);
     await api
       .request()
       .post('/auth/reset-password')
-      .send({ token: 'x', newPassword: 'corta' })
+      .send({ token: 'x', newPassword: 'short' })
       .expect(400);
     await api
       .request()
       .post('/auth/reset-password')
-      .send({ token: 'desconocido', newPassword })
+      .send({ token: 'unknown', newPassword })
       .expect(400);
   });
 });

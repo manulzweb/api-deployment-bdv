@@ -5,14 +5,14 @@ import { memoryAdapter } from 'better-auth/adapters/memory';
 import { randomBytes } from 'node:crypto';
 import request from 'supertest';
 import { configureApp } from '../../src/app.setup.js';
-import type { AuthConfig } from '../../src/auth/config/auth.config.js';
-import { crearBetterAuth } from '../../src/auth/config/better-auth.config.js';
-import { PasswordResetHooks } from '../../src/auth/config/password-reset-hooks.js';
+import type { AuthConfig } from '../../src/modules/auth/config/auth.config.js';
+import { createBetterAuth } from '../../src/modules/auth/config/better-auth.config.js';
+import { PasswordResetHooks } from '../../src/modules/auth/config/password-reset-hooks.js';
 import {
   AuthModule,
-  montarBetterAuth,
-  type Rol,
-} from '../../src/auth/index.js';
+  mountBetterAuth,
+  type Role,
+} from '../../src/modules/auth/index.js';
 
 const BASE_URL = 'http://localhost:3002';
 const PASSWORD = 'ClaveSegura123';
@@ -36,14 +36,14 @@ export interface ApiSession {
 export class TestApi {
   private constructor(
     private readonly app: NestExpressApplication,
-    private readonly auth: ReturnType<typeof crearBetterAuth>,
+    private readonly auth: ReturnType<typeof createBetterAuth>,
   ) {}
 
   static async start(
     imports: NonNullable<ModuleMetadata['imports']>,
   ): Promise<TestApi> {
     const passwordResetHooks = new PasswordResetHooks();
-    const auth = crearBetterAuth(
+    const auth = createBetterAuth(
       config,
       memoryAdapter({
         user: [],
@@ -65,7 +65,7 @@ export class TestApi {
       bodyParser: false,
       logger: false,
     });
-    montarBetterAuth(app);
+    mountBetterAuth(app);
     configureApp(app);
     await app.init();
     return new TestApi(app, auth);
@@ -77,7 +77,7 @@ export class TestApi {
   }
 
   /** Creates a user with `role` and signs it in through the public routes. */
-  async signInAs(role: Rol, iesId?: string): Promise<ApiSession> {
+  async signInAs(role: Role, iesId?: string): Promise<ApiSession> {
     const email = `${randomBytes(6).toString('hex')}@example.com`;
     await this.createUser(email, role, iesId);
     return this.signIn(email);
@@ -86,7 +86,7 @@ export class TestApi {
   /** Creates a user that signs in with `password`. */
   async createUser(
     email: string,
-    role: Rol,
+    role: Role,
     iesId?: string,
     password = PASSWORD,
   ): Promise<void> {

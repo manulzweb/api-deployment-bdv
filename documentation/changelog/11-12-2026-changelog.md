@@ -6,3 +6,7 @@
 - `AcademicPeriodsService` dividido en servicios de alta y edición, ciclo de vida y excepciones por IES, con reglas de calendario puras.
 - Puertos compartidos (`TransactionRunner`, `AuditLogger`, `EventPublisher`) en `src/common`.
 - HU-24: recuperación de contraseña con Zod y sin estado global; bitácora con el usuario de la sesión, interceptor dividido y trigger de solo inserción dentro de la migración. Retirados el modelo `AppUser`, la extensión de borrado lógico sin modelos y la segunda configuración de Prisma.
+- Código en inglés: identificadores, campos de la API, mensajes de error, textos de Swagger, comentarios y correo de recuperación. La documentación sigue en español.
+- Rutas nuevas: `/api/v1/academic-periods` con `/open`, `/close`, `/reopen` y `/:periodId/ies/:iesId/extend-deadline`.
+- Roles y permisos en inglés (`IES_OPERATOR`, `STUDENT`, `ies:configure`, `audit-log:view`...); la migración `20261211120000_english_roles` renombra `estudianteId` a `studentId` y convierte los roles guardados.
+- Estructura de fleet-core-api: módulos en `src/modules/`, Prisma en `src/database/`, configuración en `src/config/`, `scripts/check-structure.sh` en CI y especificación del proyecto en `specs/`.

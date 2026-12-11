@@ -41,6 +41,7 @@ jobs:
       - run: npm run lint
       - run: npm run lint:eslint
       - run: npm run typecheck
+      - run: npm run check:structure
       - run: npm run doctor
       - run: npm run knip
         env:

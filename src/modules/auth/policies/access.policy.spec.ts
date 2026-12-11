@@ -1,0 +1,118 @@
+import { AccessPolicy } from './access.policy.js';
+import {
+  Permission,
+  PERMISSIONS_BY_ROLE,
+  Role,
+} from '../constants/roles.constants.js';
+import type {
+  AccessScope,
+  AuthUser,
+} from '../interfaces/auth-user.interface.js';
+
+const userWith = (role: Role, scope: AccessScope): AuthUser => ({
+  id: 'u',
+  sessionId: 's',
+  email: 'u@x.co',
+  name: 'U',
+  role,
+  scope,
+  permissions: PERMISSIONS_BY_ROLE[role],
+});
+
+describe('AccessPolicy', () => {
+  const policy = new AccessPolicy();
+  const admin = userWith(Role.ADMIN, { type: 'GLOBAL' });
+  const operator = userWith(Role.IES_OPERATOR, { type: 'IES', iesId: 'ies-a' });
+  const student = userWith(Role.STUDENT, {
+    type: 'STUDENT',
+    studentId: 's1',
+    iesId: 'ies-a',
+  });
+
+  it('has(): follows the section 11 matrix', () => {
+    expect(policy.has(admin, Permission.AUDIT_LOG_VIEW)).toBe(true);
+    expect(policy.has(operator, Permission.AUDIT_LOG_VIEW)).toBe(false);
+    expect(policy.has(operator, Permission.TRACKING_RECORD_CREATE)).toBe(true);
+    expect(policy.has(student, Permission.SELF_REPORT_FILL)).toBe(true);
+    expect(policy.has(null, Permission.REPORTS_VIEW)).toBe(false);
+  });
+
+  it('canAccessStudent(): operator only its IES, student only itself', () => {
+    expect(
+      policy.canAccessStudent(operator, { id: 's1', iesId: 'ies-a' }),
+    ).toBe(true);
+    expect(
+      policy.canAccessStudent(operator, { id: 's2', iesId: 'ies-b' }),
+    ).toBe(false);
+    expect(policy.canAccessStudent(student, { id: 's1', iesId: 'ies-a' })).toBe(
+      true,
+    );
+    expect(policy.canAccessStudent(student, { id: 's3', iesId: 'ies-a' })).toBe(
+      false,
+    );
+    expect(policy.canAccessStudent(admin, { id: 's9', iesId: 'ies-z' })).toBe(
+      true,
+    );
+  });
+
+  it('canConfigureGradingModel(): operator only with delegation and in its IES', () => {
+    const ies = (id: string, delegatesGradingModel: boolean) => ({
+      id,
+      delegatesGradingModel,
+    });
+
+    expect(policy.canConfigureGradingModel(operator, ies('ies-a', false))).toBe(
+      false,
+    );
+    expect(policy.canConfigureGradingModel(operator, ies('ies-a', true))).toBe(
+      true,
+    );
+    expect(policy.canConfigureGradingModel(operator, ies('ies-b', true))).toBe(
+      false,
+    );
+    expect(policy.canConfigureGradingModel(admin, ies('ies-b', false))).toBe(
+      true,
+    );
+    expect(policy.canConfigureGradingModel(student, ies('ies-a', true))).toBe(
+      false,
+    );
+  });
+
+  describe('Supervisor (section 3.1)', () => {
+    const supervisor = userWith(Role.SUPERVISOR, { type: 'GLOBAL' });
+
+    it('approves plans, views reports and exports', () => {
+      expect(policy.has(supervisor, Permission.PLAN_APPROVE)).toBe(true);
+      expect(policy.has(supervisor, Permission.REPORTS_VIEW)).toBe(true);
+      expect(policy.has(supervisor, Permission.EXPORT)).toBe(true);
+    });
+
+    it('does not configure, manage students or view the audit log', () => {
+      for (const permission of [
+        Permission.IES_CONFIGURE,
+        Permission.GRADING_MODEL_CONFIGURE,
+        Permission.STUDENTS_MANAGE,
+        Permission.TRACKING_RECORD_REVIEW,
+        Permission.AUDIT_LOG_VIEW,
+      ]) {
+        expect(policy.has(supervisor, permission)).toBe(false);
+      }
+    });
+
+    it('has a global scope over students and IES', () => {
+      expect(
+        policy.canAccessStudent(supervisor, { id: 's9', iesId: 'ies-z' }),
+      ).toBe(true);
+      expect(policy.canAccessIes(supervisor, 'ies-z')).toBe(true);
+    });
+
+    it('cannot configure the grading model', () => {
+      expect(
+        policy.canConfigureGradingModel(supervisor, {
+          id: 'ies-a',
+          delegatesGradingModel: true,
+        }),
+      ).toBe(false);
+    });
+  });
+});
