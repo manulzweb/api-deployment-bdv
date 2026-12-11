@@ -1,11 +1,12 @@
 # .github/workflows/sonarqube.yml
 
 name: SonarQube
+# The SonarCloud plan only covers the main branch.
 on:
   pull_request:
-    branches: [main, develop]
+    branches: [main]
   push:
-    branches: [main, develop]
+    branches: [main]
 permissions:
   contents: read
 jobs:
