@@ -13,13 +13,18 @@ import { AUTH_CONFIG, BETTER_AUTH } from '../constants/auth.tokens.js';
  * Por eso main.ts crea la app con { bodyParser: false }, se montan primero las rutas
  * de better-auth y después se vuelven a activar los lectores de JSON para el resto.
  */
-export function montarBetterAuth(app: INestApplication): void {
+export function montarBetterAuth(
+  app: INestApplication,
+  { configureCors = true } = {},
+): void {
   const auth = app.get<BetterAuth>(BETTER_AUTH);
   const config = app.get<AuthConfig>(AUTH_CONFIG);
   const servidor = app.getHttpAdapter().getInstance() as express.Express;
 
   // CORS: solo el frontend configurado puede llamar a la API.
-  app.enableCors({ origin: config.trustedOrigins, credentials: true });
+  if (configureCors) {
+    app.enableCors({ origin: config.trustedOrigins, credentials: true });
+  }
 
   // 1) Rutas de better-auth: login, logout, token, jwks…
   servidor.all('/api/auth/*splat', toNodeHandler(auth));

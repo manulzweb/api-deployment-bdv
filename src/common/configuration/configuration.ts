@@ -1,5 +1,3 @@
-
-
 export default () => ({
   port: parseInt(process.env.PORT ?? '', 10) || 3000,
   database: {
@@ -7,6 +5,6 @@ export default () => ({
     database: process.env.POSTGRES_DB,
     password: process.env.POSTGRES_PASSWORD,
     username: process.env.POSTGRES_USER,
-    port: parseInt(process.env.POSTGRES_PORT ?? '', 10) || 5432
-  }
+    port: parseInt(process.env.POSTGRES_PORT ?? '', 10) || 5432,
+  },
 });

@@ -65,7 +65,12 @@ Controlador
 
 ```ts
 import { CurrentUser } from '@nestjs/authentication';
-import { AlcanceService, Permiso, Requiere, type Usuario } from '../auth/index.js';
+import {
+  AlcanceService,
+  Permiso,
+  Requiere,
+  type Usuario,
+} from '../auth/index.js';
 
 @Controller('estudiantes')
 export class EstudiantesController {

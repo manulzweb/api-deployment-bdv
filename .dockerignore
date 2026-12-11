@@ -1,3 +1,5 @@
+# .dockerignore
+
 .git
 .gitignore
 node_modules
@@ -10,3 +12,6 @@ Dockerfile
 dockerfile
 docker-compose.yml
 *.log
+.agents
+.aws
+.codex
