@@ -68,6 +68,9 @@ export function configureSecurity(
   if (cookieSecret.length < 32)
     throw new Error('COOKIE_SECRET must contain at least 32 characters');
 
+  if (production && !origins.length)
+    throw new Error('TRUSTED_ORIGINS is required in production');
+
   if (origins.includes('*'))
     throw new Error('Wildcard CORS origins are not allowed');
 
@@ -138,6 +141,14 @@ function configureCsrf(app: NestExpressApplication, production: boolean): void {
     if (isHealthCheck || isAuthRoute) return next();
 
     return csrfProtection(req, res, next);
+  });
+
+  // Issue a token tied to the signed CSRF cookie for subsequent writes.
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (req.method !== 'GET' || req.path !== '/api/csrf-token') return next();
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ csrfToken: req.csrfToken() });
   });
 
   // Return a JSON 403 for invalid CSRF tokens.

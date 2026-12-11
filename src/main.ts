@@ -18,10 +18,11 @@ async function bootstrap() {
   montarBetterAuth(app, { configureCors: false });
   configureApp(app);
 
-  swaggerConfig(app);
+  if (configService.get('NODE_ENV') !== 'production') swaggerConfig(app);
 
-  const port = configService.get<number>('port');
+  app.enableShutdownHooks();
+  const port = configService.getOrThrow<number>('port');
 
-  await app.listen(port!);
+  await app.listen(port, '0.0.0.0');
 }
 await bootstrap();
