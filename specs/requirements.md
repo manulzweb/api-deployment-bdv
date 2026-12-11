@@ -23,7 +23,7 @@ Fuente: `docs/diseno-funcional-v1.0.md`. Estado: ✅ hecho, 🟡 parcial, ⬜ pe
 - ✅ IES-004: El ADMIN edita datos y estado con motivo.
 - ✅ IES-005: Una IES pasa a `ACTIVE` solo con un modelo de calificación publicado.
 - ✅ IES-006: La publicación del primer modelo activa la IES automáticamente.
-- ⬜ IES-007: Persistencia en PostgreSQL.
+- ✅ IES-007: Persistencia en PostgreSQL.
 
 ## 3. Periodos académicos (HU-05)
 
@@ -35,7 +35,7 @@ Fuente: `docs/diseno-funcional-v1.0.md`. Estado: ✅ hecho, 🟡 parcial, ⬜ pe
 - ✅ PER-006: El periodo se cierra para toda la plataforma o por IES.
 - ✅ PER-007: Otros módulos consultan si una IES puede cargar notas (`canWriteGrades`).
 - 🟡 PER-008: Abrir el periodo genera las fichas de los estudiantes (hoy solo publica el evento).
-- ⬜ PER-009: Persistencia en PostgreSQL.
+- ✅ PER-009: Persistencia en PostgreSQL.
 
 ## 4. Beneficiarios (HU-06)
 
@@ -52,7 +52,7 @@ Fuente: `docs/diseno-funcional-v1.0.md`. Estado: ✅ hecho, 🟡 parcial, ⬜ pe
 - ✅ AUD-002: La bitácora es de solo inserción.
 - ✅ AUD-003: El ADMIN consulta la bitácora con filtros y paginación.
 - ✅ AUD-004: Historial por estudiante.
-- 🟡 AUD-005: IES y periodos registran por el puerto `AuditLogger`, hoy conectado a un `NoopAuditLogger`.
+- ✅ AUD-005: IES y periodos registran en la bitácora por el puerto `AuditLogWriter`, dentro de su transacción.
 
 ## 6. Pendientes del MVP (sección 14)
 

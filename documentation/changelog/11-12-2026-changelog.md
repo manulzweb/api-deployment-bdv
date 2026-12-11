@@ -16,3 +16,8 @@
   - RUN-001: una fecha sin hora se interpreta en hora de Colombia; `endDate`, `gradeDeadline` y `newDeadline` incluyen el día completo.
   - SEC-001: `csurf` (archivado) reemplazado por `csrf-csrf`, con pruebas e2e del token.
   - TOOL-001: ESLint ignora las skills instaladas en `.agents/` y `.claude/`.
+- ARCH-001 y OOP-001 de la auditoría:
+  - IES y periodos persisten en PostgreSQL (migración `20261211180000_ies_and_academic_periods`) con repositorios Prisma y transacciones interactivas (`PrismaTransactionRunner`).
+  - Un solo puerto de bitácora, `AuditLogWriter`, enlazado a `AuditService`; escribe dentro de la transacción del servicio. Retirados `AuditLogger`, `NoopAuditLogger` e `InMemoryTransactionRunner`.
+  - El NIT y el código del periodo se guardan en mayúsculas para que su unicidad no distinga mayúsculas.
+  - Los repositorios en memoria pasan a `test/support/in-memory/`; nueva prueba de integración `test/persistence.integration-spec.ts`.

@@ -38,15 +38,15 @@ Campos propios en `user`:
 
 Un trigger rechaza `UPDATE`, `DELETE` y `TRUNCATE`.
 
-## 3. Tablas pendientes
+## 3. IES y periodos
 
-Hoy estos módulos guardan en memoria (`InMemoryStore`) detrás de un repositorio abstracto. Al crear cada tabla solo cambia la implementación del repositorio.
+Migración `20261211180000_ies_and_academic_periods`. Los servicios escriben en una transacción interactiva de Prisma junto con su fila de `audit_logs`; si algo falla, se revierte todo. El NIT y el código del periodo se guardan en mayúsculas, así que su índice único no distingue mayúsculas.
 
 ### ies
 
 - `id`: UUID, clave primaria.
 - `name`: VARCHAR(200), no nulo.
-- `tax_id`: VARCHAR(30), único sin distinguir mayúsculas, no nulo.
+- `tax_id`: VARCHAR(30), único, no nulo; se guarda en mayúsculas.
 - `contact_info`: JSONB, nulo.
 - `status`: `DRAFT` | `ACTIVE` | `INACTIVE`, no nulo.
 - `delegates_grading_model`: BOOLEAN, no nulo (pendiente: hoy no existe en el tipo `Ies`; lo usa `AccessPolicy.canConfigureGradingModel`).
@@ -55,7 +55,7 @@ Hoy estos módulos guardan en memoria (`InMemoryStore`) detrás de un repositori
 ### academic_periods
 
 - `id`: UUID, clave primaria.
-- `code`: VARCHAR(30), único, no nulo.
+- `code`: VARCHAR(30), único, no nulo; se guarda en mayúsculas.
 - `start_date`, `end_date`, `grade_deadline`: TIMESTAMPTZ, no nulos.
 - `grade_cutoff_windows`, `self_report_windows`: JSONB.
 - `status`: `SCHEDULED` | `OPEN` | `CLOSED`, no nulo.
@@ -70,9 +70,10 @@ Hoy estos módulos guardan en memoria (`InMemoryStore`) detrás de un repositori
 - `closed`: BOOLEAN, no nulo.
 - `closed_at`: TIMESTAMPTZ, nulo.
 - `closing_reason`: TEXT, nulo.
-- Clave primaria: `(period_id, ies_id)`.
+- `id`: UUID, clave primaria; `(period_id, ies_id)` es único.
+- `created_at`, `updated_at`: TIMESTAMPTZ.
 
-### beneficiaries
+### beneficiaries (pendiente)
 
 Campos de `docs/hu-06-registro-administracion-beneficiarios.md`: `full_name`, `document_number` (único), `email`, `phone`, `origin_school`, `ies_id`, `program_id`, `current_semester`, `admission_date`, `cohort_year`, `status`.
 

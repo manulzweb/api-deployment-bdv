@@ -6,11 +6,12 @@ Servicios, reglas puras, esquemas Zod, políticas de acceso y saneamiento de la 
 
 ## Pruebas e2e (`npm run test:e2e`, `test/*.e2e-spec.ts`)
 
-Flujos HTTP completos con `TestApi` (`test/support/test-api.ts`): better-auth en memoria, login real, JWT real, permisos y alcance.
+Flujos HTTP completos con `TestApi` (`test/support/test-api.ts`): better-auth en memoria, login real, JWT real, permisos y alcance. Los repositorios, las transacciones y la bitácora se sustituyen por versiones en memoria (`test/support/in-memory-persistence.ts`), así que no hace falta base de datos.
 
 ## Pruebas de integración (`npm run test:integration`)
 
-La imagen Docker de producción contra PostgreSQL en Testcontainers: migraciones, arranque y respuesta de la API.
+- La imagen Docker de producción contra PostgreSQL en Testcontainers: migraciones, arranque y respuesta de la API.
+- `test/persistence.integration-spec.ts`: IES y periodos sobre PostgreSQL real, con las migraciones aplicadas. Comprueba la persistencia, la fila de la bitácora, el NIT único sin distinguir mayúsculas, el código de periodo duplicado y el rollback cuando falla la bitácora.
 
 ## Escenarios obligatorios
 

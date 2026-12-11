@@ -41,14 +41,15 @@ common/
 ├── enums/             Role, Permission, PERMISSIONS_BY_ROLE y estados de IES, periodo y beneficiario (index.ts)
 ├── guards/            AccessPolicy, que ejecuta el guard global de @nestjs/authorization
 ├── interceptors/      AuditInterceptor (global)
-├── ports/             clases abstractas TransactionRunner, AuditLogger, AuditLogWriter, EventPublisher y sus adaptadores provisionales
+├── ports/             clases abstractas TransactionRunner, AuditLogWriter y EventPublisher (con su adaptador provisional NoopEventPublisher)
 ├── schemas/           esquemas Zod de texto, fecha y paginación
-└── utils/             funciones puras: toPage, lectura de la petición auditada, saneamiento, InMemoryStore, describeError
+└── utils/             funciones puras: toPage, lectura de la petición auditada, saneamiento y JSON de la bitácora (toAuditJson), describeError
 ```
 
 Reglas:
 
 - `common/` no importa nada de `modules/`. Cuando necesita algo de un módulo, declara un puerto (por ejemplo, `AuditLogWriter`, que `AuditModule` enlaza con `AuditService`).
+- Los puertos se enlazan donde vive su adaptador: `TransactionRunner` en `PrismaModule` (`PrismaTransactionRunner`), `AuditLogWriter` en `AuditModule` y `EventPublisher` en `CommonModule`.
 - Los módulos no tienen carpetas `decorators/`, `enums/`, `guards/`, `interceptors/` ni `filters/`: esas piezas van en `common/`.
 - No hay `filters/`: se usa el manejo de excepciones de NestJS, sin filtro propio.
 
@@ -64,7 +65,7 @@ ies/
 ├── ies.types.ts
 ├── dto/            tipos z.infer (entrada y respuesta)
 ├── mapper/         ies.mapper.ts: entidad → IesResponseDto
-├── repositories/   ies.repository.ts (abstracta) e in-memory-ies.repository.ts
+├── repositories/   ies.repository.ts (abstracta) y prisma-ies.repository.ts
 └── schemas/        esquemas Zod de entrada y respuesta
 ```
 
@@ -84,13 +85,14 @@ Un módulo grande puede agrupar servicios en `services/` y reglas puras en `rule
 - Implementa las reglas de negocio.
 - Comprueba el alcance del usuario con `ScopeService`.
 - Coordina transacciones con `TransactionRunner`.
-- Registra auditoría con `AuditLogger` y publica eventos con `EventPublisher`.
+- Registra auditoría con `AuditLogWriter`, pasando la transacción para que el registro se revierta junto con el cambio, y publica eventos con `EventPublisher`.
 - Lanza las excepciones HTTP de NestJS adecuadas.
 
 ### Repository
 
 - Clase abstracta usada como token de inyección.
-- Implementación en memoria mientras no exista la tabla; después, con Prisma.
+- Implementación con Prisma (`prisma-*.repository.ts`), que usa `transactionClient(prisma, tx)` para unirse a la transacción del servicio.
+- Las versiones en memoria viven en `test/support/in-memory/` y solo las usan las pruebas unitarias y e2e.
 - Sin reglas de negocio.
 
 ### Mapper
@@ -110,7 +112,7 @@ Un módulo grande puede agrupar servicios en `services/` y reglas puras en `rule
 - Controllers → services y mappers.
 - Mappers → entidades y DTO de respuesta.
 - Services → repositorios abstractos y puertos de `common/`.
-- Repositorios → Prisma o almacenamiento en memoria.
+- Repositorios → `src/database` (Prisma).
 - Los esquemas no dependen de NestJS ni de servicios.
 - Los módulos dependen de `common/`; `common/` nunca depende de un módulo.
 - Los módulos usan `auth` solo a través de `src/modules/auth/index.ts`.
