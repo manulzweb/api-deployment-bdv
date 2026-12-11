@@ -1,8 +1,5 @@
-import type { z } from 'zod';
-import type { StoredRecord } from '../../common/persistence/in-memory-store.js';
-import type { periodStatusSchema } from './schemas/period-response.schema.js';
-
-export type PeriodStatus = z.infer<typeof periodStatusSchema>;
+import type { BaseEntity } from '../../common/entities/base.entity.js';
+import type { PeriodStatus } from '../../common/enums/index.js';
 
 export interface DateWindow {
   name?: string;
@@ -21,13 +18,13 @@ export interface PeriodCalendar {
   selfReportWindows: DateWindow[];
 }
 
-export interface AcademicPeriod extends StoredRecord, PeriodCalendar {
+export interface AcademicPeriod extends BaseEntity, PeriodCalendar {
   code: string;
   status: PeriodStatus;
 }
 
 /** Exceptions of a period for one IES (`period_ies_configs`). */
-export interface PeriodIesConfig extends StoredRecord {
+export interface PeriodIesConfig extends BaseEntity {
   periodId: string;
   iesId: string;
   extendedDeadline: Date | null;

@@ -4,9 +4,10 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { throttleConfig } from './config/throttle.js';
 import { AcademicPeriodsModule } from './modules/academic-periods/academic-periods.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
-import { AuditInterceptor } from './modules/audit/interceptors/audit.interceptor.js';
+import { AuditInterceptor } from './common/interceptors/audit.interceptor.js';
 import { AuthModule } from './modules/auth/index.js';
 import { BeneficiariesModule } from './modules/beneficiaries/beneficiaries.module.js';
 import configuration from './config/configuration.js';
@@ -21,8 +22,7 @@ import { PrismaModule } from './database/prisma.module.js';
       isGlobal: true,
       load: [configuration],
     }),
-    // 20 requests per minute and client unless a route sets its own limit.
-    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 20 }]),
+    ThrottlerModule.forRoot(throttleConfig),
     PrismaModule,
     MailModule,
     AuditModule,

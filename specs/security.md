@@ -29,7 +29,7 @@ Mecanismos:
 - Una ruta sin declaración responde `403` (denegado por defecto).
 - `ScopeService`: un registro fuera del alcance responde `404`; los listados se filtran con `filterFor`.
 
-La matriz rol → permisos está en `src/modules/auth/constants/roles.constants.ts` y sigue la sección 11 del diseño funcional.
+La matriz rol → permisos está en `src/common/enums/index.ts` y sigue la sección 11 del diseño funcional.
 
 ## 3. Registro de usuarios
 

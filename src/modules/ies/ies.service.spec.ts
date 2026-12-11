@@ -1,3 +1,4 @@
+import { IesStatus } from '../../common/enums/index.js';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,8 +8,8 @@ import {
 } from '../../../test/support/recording-ports.js';
 import { adminUser, operatorOf } from '../../../test/support/users.js';
 import { ScopeService } from '../auth/index.js';
-import { AuditLogger } from '../../common/audit/audit-logger.js';
-import { TransactionRunner } from '../../common/persistence/transaction-runner.js';
+import { AuditLogger } from '../../common/ports/audit-logger.js';
+import { TransactionRunner } from '../../common/ports/transaction-runner.js';
 import { GradingModelAvailability } from './grading-model-availability.js';
 import { IesService } from './ies.service.js';
 import { IesRepository } from './repositories/ies.repository.js';
@@ -46,7 +47,10 @@ describe('IesService', () => {
   it('creates the IES as DRAFT and audits it in the same transaction', async () => {
     const created = await createIes('Universidad del Atlántico', '890102257-3');
 
-    expect(created).toMatchObject({ status: 'DRAFT', contactInfo: null });
+    expect(created).toMatchObject({
+      status: IesStatus.DRAFT,
+      contactInfo: null,
+    });
     expect(audit.entries).toMatchObject([
       { action: 'CREATE', userId: adminUser.id, entityId: created.id },
     ]);
@@ -102,7 +106,7 @@ describe('IesService', () => {
       service.findAll({ search: '444' }, adminUser),
     ).resolves.toEqual([ies]);
     await expect(
-      service.findAll({ status: 'ACTIVE' }, adminUser),
+      service.findAll({ status: IesStatus.ACTIVE }, adminUser),
     ).resolves.toEqual([]);
   });
 
@@ -128,19 +132,21 @@ describe('IesService', () => {
     const activate = () =>
       service.update(
         ies.id,
-        { status: 'ACTIVE', reason: 'Model verified' },
+        { status: IesStatus.ACTIVE, reason: 'Model verified' },
         adminUser,
       );
 
     await expect(activate()).rejects.toThrow(ConflictException);
 
     gradingModels.hasPublishedModel.mockResolvedValue(true);
-    await expect(activate()).resolves.toMatchObject({ status: 'ACTIVE' });
+    await expect(activate()).resolves.toMatchObject({
+      status: IesStatus.ACTIVE,
+    });
     expect(audit.entries.at(-1)).toMatchObject({
       action: 'STATUS_CHANGE',
       reason: 'Model verified',
-      oldValue: { status: 'DRAFT' },
-      newValue: { status: 'ACTIVE' },
+      oldValue: { status: IesStatus.DRAFT },
+      newValue: { status: IesStatus.ACTIVE },
     });
   });
 
@@ -151,7 +157,7 @@ describe('IesService', () => {
     await service.handleGradingModelPublished(event);
     const repeated = await service.handleGradingModelPublished(event);
 
-    expect(repeated.status).toBe('ACTIVE');
+    expect(repeated.status).toBe(IesStatus.ACTIVE);
     expect(audit.entries).toHaveLength(2);
   });
 

@@ -7,4 +7,5 @@
 - [x] AUD-T005: Saneamiento de valores sensibles.
 - [x] AUD-T006: Rutas `GET /audit` y `GET /audit/student/:studentId`.
 - [x] AUD-T007: Pruebas unitarias del interceptor y del saneamiento.
+- [x] AUD-T009: `AuditLogMapper` y su prueba.
 - [ ] AUD-T008: Reemplazar `NoopAuditLogger` por un adaptador a `AuditService`.

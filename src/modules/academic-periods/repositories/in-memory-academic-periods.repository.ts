@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { InMemoryStore } from '../../../common/persistence/in-memory-store.js';
+import { InMemoryStore } from '../../../common/utils/in-memory-store.js';
 import type { AcademicPeriod } from '../academic-periods.types.js';
 import type { PeriodQueryDto } from '../dto/period-query.dto.js';
 import {

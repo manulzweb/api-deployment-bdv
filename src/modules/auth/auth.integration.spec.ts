@@ -11,9 +11,9 @@ import {
   createBetterAuth,
   type BetterAuth,
 } from './config/better-auth.config.js';
-import { Permission, Role } from './constants/roles.constants.js';
-import { RequirePermission } from './decorators/require-permission.decorator.js';
-import type { AuthUser } from './interfaces/auth-user.interface.js';
+import { Permission, Role } from '../../common/enums/index.js';
+import { RequirePermission } from '../../common/decorators/require-permission.decorator.js';
+import type { AuthUser } from '../../common/decorators/auth-user.js';
 import { ScopeService } from './services/scope.service.js';
 import { mountBetterAuth } from './setup/mount-better-auth.js';
 

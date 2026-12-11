@@ -1,18 +1,20 @@
+import { PeriodStatus } from '../../../common/enums/index.js';
 import {
   BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { ScopeService, type AuthUser } from '../../auth/index.js';
+import type { AuthUser } from '../../../common/decorators/index.js';
+import { ScopeService } from '../../auth/index.js';
 import {
   AuditLogger,
   type AuditedAction,
-} from '../../../common/audit/audit-logger.js';
+} from '../../../common/ports/audit-logger.js';
 import {
   TransactionRunner,
   type Transaction,
-} from '../../../common/persistence/transaction-runner.js';
+} from '../../../common/ports/transaction-runner.js';
 import { IesService } from '../../ies/ies.service.js';
 import type {
   AcademicPeriod,
@@ -59,7 +61,7 @@ export class PeriodIesService {
   ): Promise<PeriodIesConfig> {
     return this.transactions.run(async (tx) => {
       const { period, config } = await this.load(key, tx);
-      if (period.status === 'CLOSED') {
+      if (period.status === PeriodStatus.CLOSED) {
         throw new ConflictException(
           'The deadline of a CLOSED period cannot be extended; reopen it first.',
         );
@@ -90,7 +92,7 @@ export class PeriodIesService {
 
     return this.transactions.run(async (tx) => {
       const { period, config } = await this.load(key, tx);
-      if (period.status !== 'OPEN') {
+      if (period.status !== PeriodStatus.OPEN) {
         throw new ConflictException(
           `Only an OPEN period can be closed for an IES (current status: ${period.status}).`,
         );
@@ -116,7 +118,7 @@ export class PeriodIesService {
     referenceDate = new Date(),
   ): Promise<boolean> {
     const period = await this.periodsRepository.findById(key.periodId);
-    if (period?.status !== 'OPEN') return false;
+    if (period?.status !== PeriodStatus.OPEN) return false;
 
     const config = await this.configs.find(key);
     return (

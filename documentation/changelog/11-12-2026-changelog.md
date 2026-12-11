@@ -10,3 +10,5 @@
 - Rutas nuevas: `/api/v1/academic-periods` con `/open`, `/close`, `/reopen` y `/:periodId/ies/:iesId/extend-deadline`.
 - Roles y permisos en inglés (`IES_OPERATOR`, `STUDENT`, `ies:configure`, `audit-log:view`...); la migración `20261211120000_english_roles` renombra `estudianteId` a `studentId` y convierte los roles guardados.
 - Estructura de fleet-core-api: módulos en `src/modules/`, Prisma en `src/database/`, configuración en `src/config/`, `scripts/check-structure.sh` en CI y especificación del proyecto en `specs/`.
+- `src/common` organizado por tipo como en fleet-core-api: `decorators/`, `dto/`, `entities/`, `enums/`, `guards/`, `interceptors/`, `ports/`, `schemas/` y `utils/`. El interceptor de la bitácora pasa a `common/` y escribe por el puerto `AuditLogWriter`; `check-structure.sh` impide que `common/` dependa de los módulos.
+- Mappers como en fleet-core-api: `IesMapper`, `PeriodMapper` y `AuditLogMapper` convierten las entidades en DTO de respuesta; los controladores responden con ellos y `check-structure.sh` exige que sean funciones puras.

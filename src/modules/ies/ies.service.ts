@@ -1,14 +1,16 @@
+import { IesStatus } from '../../common/enums/index.js';
 import {
   ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { ScopeService, type AuthUser } from '../auth/index.js';
-import { AuditLogger } from '../../common/audit/audit-logger.js';
+import type { AuthUser } from '../../common/decorators/index.js';
+import { ScopeService } from '../auth/index.js';
+import { AuditLogger } from '../../common/ports/audit-logger.js';
 import {
   TransactionRunner,
   type Transaction,
-} from '../../common/persistence/transaction-runner.js';
+} from '../../common/ports/transaction-runner.js';
 import type { CreateIesDto } from './dto/create-ies.dto.js';
 import type { IesQueryDto } from './dto/ies-query.dto.js';
 import type { UpdateIesDto } from './dto/update-ies.dto.js';
@@ -37,7 +39,7 @@ export class IesService {
         {
           ...dto,
           contactInfo: dto.contactInfo ?? null,
-          status: 'DRAFT',
+          status: IesStatus.DRAFT,
         },
         tx,
       );
@@ -84,7 +86,10 @@ export class IesService {
     return this.transactions.run(async (tx) => {
       const current = await this.getById(id, tx);
       if (changes.taxId) await this.assertNitIsAvailable(changes.taxId, tx, id);
-      if (changes.status === 'ACTIVE' && current.status !== 'ACTIVE') {
+      if (
+        changes.status === IesStatus.ACTIVE &&
+        current.status !== IesStatus.ACTIVE
+      ) {
         await this.assertHasPublishedModel(id, tx);
       }
 
@@ -99,9 +104,9 @@ export class IesService {
   handleGradingModelPublished(event: GradingModelPublishedEvent): Promise<Ies> {
     return this.transactions.run(async (tx) => {
       const current = await this.getById(event.iesId, tx);
-      if (current.status !== 'DRAFT') return current;
+      if (current.status !== IesStatus.DRAFT) return current;
 
-      return this.applyChanges(current, { status: 'ACTIVE' }, tx, {
+      return this.applyChanges(current, { status: IesStatus.ACTIVE }, tx, {
         userId: event.userId ?? null,
         reason: `Activated automatically when grading model ${event.gradingModelId} (v${event.version}) was published.`,
       });

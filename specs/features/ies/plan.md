@@ -4,6 +4,7 @@
 
 - `IesController`, `IesService`, `IesModule`.
 - `IesRepository` (abstracta) e `InMemoryIesRepository`.
+- `IesMapper` (entidad → `IesResponseDto`).
 - Esquemas `create-ies`, `update-ies`, `ies-query`, `ies-response`.
 - `GradingModelAvailability` (puerto hacia el módulo de modelos de calificación).
 

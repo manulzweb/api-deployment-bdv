@@ -1,15 +1,10 @@
 import { randomUUID } from 'node:crypto';
+import type { BaseEntity } from '../entities/base.entity.js';
 
-export interface StoredRecord {
-  id: string;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-type NewRecord<T extends StoredRecord> = Omit<T, keyof StoredRecord>;
+type NewRecord<T extends BaseEntity> = Omit<T, keyof BaseEntity>;
 
 /** Interim storage that isolates callers from its records by copying them. */
-export class InMemoryStore<T extends StoredRecord> {
+export class InMemoryStore<T extends BaseEntity> {
   private readonly records = new Map<string, T>();
 
   insert(data: NewRecord<T>): T {

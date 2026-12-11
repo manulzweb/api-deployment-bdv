@@ -1,7 +1,7 @@
 import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
 import { PasswordResetHooks } from '../auth/config/password-reset-hooks.js';
-import { describeError } from '../../common/logging/error-details.js';
+import { describeError } from '../../common/utils/error-details.js';
 import { AuditAction } from '../../generated/prisma/enums.js';
 import { MailService } from '../mail/mail.service.js';
 

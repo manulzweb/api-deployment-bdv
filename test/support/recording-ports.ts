@@ -1,12 +1,12 @@
 import {
   AuditLogger,
   type AuditEntry,
-} from '../../src/common/audit/audit-logger.js';
-import { EventPublisher } from '../../src/common/events/event-publisher.js';
+} from '../../src/common/ports/audit-logger.js';
+import { EventPublisher } from '../../src/common/ports/event-publisher.js';
 import {
   TransactionRunner,
   type Transaction,
-} from '../../src/common/persistence/transaction-runner.js';
+} from '../../src/common/ports/transaction-runner.js';
 
 /** Runner that hands out a recognizable transaction. */
 export class FakeTransactionRunner extends TransactionRunner {

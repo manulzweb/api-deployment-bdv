@@ -8,7 +8,7 @@ import {
 import type { AuthConfig } from '../config/auth.config.js';
 import type { BetterAuth } from '../config/better-auth.config.js';
 import { AUTH_CONFIG, BETTER_AUTH } from '../constants/auth.tokens.js';
-import type { AuthUser } from '../interfaces/auth-user.interface.js';
+import type { AuthUser } from '../../../common/decorators/auth-user.js';
 import { AuthenticatedUserService } from '../services/authenticated-user.service.js';
 
 /**

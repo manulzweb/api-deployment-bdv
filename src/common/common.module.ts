@@ -1,10 +1,10 @@
 import { Module } from '@nestjs/common';
-import { AuditLogger } from './audit/audit-logger.js';
-import { NoopAuditLogger } from './audit/noop-audit-logger.js';
-import { EventPublisher } from './events/event-publisher.js';
-import { NoopEventPublisher } from './events/noop-event-publisher.js';
-import { InMemoryTransactionRunner } from './persistence/in-memory-transaction-runner.js';
-import { TransactionRunner } from './persistence/transaction-runner.js';
+import { AuditLogger } from './ports/audit-logger.js';
+import { NoopAuditLogger } from './ports/noop-audit-logger.js';
+import { EventPublisher } from './ports/event-publisher.js';
+import { NoopEventPublisher } from './ports/noop-event-publisher.js';
+import { InMemoryTransactionRunner } from './ports/in-memory-transaction-runner.js';
+import { TransactionRunner } from './ports/transaction-runner.js';
 
 /** Binds the ports shared by the feature modules to their current adapters. */
 @Module({

@@ -4,6 +4,7 @@
 
 - `AuditModule` (global), `AuditService`, `AuditController`.
 - `@Auditable`, `AuditInterceptor`, `audited-request.ts` y `sanitize-audit-value.ts`.
+- `AuditLogMapper` (fila y página → DTO de respuesta).
 - Tabla `audit_logs` con trigger de solo inserción.
 
 ## Pasos

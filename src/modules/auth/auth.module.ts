@@ -9,7 +9,7 @@ import {
 } from './config/better-auth.config.js';
 import { PasswordResetHooks } from './config/password-reset-hooks.js';
 import { AUTH_CONFIG, BETTER_AUTH } from './constants/auth.tokens.js';
-import { AccessPolicy } from './policies/access.policy.js';
+import { AccessPolicy } from '../../common/guards/access.policy.js';
 import { JwtSignatureProvider } from './providers/jwt-signature.provider.js';
 import { SessionRepository } from './repositories/session.repository.js';
 import { UserRepository } from './repositories/user.repository.js';

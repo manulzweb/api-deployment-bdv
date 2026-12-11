@@ -1,11 +1,11 @@
-import type { StoredRecord } from '../../../common/persistence/in-memory-store.js';
-import type { Transaction } from '../../../common/persistence/transaction-runner.js';
+import type { BaseEntity } from '../../../common/entities/base.entity.js';
+import type { Transaction } from '../../../common/ports/transaction-runner.js';
 import type { PeriodIesConfig } from '../academic-periods.types.js';
 
 export type PeriodIesKey = Pick<PeriodIesConfig, 'periodId' | 'iesId'>;
 
 export type PeriodIesChanges = Partial<
-  Omit<PeriodIesConfig, keyof StoredRecord | keyof PeriodIesKey>
+  Omit<PeriodIesConfig, keyof BaseEntity | keyof PeriodIesKey>
 >;
 
 export abstract class PeriodIesConfigRepository {

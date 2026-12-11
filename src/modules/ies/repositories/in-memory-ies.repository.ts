@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { InMemoryStore } from '../../../common/persistence/in-memory-store.js';
+import { InMemoryStore } from '../../../common/utils/in-memory-store.js';
 import type { Ies } from '../ies.types.js';
 import {
   IesRepository,

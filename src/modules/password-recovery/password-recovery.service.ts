@@ -7,7 +7,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import type { BetterAuth } from '../auth/config/better-auth.config.js';
 import { BETTER_AUTH } from '../auth/constants/auth.tokens.js';
-import { describeError } from '../../common/logging/error-details.js';
+import { describeError } from '../../common/utils/error-details.js';
 import type { RecoveryResponse } from './dto/recovery-response.dto.js';
 import type { ResetPasswordDto } from './dto/reset-password.dto.js';
 

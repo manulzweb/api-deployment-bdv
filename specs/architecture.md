@@ -9,8 +9,8 @@ Arquitectura por capas con módulos de NestJS. Cada módulo encapsula un dominio
 ```
 src/
 ├── main.ts, app.module.ts, app.setup.ts
-├── common/        decoradores, esquemas, puertos y utilidades compartidas
-├── config/        lectura y validación de la configuración
+├── common/        piezas compartidas, agrupadas por tipo (ver sección 3)
+├── config/        configuración: variables, Swagger y límite de peticiones
 ├── database/      PrismaService y PrismaModule
 ├── generated/     cliente de Prisma (generado, fuera de git)
 ├── images/        recursos estáticos (logo del correo)
@@ -28,7 +28,31 @@ specs/       esta especificación
 test/        pruebas e2e e integración
 ```
 
-## 3. Estructura de un módulo
+## 3. Carpeta `common/`
+
+Hermana de `modules/`. Agrupa por tipo todo lo que usan varios módulos; cada módulo toma de aquí la base y solo añade lo propio.
+
+```
+common/
+├── common.module.ts   enlaza los puertos con sus adaptadores actuales
+├── decorators/        @Auditable, @RequirePermission, @CurrentUser, @Public y el tipo AuthUser (index.ts)
+├── dto/               tipos compartidos: PaginationQueryDto, Page<T>
+├── entities/          BaseEntity (id, createdAt, updatedAt)
+├── enums/             Role, Permission, PERMISSIONS_BY_ROLE y estados de IES, periodo y beneficiario (index.ts)
+├── guards/            AccessPolicy, que ejecuta el guard global de @nestjs/authorization
+├── interceptors/      AuditInterceptor (global)
+├── ports/             clases abstractas TransactionRunner, AuditLogger, AuditLogWriter, EventPublisher y sus adaptadores provisionales
+├── schemas/           esquemas Zod de texto, fecha y paginación
+└── utils/             funciones puras: toPage, lectura de la petición auditada, saneamiento, InMemoryStore, describeError
+```
+
+Reglas:
+
+- `common/` no importa nada de `modules/`. Cuando necesita algo de un módulo, declara un puerto (por ejemplo, `AuditLogWriter`, que `AuditModule` enlaza con `AuditService`).
+- Los módulos no tienen carpetas `decorators/`, `enums/`, `guards/`, `interceptors/` ni `filters/`: esas piezas van en `common/`.
+- No hay `filters/`: se usa el manejo de excepciones de NestJS, sin filtro propio.
+
+## 4. Estructura de un módulo
 
 Ejemplo:
 
@@ -38,14 +62,15 @@ ies/
 ├── ies.module.ts
 ├── ies.service.ts
 ├── ies.types.ts
-├── dto/            tipos z.infer
+├── dto/            tipos z.infer (entrada y respuesta)
+├── mapper/         ies.mapper.ts: entidad → IesResponseDto
 ├── repositories/   ies.repository.ts (abstracta) e in-memory-ies.repository.ts
 └── schemas/        esquemas Zod de entrada y respuesta
 ```
 
 Un módulo grande puede agrupar servicios en `services/` y reglas puras en `rules/` (ver `academic-periods`).
 
-## 4. Responsabilidades
+## 5. Responsabilidades
 
 ### Controller
 
@@ -68,28 +93,35 @@ Un módulo grande puede agrupar servicios en `services/` y reglas puras en `rule
 - Implementación en memoria mientras no exista la tabla; después, con Prisma.
 - Sin reglas de negocio.
 
+### Mapper
+
+- Convierte la entidad en el DTO de respuesta (fechas en ISO 8601, solo los campos públicos).
+- Funciones puras en un objeto (`IesMapper.toResponse`), sin NestJS ni acceso a datos.
+- Lo usa el controlador al responder. Los servicios devuelven entidades porque se las pasan entre sí (por ejemplo, los servicios de periodos usan `AcademicPeriodsService.findOne`).
+
 ### Schemas y DTO
 
 - Los esquemas Zod validan y normalizan la entrada (`strictObject` rechaza campos desconocidos).
 - Los mismos esquemas generan el OpenAPI.
 - Los DTO son solo `z.infer<typeof schema>`.
 
-## 5. Dirección de dependencias
+## 6. Dirección de dependencias
 
-- Controllers → services.
+- Controllers → services y mappers.
+- Mappers → entidades y DTO de respuesta.
 - Services → repositorios abstractos y puertos de `common/`.
 - Repositorios → Prisma o almacenamiento en memoria.
 - Los esquemas no dependen de NestJS ni de servicios.
+- Los módulos dependen de `common/`; `common/` nunca depende de un módulo.
 - Los módulos usan `auth` solo a través de `src/modules/auth/index.ts`.
 
-## 6. Componentes transversales
+## 7. Componentes transversales
 
-- `common/`: `TransactionRunner`, `AuditLogger`, `EventPublisher`, esquemas de texto y fecha, Swagger.
-- `AuditInterceptor` global: registra en la bitácora las rutas marcadas con `@Auditable`.
+- `AuditInterceptor` global (`common/interceptors`): registra en la bitácora las rutas marcadas con `@Auditable`, a través del puerto `AuditLogWriter`.
 - `ThrottlerGuard` global: límite de peticiones.
 - Autenticación y autorización con los guards globales de `@nestjs/authentication` y `@nestjs/authorization`.
 
-## 7. Errores
+## 8. Errores
 
 - Se usan las excepciones HTTP de NestJS.
 - Duplicados y transiciones de estado no válidas responden `409`.

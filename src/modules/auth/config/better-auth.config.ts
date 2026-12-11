@@ -1,7 +1,7 @@
 import { betterAuth, type BetterAuthOptions } from 'better-auth';
 import { jwt, openAPI } from 'better-auth/plugins';
 import pg from 'pg';
-import { Role } from '../constants/roles.constants.js';
+import { Role } from '../../../common/enums/index.js';
 import type { AuthConfig } from './auth.config.js';
 import { PasswordResetHooks, toResetUser } from './password-reset-hooks.js';
 

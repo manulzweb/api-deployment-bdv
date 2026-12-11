@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Role } from '../constants/roles.constants.js';
+import { Role } from '../../../common/enums/index.js';
 
 /**
  * `user` row read from the database, once validated: the role must be a

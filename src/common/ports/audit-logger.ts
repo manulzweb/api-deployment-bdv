@@ -1,4 +1,4 @@
-import type { Transaction } from '../persistence/transaction-runner.js';
+import type { Transaction } from './transaction-runner.js';
 
 /** Same actions as the `AuditAction` enum of the audit log. */
 export type AuditedAction =

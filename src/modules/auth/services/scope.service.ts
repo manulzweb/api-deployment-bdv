@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { AuthorizationService } from '@nestjs/authorization';
-import type { AuthUser } from '../interfaces/auth-user.interface.js';
-import { AccessPolicy } from '../policies/access.policy.js';
+import type { AuthUser } from '../../../common/decorators/auth-user.js';
+import { AccessPolicy } from '../../../common/guards/access.policy.js';
 
 /**
  * SECURITY LAYER 6: data scope (rule 12).

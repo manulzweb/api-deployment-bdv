@@ -1,6 +1,6 @@
 import { Can } from '@nestjs/authorization';
-import type { Permission } from '../constants/roles.constants.js';
-import { AccessPolicy } from '../policies/access.policy.js';
+import type { Permission } from '../enums/index.js';
+import { AccessPolicy } from '../guards/access.policy.js';
 
 /**
  * LAYER 5 on a route: requires a permission. With several, any one is enough.

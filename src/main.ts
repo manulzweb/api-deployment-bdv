@@ -6,7 +6,7 @@ import { ConfigService } from '@nestjs/config';
 import { AppModule } from './app.module.js';
 import { configureApp, configureSecurity } from './app.setup.js';
 import { mountBetterAuth } from './modules/auth/index.js';
-import { swaggerConfig } from './common/swagger/swagger-config.js';
+import { swaggerConfig } from './config/swagger.config.js';
 
 async function bootstrap() {
   // better-auth reads the raw body: mountBetterAuth adds the parsers back.

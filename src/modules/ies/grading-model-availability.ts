@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { Transaction } from '../../common/persistence/transaction-runner.js';
+import type { Transaction } from '../../common/ports/transaction-runner.js';
 
 export abstract class GradingModelAvailability {
   abstract hasPublishedModel(iesId: string, tx?: Transaction): Promise<boolean>;

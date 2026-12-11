@@ -1,6 +1,6 @@
 import { Policy } from '@nestjs/authorization';
-import { Permission, Role } from '../constants/roles.constants.js';
-import type { AuthUser } from '../interfaces/auth-user.interface.js';
+import { Permission, Role } from '../enums/index.js';
+import type { AuthUser } from '../decorators/auth-user.js';
 
 /**
  * SECURITY LAYERS 5 and 6: access rules.

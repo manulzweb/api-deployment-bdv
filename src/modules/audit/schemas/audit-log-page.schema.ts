@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { AuditAction } from '../../../generated/prisma/enums.js';
 
-const auditLogSchema = z.strictObject({
+export const auditLogResponseSchema = z.strictObject({
   id: z.string(),
   userId: z.string(),
   userRole: z.string(),
@@ -18,7 +18,7 @@ const auditLogSchema = z.strictObject({
 });
 
 export const auditLogPageSchema = z.strictObject({
-  data: z.array(auditLogSchema),
+  data: z.array(auditLogResponseSchema),
   meta: z.strictObject({
     page: z.number().int(),
     limit: z.number().int(),

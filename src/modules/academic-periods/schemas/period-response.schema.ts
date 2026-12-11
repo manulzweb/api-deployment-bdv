@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PeriodStatus } from '../../../common/enums/index.js';
 import { periodCodeSchema, windowLabelSchema } from './create-period.schema.js';
 
 const dateWindowResponseSchema = windowLabelSchema.extend({
@@ -6,7 +7,7 @@ const dateWindowResponseSchema = windowLabelSchema.extend({
   endDate: z.iso.datetime(),
 });
 
-export const periodStatusSchema = z.enum(['SCHEDULED', 'OPEN', 'CLOSED']);
+export const periodStatusSchema = z.enum(PeriodStatus);
 
 export const periodResponseSchema = z.strictObject({
   id: z.string(),

@@ -8,6 +8,7 @@
 - `PeriodIesService` (ampliación, cierre por IES, `canWriteGrades`).
 - `rules/period-calendar.ts` y `rules/effective-deadline.ts`.
 - Repositorios de periodos y de configuración por IES.
+- `PeriodMapper` (periodo y configuración por IES → DTO de respuesta).
 
 ## Pasos
 

@@ -1,11 +1,8 @@
-import type { StoredRecord } from '../../common/persistence/in-memory-store.js';
+import type { BaseEntity } from '../../common/entities/base.entity.js';
 import type { CreateIesDto } from './dto/create-ies.dto.js';
-import type { z } from 'zod';
-import type { iesStatusSchema } from './schemas/ies-response.schema.js';
+import type { IesStatus } from '../../common/enums/index.js';
 
-type IesStatus = z.infer<typeof iesStatusSchema>;
-
-export interface Ies extends StoredRecord {
+export interface Ies extends BaseEntity {
   name: string;
   taxId: string;
   contactInfo: NonNullable<CreateIesDto['contactInfo']> | null;

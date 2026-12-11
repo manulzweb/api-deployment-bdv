@@ -1,17 +1,17 @@
+import { PeriodStatus } from '../../../common/enums/index.js';
+import type { AuthUser } from '../../../common/decorators/index.js';
 import { ConflictException, Injectable } from '@nestjs/common';
-import type { AuthUser } from '../../auth/index.js';
 import {
   AuditLogger,
   type AuditedAction,
-} from '../../../common/audit/audit-logger.js';
-import { EventPublisher } from '../../../common/events/event-publisher.js';
-import { TransactionRunner } from '../../../common/persistence/transaction-runner.js';
+} from '../../../common/ports/audit-logger.js';
+import { EventPublisher } from '../../../common/ports/event-publisher.js';
+import { TransactionRunner } from '../../../common/ports/transaction-runner.js';
 import {
   ACADEMIC_PERIOD_OPENED_EVENT,
   PERIOD_AUDIT_ENTITY,
   type AcademicPeriod,
   type AcademicPeriodOpenedEvent,
-  type PeriodStatus,
 } from '../academic-periods.types.js';
 import type { ClosePeriodDto } from '../dto/close-period.dto.js';
 import type { ReopenPeriodDto } from '../dto/reopen-period.dto.js';
@@ -38,8 +38,8 @@ export class PeriodLifecycleService {
 
   async open(id: string, user: AuthUser): Promise<AcademicPeriod> {
     const opened = await this.transition(id, user, {
-      from: 'SCHEDULED',
-      to: 'OPEN',
+      from: PeriodStatus.SCHEDULED,
+      to: PeriodStatus.OPEN,
       action: 'STATUS_CHANGE',
     });
 
@@ -60,8 +60,8 @@ export class PeriodLifecycleService {
     user: AuthUser,
   ): Promise<AcademicPeriod> {
     return this.transition(id, user, {
-      from: 'OPEN',
-      to: 'CLOSED',
+      from: PeriodStatus.OPEN,
+      to: PeriodStatus.CLOSED,
       action: 'STATUS_CHANGE',
       reason: reason,
     });
@@ -73,8 +73,8 @@ export class PeriodLifecycleService {
     user: AuthUser,
   ): Promise<AcademicPeriod> {
     return this.transition(id, user, {
-      from: 'CLOSED',
-      to: 'OPEN',
+      from: PeriodStatus.CLOSED,
+      to: PeriodStatus.OPEN,
       action: 'PERIOD_REOPEN',
       reason: reason,
     });

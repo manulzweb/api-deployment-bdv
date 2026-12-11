@@ -1,5 +1,5 @@
+import { Role } from '../src/common/enums/index.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Role } from '../src/modules/auth/index.js';
 import { BeneficiariesModule } from '../src/modules/beneficiaries/beneficiaries.module.js';
 import { TestApi, type ApiSession } from './support/test-api.js';
 import {

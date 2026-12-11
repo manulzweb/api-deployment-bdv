@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import type { Request } from 'express';
-import type { AuthUser } from '../../auth/index.js';
+import type { AuthUser } from '../decorators/index.js';
 
 const MIN_REASON_LENGTH = 5;
 const MAX_REASON_LENGTH = 500;

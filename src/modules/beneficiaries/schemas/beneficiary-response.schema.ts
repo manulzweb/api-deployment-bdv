@@ -1,18 +1,11 @@
 import { z } from 'zod';
+import { BeneficiaryStatus } from '../../../common/enums/index.js';
 import { createBeneficiarySchema } from './create-beneficiary.schema.js';
 
 export const beneficiaryResponseSchema = createBeneficiarySchema.extend({
   id: z.string().min(1),
 
-  status: z.enum([
-    'ACTIVE',
-    'DEFERRED',
-    'SUSPENDED',
-    'BENEFIT_LOST',
-    'WITHDRAWN',
-    'GRADUATED',
-    'CONDONED',
-  ]),
+  status: z.enum(BeneficiaryStatus),
 
   createdAt: z.iso.datetime(),
 

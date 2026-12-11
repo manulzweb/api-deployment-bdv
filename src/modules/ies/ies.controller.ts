@@ -7,7 +7,12 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
-import { CurrentUser } from '@nestjs/authentication';
+import { Permission } from '../../common/enums/index.js';
+import {
+  CurrentUser,
+  RequirePermission,
+  type AuthUser,
+} from '../../common/decorators/index.js';
 import { Can } from '@nestjs/authorization';
 import {
   ApiBadRequestResponse,
@@ -20,13 +25,13 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { Permission, RequirePermission, type AuthUser } from '../auth/index.js';
 import { identifierSchema } from '../../common/schemas/text.schema.js';
 import type { CreateIesDto } from './dto/create-ies.dto.js';
 import type { IesQueryDto } from './dto/ies-query.dto.js';
 import type { UpdateIesDto } from './dto/update-ies.dto.js';
 import { IesService } from './ies.service.js';
-import type { Ies } from './ies.types.js';
+import type { IesResponseDto } from './dto/ies-response.dto.js';
+import { IesMapper } from './mapper/ies.mapper.js';
 import { createIesSchema } from './schemas/create-ies.schema.js';
 import { iesQuerySchema } from './schemas/ies-query.schema.js';
 import {
@@ -54,11 +59,11 @@ export class IesController {
   })
   @ApiForbiddenResponse({ description: 'Requires the ADMIN role.' })
   @ApiConflictResponse({ description: 'The tax id is already registered.' })
-  create(
+  async create(
     @Body({ schema: createIesSchema }) dto: CreateIesDto,
     @CurrentUser() user: AuthUser,
-  ): Promise<Ies> {
-    return this.iesService.create(dto, user);
+  ): Promise<IesResponseDto> {
+    return IesMapper.toResponse(await this.iesService.create(dto, user));
   }
 
   @Get()
@@ -71,11 +76,12 @@ export class IesController {
     description: 'IES within the scope of the user.',
     standardSchema: iesListResponseSchema,
   })
-  findAll(
+  async findAll(
     @Query({ schema: iesQuerySchema }) query: IesQueryDto,
     @CurrentUser() user: AuthUser,
-  ): Promise<Ies[]> {
-    return this.iesService.findAll(query, user);
+  ): Promise<IesResponseDto[]> {
+    const list = await this.iesService.findAll(query, user);
+    return list.map((ies) => IesMapper.toResponse(ies));
   }
 
   @Get(':id')
@@ -89,11 +95,11 @@ export class IesController {
     standardSchema: iesResponseSchema,
   })
   @ApiNotFoundResponse({ description: 'IES not found.' })
-  findOne(
+  async findOne(
     @Param('id', { schema: identifierSchema }) id: string,
     @CurrentUser() user: AuthUser,
-  ): Promise<Ies> {
-    return this.iesService.findOne(id, user);
+  ): Promise<IesResponseDto> {
+    return IesMapper.toResponse(await this.iesService.findOne(id, user));
   }
 
   @Patch(':id')
@@ -111,11 +117,11 @@ export class IesController {
   @ApiConflictResponse({
     description: 'Duplicate tax id or IES without a PUBLISHED model.',
   })
-  update(
+  async update(
     @Param('id', { schema: identifierSchema }) id: string,
     @Body({ schema: updateIesSchema }) dto: UpdateIesDto,
     @CurrentUser() user: AuthUser,
-  ): Promise<Ies> {
-    return this.iesService.update(id, dto, user);
+  ): Promise<IesResponseDto> {
+    return IesMapper.toResponse(await this.iesService.update(id, dto, user));
   }
 }

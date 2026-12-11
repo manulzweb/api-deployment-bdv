@@ -16,11 +16,9 @@ src/modules/auth/
 │   └── better-auth.config.ts     login, sesiones y JWT
 │
 ├── constants/                CONSTANTES
-│   ├── roles.constants.ts        roles del MVP, permisos y matriz rol → permisos
 │   └── auth.tokens.ts            nombres para inyección de dependencias
 │
 ├── interfaces/               TIPOS
-│   ├── auth-user.interface.ts    el AuthUser autenticado y su AccessScope
 │   └── records.interface.ts      filas de la BD (sesión, usuario)
 │
 ├── repositories/             CAPA DE DATOS (solo habla con la BD)
@@ -34,15 +32,15 @@ src/modules/auth/
 │   ├── authenticated-user.service.ts   SEGURIDAD capas 3-4: sesión y usuario en BD
 │   └── scope.service.ts                SEGURIDAD capa 6: IES / estudiante
 │
-├── policies/                 SEGURIDAD capas 5-6: reglas (true / false)
-│   └── access.policy.ts
-│
-├── decorators/
-│   └── require-permission.decorator.ts  @RequirePermission(Permission.X)
-│
 └── setup/
     └── mount-better-auth.ts      conecta /api/auth/* en main.ts
 ```
+
+Las piezas compartidas con los demás módulos viven en `src/common`:
+
+- `common/enums/index.ts`: roles, permisos y matriz rol → permisos.
+- `common/decorators/`: `@RequirePermission(Permission.X)`, `@CurrentUser()`, `@Public()` y el tipo `AuthUser` con su `AccessScope`.
+- `common/guards/access.policy.ts`: SEGURIDAD capas 5-6, reglas (true / false) que ejecuta el guard global de `@nestjs/authorization`.
 
 ## El recorrido de una petición
 
@@ -64,13 +62,13 @@ Controlador
 ## Cómo proteger una ruta (lo que usarás todos los días)
 
 ```ts
-import { CurrentUser } from '@nestjs/authentication';
 import {
-  Permission,
+  CurrentUser,
   RequirePermission,
-  ScopeService,
   type AuthUser,
-} from '../auth/index.js';
+} from '../../common/decorators/index.js';
+import { Permission } from '../../common/enums/index.js';
+import { ScopeService } from '../auth/index.js';
 
 @Controller('students')
 export class StudentsController {
@@ -129,5 +127,5 @@ export class StudentsController {
 
 `npm test` corre:
 
-- `policies/access.policy.spec.ts`: las reglas, una por una;
+- `src/common/guards/access.policy.spec.ts`: las reglas, una por una;
 - `auth.integration.spec.ts`: login real, JWT falsificados, permisos, alcance y logout.

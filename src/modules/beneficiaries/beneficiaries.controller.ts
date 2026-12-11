@@ -20,7 +20,8 @@ import {
   ApiQuery,
 } from '@nestjs/swagger';
 
-import { Permission, RequirePermission } from '../auth/index.js';
+import { Permission } from '../../common/enums/index.js';
+import { RequirePermission } from '../../common/decorators/index.js';
 import { BeneficiariesService } from './beneficiaries.service.js';
 
 import { createBeneficiarySchema } from './schemas/create-beneficiary.schema.js';

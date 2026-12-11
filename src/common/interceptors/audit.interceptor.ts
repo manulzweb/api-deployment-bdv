@@ -8,11 +8,11 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { mergeMap, type Observable } from 'rxjs';
-import type { AuthUser } from '../../auth/index.js';
-import { describeError } from '../../../common/logging/error-details.js';
-import type { Prisma } from '../../../generated/prisma/client.js';
-import { PrismaService } from '../../../database/prisma.service.js';
-import { AuditService } from '../audit.service.js';
+import type { AuthUser } from '../decorators/index.js';
+import { AuditLogWriter } from '../ports/audit-log-writer.js';
+import { describeError } from '../utils/error-details.js';
+import type { Prisma } from '../../generated/prisma/client.js';
+import { PrismaService } from '../../database/prisma.service.js';
 import {
   AUDITABLE_KEY,
   type AuditableOptions,
@@ -24,8 +24,8 @@ import {
   readSourceIp,
   readStudentId,
   type AuditedRequest,
-} from './audited-request.js';
-import { sanitizeAuditValue } from './sanitize-audit-value.js';
+} from '../utils/audited-request.js';
+import { sanitizeAuditValue } from '../utils/sanitize-audit-value.js';
 
 interface ReadDelegate {
   findUnique?: (args: { where: { id: string } }) => Promise<unknown>;
@@ -42,7 +42,7 @@ export class AuditInterceptor implements NestInterceptor {
   constructor(
     private readonly reflector: Reflector,
     private readonly prisma: PrismaService,
-    private readonly auditService: AuditService,
+    private readonly auditLog: AuditLogWriter,
   ) {}
 
   async intercept(
@@ -92,7 +92,7 @@ export class AuditInterceptor implements NestInterceptor {
     }
 
     try {
-      await this.auditService.record({
+      await this.auditLog.record({
         userId: user.id,
         userRole: user.role,
         iesId: user.scope.type === 'IES' ? user.scope.iesId : null,

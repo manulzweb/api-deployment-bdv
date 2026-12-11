@@ -59,7 +59,7 @@ model User {
   image         String?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @default(now()) @updatedAt
-  /// Role: ADMIN, SUPERVISOR, IES_OPERATOR or STUDENT (see constants/roles.constants.ts).
+  /// Role: ADMIN, SUPERVISOR, IES_OPERATOR or STUDENT (see src/common/enums/index.ts).
   role          String    @default("STUDENT")
   /// IES of an IES_OPERATOR (or of a STUDENT).
   iesId         String?

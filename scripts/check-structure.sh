@@ -62,5 +62,26 @@ for f in $(find src -path '*/repositories/*.ts'); do
   fi
 done
 
+# (i) mappers are plain functions: no Nest, services, repositories or Prisma client
+for f in $(find src -path '*/mapper/*.mapper.ts'); do
+  if grep -En "from ['\"](@nestjs/[^'\"]*|[^'\"]*\.(service|controller|repository)\.js|[^'\"]*/database/[^'\"]*)['\"]" "$f" >/dev/null; then
+    err "$f: mappers must not import Nest, services, controllers, repositories or src/database"
+  fi
+done
+
+# (g) cross-cutting pieces live in src/common, grouped by kind
+for kind in decorators enums guards interceptors filters; do
+  for dir in src/modules/*/"$kind"; do
+    [ -d "$dir" ] && err "$dir: $kind belong in src/common/$kind"
+  done
+done
+
+# (h) src/common does not depend on the feature modules
+for f in $(find src/common -name '*.ts'); do
+  if grep -En "from ['\"][^'\"]*/modules/" "$f" >/dev/null; then
+    err "$f: src/common must not import from src/modules"
+  fi
+done
+
 [ "$fail" -eq 0 ] || exit 1
 echo "check-structure: ok"

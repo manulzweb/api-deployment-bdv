@@ -6,7 +6,7 @@
  *
  * This file only says WHAT each role may do. A user's role is NEVER taken from
  * the request: it is read from the database (see
- * services/authenticated-user.service.ts).
+ * src/modules/auth/services/authenticated-user.service.ts).
  */
 
 /** MVP roles (section 14.2) plus the Supervisor of section 3.1. */
@@ -79,3 +79,32 @@ export const PERMISSIONS_BY_ROLE: Record<Role, Permission[]> = {
     Permission.REPORTS_VIEW,
   ],
 };
+
+/** Lifecycle of an IES (HU-01). */
+export enum IesStatus {
+  DRAFT = 'DRAFT',
+  ACTIVE = 'ACTIVE',
+  INACTIVE = 'INACTIVE',
+}
+
+/** Lifecycle of an academic period (HU-05). */
+export enum PeriodStatus {
+  SCHEDULED = 'SCHEDULED',
+  OPEN = 'OPEN',
+  CLOSED = 'CLOSED',
+}
+
+/**
+ * Provisional statuses of a beneficiary (HU-06); transitions are pending.
+ * Only the Zod schema reads the members for now.
+ * @public
+ */
+export enum BeneficiaryStatus {
+  ACTIVE = 'ACTIVE',
+  DEFERRED = 'DEFERRED',
+  SUSPENDED = 'SUSPENDED',
+  BENEFIT_LOST = 'BENEFIT_LOST',
+  WITHDRAWN = 'WITHDRAWN',
+  GRADUATED = 'GRADUATED',
+  CONDONED = 'CONDONED',
+}

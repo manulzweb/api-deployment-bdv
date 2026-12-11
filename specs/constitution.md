@@ -28,6 +28,7 @@ Cada módulo de negocio contiene los componentes que necesita:
 - Repository (clase abstracta más implementación)
 - Schemas (Zod)
 - DTO (tipos inferidos de los esquemas)
+- Mapper (entidad → DTO de respuesta)
 
 No todos los módulos necesitan todos los componentes.
 
@@ -38,6 +39,7 @@ No todos los módulos necesitan todos los componentes.
 - Los repositorios encapsulan el acceso a datos.
 - Los esquemas Zod validan la entrada y describen las respuestas.
 - Los DTO son solo tipos `z.infer` de los esquemas.
+- Los mappers convierten entidades en DTO de respuesta y evitan que campos internos lleguen a la API.
 
 ## 5. Seguridad
 

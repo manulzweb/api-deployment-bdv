@@ -23,7 +23,7 @@ Documentar las reglas de negocio importantes cuando no se deducen de la implemen
 
 Los controladores usan:
 
-- `@ApiTags()` para agrupar rutas (los tags se declaran en `src/common/swagger/swagger-config.ts`).
+- `@ApiTags()` para agrupar rutas (los tags se declaran en `src/config/swagger.config.ts`).
 - `@ApiOperation()` con `summary` y `description`.
 - `@ApiResponse()` con `standardSchema` para el cuerpo de la respuesta.
 - `@ApiBearerAuth()` en rutas privadas.

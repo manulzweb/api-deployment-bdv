@@ -1,5 +1,5 @@
 import { SetMetadata } from '@nestjs/common';
-import type { AuditAction } from '../../../generated/prisma/enums.js';
+import type { AuditAction } from '../../generated/prisma/enums.js';
 
 export const AUDITABLE_KEY = 'auditable';
 

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { AuditAction } from '../../../generated/prisma/enums.js';
-import { paginationSchema } from './pagination.schema.js';
+import { paginationSchema } from '../../../common/schemas/pagination.schema.js';
 
 export const auditLogQuerySchema = paginationSchema
   .extend({

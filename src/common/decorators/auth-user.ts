@@ -1,4 +1,4 @@
-import type { Permission, Role } from '../constants/roles.constants.js';
+import type { Permission, Role } from '../enums/index.js';
 
 /**
  * Data a user may see (rule 12 of the functional design):

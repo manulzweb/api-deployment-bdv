@@ -1,9 +1,9 @@
-import type { StoredRecord } from '../../../common/persistence/in-memory-store.js';
-import type { Transaction } from '../../../common/persistence/transaction-runner.js';
+import type { BaseEntity } from '../../../common/entities/base.entity.js';
+import type { Transaction } from '../../../common/ports/transaction-runner.js';
 import type { IesQueryDto } from '../dto/ies-query.dto.js';
 import type { Ies } from '../ies.types.js';
 
-export type NewIes = Omit<Ies, keyof StoredRecord>;
+export type NewIes = Omit<Ies, keyof BaseEntity>;
 
 export interface IesFilter extends IesQueryDto {
   id?: string;

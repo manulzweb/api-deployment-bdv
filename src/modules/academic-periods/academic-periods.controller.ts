@@ -9,7 +9,12 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
-import { CurrentUser } from '@nestjs/authentication';
+import { Permission } from '../../common/enums/index.js';
+import {
+  CurrentUser,
+  RequirePermission,
+  type AuthUser,
+} from '../../common/decorators/index.js';
 import { Can } from '@nestjs/authorization';
 import {
   ApiBadRequestResponse,
@@ -22,13 +27,12 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { Permission, RequirePermission, type AuthUser } from '../auth/index.js';
 import { identifierSchema } from '../../common/schemas/text.schema.js';
-import type {
-  AcademicPeriod,
-  PeriodIesConfig,
-} from './academic-periods.types.js';
 import type { ClosePeriodDto } from './dto/close-period.dto.js';
+import type {
+  PeriodIesConfigResponseDto,
+  PeriodResponseDto,
+} from './dto/period-response.dto.js';
 import type { CreatePeriodDto } from './dto/create-period.dto.js';
 import type { ExtendDeadlineDto } from './dto/extend-deadline.dto.js';
 import type { PeriodQueryDto } from './dto/period-query.dto.js';
@@ -43,6 +47,7 @@ import {
   periodListResponseSchema,
   periodResponseSchema,
 } from './schemas/period-response.schema.js';
+import { PeriodMapper } from './mapper/period.mapper.js';
 import { reopenPeriodSchema } from './schemas/reopen-period.schema.js';
 import { updatePeriodSchema } from './schemas/update-period.schema.js';
 import { AcademicPeriodsService } from './services/academic-periods.service.js';
@@ -73,11 +78,11 @@ export class AcademicPeriodsController {
     standardSchema: periodResponseSchema,
   })
   @ApiConflictResponse({ description: 'The code already exists.' })
-  create(
+  async create(
     @Body({ schema: createPeriodSchema }) dto: CreatePeriodDto,
     @CurrentUser() user: AuthUser,
-  ): Promise<AcademicPeriod> {
-    return this.periods.create(dto, user);
+  ): Promise<PeriodResponseDto> {
+    return PeriodMapper.toResponse(await this.periods.create(dto, user));
   }
 
   @Get()
@@ -90,10 +95,11 @@ export class AcademicPeriodsController {
     description: 'Periods found.',
     standardSchema: periodListResponseSchema,
   })
-  findAll(
+  async findAll(
     @Query({ schema: periodQuerySchema }) query: PeriodQueryDto,
-  ): Promise<AcademicPeriod[]> {
-    return this.periods.findAll(query);
+  ): Promise<PeriodResponseDto[]> {
+    const list = await this.periods.findAll(query);
+    return list.map((period) => PeriodMapper.toResponse(period));
   }
 
   @Get(':id')
@@ -107,10 +113,10 @@ export class AcademicPeriodsController {
     standardSchema: periodResponseSchema,
   })
   @ApiNotFoundResponse({ description: 'Period not found.' })
-  findOne(
+  async findOne(
     @Param('id', { schema: identifierSchema }) id: string,
-  ): Promise<AcademicPeriod> {
-    return this.periods.findOne(id);
+  ): Promise<PeriodResponseDto> {
+    return PeriodMapper.toResponse(await this.periods.findOne(id));
   }
 
   @Patch(':id')
@@ -125,12 +131,12 @@ export class AcademicPeriodsController {
   })
   @ApiNotFoundResponse({ description: 'Period not found.' })
   @ApiConflictResponse({ description: 'Duplicate code or CLOSED period.' })
-  update(
+  async update(
     @Param('id', { schema: identifierSchema }) id: string,
     @Body({ schema: updatePeriodSchema }) dto: UpdatePeriodDto,
     @CurrentUser() user: AuthUser,
-  ): Promise<AcademicPeriod> {
-    return this.periods.update(id, dto, user);
+  ): Promise<PeriodResponseDto> {
+    return PeriodMapper.toResponse(await this.periods.update(id, dto, user));
   }
 
   @Post(':id/open')
@@ -147,11 +153,11 @@ export class AcademicPeriodsController {
   })
   @ApiNotFoundResponse({ description: 'Period not found.' })
   @ApiConflictResponse({ description: 'The period is not SCHEDULED.' })
-  open(
+  async open(
     @Param('id', { schema: identifierSchema }) id: string,
     @CurrentUser() user: AuthUser,
-  ): Promise<AcademicPeriod> {
-    return this.lifecycle.open(id, user);
+  ): Promise<PeriodResponseDto> {
+    return PeriodMapper.toResponse(await this.lifecycle.open(id, user));
   }
 
   @Post(':id/close')
@@ -167,12 +173,12 @@ export class AcademicPeriodsController {
   })
   @ApiNotFoundResponse({ description: 'Period not found.' })
   @ApiConflictResponse({ description: 'The period is not OPEN.' })
-  close(
+  async close(
     @Param('id', { schema: identifierSchema }) id: string,
     @Body({ schema: closePeriodSchema }) dto: ClosePeriodDto,
     @CurrentUser() user: AuthUser,
-  ): Promise<AcademicPeriod> {
-    return this.lifecycle.close(id, dto, user);
+  ): Promise<PeriodResponseDto> {
+    return PeriodMapper.toResponse(await this.lifecycle.close(id, dto, user));
   }
 
   @Post(':id/reopen')
@@ -189,12 +195,12 @@ export class AcademicPeriodsController {
   })
   @ApiNotFoundResponse({ description: 'Period not found.' })
   @ApiConflictResponse({ description: 'The period is not CLOSED.' })
-  reopen(
+  async reopen(
     @Param('id', { schema: identifierSchema }) id: string,
     @Body({ schema: reopenPeriodSchema }) dto: ReopenPeriodDto,
     @CurrentUser() user: AuthUser,
-  ): Promise<AcademicPeriod> {
-    return this.lifecycle.reopen(id, dto, user);
+  ): Promise<PeriodResponseDto> {
+    return PeriodMapper.toResponse(await this.lifecycle.reopen(id, dto, user));
   }
 
   @Post(':periodId/ies/:iesId/extend-deadline')
@@ -213,13 +219,15 @@ export class AcademicPeriodsController {
   @ApiConflictResponse({
     description: 'The period is closed, globally or for the IES.',
   })
-  extendDeadline(
+  async extendDeadline(
     @Param('periodId', { schema: identifierSchema }) periodId: string,
     @Param('iesId', { schema: identifierSchema }) iesId: string,
     @Body({ schema: extendDeadlineSchema }) dto: ExtendDeadlineDto,
     @CurrentUser() user: AuthUser,
-  ): Promise<PeriodIesConfig> {
-    return this.periodIes.extendDeadline({ periodId, iesId }, dto, user);
+  ): Promise<PeriodIesConfigResponseDto> {
+    return PeriodMapper.toIesConfigResponse(
+      await this.periodIes.extendDeadline({ periodId, iesId }, dto, user),
+    );
   }
 
   @Post(':periodId/ies/:iesId/close')
@@ -240,12 +248,14 @@ export class AcademicPeriodsController {
   @ApiConflictResponse({
     description: 'The period is not OPEN or the IES already closed it.',
   })
-  closeForIes(
+  async closeForIes(
     @Param('periodId', { schema: identifierSchema }) periodId: string,
     @Param('iesId', { schema: identifierSchema }) iesId: string,
     @Body({ schema: closePeriodSchema }) dto: ClosePeriodDto,
     @CurrentUser() user: AuthUser,
-  ): Promise<PeriodIesConfig> {
-    return this.periodIes.close({ periodId, iesId }, dto, user);
+  ): Promise<PeriodIesConfigResponseDto> {
+    return PeriodMapper.toIesConfigResponse(
+      await this.periodIes.close({ periodId, iesId }, dto, user),
+    );
   }
 }

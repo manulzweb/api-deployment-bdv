@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { AuthenticationError } from '@nestjs/authentication';
-import { PERMISSIONS_BY_ROLE, Role } from '../constants/roles.constants.js';
+import { PERMISSIONS_BY_ROLE, Role } from '../../../common/enums/index.js';
 import type {
   AccessScope,
   AuthUser,
-} from '../interfaces/auth-user.interface.js';
+} from '../../../common/decorators/auth-user.js';
 import { SessionRepository } from '../repositories/session.repository.js';
 import { UserRepository } from '../repositories/user.repository.js';
 import {

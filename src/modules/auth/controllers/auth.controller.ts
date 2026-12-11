@@ -23,7 +23,7 @@ import { fromNodeHeaders } from 'better-auth/node';
 import type { Request } from 'express';
 import type { BetterAuth } from '../config/better-auth.config.js';
 import { BETTER_AUTH } from '../constants/auth.tokens.js';
-import type { AuthUser } from '../interfaces/auth-user.interface.js';
+import type { AuthUser } from '../../../common/decorators/auth-user.js';
 import { loginSchema, type LoginInput } from '../schemas/login.schema.js';
 
 /**

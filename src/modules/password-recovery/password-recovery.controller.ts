@@ -6,13 +6,13 @@ import {
   Post,
   VERSION_NEUTRAL,
 } from '@nestjs/common';
-import { Public } from '@nestjs/authentication';
 import {
   ApiBadRequestResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { Public } from '../../common/decorators/index.js';
 import { Throttle } from '@nestjs/throttler';
 import type { ForgotPasswordDto } from './dto/forgot-password.dto.js';
 import type { RecoveryResponse } from './dto/recovery-response.dto.js';

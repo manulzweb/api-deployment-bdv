@@ -1,3 +1,4 @@
+import type { Role } from '../../src/common/enums/index.js';
 import type { ModuleMetadata } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
@@ -8,11 +9,7 @@ import { configureApp } from '../../src/app.setup.js';
 import type { AuthConfig } from '../../src/modules/auth/config/auth.config.js';
 import { createBetterAuth } from '../../src/modules/auth/config/better-auth.config.js';
 import { PasswordResetHooks } from '../../src/modules/auth/config/password-reset-hooks.js';
-import {
-  AuthModule,
-  mountBetterAuth,
-  type Role,
-} from '../../src/modules/auth/index.js';
+import { AuthModule, mountBetterAuth } from '../../src/modules/auth/index.js';
 
 const BASE_URL = 'http://localhost:3002';
 const PASSWORD = 'ClaveSegura123';

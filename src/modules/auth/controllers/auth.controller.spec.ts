@@ -5,7 +5,7 @@ import request from 'supertest';
 import { AuthModule } from '../auth.module.js';
 import type { AuthConfig } from '../config/auth.config.js';
 import { createBetterAuth } from '../config/better-auth.config.js';
-import { Role } from '../constants/roles.constants.js';
+import { Role } from '../../../common/enums/index.js';
 import { mountBetterAuth } from '../setup/mount-better-auth.js';
 
 const BASE = 'http://localhost:3002';

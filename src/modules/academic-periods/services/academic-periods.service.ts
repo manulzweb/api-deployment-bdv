@@ -1,14 +1,15 @@
+import { PeriodStatus } from '../../../common/enums/index.js';
 import {
   ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import type { AuthUser } from '../../auth/index.js';
-import { AuditLogger } from '../../../common/audit/audit-logger.js';
+import type { AuthUser } from '../../../common/decorators/index.js';
+import { AuditLogger } from '../../../common/ports/audit-logger.js';
 import {
   TransactionRunner,
   type Transaction,
-} from '../../../common/persistence/transaction-runner.js';
+} from '../../../common/ports/transaction-runner.js';
 import {
   PERIOD_AUDIT_ENTITY,
   type AcademicPeriod,
@@ -37,7 +38,7 @@ export class AcademicPeriodsService {
       ...dto,
       gradeCutoffWindows: dto.gradeCutoffWindows ?? [],
       selfReportWindows: dto.selfReportWindows ?? [],
-      status: 'SCHEDULED' as const,
+      status: PeriodStatus.SCHEDULED as const,
     };
     assertCoherentCalendar(period);
 
@@ -125,7 +126,7 @@ function assertCalendarIsEditable(
   const changesCalendar = Object.values(calendarChanges).some(
     (value) => value !== undefined,
   );
-  if (status === 'CLOSED' && changesCalendar) {
+  if (status === PeriodStatus.CLOSED && changesCalendar) {
     throw new ConflictException(
       'The dates of a CLOSED period cannot be edited until it is reopened.',
     );

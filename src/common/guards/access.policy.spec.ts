@@ -1,13 +1,6 @@
 import { AccessPolicy } from './access.policy.js';
-import {
-  Permission,
-  PERMISSIONS_BY_ROLE,
-  Role,
-} from '../constants/roles.constants.js';
-import type {
-  AccessScope,
-  AuthUser,
-} from '../interfaces/auth-user.interface.js';
+import { Permission, PERMISSIONS_BY_ROLE, Role } from '../enums/index.js';
+import type { AccessScope, AuthUser } from '../decorators/auth-user.js';
 
 const userWith = (role: Role, scope: AccessScope): AuthUser => ({
   id: 'u',

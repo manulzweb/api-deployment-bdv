@@ -1,6 +1,6 @@
+import { Role } from '../src/common/enums/index.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AcademicPeriodsModule } from '../src/modules/academic-periods/academic-periods.module.js';
-import { Role } from '../src/modules/auth/index.js';
 import { TestApi, type ApiSession } from './support/test-api.js';
 
 describe('Academic periods (e2e)', () => {

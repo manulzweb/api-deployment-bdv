@@ -1,8 +1,8 @@
+import { Role } from '../src/common/enums/index.js';
 import { Global, Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AuditService } from '../src/modules/audit/audit.service.js';
-import { Role } from '../src/modules/auth/index.js';
 import { MailService } from '../src/modules/mail/mail.service.js';
 import { PasswordRecoveryModule } from '../src/modules/password-recovery/password-recovery.module.js';
 import { TestApi } from './support/test-api.js';

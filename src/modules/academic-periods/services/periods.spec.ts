@@ -1,3 +1,4 @@
+import { PeriodStatus } from '../../../common/enums/index.js';
 import {
   BadRequestException,
   ConflictException,
@@ -12,9 +13,9 @@ import {
 } from '../../../../test/support/recording-ports.js';
 import { adminUser, operatorOf } from '../../../../test/support/users.js';
 import { ScopeService } from '../../auth/index.js';
-import { AuditLogger } from '../../../common/audit/audit-logger.js';
-import { EventPublisher } from '../../../common/events/event-publisher.js';
-import { TransactionRunner } from '../../../common/persistence/transaction-runner.js';
+import { AuditLogger } from '../../../common/ports/audit-logger.js';
+import { EventPublisher } from '../../../common/ports/event-publisher.js';
+import { TransactionRunner } from '../../../common/ports/transaction-runner.js';
 import { IesService } from '../../ies/ies.service.js';
 import { AcademicPeriodsRepository } from '../repositories/academic-periods.repository.js';
 import { InMemoryAcademicPeriodsRepository } from '../repositories/in-memory-academic-periods.repository.js';
@@ -81,7 +82,7 @@ describe('Academic period services', () => {
       const period = await createPeriod();
 
       expect(period).toMatchObject({
-        status: 'SCHEDULED',
+        status: PeriodStatus.SCHEDULED,
         gradeCutoffWindows: [],
         selfReportWindows: [],
       });
@@ -125,7 +126,7 @@ describe('Academic period services', () => {
       ).rejects.toThrow(ConflictException);
       await expect(
         periods.update(id, { code: '2027-1' }, adminUser),
-      ).resolves.toMatchObject({ code: '2027-1', status: 'CLOSED' });
+      ).resolves.toMatchObject({ code: '2027-1', status: PeriodStatus.CLOSED });
     });
 
     it('filters by status and code, most recent first', async () => {
@@ -144,7 +145,9 @@ describe('Academic period services', () => {
       await expect(periods.findAll({ search: '-01' })).resolves.toEqual([
         first,
       ]);
-      await expect(periods.findAll({ status: 'OPEN' })).resolves.toEqual([]);
+      await expect(
+        periods.findAll({ status: PeriodStatus.OPEN }),
+      ).resolves.toEqual([]);
     });
 
     it('answers 404 when the period does not exist', async () => {
@@ -181,7 +184,7 @@ describe('Academic period services', () => {
         adminUser,
       );
 
-      expect(reopened.status).toBe('OPEN');
+      expect(reopened.status).toBe(PeriodStatus.OPEN);
       expect(audit.entries.slice(-2)).toMatchObject([
         { action: 'STATUS_CHANGE', reason: 'End' },
         { action: 'PERIOD_REOPEN', reason: 'Correction' },
