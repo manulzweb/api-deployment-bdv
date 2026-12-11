@@ -1,3 +1,5 @@
+// vitest.config.ts
+
 import { configDefaults, defineConfig } from 'vitest/config';
 
 export default defineConfig({
@@ -7,8 +9,9 @@ export default defineConfig({
   test: {
     globals: true,
     root: './',
+    include: ['**/*.spec.ts'],
     // mock/ guarda la copia de referencia del módulo de auth: no se prueba.
     exclude: [...configDefaults.exclude, 'mock/**'],
-    include: ['**/*.spec.ts'],
+    coverage: { reporter: ['text', 'lcov'], exclude: ['src/generated/**'] },
   },
 });

@@ -1,0 +1,21 @@
+// knip.jsonc
+
+{
+  "entry": [
+    "src/main.ts",
+    "src/generate-openapi.ts",
+    "src/modules/audit/decorators/auditable.decorator.ts",
+    // Public API of the auth module (HU-23) for the feature modules.
+    "src/auth/index.ts",
+  ],
+  // Reference copy of the auth module: not part of the build.
+  "ignore": ["mock/**"],
+  // Existing dependencies without a call site Knip can resolve.
+  "ignoreDependencies": [
+    "bcrypt",
+    "@types/bcrypt",
+    "multer",
+    "@nestjs/mau",
+    "source-map-support",
+  ],
+}

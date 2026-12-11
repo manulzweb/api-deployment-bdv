@@ -17,9 +17,7 @@ import type { AuditUser } from './types/audit.types.js';
  */
 function isIesOperator(role: AuditUser['role']): boolean {
   return (
-    role === 'IES_OPERATOR' ||
-    role === 'OPERADOR_IES' ||
-    role === 'OPERADOR'
+    role === 'IES_OPERATOR' || role === 'OPERADOR_IES' || role === 'OPERADOR'
   );
 }
 
@@ -105,8 +103,7 @@ export class AuditService {
    * Records a report export with its minimum traceability data.
    */
   async recordExport(input: RegisterExportInput): Promise<AuditLog> {
-    const entityId =
-      input.entityId ?? input.reportId ?? `export-${Date.now()}`;
+    const entityId = input.entityId ?? input.reportId ?? `export-${Date.now()}`;
 
     return this.record({
       userId: input.userId,

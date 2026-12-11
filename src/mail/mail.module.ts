@@ -38,8 +38,7 @@ function readEnv(
           'MAIL_PASSWORD',
           'MAIL_PASS',
         ]);
-        const from =
-          readEnv(configService, ['SMTP_FROM', 'MAIL_FROM']) ?? user;
+        const from = readEnv(configService, ['SMTP_FROM', 'MAIL_FROM']) ?? user;
 
         if (!host) {
           throw new Error(

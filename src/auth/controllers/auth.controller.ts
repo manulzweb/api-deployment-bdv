@@ -39,7 +39,11 @@ export class AuthController {
   @Post('login')
   @Public()
   @HttpCode(200)
-  @ApiOperation({ summary: 'Inicia sesión con correo y contraseña' })
+  @ApiOperation({
+    summary: 'Inicia sesión con correo y contraseña',
+    description:
+      'Crea la sesión de Better Auth y la devuelve en una cookie para pedir el JWT.',
+  })
   @ApiOkResponse({
     description: 'Sesión creada; responde con la cookie de sesión.',
   })
@@ -61,6 +65,8 @@ export class AuthController {
   @Public()
   @ApiOperation({
     summary: 'Entrega el JWT de 10 minutos para el header Authorization',
+    description:
+      'Usa la cookie de sesión para emitir un JWT firmado (EdDSA) que solo lleva sub y sid.',
   })
   @ApiOkResponse({ description: '{ "token": "<jwt>" }' })
   @ApiUnauthorizedResponse({ description: 'No hay una sesión activa.' })
@@ -74,7 +80,11 @@ export class AuthController {
   @Post('logout')
   @Public()
   @HttpCode(200)
-  @ApiOperation({ summary: 'Cierra la sesión actual' })
+  @ApiOperation({
+    summary: 'Cierra la sesión actual',
+    description:
+      'Revoca la sesión en la base de datos: los JWT emitidos dejan de ser válidos.',
+  })
   @ApiOkResponse({ description: 'Sesión cerrada.' })
   logout(@Req() req: Request): Promise<Response> {
     return this.auth.api.signOut({
@@ -88,6 +98,8 @@ export class AuthController {
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Datos del usuario autenticado (rol leído de la BD)',
+    description:
+      'Devuelve el usuario del JWT con el rol, el alcance y los permisos leídos de la base de datos.',
   })
   @ApiOkResponse({ description: 'El usuario, con su rol, alcance y permisos.' })
   @ApiUnauthorizedResponse({ description: 'JWT ausente, inválido o vencido.' })

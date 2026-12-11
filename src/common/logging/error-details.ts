@@ -34,9 +34,7 @@ function sanitize(value: string): string {
 
 export function describeError(error: unknown): string {
   const candidate =
-    error && typeof error === 'object'
-      ? (error as ErrorLike)
-      : undefined;
+    error && typeof error === 'object' ? (error as ErrorLike) : undefined;
 
   const parts: string[] = [];
   const name = asString(candidate?.name);

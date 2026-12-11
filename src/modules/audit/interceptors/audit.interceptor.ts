@@ -143,8 +143,7 @@ export class AuditInterceptor implements NestInterceptor {
     }
 
     const body = request.body;
-    const fromBody =
-      body?.['id'] ?? body?.['entityId'] ?? body?.['entidadId'];
+    const fromBody = body?.['id'] ?? body?.['entityId'] ?? body?.['entidadId'];
     return typeof fromBody === 'string' && fromBody.length > 0
       ? fromBody
       : null;
@@ -216,9 +215,7 @@ export class AuditInterceptor implements NestInterceptor {
       }
     }
 
-    return Object.keys(summary).length > 0
-      ? this.sanitize(summary)
-      : undefined;
+    return Object.keys(summary).length > 0 ? this.sanitize(summary) : undefined;
   }
 
   private async readOldValue(
@@ -294,9 +291,7 @@ export class AuditInterceptor implements NestInterceptor {
 
     if (Array.isArray(value)) {
       return value.map((item) =>
-        item === undefined
-          ? null
-          : this.sanitizeData(item, depth + 1, seen),
+        item === undefined ? null : this.sanitizeData(item, depth + 1, seen),
       );
     }
 
@@ -360,10 +355,7 @@ export class AuditInterceptor implements NestInterceptor {
         action: context.options.action,
         entity: context.options.entity,
         entityId,
-        studentId: this.extractStudentId(
-          context.request,
-          context.newValue,
-        ),
+        studentId: this.extractStudentId(context.request, context.newValue),
         oldValue: context.oldValue,
         newValue: context.newValue,
         reason: context.reason,

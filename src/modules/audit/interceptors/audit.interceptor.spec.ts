@@ -39,10 +39,7 @@ describe('AuditInterceptor.sanitizeData', () => {
         tokenHash: '[REDACTED]',
         secret: '[REDACTED]',
       },
-      sessions: [
-        { accessToken: '[REDACTED]' },
-        { token: '[REDACTED]' },
-      ],
+      sessions: [{ accessToken: '[REDACTED]' }, { token: '[REDACTED]' }],
     });
   });
 

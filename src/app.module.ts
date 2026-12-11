@@ -1,3 +1,5 @@
+// src/app.module.ts
+
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
@@ -10,6 +12,8 @@ import { AuthModule } from './auth/index.js';
 import { AuthBridgeService } from './auth/auth.bridge.service.js';
 import { PasswordRecoveryModule } from './modules/auth/password-recovery.module.js';
 import configuration from './common/configuration/configuration.js';
+import { AppController } from './app.controller.js';
+import { AppService } from './app.service.js';
 
 @Module({
   imports: [
@@ -29,7 +33,9 @@ import configuration from './common/configuration/configuration.js';
     // sobre la instancia de Better Auth de la HU-23).
     PasswordRecoveryModule,
   ],
+  controllers: [AppController],
   providers: [
+    AppService,
     {
       provide: APP_GUARD,
       useClass: ThrottlerGuard,

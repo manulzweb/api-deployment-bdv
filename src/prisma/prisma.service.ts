@@ -33,10 +33,7 @@ interface ArgsConsulta {
 }
 
 interface DelegadoSoftDelete {
-  update(args: {
-    where: unknown;
-    data: { deletedAt: Date };
-  }): Promise<unknown>;
+  update(args: { where: unknown; data: { deletedAt: Date } }): Promise<unknown>;
   updateMany(args: {
     where: unknown;
     data: { deletedAt: Date };
@@ -70,7 +67,7 @@ function agregarFiltroSoftDelete(args: ArgsConsulta | undefined): ArgsConsulta {
  * (`this.prisma` en los consumidores) queda sin extensión para consultas
  * históricas de auditoría.
  */
-export const extensionSoftDelete = Prisma.defineExtension((client) =>
+const extensionSoftDelete = Prisma.defineExtension((client) =>
   client.$extends({
     name: 'softDelete',
     query: {
@@ -86,10 +83,7 @@ export const extensionSoftDelete = Prisma.defineExtension((client) =>
           // update; las lecturas siguen ejecutándose con `query(args)` para
           // conservar el contexto (transacciones, otras extensiones).
           const delegado = (
-            client as unknown as Record<
-              string,
-              DelegadoSoftDelete | undefined
-            >
+            client as unknown as Record<string, DelegadoSoftDelete | undefined>
           )[nombreDelegado(model)];
 
           if (!delegado) {

@@ -1,3 +1,6 @@
+// vitest.config.e2e.ts
+
+import { randomBytes } from 'node:crypto';
 import { configDefaults, defineConfig } from 'vitest/config';
 
 export default defineConfig({
@@ -8,13 +11,12 @@ export default defineConfig({
     include: ['test/**/*.e2e-spec.ts'],
     // mock/ guarda la copia de referencia del módulo de auth: no se prueba.
     exclude: [...configDefaults.exclude, 'mock/**'],
-    include: ['**/*.e2e-spec.ts'],
-    // AuthModule lee su configuración al importar AppModule. Postgres solo se
-    // contacta cuando una ruta usa la BD.
+    // AuthModule (HU-23) lee su configuración al importar AppModule. Postgres
+    // solo se contacta cuando una ruta usa la BD.
     env: {
       BETTER_AUTH_URL: 'http://localhost:3002',
-      BETTER_AUTH_SECRET: 'clave-de-pruebas-e2e-con-mas-de-32-caracteres',
-      DATABASE_URL: 'postgres://nodejs:123456@localhost:5434/postgres',
+      BETTER_AUTH_SECRET: randomBytes(32).toString('hex'),
+      DATABASE_URL: 'postgres://postgres:postgres@localhost:5432/postgres',
     },
   },
 });

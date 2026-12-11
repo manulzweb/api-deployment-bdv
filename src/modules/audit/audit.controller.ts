@@ -7,6 +7,7 @@ import {
   Req,
   UnauthorizedException,
 } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AuditService } from './audit.service.js';
 import { Permiso, Requiere } from '../../auth/index.js';
 import { PaginationDto } from './dto/pagination.dto.js';
@@ -22,6 +23,8 @@ import {
  * the audit log: writes happen only through AuditInterceptor and trusted
  * internal code.
  */
+@ApiTags('Audit')
+@ApiBearerAuth()
 @Controller('audit')
 export class AuditController {
   constructor(private readonly auditService: AuditService) {}
@@ -30,6 +33,10 @@ export class AuditController {
   // Without a valid identity it responds 401; without the permission, 403.
   @Get()
   @Requiere(Permiso.BITACORA_VER)
+  @ApiOperation({
+    description:
+      'Consulta los registros de auditoría según el alcance del usuario.',
+  })
   async list(
     @Query() query: QueryAuditLogDto,
     @Req() request: AuthenticatedRequest,
@@ -41,6 +48,9 @@ export class AuditController {
   // Protected by the HU-23 authorization guard through `Permiso.BITACORA_VER`.
   @Get('student/:studentId')
   @Requiere(Permiso.BITACORA_VER)
+  @ApiOperation({
+    description: 'Consulta el historial de auditoría de un estudiante.',
+  })
   async history(
     @Param('studentId', new ParseUUIDPipe()) studentId: string,
     @Query() query: PaginationDto,

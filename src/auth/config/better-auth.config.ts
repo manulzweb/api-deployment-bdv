@@ -63,9 +63,7 @@ export function crearBetterAuth(
       resetPasswordTokenExpiresIn: 900,
       async sendResetPassword({ user, url, token }) {
         if (!passwordResetCallbacks) {
-          throw new Error(
-            'Password reset callbacks are not registered.',
-          );
+          throw new Error('Password reset callbacks are not registered.');
         }
         await passwordResetCallbacks.sendResetPassword({
           user: { id: user.id, email: user.email, name: user.name ?? 'User' },

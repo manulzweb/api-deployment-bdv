@@ -25,11 +25,11 @@ La autenticación la provee **Better Auth**, integrada de dos maneras que conflu
 
 ## 2. Ramas e historias de usuario
 
-| Rama | Historia | Contenido |
-|---|---|---|
-| `feat/hu-24-recuperacion-contraseña` | HU-24 | Recuperación/restablecimiento de contraseña con Better Auth + NestJS + Prisma 7 |
-| `feat/hu-23-autenticacion` | HU-23 | Módulo de autenticación/autorización (login, JWT, roles, políticas) |
-| `main` (base) | — | Estructura inicial del proyecto |
+| Rama                                 | Historia | Contenido                                                                       |
+| ------------------------------------ | -------- | ------------------------------------------------------------------------------- |
+| `feat/hu-24-recuperacion-contraseña` | HU-24    | Recuperación/restablecimiento de contraseña con Better Auth + NestJS + Prisma 7 |
+| `feat/hu-23-autenticacion`           | HU-23    | Módulo de autenticación/autorización (login, JWT, roles, políticas)             |
+| `main` (base)                        | —        | Estructura inicial del proyecto                                                 |
 
 Historial relevante en la rama actual:
 
@@ -127,7 +127,7 @@ bdv-backend/
 
 ## 7. Módulos transversales
 
-- **PrismaModule / PrismaService:** global; cliente con extensión de *soft delete* para modelos de
+- **PrismaModule / PrismaService:** global; cliente con extensión de _soft delete_ para modelos de
   negocio (`Estudiante`, `FichaSeguimiento`, `PlanCondonacion`, `Evidencia`, `ModeloCalificacion`,
   `IES`, `Programa` — se activan al definirse) y cliente base sin extensión para auditoría histórica.
 - **MailModule / MailService:** global; `MailerModule.forRootAsync` con SMTP desde env

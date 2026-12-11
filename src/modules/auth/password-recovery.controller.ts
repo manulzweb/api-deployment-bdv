@@ -28,7 +28,11 @@ export class PasswordRecoveryController {
   @Public()
   @HttpCode(HttpStatus.OK)
   @Throttle({ default: { limit: 3, ttl: 60000 } })
-  @ApiOperation({ summary: 'Solicita un enlace de recuperación de contraseña' })
+  @ApiOperation({
+    summary: 'Solicita un enlace de recuperación de contraseña',
+    description:
+      'Envía por correo un enlace de un solo uso que vence en 15 minutos. La respuesta es genérica.',
+  })
   @ApiOkResponse({
     description:
       'Respuesta genérica: no revela si el correo está registrado o no.',
@@ -44,7 +48,11 @@ export class PasswordRecoveryController {
   @Public()
   @HttpCode(HttpStatus.OK)
   @Throttle({ default: { limit: 5, ttl: 60000 } })
-  @ApiOperation({ summary: 'Restablece la contraseña con el token del correo' })
+  @ApiOperation({
+    summary: 'Restablece la contraseña con el token del correo',
+    description:
+      'Valida el token del enlace, cambia la contraseña y registra el evento en la auditoría.',
+  })
   @ApiOkResponse({ description: 'Contraseña actualizada correctamente.' })
   @ApiBadRequestResponse({
     description:
