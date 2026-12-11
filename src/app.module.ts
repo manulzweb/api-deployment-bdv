@@ -1,3 +1,6 @@
+// src/app.module.ts
+// Register the root controller, service, and configuration.
+
 import { Module } from '@nestjs/common';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';

@@ -1,3 +1,6 @@
+// src/app.setup.ts
+// Configure API routing, security middleware, and documentation.
+
 import { RequestMethod, ValidationPipe, VersioningType } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestExpressApplication } from '@nestjs/platform-express';

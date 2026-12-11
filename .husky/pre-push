@@ -1,1 +1,4 @@
+# .husky/pre-push
+# Check TypeScript before pushing.
+
 npm run typecheck

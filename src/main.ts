@@ -1,3 +1,6 @@
+// src/main.ts
+// Start the NestJS application and configure graceful shutdown.
+
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';

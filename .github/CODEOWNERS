@@ -1,3 +1,6 @@
+# .github/CODEOWNERS
+# Assign owners for CI workflows, Git hooks, and npm manifests.
+
 /.github/workflows/       @manulzweb @DEM2
 /.github/CODEOWNERS       @manulzweb @DEM2
 /.husky/                  @manulzweb @DEM2

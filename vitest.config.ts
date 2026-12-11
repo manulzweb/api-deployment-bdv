@@ -1,3 +1,6 @@
+// vitest.config.ts
+// Configure unit tests and generate coverage for SonarQube.
+
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({

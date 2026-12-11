@@ -1,1 +1,4 @@
+# .husky/pre-commit
+# Run lint and formatting checks on staged files.
+
 npx --no-install lint-staged

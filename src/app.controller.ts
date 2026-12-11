@@ -1,3 +1,6 @@
+// src/app.controller.ts
+// Expose the API greeting and describe its response in OpenAPI.
+
 import { Controller, Get } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AppService } from './app.service.js';

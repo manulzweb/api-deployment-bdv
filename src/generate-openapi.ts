@@ -1,3 +1,6 @@
+// src/generate-openapi.ts
+// Generate the versioned API contract without starting an HTTP server.
+
 import { mkdir, writeFile } from 'node:fs/promises';
 import { NestFactory } from '@nestjs/core';
 import { format } from 'prettier';

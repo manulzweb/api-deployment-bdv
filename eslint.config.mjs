@@ -1,3 +1,6 @@
+// eslint.config.mjs
+// Apply the recommended TypeScript lint rules.
+
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(

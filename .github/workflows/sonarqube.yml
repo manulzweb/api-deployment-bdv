@@ -1,3 +1,6 @@
+# .github/workflows/sonarqube.yml
+# Publish Vitest coverage and wait for the SonarQube quality gate.
+
 name: SonarQube
 on:
   pull_request:

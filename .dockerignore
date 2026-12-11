@@ -1,3 +1,6 @@
+# .dockerignore
+# Exclude dependencies, generated files, and local settings from Docker builds.
+
 .git
 .gitignore
 node_modules

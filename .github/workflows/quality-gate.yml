@@ -1,3 +1,6 @@
+# .github/workflows/quality-gate.yml
+# Check PR conventions, code quality, tests, and the OpenAPI contract.
+
 name: CI - PR Quality Gate
 on:
   pull_request:
