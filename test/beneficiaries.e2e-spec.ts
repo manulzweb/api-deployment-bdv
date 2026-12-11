@@ -147,4 +147,74 @@ describe('Beneficiaries (e2e)', () => {
       })
       .expect(400);
   });
+  it('should accept valid list parameters', async () => {
+    await request(app.getHttpServer())
+      .get('/beneficiaries')
+      .query({ page: '1', limit: '20' })
+      .expect(501);
+  });
+
+  it('should reject invalid pagination', async () => {
+    await request(app.getHttpServer())
+      .get('/beneficiaries')
+      .query({ page: '0' })
+      .expect(400);
+  });
+
+  it('should accept a valid beneficiary identifier', async () => {
+    await request(app.getHttpServer())
+      .get('/beneficiaries/beneficiary-1')
+      .expect(501);
+  });
+
+  it('should reject whitespace-only identifiers', async () => {
+    await request(app.getHttpServer()).get('/beneficiaries/%20%20').expect(400);
+  });
+
+  it('should accept valid beneficiary updates', async () => {
+    await request(app.getHttpServer())
+      .patch('/beneficiaries/beneficiary-1')
+      .send({
+        phone: '3007654321',
+      })
+      .expect(501);
+  });
+
+  it('should reject empty beneficiary updates', async () => {
+    await request(app.getHttpServer())
+      .patch('/beneficiaries/beneficiary-1')
+      .send({})
+      .expect(400);
+  });
+
+  it('should reject restricted beneficiary updates', async () => {
+    await request(app.getHttpServer())
+      .patch('/beneficiaries/beneficiary-1')
+      .send({
+        currentSemester: 5,
+      })
+      .expect(400);
+  });
+
+  it('should accept valid status changes', async () => {
+    await request(app.getHttpServer())
+      .patch('/beneficiaries/beneficiary-1/status')
+      .send({
+        status: 'SUSPENDED',
+        reason: 'Academic suspension',
+        effectiveDate: '2026-12-11',
+      })
+      .expect(501);
+  });
+
+  it('should reject invalid status changes', async () => {
+    await request(app.getHttpServer())
+      .patch('/beneficiaries/beneficiary-1/status')
+      .send({
+        status: 'UNKNOWN',
+        reason: 'Invalid status',
+        effectiveDate: '2026-12-11',
+      })
+      .expect(400);
+  });
 });
