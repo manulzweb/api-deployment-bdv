@@ -7,13 +7,14 @@
 | Project              | Beca de tu Vida                                  |
 | User Story           | BDV-006                                          |
 | Product Backlog Item | 2043                                             |
-| Backend Developer    | Valery                                           |
+| Backend Developer    | Valery Avila                                     |
 | Branch               | feat/hu-06-registro-administracion-beneficiarios |
 | Status               | In Progress                                      |
+| Last Update          | December 11, 2026                                |
 
 ## 2. Objective
 
-Develop the backend functionalities related to beneficiary registration and management for the Beca de tu Vida program, following a modular architecture, runtime data validation, and API contracts documented through Swagger/OpenAPI.
+Develop the backend functionalities required for beneficiary registration and management, following a modular architecture, runtime validation, automated testing, and API contracts documented through Swagger/OpenAPI.
 
 ## 3. Technology Stack
 
@@ -24,150 +25,215 @@ Develop the backend functionalities related to beneficiary registration and mana
 - Vitest
 - Supertest
 - Docker
+- Oxlint
+- Prettier
+- Husky
 
 ## 4. Module Architecture
 
-The `beneficiaries` module follows a modular architecture with separation of concerns.
+| Component  | Responsibility                                          |
+| ---------- | ------------------------------------------------------- |
+| Controller | HTTP request handling and API documentation.            |
+| Service    | Business logic and operation processing.                |
+| Schemas    | Runtime validation and data contracts.                  |
+| DTOs       | TypeScript types inferred from Zod schemas.             |
+| Tests      | Automated verification of validation and HTTP behavior. |
 
-| Component  | Responsibility                                              |
-| ---------- | ----------------------------------------------------------- |
-| Controller | HTTP request handling and API documentation.                |
-| Service    | Business logic and operation processing.                    |
-| Schemas    | Data structure definition and runtime validation using Zod. |
-| DTOs       | TypeScript types inferred from Zod schemas.                 |
-| Tests      | Automated verification of module behavior.                  |
+## 5. Implemented API Contracts
 
-## 5. Implemented Features
+| Method | Endpoint                  | Description                                     |
+| ------ | ------------------------- | ----------------------------------------------- |
+| POST   | /beneficiaries            | Individual beneficiary registration.            |
+| GET    | /beneficiaries            | Beneficiary listing, filtering, and pagination. |
+| GET    | /beneficiaries/:id        | Individual beneficiary retrieval.               |
+| PATCH  | /beneficiaries/:id        | Partial beneficiary update.                     |
+| PATCH  | /beneficiaries/:id/status | Beneficiary status update.                      |
 
-### 5.1. Individual Beneficiary Registration
+All endpoints implement request validation. Actual database operations remain pending.
 
-**Endpoint:** `POST /beneficiaries`
+### 5.1. Individual Registration
 
-**Content-Type:** `application/json`
+Required request fields:
 
-The endpoint currently supports receiving, validating, and normalizing individual beneficiary registration data.
+| Field           | Type    | Validation                      |
+| --------------- | ------- | ------------------------------- |
+| fullName        | string  | 1–150 characters                |
+| documentNumber  | string  | 1–30 characters                 |
+| email           | string  | Valid email address             |
+| phone           | string  | 7–15 digits, optional leading + |
+| originSchool    | string  | 1–200 characters                |
+| iesId           | string  | Non-empty identifier            |
+| programId       | string  | Non-empty identifier            |
+| currentSemester | integer | Minimum 1                       |
+| admissionDate   | string  | ISO date                        |
+| cohortYear      | integer | 1900–9999                       |
 
-The implemented validations include:
+Unknown properties are rejected.
 
-- Required fields.
-- Data type validation.
-- Email format validation.
-- Phone number format validation.
-- Valid ISO date format.
-- Positive integer semester values.
-- String length restrictions.
-- Leading and trailing whitespace removal.
-- Rejection of unknown properties.
+### 5.2. Beneficiary Update
 
-### 5.2. Request Fields
+The update endpoint provisionally accepts the following optional fields:
 
-| Field           | Type    | Required     | Validation                      |
-| --------------- | ------- | ------------ | ------------------------------- |
-| fullName        | string  | Yes          | 1–150 characters, trimmed       |
-| documentNumber  | string  | provided Yes | 1–30 characters, trimmed        |
-| email           | string  | Yes          | Valid email address             |
-| phone           | string  | Yes          | 7–15 digits, optional leading + |
-| originSchool    | string  | Yes          | 1–200 characters, trimmed       |
-| iesId           | string  | Yes          | Non-empty identifier            |
-| programId       | string  | Yes          | Non-empty identifier            |
-| currentSemester | integer | Yes          | Minimum value: 1                |
-| admissionDate   | string  | Yes          | YYYY-MM-DD                      |
-| cohortYear      | integer | Yes          | Between 1900 and 9999           |
+- fullName
+- email
+- phone
+- originSchool
+- admissionDate
 
-### 5.3. HTTP Responses
+At least one editable field must be provided.
 
-| Status Code         | Description                         | Implementation Status               |
-| ------------------- | ----------------------------------- | ----------------------------------- |
-| 201 Created         | Beneficiary successfully registered | Documented — implementation pending |
-| 400 Bad Request     | Invalid input data                  | Implemented                         |
-| 501 Not Implemented | Persistence is not implemented      | Implemented temporarily             |
+Restricted and unknown properties are rejected. Additional academic field updates require business rule confirmation.
 
-Valid requests currently return HTTP 501, indicating that the submitted data passed validation but was not stored.
+### 5.3. Individual Retrieval
 
-No mock responses, simulated records, or temporary persistence mechanisms are used.
+Beneficiary identifiers are validated as non-empty strings without surrounding whitespace.
 
-### 5.4. Validation Error Example
+The definitive identifier format remains subject to the shared persistence model.
 
-```json
-{
-  "message": [
-    "email: Invalid email address",
-    "currentSemester: Too small: expected number to be >=1"
-  ],
-  "error": "Bad Request",
-  "statusCode": 400
-}
-```
+### 5.4. Listing and Pagination
 
-Multiple validation errors may be returned within a single request.
+| Parameter  | Type    | Default  |
+| ---------- | ------- | -------- |
+| search     | string  | Optional |
+| iesId      | string  | Optional |
+| programId  | string  | Optional |
+| status     | enum    | Optional |
+| cohortYear | integer | Optional |
+| page       | integer | 1        |
+| limit      | integer | 20       |
 
-Frontend applications should handle the message array without relying on the exact wording of individual validation messages.
+The maximum page size is 100 records.
 
-### 5.5. Valid Request — Current Response
+The planned response contains a data array and pagination metadata, including page, limit, total, and totalPages.
 
-```json
-{
-  "message": "Beneficiary persistence is not implemented yet.",
-  "error": "Not Implemented",
-  "statusCode": 501
-}
-```
+Institutional access restrictions must be applied independently of client-provided filters.
 
-This response must not be interpreted as a successful beneficiary registration.
+### 5.5. Status Update
 
-## 6. Frontend API Contract
+Required fields:
 
-The API contract is automatically generated from Zod schemas and Swagger decorators.
+- status
+- reason
+- effectiveDate
 
-Once the backend is running, the documentation is available at:
+The currently defined provisional statuses are:
 
-| Resource     | URL                            |
-| ------------ | ------------------------------ |
-| Swagger UI   | http://localhost:3002/api      |
-| OpenAPI JSON | http://localhost:3002/api-json |
+- ACTIVE
+- DEFERRED
+- SUSPENDED
+- BENEFIT_LOST
+- WITHDRAWN
+- GRADUATED
+- CONDONED
 
-The API contract includes:
+Business rules and permitted status transitions remain pending.
 
-- HTTP methods and endpoint paths.
-- Request body schemas.
-- Required properties.
-- Data types and validation constraints.
-- Response schemas.
-- HTTP status codes.
-- Error response structures.
+## 6. HTTP Responses
 
-The Zod schemas and controller definitions are the primary source of the API contract.
+| Status | Description                    | Status of Implementation |
+| ------ | ------------------------------ | ------------------------ |
+| 200    | Successful retrieval or update | Documented               |
+| 201    | Successful registration        | Documented               |
+| 400    | Invalid request data           | Implemented              |
+| 501    | Persistence not implemented    | Implemented temporarily  |
 
-No static OpenAPI JSON file is maintained in the repository to avoid documentation inconsistencies and duplication.
+Valid requests currently return HTTP 501.
 
-## 7. Automated Testing
+Validation failures return HTTP 400.
 
-### 7.1. Test Results
+No records are persisted, and no simulated beneficiaries or mock persistence mechanisms are used.
 
-| Component                    | Passed Tests |
-| ---------------------------- | -----------: |
-| Request schema               |           11 |
-| Response schema              |           13 |
-| Error schemas                |            8 |
-| Controller                   |            1 |
-| Service                      |            1 |
-| HTTP end-to-end module tests |            8 |
-| **Total**                    |       **42** |
+## 7. Swagger / OpenAPI
 
-All 42 tests passed successfully.
+The API contract is dynamically generated from controller decorators and Zod schemas.
 
-The NestJS application also compiled without errors.
+- Swagger UI: http://localhost:3002/api
+- OpenAPI JSON: http://localhost:3002/api-json
 
-### 7.2. Run Unit Tests
+No static OpenAPI document is maintained.
 
-```bash
-npx vitest run src/beneficiaries/
-```
+## 8. Automated Testing
 
-### 7.3. Run End-to-End Tests
+| Component                   | Passed Tests |
+| --------------------------- | -----------: |
+| Registration schema         |           11 |
+| Beneficiary response schema |           13 |
+| Error schemas               |            8 |
+| Update schema               |           11 |
+| Identifier schema           |            5 |
+| Query schema                |           11 |
+| Status update schema        |            6 |
+| Paginated response schema   |            4 |
+| Controller                  |            1 |
+| Service                     |            1 |
+| HTTP end-to-end tests       |           17 |
+| **Total**                   |       **88** |
 
-```bash
-npm run test:e2e -- test/beneficiaries.e2e-spec.ts
-```
+All 88 beneficiary module tests passed during the December 11, 2026 review.
 
-###
+The full project contains 90 passing tests.
+
+### Verification Commands
+
+- `npm run lint`
+- `npm test`
+- `npm run test:e2e`
+- `npm run build`
+
+Current tests verify validation and temporary HTTP behavior. Persistence, authorization, and business rule tests must be added during integration.
+
+## 9. Security Considerations
+
+- Strict request schemas.
+- Rejection of unauthorized request properties.
+- Input normalization.
+- Pagination limits.
+- Structured validation errors.
+- No simulated persistence.
+- No direct dependency on Better Auth internals.
+
+Authentication, role-based authorization, institutional access restrictions, audit logging, and personal data protection must be completed before production deployment.
+
+## 10. Pending Implementation
+
+- Bulk beneficiary import through Excel.
+- Persistent database operations.
+- Duplicate document validation.
+- Institution and academic program validation.
+- Grading model association.
+- Business rules for academic data updates.
+- Status transition validation.
+- Authentication and authorization integration.
+- Institutional scope enforcement.
+- Student account provisioning.
+- Initial risk status integration.
+- Audit and traceability integration.
+- Database-backed integration tests.
+- Frontend contract validation.
+
+The final scope and ownership of cross-module operations must be confirmed against the user story acceptance criteria.
+
+## 11. Development History
+
+### December 10, 2026
+
+- Initial beneficiary registration API contract.
+- Zod request and response schemas.
+- Structured validation errors.
+- Swagger documentation.
+- Initial 42 automated tests.
+
+### December 11, 2026
+
+- Partial beneficiary updates.
+- Individual beneficiary retrieval.
+- Listing, filtering, and pagination.
+- Beneficiary status update.
+- Extended Swagger documentation.
+- Automated test coverage increased to 88 beneficiary module tests.
+
+## 12. Current Status
+
+The beneficiary management API contract and structural validation layer are implemented for five endpoints.
+
+The user story remains in progress until persistence, authorization, bulk import, business rules, and required integrations are completed and verified.
