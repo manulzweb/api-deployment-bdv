@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { configDefaults, defineConfig } from 'vitest/config';
 
 export default defineConfig({
@@ -12,7 +13,7 @@ export default defineConfig({
     // contacta cuando una ruta usa la BD.
     env: {
       BETTER_AUTH_URL: 'http://localhost:3002',
-      BETTER_AUTH_SECRET: 'clave-de-pruebas-e2e-con-mas-de-32-caracteres',
+      BETTER_AUTH_SECRET: randomBytes(32).toString('hex'),
       DATABASE_URL: 'postgres://nodejs:123456@localhost:5434/postgres',
     },
   },

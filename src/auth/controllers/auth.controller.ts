@@ -7,6 +7,7 @@ import {
   Post,
   Req,
   StandardSchemaValidationPipe,
+  VERSION_NEUTRAL,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
@@ -32,14 +33,17 @@ import { loginSchema, type LoginInput } from '../schemas/login.schema.js';
  * (`asResponse: true`), así se conservan el status y la cookie de sesión.
  */
 @ApiTags('auth')
-@Controller('auth')
+@Controller({ path: 'auth', version: VERSION_NEUTRAL })
 export class AuthController {
   constructor(@Inject(BETTER_AUTH) private readonly auth: BetterAuth) {}
 
   @Post('login')
   @Public()
   @HttpCode(200)
-  @ApiOperation({ summary: 'Inicia sesión con correo y contraseña' })
+  @ApiOperation({
+    summary: 'Inicia sesión con correo y contraseña',
+    description: 'Verifica las credenciales y crea una sesión.',
+  })
   @ApiOkResponse({
     description: 'Sesión creada; responde con la cookie de sesión.',
   })
@@ -61,6 +65,7 @@ export class AuthController {
   @Public()
   @ApiOperation({
     summary: 'Entrega el JWT de 10 minutos para el header Authorization',
+    description: 'Emite un JWT para la sesión activa.',
   })
   @ApiOkResponse({ description: '{ "token": "<jwt>" }' })
   @ApiUnauthorizedResponse({ description: 'No hay una sesión activa.' })
@@ -74,7 +79,10 @@ export class AuthController {
   @Post('logout')
   @Public()
   @HttpCode(200)
-  @ApiOperation({ summary: 'Cierra la sesión actual' })
+  @ApiOperation({
+    summary: 'Cierra la sesión actual',
+    description: 'Revoca la sesión asociada a la cookie de la petición.',
+  })
   @ApiOkResponse({ description: 'Sesión cerrada.' })
   logout(@Req() req: Request): Promise<Response> {
     return this.auth.api.signOut({
@@ -88,6 +96,8 @@ export class AuthController {
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Datos del usuario autenticado (rol leído de la BD)',
+    description:
+      'Devuelve el rol, el alcance y los permisos del usuario actual.',
   })
   @ApiOkResponse({ description: 'El usuario, con su rol, alcance y permisos.' })
   @ApiUnauthorizedResponse({ description: 'JWT ausente, inválido o vencido.' })

@@ -1,0 +1,133 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/auth/login": {
+      "post": {
+        "description": "Verifica las credenciales y crea una sesión.",
+        "operationId": "AuthController_login",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+                    "example": "op@ies-a.edu.co"
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "example": "ClaveSegura123"
+                  },
+                  "rememberMe": {
+                    "type": "boolean"
+                  }
+                },
+                "required": ["email", "password"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sesión creada; responde con la cookie de sesión."
+          },
+          "400": {
+            "description": "Body inválido (email, password)."
+          },
+          "401": {
+            "description": "Correo o contraseña incorrectos."
+          }
+        },
+        "summary": "Inicia sesión con correo y contraseña",
+        "tags": ["auth"]
+      }
+    },
+    "/auth/token": {
+      "get": {
+        "description": "Emite un JWT para la sesión activa.",
+        "operationId": "AuthController_token",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "{ \"token\": \"<jwt>\" }"
+          },
+          "401": {
+            "description": "No hay una sesión activa."
+          }
+        },
+        "summary": "Entrega el JWT de 10 minutos para el header Authorization",
+        "tags": ["auth"]
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "description": "Revoca la sesión asociada a la cookie de la petición.",
+        "operationId": "AuthController_logout",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Sesión cerrada."
+          }
+        },
+        "summary": "Cierra la sesión actual",
+        "tags": ["auth"]
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "description": "Devuelve el rol, el alcance y los permisos del usuario actual.",
+        "operationId": "AuthController_me",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "El usuario, con su rol, alcance y permisos."
+          },
+          "401": {
+            "description": "JWT ausente, inválido o vencido."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Datos del usuario autenticado (rol leído de la BD)",
+        "tags": ["auth"]
+      }
+    }
+  },
+  "info": {
+    "title": "Beca tu vida",
+    "description": "Programa de Beca de tu vida",
+    "version": "1.0",
+    "contact": {}
+  },
+  "tags": [
+    {
+      "name": "auth",
+      "description": "Rutas de autenticación y sesión"
+    }
+  ],
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http"
+      }
+    },
+    "schemas": {}
+  }
+}
