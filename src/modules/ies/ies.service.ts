@@ -6,10 +6,7 @@ import {
 } from '@nestjs/common';
 import type { AuthUser } from '../../common/decorators/index.js';
 import { ScopeService } from '../auth/index.js';
-import {
-  AuditLogWriter,
-  SYSTEM_AUTHOR,
-} from '../../common/ports/audit-log-writer.js';
+import { AuditLogger } from '../../common/ports/audit-logger.js';
 import {
   TransactionRunner,
   type Transaction,
@@ -28,7 +25,7 @@ export class IesService {
   constructor(
     private readonly repository: IesRepository,
     private readonly transactions: TransactionRunner,
-    private readonly audit: AuditLogWriter,
+    private readonly audit: AuditLogger,
     private readonly gradingModels: GradingModelAvailability,
     private readonly scope: ScopeService,
   ) {}
@@ -49,7 +46,6 @@ export class IesService {
       await this.audit.record(
         {
           userId: user.id,
-          userRole: user.role,
           action: 'CREATE',
           entity: AUDIT_ENTITY,
           entityId: created.id,
@@ -99,7 +95,6 @@ export class IesService {
 
       return this.applyChanges(current, changes, tx, {
         userId: user.id,
-        userRole: user.role,
         reason: reason,
       });
     });
@@ -112,9 +107,7 @@ export class IesService {
       if (current.status !== IesStatus.DRAFT) return current;
 
       return this.applyChanges(current, { status: IesStatus.ACTIVE }, tx, {
-        // Automatic change: the system acts on behalf of whoever published.
-        userId: event.userId ?? SYSTEM_AUTHOR.userId,
-        userRole: SYSTEM_AUTHOR.userRole,
+        userId: event.userId ?? null,
         reason: `Activated automatically when grading model ${event.gradingModelId} (v${event.version}) was published.`,
       });
     });
@@ -124,7 +117,7 @@ export class IesService {
     current: Ies,
     changes: Omit<UpdateIesDto, 'reason'>,
     tx: Transaction,
-    author: { userId: string; userRole: string; reason?: string | null },
+    author: { userId: string | null; reason?: string | null },
   ): Promise<Ies> {
     const updated = await this.repository.update(current.id, changes, tx);
 

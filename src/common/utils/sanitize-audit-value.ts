@@ -1,5 +1,3 @@
-import type { Prisma } from '../../generated/prisma/client.js';
-
 // Matched as substrings of the key without separators, in lowercase:
 // `token` also covers refreshToken, accessToken, tokenHash, etc.
 const SENSITIVE_KEYS = [
@@ -62,11 +60,4 @@ function truncate(value: string): string {
 function isSensitive(key: string): boolean {
   const normalized = key.toLowerCase().replace(/[^a-z0-9]/g, '');
   return SENSITIVE_KEYS.some((sensitive) => normalized.includes(sensitive));
-}
-
-/** Sanitized JSON for a column of the audit log; `undefined` when empty. */
-export function toAuditJson(value: unknown): Prisma.InputJsonValue | undefined {
-  return value === undefined || value === null
-    ? undefined
-    : (sanitizeAuditValue(value) as Prisma.InputJsonValue);
 }

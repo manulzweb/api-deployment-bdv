@@ -1,13 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { InMemoryStore } from './in-memory-store.js';
-import type { AcademicPeriod } from '../../../src/modules/academic-periods/academic-periods.types.js';
-import type { PeriodQueryDto } from '../../../src/modules/academic-periods/dto/period-query.dto.js';
+import { InMemoryStore } from '../../../common/utils/in-memory-store.js';
+import type { AcademicPeriod } from '../academic-periods.types.js';
+import type { PeriodQueryDto } from '../dto/period-query.dto.js';
 import {
   AcademicPeriodsRepository,
   type NewPeriod,
-} from '../../../src/modules/academic-periods/repositories/academic-periods.repository.js';
+} from './academic-periods.repository.js';
 
-/** In-memory repository for the unit and e2e tests, which run without a database. */
+/** Interim repository until the `academic_periods` table exists in the Prisma schema. */
 @Injectable()
 export class InMemoryAcademicPeriodsRepository extends AcademicPeriodsRepository {
   private readonly store = new InMemoryStore<AcademicPeriod>();

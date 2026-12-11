@@ -12,6 +12,6 @@
 - [x] PER-T010: Rutas y campos en inglés.
 - [x] PER-T011: Pruebas unitarias y e2e.
 - [x] PER-T015: `PeriodMapper` y su prueba.
-- [x] PER-T012: Tablas y repositorios Prisma, con prueba de integración en PostgreSQL.
+- [ ] PER-T012: Tablas y repositorios Prisma.
 - [ ] PER-T013: Generar fichas al abrir el periodo.
 - [ ] PER-T014: Decidir si el operador cierra o solo solicita el cierre.

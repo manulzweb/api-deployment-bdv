@@ -4,22 +4,22 @@ import { Test } from '@nestjs/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   FakeTransactionRunner,
-  RecordingAuditLogWriter,
+  RecordingAuditLogger,
 } from '../../../test/support/recording-ports.js';
 import { adminUser, operatorOf } from '../../../test/support/users.js';
 import { ScopeService } from '../auth/index.js';
-import { AuditLogWriter } from '../../common/ports/audit-log-writer.js';
+import { AuditLogger } from '../../common/ports/audit-logger.js';
 import { TransactionRunner } from '../../common/ports/transaction-runner.js';
 import { GradingModelAvailability } from './grading-model-availability.js';
 import { IesService } from './ies.service.js';
 import { IesRepository } from './repositories/ies.repository.js';
-import { InMemoryIesRepository } from '../../../test/support/in-memory/in-memory-ies.repository.js';
+import { InMemoryIesRepository } from './repositories/in-memory-ies.repository.js';
 
 describe('IesService', () => {
   const gradingModels = { hasPublishedModel: vi.fn() };
   const scope = { assertIesAccess: vi.fn() };
   let transactions: FakeTransactionRunner;
-  let audit: RecordingAuditLogWriter;
+  let audit: RecordingAuditLogger;
   let service: IesService;
 
   const createIes = (name: string, taxId: string) =>
@@ -29,14 +29,14 @@ describe('IesService', () => {
     gradingModels.hasPublishedModel.mockReset().mockResolvedValue(false);
     scope.assertIesAccess.mockReset().mockResolvedValue(undefined);
     transactions = new FakeTransactionRunner();
-    audit = new RecordingAuditLogWriter();
+    audit = new RecordingAuditLogger();
 
     const moduleRef = await Test.createTestingModule({
       providers: [
         IesService,
         { provide: IesRepository, useClass: InMemoryIesRepository },
         { provide: TransactionRunner, useValue: transactions },
-        { provide: AuditLogWriter, useValue: audit },
+        { provide: AuditLogger, useValue: audit },
         { provide: GradingModelAvailability, useValue: gradingModels },
         { provide: ScopeService, useValue: scope },
       ],

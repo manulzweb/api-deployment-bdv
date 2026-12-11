@@ -36,7 +36,7 @@ El recolector de la skill no pudo lanzar ESLint ni `tsc` en Windows (`spawnSync 
 
 ## Hallazgos confirmados
 
-### ARCH-001 [alto] IES y periodos no persisten ni dejan rastro en la bitácora — corregido
+### ARCH-001 [alto] IES y periodos no persisten ni dejan rastro en la bitácora
 
 - **Evidencia:**
   - `src/modules/ies/ies.module.ts:17` enlaza `InMemoryIesRepository`.
@@ -55,7 +55,7 @@ El recolector de la skill no pudo lanzar ESLint ni `tsc` en Windows (`spawnSync 
   - Mientras tanto, hacer que el arranque falle en `NODE_ENV=production` si siguen enlazados los adaptadores en memoria.
 - **Validación:** una prueba de integración con Testcontainers que cree una IES, reinicie el módulo y la vuelva a leer, y que verifique que hay una fila en `audit_logs`.
 
-### OOP-001 [medio] Dos puertos para la misma responsabilidad: escribir en la bitácora — corregido
+### OOP-001 [medio] Dos puertos para la misma responsabilidad: escribir en la bitácora
 
 - **Evidencia:**
   - `src/common/ports/audit-logger.ts` (`AuditLogger`, usado por los servicios de IES y periodos, enlazado al Noop).
@@ -99,9 +99,7 @@ El recolector de la skill no pudo lanzar ESLint ni `tsc` en Windows (`spawnSync 
 - **SEC-001:** `csurf` reemplazado por `csrf-csrf` en `src/app.setup.ts`, con el token ligado a un identificador del navegador en una cookie firmada. Pruebas: `test/csrf.e2e-spec.ts` (token válido, ausente, de otro navegador y alterado). `npm audit --omit=dev` pasa de 5 a 3 avisos (2 bajos menos).
 - **TOOL-001:** `.agents/**` y `.claude/**` añadidos a `ignores` en `eslint.config.mjs`.
 
-- **ARCH-001:** tablas `ies`, `academic_periods` y `period_ies_configs` (migración `20261211180000_ies_and_academic_periods`), repositorios Prisma y `PrismaTransactionRunner` con transacciones interactivas. Prueba: `test/persistence.integration-spec.ts` en PostgreSQL real (persistencia, fila de bitácora y rollback).
-- **OOP-001:** un solo puerto `AuditLogWriter` con transacción opcional, enlazado a `AuditService`. Retirados `AuditLogger`, `NoopAuditLogger` e `InMemoryTransactionRunner`.
-- **Carrera en la unicidad del código:** la cubre el índice único de la base de datos, y `conflictOnDuplicate` (`src/database/unique-conflict.ts`) traduce su error `P2002` a 409 en los repositorios de IES y periodos. Prueba: dos altas simultáneas con el mismo NIT o código en PostgreSQL real; una se crea y la otra recibe 409.
+ARCH-001 y OOP-001 siguen pendientes.
 
 ## Por verificar
 

@@ -14,10 +14,11 @@ Sigue la secuencia de la sección 14.5 del diseño funcional.
 - Recuperación de contraseña.
 - Bitácora de solo inserción e interceptor de auditoría.
 
-## Fase 3: IES y periodos ✅
+## Fase 3: IES y periodos 🟡
 
-- Módulos de IES y periodos con tablas y repositorios Prisma.
-- Transacciones reales y registro en la bitácora dentro de la misma transacción.
+- Módulos de IES y periodos con repositorios en memoria.
+- Pendiente: tablas Prisma y repositorios Prisma.
+- Pendiente: conectar `AuditLogger` a la bitácora.
 
 ## Fase 4: Estudiantes 🟡
 

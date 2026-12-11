@@ -10,10 +10,6 @@ import type { AuthConfig } from '../../src/modules/auth/config/auth.config.js';
 import { createBetterAuth } from '../../src/modules/auth/config/better-auth.config.js';
 import { PasswordResetHooks } from '../../src/modules/auth/config/password-reset-hooks.js';
 import { AuthModule, mountBetterAuth } from '../../src/modules/auth/index.js';
-import {
-  InMemoryPersistenceModule,
-  useInMemoryRepositories,
-} from './in-memory-persistence.js';
 
 const BASE_URL = 'http://localhost:3002';
 const PASSWORD = 'ClaveSegura123';
@@ -33,10 +29,7 @@ export interface ApiSession {
   patch(path: string, body?: object): request.Test;
 }
 
-/**
- * Feature modules running behind the real authentication, without a database:
- * repositories, transactions and the audit log are in memory.
- */
+/** Feature modules running behind the real authentication, without a database. */
 export class TestApi {
   private constructor(
     private readonly app: NestExpressApplication,
@@ -59,15 +52,12 @@ export class TestApi {
       }),
       passwordResetHooks,
     );
-    const moduleRef = await useInMemoryRepositories(
-      Test.createTestingModule({
-        imports: [
-          AuthModule.forRoot({ config, auth, passwordResetHooks }),
-          InMemoryPersistenceModule,
-          ...imports,
-        ],
-      }),
-    ).compile();
+    const moduleRef = await Test.createTestingModule({
+      imports: [
+        AuthModule.forRoot({ config, auth, passwordResetHooks }),
+        ...imports,
+      ],
+    }).compile();
     const app = moduleRef.createNestApplication<NestExpressApplication>({
       bodyParser: false,
       logger: false,

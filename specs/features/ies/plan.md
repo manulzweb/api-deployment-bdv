@@ -16,4 +16,4 @@
 4. Manejador de `grading-model.published`.
 5. Controlador documentado.
 6. Pruebas unitarias y e2e.
-7. Tabla `ies` y repositorio Prisma.
+7. Tabla `ies` y repositorio Prisma (pendiente).

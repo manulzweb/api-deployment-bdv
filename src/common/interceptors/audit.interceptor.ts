@@ -11,6 +11,7 @@ import { mergeMap, type Observable } from 'rxjs';
 import type { AuthUser } from '../decorators/index.js';
 import { AuditLogWriter } from '../ports/audit-log-writer.js';
 import { describeError } from '../utils/error-details.js';
+import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import {
   AUDITABLE_KEY,
@@ -24,6 +25,7 @@ import {
   readStudentId,
   type AuditedRequest,
 } from '../utils/audited-request.js';
+import { sanitizeAuditValue } from '../utils/sanitize-audit-value.js';
 
 interface ReadDelegate {
   findUnique?: (args: { where: { id: string } }) => Promise<unknown>;
@@ -98,8 +100,8 @@ export class AuditInterceptor implements NestInterceptor {
         entity,
         entityId,
         studentId: readStudentId(request, change.result),
-        oldValue: change.oldValue,
-        newValue: describeChange(request.body, change.result),
+        oldValue: toJson(change.oldValue),
+        newValue: toJson(describeChange(request.body, change.result)),
         reason: change.reason,
         sourceIp: readSourceIp(request),
       });
@@ -134,4 +136,10 @@ export class AuditInterceptor implements NestInterceptor {
       ? (delegate as ReadDelegate)
       : undefined;
   }
+}
+
+function toJson(value: unknown): Prisma.InputJsonValue | undefined {
+  return value === undefined || value === null
+    ? undefined
+    : (sanitizeAuditValue(value) as Prisma.InputJsonValue);
 }

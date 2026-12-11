@@ -14,11 +14,9 @@ const dateWindowSchema = windowLabelSchema.extend({
   endDate: endOfDayInputSchema,
 });
 
-/** Stored in upper case, so codes are unique ignoring case. */
 export const periodCodeSchema = z
   .string()
   .trim()
-  .toUpperCase()
   .min(1)
   .max(30)
   .meta({ example: '2027-01' });

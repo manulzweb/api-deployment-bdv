@@ -7,14 +7,14 @@ import {
 import { IesController } from './ies.controller.js';
 import { IesService } from './ies.service.js';
 import { IesRepository } from './repositories/ies.repository.js';
-import { PrismaIesRepository } from './repositories/prisma-ies.repository.js';
+import { InMemoryIesRepository } from './repositories/in-memory-ies.repository.js';
 
 @Module({
   imports: [CommonModule],
   controllers: [IesController],
   providers: [
     IesService,
-    { provide: IesRepository, useClass: PrismaIesRepository },
+    { provide: IesRepository, useClass: InMemoryIesRepository },
     {
       provide: GradingModelAvailability,
       useClass: PendingGradingModelAvailability,

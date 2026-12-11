@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { AuthUser } from '../../../common/decorators/index.js';
-import { AuditLogWriter } from '../../../common/ports/audit-log-writer.js';
+import { AuditLogger } from '../../../common/ports/audit-logger.js';
 import {
   TransactionRunner,
   type Transaction,
@@ -29,7 +29,7 @@ export class AcademicPeriodsService {
   constructor(
     private readonly repository: AcademicPeriodsRepository,
     private readonly transactions: TransactionRunner,
-    private readonly audit: AuditLogWriter,
+    private readonly audit: AuditLogger,
   ) {}
 
   /** Registers a period, which starts as SCHEDULED. */
@@ -49,7 +49,6 @@ export class AcademicPeriodsService {
       await this.audit.record(
         {
           userId: user.id,
-          userRole: user.role,
           action: 'CREATE',
           entity: PERIOD_AUDIT_ENTITY,
           entityId: created.id,
@@ -93,7 +92,6 @@ export class AcademicPeriodsService {
       await this.audit.record(
         {
           userId: user.id,
-          userRole: user.role,
           action: 'UPDATE',
           entity: PERIOD_AUDIT_ENTITY,
           entityId: id,
