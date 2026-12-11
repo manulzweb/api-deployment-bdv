@@ -1,0 +1,11 @@
+{
+  "entry": ["src/main.ts", "src/generate-openapi.ts"],
+  // Existing dependencies without a call site Knip can resolve.
+  "ignoreDependencies": [
+    "better-auth",
+    "multer",
+    "@nestjs/mau",
+    "prisma",
+    "source-map-support",
+  ],
+}

@@ -10,3 +10,6 @@ Dockerfile
 dockerfile
 docker-compose.yml
 *.log
+.agents
+.aws
+.codex
