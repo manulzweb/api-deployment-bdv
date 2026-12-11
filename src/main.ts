@@ -16,9 +16,12 @@ async function bootstrap(): Promise<void> {
   const logger = new Logger('Bootstrap');
   const port = Number(config.get('PORT', 3000));
 
+  // Register security headers, CORS, signed cookies, and CSRF protection.
   configureSecurity(app, config);
+  // Configure the API prefix, versioning, and DTO validation.
   configureApp(app);
 
+  // Enable Swagger UI outside production.
   const swaggerEnabled = setupSwagger(app, config);
 
   app.enableShutdownHooks();

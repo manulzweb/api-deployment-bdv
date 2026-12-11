@@ -19,12 +19,15 @@ import helmet from 'helmet';
  * @param app - NestJS application to configure.
  */
 export function configureApp(app: NestExpressApplication): void {
+  // Keep the health check outside the API prefix.
   app.setGlobalPrefix('api', {
     exclude: [{ path: 'health', method: RequestMethod.GET }],
   });
 
+  // Version routes in the URL, using v1 by default.
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
 
+  // Validate and transform request DTOs globally.
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
@@ -64,6 +67,7 @@ export function configureSecurity(
   if (origins.includes('*'))
     throw new Error('Wildcard CORS origins are not allowed');
 
+  // Set security headers with Helmet.
   app.use(
     helmet({
       contentSecurityPolicy: production ? undefined : false,
@@ -73,6 +77,7 @@ export function configureSecurity(
     }),
   );
 
+  // Allow credentialed requests from configured origins.
   app.enableCors({
     origin: origins,
     credentials: true,
@@ -87,6 +92,7 @@ export function configureSecurity(
     optionsSuccessStatus: 204,
   });
 
+  // Read and verify signed cookies with cookie-parser.
   app.use(cookieParser(cookieSecret));
 
   configureCsrf(app, production);
@@ -99,6 +105,7 @@ export function configureSecurity(
  * @param production - Whether to require secure cookies and use the host prefix.
  */
 function configureCsrf(app: NestExpressApplication, production: boolean): void {
+  // Read the CSRF token from the request header with csurf.
   const csrfProtection = csurf({
     cookie: {
       key: production ? '__Host-csrf_secret' : 'csrf_secret',
@@ -111,6 +118,7 @@ function configureCsrf(app: NestExpressApplication, production: boolean): void {
     value: (req: Request) => req.get('X-CSRF-Token') ?? '',
   });
 
+  // Apply CSRF protection except to read-only health checks.
   app.use((req: Request, res: Response, next: NextFunction) => {
     const isHealthCheck =
       req.path === '/health' && ['GET', 'HEAD'].includes(req.method);
@@ -120,6 +128,7 @@ function configureCsrf(app: NestExpressApplication, production: boolean): void {
     return csrfProtection(req, res, next);
   });
 
+  // Return a JSON 403 for invalid CSRF tokens.
   app.use(
     (
       error: Error & { code?: string },
@@ -147,6 +156,7 @@ function configureCsrf(app: NestExpressApplication, production: boolean): void {
 export function createOpenApiDocument(
   app: NestExpressApplication,
 ): OpenAPIObject {
+  // Describe the API and its authentication schemes in OpenAPI.
   const swaggerConfig = new DocumentBuilder()
     .setTitle('Beca de tu Vida API')
     .setDescription('API REST para la plataforma Beca de tu Vida.')
@@ -178,6 +188,7 @@ export function setupSwagger(
 ): boolean {
   if (config.get('NODE_ENV') === 'production') return false;
 
+  // Serve the interactive Swagger UI at /api/docs.
   SwaggerModule.setup('api/docs', app, createOpenApiDocument(app), {
     customSiteTitle: 'Beca de tu Vida API',
     swaggerOptions: {
