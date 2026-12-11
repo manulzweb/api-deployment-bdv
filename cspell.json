@@ -1,18 +1,31 @@
 {
   "version": "0.2",
-  "language": "en",
+  "language": "en,es",
   "words": [
-    "nestjs",
-    "supertest",
-    "testcontainers",
+    "autorreporte",
     "beca",
     "bienvenida",
+    "bitacora",
     "consultar",
+    "csrf",
     "devuelve",
     "EBADCSRFTOKEN",
     "estado",
+    "excepcion",
+    "jose",
+    "jwks",
+    "nestjs",
+    "origenes",
     "plataforma",
+    "postgres",
+    "promocion",
     "saludo",
-    "servicio"
-  ]
+    "servicio",
+    "sesion",
+    "supertest",
+    "superusuario",
+    "testcontainers",
+    "tipado"
+  ],
+  "import": ["@cspell/dict-es-es/cspell-ext.json"]
 }

@@ -1,38 +1,118 @@
 {
   "openapi": "3.0.0",
   "paths": {
-    "/api/v1": {
-      "get": {
-        "description": "Devuelve el saludo de bienvenida del servicio.",
-        "operationId": "AppController_getHello_v1",
+    "/auth/login": {
+      "post": {
+        "description": "Verifica las credenciales y crea una sesión.",
+        "operationId": "AuthController_login",
         "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Saludo de la API",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "string"
-                }
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+                    "example": "op@ies-a.edu.co"
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "example": "ClaveSegura123"
+                  },
+                  "rememberMe": {
+                    "type": "boolean"
+                  }
+                },
+                "required": ["email", "password"]
               }
             }
           }
         },
-        "summary": "Consultar el saludo de la API",
-        "tags": ["status"]
+        "responses": {
+          "200": {
+            "description": "Sesión creada; responde con la cookie de sesión."
+          },
+          "400": {
+            "description": "Body inválido (email, password)."
+          },
+          "401": {
+            "description": "Correo o contraseña incorrectos."
+          }
+        },
+        "summary": "Inicia sesión con correo y contraseña",
+        "tags": ["auth"]
+      }
+    },
+    "/auth/refresh": {
+      "post": {
+        "description": "Emite un JWT para la sesión activa.",
+        "operationId": "AuthController_refresh",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "{ \"token\": \"<jwt>\" }"
+          },
+          "401": {
+            "description": "No hay una sesión activa."
+          }
+        },
+        "summary": "Renueva el access token (JWT de 10 min) usando la cookie de sesión",
+        "tags": ["auth"]
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "description": "Revoca la sesión asociada a la cookie de la petición.",
+        "operationId": "AuthController_logout",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Sesión cerrada."
+          }
+        },
+        "summary": "Cierra la sesión actual",
+        "tags": ["auth"]
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "description": "Devuelve el rol, el alcance y los permisos del usuario actual.",
+        "operationId": "AuthController_me",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "El usuario, con su rol, alcance y permisos."
+          },
+          "401": {
+            "description": "JWT ausente, inválido o vencido."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Datos del usuario autenticado (rol leído de la BD)",
+        "tags": ["auth"]
       }
     }
   },
   "info": {
-    "title": "Beca de tu Vida API",
-    "description": "API REST para la plataforma Beca de tu Vida.",
+    "title": "Beca tu vida",
+    "description": "Programa de Beca de tu vida",
     "version": "1.0",
     "contact": {}
   },
   "tags": [
     {
-      "name": "status",
-      "description": "Estado de la API"
+      "name": "auth",
+      "description": "Rutas de autenticación y sesión"
     }
   ],
   "servers": [
@@ -46,21 +126,6 @@
         "scheme": "bearer",
         "bearerFormat": "JWT",
         "type": "http"
-      },
-      "cookie": {
-        "type": "apiKey",
-        "in": "cookie",
-        "name": "access_token"
-      },
-      "CSRF-Token": {
-        "type": "apiKey",
-        "in": "header",
-        "name": "X-CSRF-Token"
-      },
-      "API-Key": {
-        "type": "apiKey",
-        "in": "header",
-        "name": "X-API-Key"
       }
     },
     "schemas": {}

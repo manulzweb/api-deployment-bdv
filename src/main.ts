@@ -1,47 +1,28 @@
 // src/main.ts
 
-import { Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
-import { NestExpressApplication } from '@nestjs/platform-express';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { ConfigService } from '@nestjs/config';
 import { AppModule } from './app.module.js';
-import { configureApp, configureSecurity, setupSwagger } from './app.setup.js';
+import { configureApp, configureSecurity } from './app.setup.js';
+import { montarBetterAuth } from './auth/index.js';
+import { swaggerConfig } from './common/swagger/swagger-config.js';
 
-/**
- * Configures the NestJS application, starts its HTTP listener, and enables shutdown hooks.
- */
-async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
-  const config = app.get(ConfigService);
-  const logger = new Logger('Bootstrap');
-  const port = Number(config.get('PORT', 3000));
-
-  // Register security headers, CORS, signed cookies, and CSRF protection.
-  configureSecurity(app, config);
-  // Configure the API prefix, versioning, and DTO validation.
+async function bootstrap() {
+  // better-auth lee el body crudo: montarBetterAuth vuelve a poner los parsers.
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    bodyParser: false,
+  });
+  const configService = app.get(ConfigService);
+  configureSecurity(app, configService);
+  montarBetterAuth(app, { configureCors: false });
   configureApp(app);
 
-  // Enable Swagger UI outside production.
-  const swaggerEnabled = setupSwagger(app, config);
+  if (configService.get('NODE_ENV') !== 'production') swaggerConfig(app);
 
   app.enableShutdownHooks();
+  const port = configService.getOrThrow<number>('port');
 
   await app.listen(port, '0.0.0.0');
-
-  logger.log(`Server running on port ${port}`);
-  logger.log(`Environment: ${config.get('NODE_ENV', 'development')}`);
-  logger.log('API: /api/v1');
-
-  if (swaggerEnabled) {
-    logger.log('Swagger: /api/docs');
-  }
 }
-
-bootstrap().catch((error: unknown) => {
-  const logger = new Logger('Bootstrap');
-  logger.error(
-    'Application startup failed',
-    error instanceof Error ? error.stack : String(error),
-  );
-  process.exit(1);
-});
+await bootstrap();

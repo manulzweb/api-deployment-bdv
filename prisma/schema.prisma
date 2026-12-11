@@ -1,0 +1,90 @@
+// Esquema de la base de datos.
+//
+// Las tablas user, session, account, verification y jwks son de better-auth:
+// sus nombres de tabla y columna deben coincidir con los que better-auth espera
+// (src/auth/config/better-auth.config.ts). better-auth genera los ids y las fechas.
+// La conexión (DATABASE_URL) se configura en prisma.config.ts.
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id            String    @id
+  name          String
+  email         String    @unique
+  emailVerified Boolean   @default(false)
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @default(now()) @updatedAt
+  /// Rol: ADMIN, SUPERVISOR, OPERADOR o ESTUDIANTE (ver constants/roles.constant.ts).
+  role          String    @default("ESTUDIANTE")
+  /// IES a la que pertenece un OPERADOR (o el ESTUDIANTE).
+  iesId         String?
+  /// Registro del estudiante, para el rol ESTUDIANTE.
+  estudianteId  String?
+  sessions      Session[]
+  accounts      Account[]
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @default(now()) @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+/// Llaves Ed25519 con las que better-auth firma los JWT (plugin jwt).
+model Jwks {
+  id         String    @id
+  publicKey  String
+  privateKey String
+  createdAt  DateTime
+  expiresAt  DateTime?
+  alg        String?
+  crv        String?
+
+  @@map("jwks")
+}

@@ -23,7 +23,7 @@ jobs:
         run: |
           set -euo pipefail
           case "$BASE" in
-            develop) [[ "$HEAD" =~ ^(feature|fix|refactor|docs|test|chore|ci|hotfix)/[a-z0-9]+(-[a-z0-9]+)*$ ]] ;;
+            develop) [[ "$HEAD" =~ ^(feat|feature|fix|refactor|docs|test|chore|ci|hotfix)/[a-z0-9]+(-[a-z0-9]+)*$ ]] ;;
             main) [[ "$HEAD" =~ ^(develop|release/[0-9]+\.[0-9]+\.[0-9]+|hotfix/[a-z0-9]+(-[a-z0-9]+)*)$ ]] ;;
             *) exit 1 ;;
           esac
@@ -43,6 +43,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run doctor
       - run: npm run knip
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
       - run: npm run spellcheck
   tests:
     runs-on: ubuntu-latest
@@ -69,6 +71,10 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm run openapi:generate
+        env:
+          BETTER_AUTH_URL: http://localhost:3002
+          BETTER_AUTH_SECRET: openapi-generation-placeholder-secret
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
       - run: npm run openapi:lint
       - run: git diff --exit-code -- docs/openapi.json
       - run: git ls-files --error-unmatch docs/openapi.json

@@ -1,17 +1,20 @@
 // src/app.setup.ts
 
+import { createHmac } from 'node:crypto';
 import { RequestMethod, ValidationPipe, VersioningType } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestExpressApplication } from '@nestjs/platform-express';
-import {
-  DocumentBuilder,
-  SwaggerModule,
-  type OpenAPIObject,
-} from '@nestjs/swagger';
 import type { NextFunction, Request, Response } from 'express';
 import cookieParser from 'cookie-parser';
 import csurf from 'csurf';
 import helmet from 'helmet';
+
+const authRoutes = [
+  { path: 'auth/login', method: RequestMethod.POST },
+  { path: 'auth/refresh', method: RequestMethod.POST },
+  { path: 'auth/logout', method: RequestMethod.POST },
+  { path: 'auth/me', method: RequestMethod.GET },
+];
 
 /**
  * Sets the API prefix and URI version, then registers global request validation.
@@ -21,7 +24,7 @@ import helmet from 'helmet';
 export function configureApp(app: NestExpressApplication): void {
   // Keep the health check outside the API prefix.
   app.setGlobalPrefix('api', {
-    exclude: [{ path: 'health', method: RequestMethod.GET }],
+    exclude: [{ path: 'health', method: RequestMethod.GET }, ...authRoutes],
   });
 
   // Version routes in the URL, using v1 by default.
@@ -51,9 +54,13 @@ export function configureSecurity(
   config: ConfigService,
 ): void {
   const production = config.get('NODE_ENV') === 'production';
-  const cookieSecret = config.getOrThrow<string>('COOKIE_SECRET');
+  const cookieSecret =
+    config.get<string>('COOKIE_SECRET') ??
+    createHmac('sha256', config.getOrThrow<string>('BETTER_AUTH_SECRET'))
+      .update('csrf-cookie-signing')
+      .digest('hex');
   const origins = config
-    .get<string>('CORS_ORIGINS', '')
+    .get<string>('TRUSTED_ORIGINS', '')
     .split(',')
     .map((origin) => origin.trim())
     .filter(Boolean);
@@ -62,7 +69,7 @@ export function configureSecurity(
     throw new Error('COOKIE_SECRET must contain at least 32 characters');
 
   if (production && !origins.length)
-    throw new Error('CORS_ORIGINS is required in production');
+    throw new Error('TRUSTED_ORIGINS is required in production');
 
   if (origins.includes('*'))
     throw new Error('Wildcard CORS origins are not allowed');
@@ -123,7 +130,15 @@ function configureCsrf(app: NestExpressApplication, production: boolean): void {
     const isHealthCheck =
       req.path === '/health' && ['GET', 'HEAD'].includes(req.method);
 
-    if (isHealthCheck) return next();
+    // Better Auth handles origin validation for its own session routes.
+    const isAuthRoute =
+      req.path.startsWith('/api/auth/') ||
+      authRoutes.some(
+        ({ path, method }) =>
+          req.path === `/${path}` && req.method === RequestMethod[method],
+      );
+
+    if (isHealthCheck || isAuthRoute) return next();
 
     return csrfProtection(req, res, next);
   });
@@ -153,59 +168,4 @@ function configureCsrf(app: NestExpressApplication, production: boolean): void {
       });
     },
   );
-}
-
-/**
- * Builds the OpenAPI contract from NestJS routes and Swagger metadata.
- *
- * @param app - NestJS application with routing and versioning configured.
- * @returns The contract shared by Swagger UI and the export script.
- */
-export function createOpenApiDocument(
-  app: NestExpressApplication,
-): OpenAPIObject {
-  // Describe the API and its authentication schemes in OpenAPI.
-  const swaggerConfig = new DocumentBuilder()
-    .setTitle('Beca de tu Vida API')
-    .setDescription('API REST para la plataforma Beca de tu Vida.')
-    .setVersion('1.0')
-    .addServer('/')
-    .addTag('status', 'Estado de la API')
-    .addBearerAuth()
-    .addCookieAuth('access_token')
-    .addApiKey(
-      { type: 'apiKey', name: 'X-CSRF-Token', in: 'header' },
-      'CSRF-Token',
-    )
-    .addApiKey({ type: 'apiKey', name: 'X-API-Key', in: 'header' }, 'API-Key')
-    .build();
-
-  return SwaggerModule.createDocument(app, swaggerConfig);
-}
-
-/**
- * Serves Swagger UI under the API prefix outside production.
- *
- * @param app - NestJS application that serves the documentation.
- * @param config - Runtime settings used to determine the environment.
- * @returns Whether Swagger UI was registered.
- */
-export function setupSwagger(
-  app: NestExpressApplication,
-  config: ConfigService,
-): boolean {
-  if (config.get('NODE_ENV') === 'production') return false;
-
-  // Serve the interactive Swagger UI at /api/docs.
-  SwaggerModule.setup('api/docs', app, createOpenApiDocument(app), {
-    customSiteTitle: 'Beca de tu Vida API',
-    swaggerOptions: {
-      persistAuthorization: false,
-      withCredentials: true,
-      displayRequestDuration: true,
-      docExpansion: 'none',
-    },
-  });
-
-  return true;
 }

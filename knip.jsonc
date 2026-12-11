@@ -1,13 +1,8 @@
 // knip.jsonc
 
 {
-  "entry": ["src/main.ts", "src/generate-openapi.ts"],
+  "entry": ["src/main.ts", "src/generate-openapi.ts", "src/auth/index.ts"],
+  "ignore": ["mock/**"],
   // Existing dependencies without a call site Knip can resolve.
-  "ignoreDependencies": [
-    "better-auth",
-    "multer",
-    "@nestjs/mau",
-    "prisma",
-    "source-map-support",
-  ],
+  "ignoreDependencies": ["multer", "@nestjs/mau", "source-map-support"],
 }
