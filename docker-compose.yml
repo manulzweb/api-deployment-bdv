@@ -1,54 +1,118 @@
+# docker-compose.yml
+
 services:
   api:
-    build: ./
-    container_name: dbv-backend-1
+    build:
+      context: .
+      dockerfile: Dockerfile
     ports:
-      - ${APP_PORT}:${APP_PORT}
+      - '${APP_PORT:?}:${APP_INTERNAL_PORT:?}'
+    develop:
+      watch:
+        - action: sync
+          path: ./src
+          target: /app/src
+          ignore:
+            - generated/
+        - action: rebuild
+          path: ./package-lock.json
+    command:
+      - sh
+      - -ec
+      - |
+        DATABASE_URL=$$(node -e '
+          const env = process.env;
+          const url = new URL("postgresql://db");
+          url.port = env.POSTGRES_PORT;
+          url.username = encodeURIComponent(env.POSTGRES_USER);
+          url.password = encodeURIComponent(env.POSTGRES_PASSWORD);
+          url.pathname = encodeURIComponent(env.POSTGRES_DB);
+          console.log(url.href);
+        ')
+        export DATABASE_URL
+        exec npm run start:dev
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     env_file:
-      - path: .env
-        required: false
+      - ./.env
     environment:
-      NODE_ENV: ${NODE_ENV}
-      PORT: ${APP_PORT}
-      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:${APP_PORT:?}}
+      TRUSTED_ORIGINS: ${TRUSTED_ORIGINS:-${FRONTEND_URL:?}}
+      CORS_ORIGINS: ${CORS_ORIGINS:-${FRONTEND_URL:?}}
+      NODE_ENV: ${NODE_ENV:-development}
+      PORT: ${APP_INTERNAL_PORT:?}
+      NODE_OPTIONS: --max-old-space-size=${NODE_HEAP_MB:-640}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: ${POSTGRES_INTERNAL_PORT:?}
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: ${POSTGRES_DB:?}
+      REDIS_HOST: redis
+      REDIS_PORT: ${REDIS_INTERNAL_PORT:?}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
     deploy:
       resources:
         limits:
-          cpus: ${APP_CPU_LIMIT}
-          memory: ${APP_MEM_LIMIT}
+          cpus: '${APP_CPU_LIMIT:-2}'
+          memory: ${APP_MEM_LIMIT:-1G}
     networks:
       - backend
-    security_opt:
-      - apparmor=unconfined
 
   db:
     image: postgres:16-alpine
-    container_name: ${DB_CONTAINER_NAME}
+    command: ['postgres', '-p', '${POSTGRES_INTERNAL_PORT:?}']
     ports:
-      - ${POSTGRES_PORT}:5432
+      - '127.0.0.1:${POSTGRES_PORT:?}:${POSTGRES_INTERNAL_PORT:?}'
     environment:
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB}
+      PGPORT: ${POSTGRES_INTERNAL_PORT:?}
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: ${POSTGRES_DB:?}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}']
+      test:
+        [
+          'CMD-SHELL',
+          'pg_isready -h 127.0.0.1 -p "$$PGPORT" -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"',
+        ]
       interval: 5s
       timeout: 5s
       retries: 10
     deploy:
       resources:
         limits:
-          cpus: '${DB_CPU_LIMIT}'
-          memory: ${DB_MEM_LIMIT}
+          cpus: '${DB_CPU_LIMIT:-2}'
+          memory: ${DB_MEM_LIMIT:-512M}
     networks:
       - backend
-    security_opt:
-      - apparmor=unconfined
+
+  redis:
+    image: redis:7-alpine
+    command:
+      - sh
+      - -ec
+      - exec redis-server --port "$$REDIS_PORT" --requirepass "$$REDISCLI_AUTH" --appendonly yes
+    environment:
+      REDIS_PORT: ${REDIS_INTERNAL_PORT:?}
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?}
+    ports:
+      - '127.0.0.1:${REDIS_PORT:?}:${REDIS_INTERNAL_PORT:?}'
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli -p "$$REDIS_PORT" ping | grep -qx PONG']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - backend
 
 volumes:
+  redisdata:
   pgdata:
 
 networks:
