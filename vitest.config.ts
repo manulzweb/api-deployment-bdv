@@ -1,3 +1,5 @@
+// vitest.config.ts
+
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
@@ -8,5 +10,6 @@ export default defineConfig({
     globals: true,
     root: './',
     include: ['**/*.spec.ts'],
+    coverage: { reporter: ['text', 'lcov'] },
   },
 });

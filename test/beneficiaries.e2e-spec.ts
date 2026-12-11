@@ -1,11 +1,11 @@
 import { Test } from '@nestjs/testing';
-import type { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 
 import request from 'supertest';
-import type { App } from 'supertest/types.js';
 
+import { configureApp } from '../src/app.setup.js';
 import { BeneficiariesModule } from '../src/beneficiaries/beneficiaries.module.js';
 
 import {
@@ -14,7 +14,7 @@ import {
 } from '../src/beneficiaries/schemas/beneficiary-error.schema.js';
 
 describe('Beneficiaries (e2e)', () => {
-  let app: INestApplication<App>;
+  let app: NestExpressApplication;
 
   const validBeneficiary = {
     fullName: 'Estudiante de prueba',
@@ -34,7 +34,8 @@ describe('Beneficiaries (e2e)', () => {
       imports: [BeneficiariesModule],
     }).compile();
 
-    app = moduleFixture.createNestApplication();
+    app = moduleFixture.createNestApplication<NestExpressApplication>();
+    configureApp(app);
 
     await app.init();
   });

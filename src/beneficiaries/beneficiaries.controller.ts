@@ -8,6 +8,7 @@ import {
   Query,
   UsePipes,
   StandardSchemaValidationPipe,
+  VERSION_NEUTRAL,
   BadRequestException,
 } from '@nestjs/common';
 
@@ -44,7 +45,7 @@ import type { BeneficiaryQueryDto } from './dto/beneficiary-query.dto.js';
 import type { UpdateBeneficiaryStatusDto } from './dto/update-beneficiary-status.dto.js';
 
 @ApiTags('Beneficiaries')
-@Controller('beneficiaries')
+@Controller({ path: 'beneficiaries', version: VERSION_NEUTRAL })
 @UsePipes(new StandardSchemaValidationPipe())
 @ApiBadRequestResponse({
   description: 'Invalid beneficiary data.',

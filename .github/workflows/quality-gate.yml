@@ -1,0 +1,84 @@
+# .github/workflows/quality-gate.yml
+
+name: CI - PR Quality Gate
+on:
+  pull_request:
+    branches: [main, develop]
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: quality-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  git-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate branch and PR description
+        env:
+          HEAD: ${{ github.head_ref }}
+          BASE: ${{ github.base_ref }}
+          BODY: ${{ github.event.pull_request.body }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$BASE" in
+            develop) [[ "$HEAD" =~ ^(feat|feature|fix|refactor|docs|test|chore|ci|hotfix)/[a-z0-9]+(-[a-z0-9]+)*$ ]] ;;
+            main) [[ "$HEAD" =~ ^(develop|release/[0-9]+\.[0-9]+\.[0-9]+|hotfix/[a-z0-9]+(-[a-z0-9]+)*)$ ]] ;;
+            *) exit 1 ;;
+          esac
+          [[ -n "${BODY//[[:space:]]/}" ]]
+  code-quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run lint:eslint
+      - run: npm run typecheck
+      - run: npm run doctor
+      - run: npm run knip
+      - run: npm run spellcheck
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: docker info
+      - run: npm run test:cov
+      - run: npm run test:integration
+      - run: npm run test:e2e
+  contract-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run openapi:generate
+      - run: npm run openapi:lint
+      - run: git diff --exit-code -- docs/openapi.json
+      - run: git ls-files --error-unmatch docs/openapi.json
+  quality-gate:
+    name: Quality Gate
+    if: ${{ always() }}
+    needs: [git-validation, code-quality, tests, contract-build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every job to succeed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: jq -e 'all(.[]; .result == "success")' <<< "$RESULTS"
