@@ -7,6 +7,7 @@ import {
   Req,
   UnauthorizedException,
 } from '@nestjs/common';
+import { ApiOperation } from '@nestjs/swagger';
 import { AuditService } from './audit.service.js';
 import { PaginationDto } from './dto/pagination.dto.js';
 import { QueryBitacoraDto } from './dto/query-bitacora.dto.js';
@@ -31,6 +32,9 @@ export class AuditController {
   // y agregar los imports correspondientes. Mientras tanto el endpoint falla
   // cerrado (401) si no hay request.user, para no exponer auditoría.
   @Get()
+  @ApiOperation({
+    description: 'Consulta la bitácora según el alcance del usuario.',
+  })
   async listar(
     @Query() query: QueryBitacoraDto,
     @Req() request: RequestConUsuario,
@@ -42,6 +46,9 @@ export class AuditController {
   // TODO(auth): proteger con JwtAuthGuard y RolesGuard (ADMIN, SUPERVISOR,
   // OPERADOR_IES o CONSULTA según la matriz de permisos que defina Auth).
   @Get('estudiante/:estudianteId')
+  @ApiOperation({
+    description: 'Consulta el historial de auditoría de un estudiante.',
+  })
   async historial(
     @Param('estudianteId', new ParseUUIDPipe()) estudianteId: string,
     @Query() query: PaginationDto,

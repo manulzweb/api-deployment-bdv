@@ -4,10 +4,7 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { Prisma, type Bitacora } from '../../generated/prisma/client.js';
-import {
-  AccionAuditoria,
-  RolUsuario,
-} from '../../generated/prisma/enums.js';
+import { AccionAuditoria, RolUsuario } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { PaginationDto } from './dto/pagination.dto.js';
 import type { QueryBitacoraDto } from './dto/query-bitacora.dto.js';

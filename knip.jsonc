@@ -1,0 +1,17 @@
+// knip.jsonc
+
+{
+  "entry": [
+    "src/main.ts",
+    "src/generate-openapi.ts",
+    "src/modules/audit/decorators/auditable.decorator.ts",
+  ],
+  // Existing dependencies without a call site Knip can resolve.
+  "ignoreDependencies": [
+    "bcrypt",
+    "@types/bcrypt",
+    "multer",
+    "@nestjs/mau",
+    "source-map-support",
+  ],
+}

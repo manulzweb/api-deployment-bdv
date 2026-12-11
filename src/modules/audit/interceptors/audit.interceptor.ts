@@ -209,7 +209,9 @@ export class AuditInterceptor implements NestInterceptor {
       }
     }
 
-    return Object.keys(resumen).length > 0 ? this.sanitizar(resumen) : undefined;
+    return Object.keys(resumen).length > 0
+      ? this.sanitizar(resumen)
+      : undefined;
   }
 
   private async leerValorAnterior(
@@ -234,8 +236,7 @@ export class AuditInterceptor implements NestInterceptor {
   }
 
   private obtenerDelegado(modeloPrisma: string): DelegadoLectura | null {
-    const clave =
-      modeloPrisma.charAt(0).toLowerCase() + modeloPrisma.slice(1);
+    const clave = modeloPrisma.charAt(0).toLowerCase() + modeloPrisma.slice(1);
     const cliente = this.prisma as unknown as Record<string, unknown>;
     const delegado = cliente[clave];
 
@@ -352,7 +353,10 @@ export class AuditInterceptor implements NestInterceptor {
         accion: contexto.opciones.accion,
         entidad: contexto.opciones.entidad,
         entidadId,
-        estudianteId: this.extraerEstudianteId(contexto.request, contexto.valorNuevo),
+        estudianteId: this.extraerEstudianteId(
+          contexto.request,
+          contexto.valorNuevo,
+        ),
         valorAnterior: contexto.valorAnterior,
         valorNuevo: contexto.valorNuevo,
         motivo: contexto.motivo,
@@ -404,7 +408,11 @@ export class AuditInterceptor implements NestInterceptor {
     }
 
     const resultado = registro['resultado'];
-    if (resultado && typeof resultado === 'object' && !Array.isArray(resultado)) {
+    if (
+      resultado &&
+      typeof resultado === 'object' &&
+      !Array.isArray(resultado)
+    ) {
       return (resultado as Record<string, unknown>)[campo];
     }
 

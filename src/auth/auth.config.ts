@@ -14,7 +14,7 @@ const connectionString =
   process.env.DATABASE_URL ??
   'postgresql://nodejs:123456@localhost:5435/postgres?schema=public';
 
-export const prisma = new PrismaClient({
+const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString }),
 });
 
@@ -36,7 +36,10 @@ type OnPasswordResetHandler = (params: {
   user: { id: string; email: string };
 }) => Promise<void>;
 
-let sendResetPasswordHandler: SendResetPasswordHandler = async ({ user, url }) => {
+let sendResetPasswordHandler: SendResetPasswordHandler = async ({
+  user,
+  url,
+}) => {
   const transporter = nodemailer.createTransport({
     host: process.env.SMTP_HOST,
     port: Number(process.env.SMTP_PORT ?? 587),
