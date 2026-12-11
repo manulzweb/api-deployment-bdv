@@ -106,6 +106,36 @@ describe('IES and academic periods on PostgreSQL (integration)', () => {
     await expect(newIes('900-ABC')).rejects.toBeInstanceOf(ConflictException);
   });
 
+  it('answers 409, not 500, when two requests register the same data at once', async () => {
+    const periods = moduleRef.get(AcademicPeriodsService);
+    const newPeriod = () =>
+      periods.create(
+        createPeriodSchema.parse({
+          code: '2030-race',
+          startDate: '2030-01-15',
+          endDate: '2030-06-30',
+          gradeDeadline: '2030-06-15',
+        }),
+        adminUser,
+      );
+
+    for (const register of [() => newIes('race-1'), newPeriod]) {
+      const results = await Promise.allSettled([register(), register()]);
+
+      expect(results.map(({ status }) => status).sort()).toEqual([
+        'fulfilled',
+        'rejected',
+      ]);
+      const failure = results.find(({ status }) => status === 'rejected');
+      expect((failure as PromiseRejectedResult).reason).toBeInstanceOf(
+        ConflictException,
+      );
+    }
+    await expect(
+      prisma.ies.count({ where: { taxId: 'RACE-1' } }),
+    ).resolves.toBe(1);
+  });
+
   it('rolls the change back when the audit row cannot be written', async () => {
     const audit = moduleRef.get(AuditService);
     const failure = vi

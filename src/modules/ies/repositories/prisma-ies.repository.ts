@@ -3,6 +3,7 @@ import type { IesStatus } from '../../../common/enums/index.js';
 import type { Transaction } from '../../../common/ports/transaction-runner.js';
 import { PrismaService } from '../../../database/prisma.service.js';
 import { transactionClient } from '../../../database/transaction-client.js';
+import { conflictOnDuplicate } from '../../../database/unique-conflict.js';
 import {
   Prisma,
   type Ies as IesRow,
@@ -22,9 +23,12 @@ export class PrismaIesRepository extends IesRepository {
   }
 
   async create(data: NewIes, tx?: Transaction): Promise<Ies> {
-    const row = await transactionClient(this.prisma, tx).ies.create({
-      data: { ...data, contactInfo: toJsonColumn(data.contactInfo) },
-    });
+    const row = await conflictOnDuplicate(
+      transactionClient(this.prisma, tx).ies.create({
+        data: { ...data, contactInfo: toJsonColumn(data.contactInfo) },
+      }),
+      duplicateTaxId(data.taxId),
+    );
     return toIes(row);
   }
 
@@ -64,17 +68,24 @@ export class PrismaIesRepository extends IesRepository {
     { contactInfo, ...changes }: Partial<NewIes>,
     tx?: Transaction,
   ): Promise<Ies> {
-    const row = await transactionClient(this.prisma, tx).ies.update({
-      where: { id },
-      data: {
-        ...changes,
-        ...(contactInfo !== undefined && {
-          contactInfo: toJsonColumn(contactInfo),
-        }),
-      },
-    });
+    const row = await conflictOnDuplicate(
+      transactionClient(this.prisma, tx).ies.update({
+        where: { id },
+        data: {
+          ...changes,
+          ...(contactInfo !== undefined && {
+            contactInfo: toJsonColumn(contactInfo),
+          }),
+        },
+      }),
+      duplicateTaxId(changes.taxId),
+    );
     return toIes(row);
   }
+}
+
+function duplicateTaxId(taxId?: string): string {
+  return `An IES with tax id "${taxId}" is already registered.`;
 }
 
 function toJsonColumn(

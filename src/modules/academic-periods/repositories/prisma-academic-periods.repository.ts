@@ -3,6 +3,7 @@ import type { PeriodStatus } from '../../../common/enums/index.js';
 import type { Transaction } from '../../../common/ports/transaction-runner.js';
 import { PrismaService } from '../../../database/prisma.service.js';
 import { transactionClient } from '../../../database/transaction-client.js';
+import { conflictOnDuplicate } from '../../../database/unique-conflict.js';
 import type {
   AcademicPeriod as PeriodRow,
   Prisma,
@@ -28,9 +29,12 @@ export class PrismaAcademicPeriodsRepository extends AcademicPeriodsRepository {
   }
 
   async create(data: NewPeriod, tx?: Transaction): Promise<AcademicPeriod> {
-    const row = await transactionClient(this.prisma, tx).academicPeriod.create({
-      data: toColumns(data) as Prisma.AcademicPeriodCreateInput,
-    });
+    const row = await conflictOnDuplicate(
+      transactionClient(this.prisma, tx).academicPeriod.create({
+        data: toColumns(data) as Prisma.AcademicPeriodCreateInput,
+      }),
+      duplicateCode(data.code),
+    );
     return toPeriod(row);
   }
 
@@ -71,12 +75,19 @@ export class PrismaAcademicPeriodsRepository extends AcademicPeriodsRepository {
     changes: Partial<NewPeriod>,
     tx?: Transaction,
   ): Promise<AcademicPeriod> {
-    const row = await transactionClient(this.prisma, tx).academicPeriod.update({
-      where: { id },
-      data: toColumns(changes),
-    });
+    const row = await conflictOnDuplicate(
+      transactionClient(this.prisma, tx).academicPeriod.update({
+        where: { id },
+        data: toColumns(changes),
+      }),
+      duplicateCode(changes.code),
+    );
     return toPeriod(row);
   }
+}
+
+function duplicateCode(code?: string): string {
+  return `An academic period with code "${code}" already exists.`;
 }
 
 function toColumns({
