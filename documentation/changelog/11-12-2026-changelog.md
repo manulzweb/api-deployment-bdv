@@ -21,3 +21,4 @@
   - Un solo puerto de bitácora, `AuditLogWriter`, enlazado a `AuditService`; escribe dentro de la transacción del servicio. Retirados `AuditLogger`, `NoopAuditLogger` e `InMemoryTransactionRunner`.
   - El NIT y el código del periodo se guardan en mayúsculas para que su unicidad no distinga mayúsculas.
   - Los repositorios en memoria pasan a `test/support/in-memory/`; nueva prueba de integración `test/persistence.integration-spec.ts`.
+- Altas simultáneas con el mismo NIT o código de periodo responden 409 en lugar de 500: los repositorios traducen el error `P2002` de Prisma.

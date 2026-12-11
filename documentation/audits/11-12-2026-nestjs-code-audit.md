@@ -101,7 +101,7 @@ El recolector de la skill no pudo lanzar ESLint ni `tsc` en Windows (`spawnSync 
 
 - **ARCH-001:** tablas `ies`, `academic_periods` y `period_ies_configs` (migración `20261211180000_ies_and_academic_periods`), repositorios Prisma y `PrismaTransactionRunner` con transacciones interactivas. Prueba: `test/persistence.integration-spec.ts` en PostgreSQL real (persistencia, fila de bitácora y rollback).
 - **OOP-001:** un solo puerto `AuditLogWriter` con transacción opcional, enlazado a `AuditService`. Retirados `AuditLogger`, `NoopAuditLogger` e `InMemoryTransactionRunner`.
-- **Carrera en la unicidad del código (por verificar):** ahora la cubre el índice único de la base de datos. Si dos peticiones simultáneas pasan la comprobación previa, la segunda falla con un error 500 en lugar de 409; falta traducir `P2002` a 409.
+- **Carrera en la unicidad del código:** la cubre el índice único de la base de datos, y `conflictOnDuplicate` (`src/database/unique-conflict.ts`) traduce su error `P2002` a 409 en los repositorios de IES y periodos. Prueba: dos altas simultáneas con el mismo NIT o código en PostgreSQL real; una se crea y la otra recibe 409.
 
 ## Por verificar
 

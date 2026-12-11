@@ -40,7 +40,7 @@ Un trigger rechaza `UPDATE`, `DELETE` y `TRUNCATE`.
 
 ## 3. IES y periodos
 
-Migración `20261211180000_ies_and_academic_periods`. Los servicios escriben en una transacción interactiva de Prisma junto con su fila de `audit_logs`; si algo falla, se revierte todo. El NIT y el código del periodo se guardan en mayúsculas, así que su índice único no distingue mayúsculas.
+Migración `20261211180000_ies_and_academic_periods`. Los servicios escriben en una transacción interactiva de Prisma junto con su fila de `audit_logs`; si algo falla, se revierte todo. El NIT y el código del periodo se guardan en mayúsculas, así que su índice único no distingue mayúsculas. Si dos peticiones simultáneas chocan con un índice único, el repositorio traduce el error de Prisma `P2002` a 409 (`conflictOnDuplicate` en `src/database/unique-conflict.ts`).
 
 ### ies
 
