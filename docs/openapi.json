@@ -49,10 +49,10 @@
         "tags": ["auth"]
       }
     },
-    "/auth/token": {
-      "get": {
+    "/auth/refresh": {
+      "post": {
         "description": "Emite un JWT para la sesión activa.",
-        "operationId": "AuthController_token",
+        "operationId": "AuthController_refresh",
         "parameters": [],
         "responses": {
           "200": {
@@ -62,7 +62,7 @@
             "description": "No hay una sesión activa."
           }
         },
-        "summary": "Entrega el JWT de 10 minutos para el header Authorization",
+        "summary": "Renueva el access token (JWT de 10 min) usando la cookie de sesión",
         "tags": ["auth"]
       }
     },

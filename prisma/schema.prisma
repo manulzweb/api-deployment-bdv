@@ -17,7 +17,7 @@ model User {
   image         String?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @default(now()) @updatedAt
-  /// Rol del MVP: ADMIN, OPERADOR o ESTUDIANTE (ver constants/roles.constant.ts).
+  /// Rol: ADMIN, SUPERVISOR, OPERADOR o ESTUDIANTE (ver constants/roles.constant.ts).
   role          String    @default("ESTUDIANTE")
   /// IES a la que pertenece un OPERADOR (o el ESTUDIANTE).
   iesId         String?

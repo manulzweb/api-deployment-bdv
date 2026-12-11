@@ -67,4 +67,40 @@ describe('AccesoPolicy', () => {
       policy.configurarModelo(estudiante, { id: 'ies-a', delegaModelo: true }),
     ).toBe(false);
   });
+
+  describe('Supervisor (sección 3.1)', () => {
+    const supervisor = usuario(Rol.SUPERVISOR, { tipo: 'GLOBAL' });
+
+    it('aprueba planes, ve reportes y exporta', () => {
+      expect(policy.tiene(supervisor, Permiso.PLAN_APROBAR)).toBe(true);
+      expect(policy.tiene(supervisor, Permiso.REPORTES_VER)).toBe(true);
+      expect(policy.tiene(supervisor, Permiso.EXPORTAR)).toBe(true);
+    });
+
+    it('no configura, no gestiona estudiantes ni ve la bitácora', () => {
+      expect(policy.tiene(supervisor, Permiso.IES_CONFIGURAR)).toBe(false);
+      expect(policy.tiene(supervisor, Permiso.MODELO_CONFIGURAR)).toBe(false);
+      expect(policy.tiene(supervisor, Permiso.ESTUDIANTES_GESTIONAR)).toBe(
+        false,
+      );
+      expect(policy.tiene(supervisor, Permiso.FICHA_REVISAR)).toBe(false);
+      expect(policy.tiene(supervisor, Permiso.BITACORA_VER)).toBe(false);
+    });
+
+    it('alcance global: accede a estudiantes de cualquier IES', () => {
+      expect(
+        policy.accederEstudiante(supervisor, { id: 'e9', iesId: 'ies-z' }),
+      ).toBe(true);
+      expect(policy.accederIes(supervisor, 'ies-z')).toBe(true);
+    });
+
+    it('no puede configurar el modelo de calificación', () => {
+      expect(
+        policy.configurarModelo(supervisor, {
+          id: 'ies-a',
+          delegaModelo: true,
+        }),
+      ).toBe(false);
+    });
+  });
 });

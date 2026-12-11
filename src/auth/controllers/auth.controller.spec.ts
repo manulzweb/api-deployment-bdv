@@ -19,7 +19,7 @@ const config: AuthConfig = {
 };
 const CREDENCIALES = { email: 'op@ies-a.edu.co', password: 'ClaveSegura123' };
 
-describe('AuthController: /auth/login, /auth/token, /auth/me, /auth/logout', () => {
+describe('AuthController: /auth/login, /auth/refresh, /auth/me, /auth/logout', () => {
   let app: INestApplication;
   const servidor = () => app.getHttpServer();
 
@@ -111,7 +111,7 @@ describe('AuthController: /auth/login, /auth/token, /auth/me, /auth/logout', () 
         res.headers['set-cookie'] as unknown as string[]
       )[0].split(';')[0];
       const token = await request(servidor())
-        .get('/auth/token')
+        .post('/auth/refresh')
         .set('Cookie', cookie)
         .expect(200);
       const me = await request(servidor())
@@ -122,14 +122,14 @@ describe('AuthController: /auth/login, /auth/token, /auth/me, /auth/logout', () 
     });
   });
 
-  it('GET /auth/token sin sesión responde 401', async () => {
-    await request(servidor()).get('/auth/token').expect(401);
+  it('POST /auth/refresh sin sesión responde 401', async () => {
+    await request(servidor()).post('/auth/refresh').expect(401);
   });
 
-  it('login → token → me devuelve el usuario con el rol de la BD', async () => {
+  it('login → refresh → me devuelve el usuario con el rol de la BD', async () => {
     const cookie = await login();
     const token = await request(servidor())
-      .get('/auth/token')
+      .post('/auth/refresh')
       .set('Cookie', cookie)
       .expect(200);
 
@@ -151,7 +151,7 @@ describe('AuthController: /auth/login, /auth/token, /auth/me, /auth/logout', () 
   it('POST /auth/logout cierra la sesión: el JWT emitido deja de servir', async () => {
     const cookie = await login();
     const token = await request(servidor())
-      .get('/auth/token')
+      .post('/auth/refresh')
       .set('Cookie', cookie)
       .expect(200);
 

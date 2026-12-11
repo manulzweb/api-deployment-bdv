@@ -11,7 +11,7 @@ import helmet from 'helmet';
 
 const authRoutes = [
   { path: 'auth/login', method: RequestMethod.POST },
-  { path: 'auth/token', method: RequestMethod.GET },
+  { path: 'auth/refresh', method: RequestMethod.POST },
   { path: 'auth/logout', method: RequestMethod.POST },
   { path: 'auth/me', method: RequestMethod.GET },
 ];

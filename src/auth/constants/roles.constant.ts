@@ -7,9 +7,13 @@
  * toma de la petición: se lee de la base de datos (ver services/usuario-autenticado.service.ts).
  */
 
-/** Roles del MVP (sección 14.2: "Roles Admin, Operador, Estudiante"). */
+/**
+ * Roles del MVP (sección 14.2: "Roles Admin, Operador, Estudiante"),
+ * más el Supervisor de la sección 3.1.
+ */
 export enum Rol {
   ADMIN = 'ADMIN', // Equipo de la Secretaría
+  SUPERVISOR = 'SUPERVISOR', // Equipo de la Secretaría que supervisa el programa
   OPERADOR = 'OPERADOR', // Funcionario de una IES
   ESTUDIANTE = 'ESTUDIANTE', // Becario
 }
@@ -51,6 +55,12 @@ export const PERMISOS_POR_ROL: Record<Rol, Permiso[]> = {
     Permiso.REPORTES_VER,
     Permiso.EXPORTAR,
     Permiso.BITACORA_VER,
+  ],
+  // Sección 3.1: aprueba/rechaza planes, revisa riesgo, consulta y exporta reportes.
+  [Rol.SUPERVISOR]: [
+    Permiso.PLAN_APROBAR,
+    Permiso.REPORTES_VER, // incluye la revisión del riesgo
+    Permiso.EXPORTAR,
   ],
   [Rol.OPERADOR]: [
     Permiso.MODELO_CONFIGURAR, // solo si su IES se lo delega (ver acceso.policy.ts)

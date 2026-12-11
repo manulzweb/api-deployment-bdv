@@ -66,28 +66,41 @@ export class UsuarioAutenticadoService {
   }
 }
 
-/** Qué datos puede ver cada rol (regla 12). */
+/**
+ * Qué datos puede ver cada rol (regla 12).
+ *
+ * Cada rol tiene su caso explícito: un rol nuevo sin alcance asignado no compila
+ * (en vez de recibir acceso GLOBAL por defecto).
+ */
 function calcularAlcance(rol: Rol, registro: UsuarioRegistroValido): Alcance {
-  if (rol === Rol.OPERADOR) {
-    if (!registro.iesId) {
-      throw cuentaMalConfigurada('El operador no tiene IES asignada');
-    }
-    return { tipo: 'IES', iesId: registro.iesId };
-  }
+  switch (rol) {
+    case Rol.ADMIN:
+    case Rol.SUPERVISOR: // Secretaría: ve todas las IES
+      return { tipo: 'GLOBAL' };
 
-  if (rol === Rol.ESTUDIANTE) {
-    if (!registro.estudianteId) {
-      throw cuentaMalConfigurada('El estudiante no tiene ficha asociada');
-    }
-    return {
-      tipo: 'ESTUDIANTE',
-      estudianteId: registro.estudianteId,
-      iesId: registro.iesId,
-    };
-  }
+    case Rol.OPERADOR:
+      if (!registro.iesId) {
+        throw cuentaMalConfigurada('El operador no tiene IES asignada');
+      }
+      return { tipo: 'IES', iesId: registro.iesId };
 
-  // ADMIN
-  return { tipo: 'GLOBAL' };
+    case Rol.ESTUDIANTE:
+      if (!registro.estudianteId) {
+        throw cuentaMalConfigurada('El estudiante no tiene ficha asociada');
+      }
+      return {
+        tipo: 'ESTUDIANTE',
+        estudianteId: registro.estudianteId,
+        iesId: registro.iesId,
+      };
+
+    default: {
+      const sinAlcance: never = rol;
+      throw cuentaMalConfigurada(
+        `El rol ${String(sinAlcance)} no tiene alcance`,
+      );
+    }
+  }
 }
 
 /** 401 con un código claro, para saber que hay que corregir la cuenta en la BD. */

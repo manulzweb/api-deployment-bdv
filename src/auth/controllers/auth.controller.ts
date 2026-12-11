@@ -61,15 +61,17 @@ export class AuthController {
     });
   }
 
-  @Get('token')
+  @Post('refresh')
   @Public()
+  @HttpCode(200)
   @ApiOperation({
-    summary: 'Entrega el JWT de 10 minutos para el header Authorization',
+    summary:
+      'Renueva el access token (JWT de 10 min) usando la cookie de sesión',
     description: 'Emite un JWT para la sesión activa.',
   })
   @ApiOkResponse({ description: '{ "token": "<jwt>" }' })
   @ApiUnauthorizedResponse({ description: 'No hay una sesión activa.' })
-  token(@Req() req: Request): Promise<Response> {
+  refresh(@Req() req: Request): Promise<Response> {
     return this.auth.api.getToken({
       headers: fromNodeHeaders(req.headers),
       asResponse: true,

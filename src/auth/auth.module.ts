@@ -48,7 +48,7 @@ export class AuthModule {
         AuthenticationModule.forRoot({}),
         AuthorizationModule.forRoot(),
       ],
-      // Rutas de sesión documentadas en Swagger (/auth/login, /auth/token, ...).
+      // Rutas de sesión documentadas en Swagger (/auth/login, /auth/refresh, ...).
       controllers: [AuthController],
       providers: [
         // Configuración
