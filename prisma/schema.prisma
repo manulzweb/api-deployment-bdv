@@ -5,8 +5,50 @@
 // (src/auth/config/better-auth.config.ts). better-auth genera los ids y las fechas.
 // La conexión (DATABASE_URL) se configura en prisma.config.ts.
 
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
 datasource db {
   provider = "postgresql"
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  SOFT_DELETE
+  STATUS_CHANGE
+  PROMOTION
+  PERIOD_REOPEN
+  EVIDENCE_UPLOAD
+  REPORT_EXPORT
+}
+
+// Bitácora de auditoría. Solo se inserta y se lee: la migración añade un
+// trigger que rechaza UPDATE, DELETE y TRUNCATE.
+model AuditLog {
+  id        String      @id @default(uuid())
+  userId    String      @map("user_id")
+  userRole  String      @map("user_role")
+  iesId     String?     @map("ies_id")
+  action    AuditAction
+  entity    String
+  entityId  String      @map("entity_id")
+  // Indexed for the student's "History" tab.
+  studentId String?     @map("student_id")
+  oldValue  Json?       @map("old_value")
+  newValue  Json?       @map("new_value")
+  reason    String?     @db.Text
+  sourceIp  String?     @map("source_ip")
+  createdAt DateTime    @default(now()) @map("created_at")
+
+  @@index([studentId, createdAt])
+  @@index([userId])
+  @@index([iesId])
+  @@index([entity, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
 }
 
 model User {

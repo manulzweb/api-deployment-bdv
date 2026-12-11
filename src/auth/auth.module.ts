@@ -7,6 +7,7 @@ import {
   crearBetterAuth,
   type BetterAuth,
 } from './config/better-auth.config.js';
+import { PasswordResetHooks } from './config/password-reset-hooks.js';
 import { AUTH_CONFIG, BETTER_AUTH } from './constants/auth.tokens.js';
 import { AccesoPolicy } from './policies/acceso.policy.js';
 import { JwtFirmaProvider } from './providers/jwt-firma.provider.js';
@@ -20,6 +21,8 @@ export interface AuthModuleOptions {
   config?: AuthConfig;
   /** Por defecto, better-auth con Postgres. En pruebas se pasa uno en memoria. */
   auth?: BetterAuth;
+  /** Los que recibió `auth`, si se pasa una instancia propia. */
+  passwordResetHooks?: PasswordResetHooks;
 }
 
 /**
@@ -38,7 +41,10 @@ export interface AuthModuleOptions {
 export class AuthModule {
   static forRoot(opciones: AuthModuleOptions = {}): DynamicModule {
     const config = opciones.config ?? leerAuthConfig();
-    const auth = opciones.auth ?? crearBetterAuth(config);
+    const passwordResetHooks =
+      opciones.passwordResetHooks ?? new PasswordResetHooks();
+    const auth =
+      opciones.auth ?? crearBetterAuth(config, undefined, passwordResetHooks);
 
     return {
       module: AuthModule,
@@ -54,6 +60,7 @@ export class AuthModule {
         // Configuración
         { provide: AUTH_CONFIG, useValue: config },
         { provide: BETTER_AUTH, useValue: auth },
+        { provide: PasswordResetHooks, useValue: passwordResetHooks },
         // Capa de datos
         SesionRepository,
         UsuarioRepository,
@@ -64,7 +71,13 @@ export class AuthModule {
         AccesoPolicy,
         AlcanceService,
       ],
-      exports: [AUTH_CONFIG, BETTER_AUTH, AccesoPolicy, AlcanceService],
+      exports: [
+        AUTH_CONFIG,
+        BETTER_AUTH,
+        PasswordResetHooks,
+        AccesoPolicy,
+        AlcanceService,
+      ],
     };
   }
 }

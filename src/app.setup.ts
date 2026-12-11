@@ -18,6 +18,8 @@ const authRoutes = [
   { path: 'auth/refresh', method: RequestMethod.POST },
   { path: 'auth/logout', method: RequestMethod.POST },
   { path: 'auth/me', method: RequestMethod.GET },
+  { path: 'auth/forgot-password', method: RequestMethod.POST },
+  { path: 'auth/reset-password', method: RequestMethod.POST },
 ];
 
 /**

@@ -7,6 +7,7 @@ import request from 'supertest';
 import { configureApp } from '../../src/app.setup.js';
 import type { AuthConfig } from '../../src/auth/config/auth.config.js';
 import { crearBetterAuth } from '../../src/auth/config/better-auth.config.js';
+import { PasswordResetHooks } from '../../src/auth/config/password-reset-hooks.js';
 import {
   AuthModule,
   montarBetterAuth,
@@ -41,6 +42,7 @@ export class TestApi {
   static async start(
     imports: NonNullable<ModuleMetadata['imports']>,
   ): Promise<TestApi> {
+    const passwordResetHooks = new PasswordResetHooks();
     const auth = crearBetterAuth(
       config,
       memoryAdapter({
@@ -51,9 +53,13 @@ export class TestApi {
         jwks: [],
         rateLimit: [],
       }),
+      passwordResetHooks,
     );
     const moduleRef = await Test.createTestingModule({
-      imports: [AuthModule.forRoot({ config, auth }), ...imports],
+      imports: [
+        AuthModule.forRoot({ config, auth, passwordResetHooks }),
+        ...imports,
+      ],
     }).compile();
     const app = moduleRef.createNestApplication<NestExpressApplication>({
       bodyParser: false,
@@ -73,29 +79,48 @@ export class TestApi {
   /** Creates a user with `role` and signs it in through the public routes. */
   async signInAs(role: Rol, iesId?: string): Promise<ApiSession> {
     const email = `${randomBytes(6).toString('hex')}@example.com`;
-    const { internalAdapter, password } = await this.auth.$context;
-    const user = await internalAdapter.createUser(
+    await this.createUser(email, role, iesId);
+    return this.signIn(email);
+  }
+
+  /** Creates a user that signs in with `password`. */
+  async createUser(
+    email: string,
+    role: Rol,
+    iesId?: string,
+    password = PASSWORD,
+  ): Promise<void> {
+    const context = await this.auth.$context;
+    const user = await context.internalAdapter.createUser(
       { email, name: role, role, iesId },
       { method: 'admin' },
     );
-    await internalAdapter.linkAccount({
+    await context.internalAdapter.linkAccount({
       userId: user.id,
       providerId: 'credential',
       accountId: user.id,
-      password: await password.hash(PASSWORD),
+      password: await context.password.hash(password),
     });
+  }
 
+  /** Signs in through the public routes and returns a session with its JWT. */
+  async signIn(email: string, password = PASSWORD): Promise<ApiSession> {
     const server = this.app.getHttpServer();
     const login = await request(server)
       .post('/auth/login')
       .set('Origin', BASE_URL)
-      .send({ email, password: PASSWORD })
+      .send({ email, password })
       .expect(200);
     const refresh = await request(server)
       .post('/auth/refresh')
       .set('Cookie', login.headers['set-cookie'])
       .expect(200);
     return this.createSession((refresh.body as { token: string }).token);
+  }
+
+  /** Sends a request outside the versioned API, such as `/auth/*`. */
+  request(): ReturnType<typeof request> {
+    return request(this.app.getHttpServer());
   }
 
   close(): Promise<void> {

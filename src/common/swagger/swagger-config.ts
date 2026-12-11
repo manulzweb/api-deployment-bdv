@@ -13,6 +13,9 @@ export function createOpenApiDocument(app: INestApplication): OpenAPIObject {
     .addServer('/')
     .addTag('auth', 'Rutas de autenticación y sesión')
     .addTag('Beneficiaries', 'Registro y administración de beneficiarios')
+    .addTag('IES', 'Instituciones de educación superior')
+    .addTag('Periodos Académicos', 'Periodos académicos y sus plazos por IES')
+    .addTag('Audit', 'Bitácora de auditoría')
     .addBearerAuth()
     .build();
   return SwaggerModule.createDocument(app, config);

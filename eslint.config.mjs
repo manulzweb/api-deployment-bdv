@@ -3,7 +3,7 @@
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['dist/**', 'coverage/**', 'mock/**'] },
+  { ignores: ['dist/**', 'coverage/**', 'src/generated/**'] },
   ...tseslint.configs.recommended,
   {
     rules: {

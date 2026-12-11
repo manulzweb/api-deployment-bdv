@@ -1,12 +1,12 @@
 import 'dotenv/config';
-import { defineConfig, env } from 'prisma/config';
+import { defineConfig } from 'prisma/config';
 
 /**
- * Configuración de Prisma 7: dónde está el esquema, dónde van las migraciones
- * y a qué base se conecta (DATABASE_URL del .env).
+ * Prisma 7 settings: schema, migrations and the database used by the CLI.
+ * `prisma generate` does not connect, so DATABASE_URL may be missing there.
  */
 export default defineConfig({
   schema: 'prisma/schema.prisma',
   migrations: { path: 'prisma/migrations' },
-  datasource: { url: env('DATABASE_URL') },
+  datasource: { url: process.env['DATABASE_URL'] },
 });

@@ -5,6 +5,8 @@
     "src/main.ts",
     "src/generate-openapi.ts",
     "src/auth/index.ts",
+    // Decorator for the feature modules that audit their routes.
+    "src/audit/decorators/auditable.decorator.ts",
     "src/beneficiaries/dto/beneficiary-response.dto.ts",
     "src/beneficiaries/dto/beneficiary-list-response.dto.ts",
   ],
