@@ -17,10 +17,10 @@ import { AuditLogger } from '../../../common/ports/audit-logger.js';
 import { EventPublisher } from '../../../common/ports/event-publisher.js';
 import { TransactionRunner } from '../../../common/ports/transaction-runner.js';
 import { IesService } from '../../ies/ies.service.js';
-import { AcademicPeriodsRepository } from '../repositories/academic-periods.repository.js';
-import { InMemoryAcademicPeriodsRepository } from '../repositories/in-memory-academic-periods.repository.js';
-import { InMemoryPeriodIesConfigRepository } from '../repositories/in-memory-period-ies-config.repository.js';
-import { PeriodIesConfigRepository } from '../repositories/period-ies-config.repository.js';
+import { AcademicPeriodDao } from '../dao/academic-period.dao.js';
+import { InMemoryAcademicPeriodDao } from '../dao/in-memory-academic-period.dao.js';
+import { InMemoryPeriodIesConfigDao } from '../dao/in-memory-period-ies-config.dao.js';
+import { PeriodIesConfigDao } from '../dao/period-ies-config.dao.js';
 import { AcademicPeriodsService } from './academic-periods.service.js';
 import { createPeriodSchema } from '../schemas/create-period.schema.js';
 import { PeriodIesService } from './period-ies.service.js';
@@ -59,12 +59,12 @@ describe('Academic period services', () => {
         PeriodLifecycleService,
         PeriodIesService,
         {
-          provide: AcademicPeriodsRepository,
-          useClass: InMemoryAcademicPeriodsRepository,
+          provide: AcademicPeriodDao,
+          useClass: InMemoryAcademicPeriodDao,
         },
         {
-          provide: PeriodIesConfigRepository,
-          useClass: InMemoryPeriodIesConfigRepository,
+          provide: PeriodIesConfigDao,
+          useClass: InMemoryPeriodIesConfigDao,
         },
         { provide: IesService, useValue: ies },
         { provide: ScopeService, useValue: scope },

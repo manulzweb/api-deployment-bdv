@@ -2,14 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { InMemoryStore } from '../../../common/utils/in-memory-store.js';
 import type { AcademicPeriod } from '../academic-periods.types.js';
 import type { PeriodQueryDto } from '../dto/period-query.dto.js';
-import {
-  AcademicPeriodsRepository,
-  type NewPeriod,
-} from './academic-periods.repository.js';
+import { AcademicPeriodDao, type NewPeriod } from './academic-period.dao.js';
 
-/** Interim repository until the `academic_periods` table exists in the Prisma schema. */
+/** Interim DAO until the `academic_periods` table exists in the Prisma schema. */
 @Injectable()
-export class InMemoryAcademicPeriodsRepository extends AcademicPeriodsRepository {
+export class InMemoryAcademicPeriodDao extends AcademicPeriodDao {
   private readonly store = new InMemoryStore<AcademicPeriod>();
 
   async create(data: NewPeriod): Promise<AcademicPeriod> {

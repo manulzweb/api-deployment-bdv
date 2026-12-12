@@ -18,7 +18,7 @@ interface UserRow {
  * works the same with pg, Prisma or Drizzle.
  */
 @Injectable()
-export class UserRepository {
+export class UserDao {
   constructor(@Inject(BETTER_AUTH) private readonly auth: BetterAuth) {}
 
   async findById(id: string): Promise<UserRecord | null> {

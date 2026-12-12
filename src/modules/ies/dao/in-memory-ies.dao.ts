@@ -1,15 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { InMemoryStore } from '../../../common/utils/in-memory-store.js';
 import type { Ies } from '../ies.types.js';
-import {
-  IesRepository,
-  type IesFilter,
-  type NewIes,
-} from './ies.repository.js';
+import { IesDao, type IesFilter, type NewIes } from './ies.dao.js';
 
-/** Interim repository until the `ies` table exists in the Prisma schema. */
+/** Interim DAO until the `ies` table exists in the Prisma schema. */
 @Injectable()
-export class InMemoryIesRepository extends IesRepository {
+export class InMemoryIesDao extends IesDao {
   private readonly store = new InMemoryStore<Ies>();
 
   async create(data: NewIes): Promise<Ies> {

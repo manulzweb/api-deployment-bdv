@@ -15,7 +15,7 @@ import {
 } from '../academic-periods.types.js';
 import type { ClosePeriodDto } from '../dto/close-period.dto.js';
 import type { ReopenPeriodDto } from '../dto/reopen-period.dto.js';
-import { AcademicPeriodsRepository } from '../repositories/academic-periods.repository.js';
+import { AcademicPeriodDao } from '../dao/academic-period.dao.js';
 import { AcademicPeriodsService } from './academic-periods.service.js';
 
 interface Transition {
@@ -30,7 +30,7 @@ interface Transition {
 export class PeriodLifecycleService {
   constructor(
     private readonly periods: AcademicPeriodsService,
-    private readonly repository: AcademicPeriodsRepository,
+    private readonly periodDao: AcademicPeriodDao,
     private readonly transactions: TransactionRunner,
     private readonly audit: AuditLogger,
     private readonly events: EventPublisher,
@@ -93,7 +93,7 @@ export class PeriodLifecycleService {
         );
       }
 
-      const updated = await this.repository.update(id, { status: to }, tx);
+      const updated = await this.periodDao.update(id, { status: to }, tx);
       await this.audit.record(
         {
           userId: user.id,

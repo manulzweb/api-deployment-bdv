@@ -1,19 +1,21 @@
 // src/app.setup.ts
 
-import { createHmac, randomUUID } from 'node:crypto';
+import { createHmac } from 'node:crypto';
 import {
+  type CorsOptions,
   RequestMethod,
   StandardSchemaValidationPipe,
   VersioningType,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestExpressApplication } from '@nestjs/platform-express';
-import type { NextFunction, Request, Response } from 'express';
+import type { Request } from 'express';
 import cookieParser from 'cookie-parser';
-import { doubleCsrf } from 'csrf-csrf';
 import helmet from 'helmet';
+import { configureCsrf } from './config/csrf.js';
 
-const INVALID_CSRF_TOKEN = 'INVALID_CSRF_TOKEN';
+const MIN_SECRET_LENGTH = 32;
+const ONE_YEAR_IN_SECONDS = 31_536_000;
 
 const authRoutes = [
   { path: 'auth/login', method: RequestMethod.POST },
@@ -53,39 +55,75 @@ export function configureSecurity(
   app: NestExpressApplication,
   config: ConfigService,
 ): void {
+  const { production, cookieSecret, origins } = readSecuritySettings(config);
+
+  app.use(securityHeaders(production));
+  app.enableCors(corsOptions(origins));
+  app.use(cookieParser(cookieSecret));
+  configureCsrf(app, {
+    production,
+    secret: cookieSecret,
+    // Read-only health checks and the auth routes need no token.
+    // Better Auth handles origin validation for its own session routes.
+    skip: (req) => isHealthCheck(req) || isAuthRoute(req),
+  });
+}
+
+interface SecuritySettings {
+  production: boolean;
+  cookieSecret: string;
+  origins: string[];
+}
+
+/** Reads the security settings and rejects unsafe ones before startup. */
+function readSecuritySettings(config: ConfigService): SecuritySettings {
   const production = config.get('NODE_ENV') === 'production';
-  const cookieSecret =
+  const cookieSecret = readCookieSecret(config);
+  const origins = readTrustedOrigins(config);
+
+  if (cookieSecret.length < MIN_SECRET_LENGTH)
+    throw new Error(
+      `COOKIE_SECRET must contain at least ${MIN_SECRET_LENGTH} characters`,
+    );
+  if (production && !origins.length)
+    throw new Error('TRUSTED_ORIGINS is required in production');
+  if (origins.includes('*'))
+    throw new Error('Wildcard CORS origins are not allowed');
+
+  return { production, cookieSecret, origins };
+}
+
+/** COOKIE_SECRET, or a key derived from BETTER_AUTH_SECRET when it is missing. */
+function readCookieSecret(config: ConfigService): string {
+  return (
     config.get<string>('COOKIE_SECRET') ??
     createHmac('sha256', config.getOrThrow<string>('BETTER_AUTH_SECRET'))
       .update('csrf-cookie-signing')
-      .digest('hex');
-  const origins = config
+      .digest('hex')
+  );
+}
+
+function readTrustedOrigins(config: ConfigService): string[] {
+  return config
     .get<string>('TRUSTED_ORIGINS', '')
     .split(',')
     .map((origin) => origin.trim())
     .filter(Boolean);
+}
 
-  if (cookieSecret.length < 32)
-    throw new Error('COOKIE_SECRET must contain at least 32 characters');
+/** Helmet headers; the content security policy and strict transport security only in production. */
+function securityHeaders(production: boolean) {
+  return helmet({
+    contentSecurityPolicy: production ? undefined : false,
+    strictTransportSecurity: production
+      ? { maxAge: ONE_YEAR_IN_SECONDS, includeSubDomains: true }
+      : false,
+  });
+}
 
-  if (production && !origins.length)
-    throw new Error('TRUSTED_ORIGINS is required in production');
-
-  if (origins.includes('*'))
-    throw new Error('Wildcard CORS origins are not allowed');
-
-  // Set security headers with Helmet.
-  app.use(
-    helmet({
-      contentSecurityPolicy: production ? undefined : false,
-      strictTransportSecurity: production
-        ? { maxAge: 31536000, includeSubDomains: true }
-        : false,
-    }),
-  );
-
-  // Allow credentialed requests from configured origins.
-  app.enableCors({
+/** Credentialed requests only from the configured origins. */
+function corsOptions(origins: string[]): CorsOptions {
+  return {
     origin: origins,
     credentials: true,
     methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
@@ -97,94 +135,7 @@ export function configureSecurity(
     ],
     maxAge: 600,
     optionsSuccessStatus: 204,
-  });
-
-  // Read and verify signed cookies with cookie-parser.
-  app.use(cookieParser(cookieSecret));
-
-  configureCsrf(app, production, cookieSecret);
-}
-
-/**
- * Protects requests with double-submit CSRF tokens (csrf-csrf) and sends a
- * JSON response for invalid tokens.
- *
- * Each browser gets a random identifier in a signed, httpOnly cookie. The CSRF
- * token is an HMAC tied to that identifier, so a token from another browser is
- * rejected.
- *
- * @param app - NestJS application that receives the middleware.
- * @param production - Whether to require secure cookies and use the host prefix.
- * @param secret - Secret used to sign the CSRF tokens.
- */
-function configureCsrf(
-  app: NestExpressApplication,
-  production: boolean,
-  secret: string,
-): void {
-  const cookieOptions = {
-    httpOnly: true,
-    secure: production,
-    sameSite: 'lax',
-    path: '/',
-  } as const;
-  const clientIdCookie = production ? '__Host-csrf_client' : 'csrf_client';
-
-  // Give every browser a stable identifier to bind its CSRF tokens to.
-  app.use((req: Request, res: Response, next: NextFunction) => {
-    const cookies = req.signedCookies as Record<string, string | false>;
-    if (!cookies[clientIdCookie]) {
-      const clientId = randomUUID();
-      res.cookie(clientIdCookie, clientId, { ...cookieOptions, signed: true });
-      cookies[clientIdCookie] = clientId;
-    }
-    next();
-  });
-
-  const { doubleCsrfProtection, generateCsrfToken } = doubleCsrf({
-    getSecret: () => secret,
-    getSessionIdentifier: (req) =>
-      String((req.signedCookies as Record<string, string>)[clientIdCookie]),
-    cookieName: production ? '__Host-csrf_token' : 'csrf_token',
-    cookieOptions,
-    getCsrfTokenFromRequest: (req) => req.get('X-CSRF-Token'),
-    errorConfig: {
-      statusCode: 403,
-      code: INVALID_CSRF_TOKEN,
-      message: 'Invalid or missing CSRF token',
-    },
-    // Read-only health checks and the auth routes need no token.
-    // Better Auth handles origin validation for its own session routes.
-    skipCsrfProtection: (req) => isHealthCheck(req) || isAuthRoute(req),
-  });
-
-  app.use(doubleCsrfProtection);
-
-  // Issue a token tied to this browser for subsequent writes.
-  app.use((req: Request, res: Response, next: NextFunction) => {
-    if (req.method !== 'GET' || req.path !== '/api/csrf-token') return next();
-
-    res.setHeader('Cache-Control', 'no-store');
-    res.json({ csrfToken: generateCsrfToken(req, res) });
-  });
-
-  // Return a JSON 403 for invalid CSRF tokens.
-  app.use(
-    (
-      error: Error & { code?: string },
-      _req: Request,
-      res: Response,
-      next: NextFunction,
-    ) => {
-      if (error.code !== INVALID_CSRF_TOKEN) return next(error);
-
-      return res.status(403).json({
-        statusCode: 403,
-        code: INVALID_CSRF_TOKEN,
-        message: 'Invalid or missing CSRF token',
-      });
-    },
-  );
+  };
 }
 
 function isHealthCheck(req: Request): boolean {

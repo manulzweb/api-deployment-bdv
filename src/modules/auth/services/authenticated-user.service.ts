@@ -5,8 +5,8 @@ import type {
   AccessScope,
   AuthUser,
 } from '../../../common/decorators/auth-user.js';
-import { SessionRepository } from '../repositories/session.repository.js';
-import { UserRepository } from '../repositories/user.repository.js';
+import { SessionDao } from '../dao/session.dao.js';
+import { UserDao } from '../dao/user.dao.js';
 import {
   userRecordSchema,
   type ValidUserRecord,
@@ -28,8 +28,8 @@ import {
 @Injectable()
 export class AuthenticatedUserService {
   constructor(
-    private readonly sessions: SessionRepository,
-    private readonly users: UserRepository,
+    private readonly sessions: SessionDao,
+    private readonly users: UserDao,
   ) {}
 
   async find(userId: string, sessionId: string): Promise<AuthUser | null> {

@@ -2,7 +2,7 @@
 
 ## Pruebas unitarias (`npm test`, `src/**/*.spec.ts`)
 
-Servicios, reglas puras, esquemas Zod, políticas de acceso y saneamiento de la bitácora, con repositorios en memoria y puertos de grabación.
+Servicios, reglas puras, esquemas Zod, políticas de acceso y saneamiento de la bitácora, con DAO en memoria y puertos de grabación.
 
 ## Pruebas e2e (`npm run test:e2e`, `test/*.e2e-spec.ts`)
 

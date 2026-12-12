@@ -9,7 +9,7 @@ export interface IesFilter extends IesQueryDto {
   id?: string;
 }
 
-export abstract class IesRepository {
+export abstract class IesDao {
   abstract create(data: NewIes, tx?: Transaction): Promise<Ies>;
   abstract findById(id: string, tx?: Transaction): Promise<Ies | null>;
   /** Compares the NIT ignoring case. */

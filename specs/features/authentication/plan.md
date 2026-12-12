@@ -5,7 +5,7 @@
 - `AuthModule.forRoot()` y `AuthController`.
 - `createBetterAuth()` y `readAuthConfig()`.
 - `JwtSignatureProvider` (capas 1-2).
-- `AuthenticatedUserService`, `SessionRepository`, `UserRepository` (capas 3-4).
+- `AuthenticatedUserService`, `SessionDao`, `UserDao` (capas 3-4).
 - `AccessPolicy`, `@RequirePermission` (capa 5) y `ScopeService` (capa 6).
 - `mountBetterAuth()` en `main.ts`.
 

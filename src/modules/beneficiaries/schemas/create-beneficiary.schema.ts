@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { cohortYearSchema } from './cohort-year.schema.js';
 
 export const createBeneficiarySchema = z.strictObject({
   fullName: z.string().trim().min(1).max(150),
@@ -19,5 +20,5 @@ export const createBeneficiarySchema = z.strictObject({
 
   admissionDate: z.iso.date(),
 
-  cohortYear: z.number().int().min(1900).max(9999),
+  cohortYear: cohortYearSchema,
 });

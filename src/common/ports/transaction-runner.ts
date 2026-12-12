@@ -1,4 +1,4 @@
-/** Opaque transaction handle that services pass on to repositories. */
+/** Opaque transaction handle that services pass on to the DAOs. */
 export type Transaction = unknown;
 
 /** Runs a unit of work atomically. */

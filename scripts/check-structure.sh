@@ -1,5 +1,5 @@
 #!/bin/sh
-# Structure checks for the layered architecture (controller -> service -> repository).
+# Structure checks for the layered architecture (controller -> service -> dao).
 # See specs/architecture.md.
 cd "$(dirname "$0")/.." || exit 1
 
@@ -27,10 +27,10 @@ for dir in src/modules/*/; do
     err "src/modules/$name is missing $name.service.ts"
 done
 
-# (b) controllers must not touch repositories, Prisma or the database layer
+# (b) controllers must not touch DAOs, Prisma or the database layer
 for f in $(find src -name '*.controller.ts'); do
-  if grep -En "from ['\"][^'\"]*(/repositories/|/generated/|/database/|@prisma/)" "$f" >/dev/null; then
-    err "$f: controllers must not import repositories, Prisma or src/database"
+  if grep -En "from ['\"][^'\"]*(/dao/|/generated/|/database/|@prisma/)" "$f" >/dev/null; then
+    err "$f: controllers must not import DAOs, Prisma or src/database"
   fi
 done
 
@@ -48,24 +48,24 @@ for f in $(find src -path '*/dto/*.ts'); do
   fi
 done
 
-# (e) schemas are plain Zod: no Nest, no services, no repositories
+# (e) schemas are plain Zod: no Nest, no services, no DAOs
 for f in $(find src -path '*/schemas/*.schema.ts'); do
-  if grep -En "from ['\"](@nestjs/[^'\"]*|[^'\"]*\.(service|controller|repository)\.js)['\"]" "$f" >/dev/null; then
-    err "$f: schemas must not import Nest, services, controllers or repositories"
+  if grep -En "from ['\"](@nestjs/[^'\"]*|[^'\"]*\.(service|controller|dao)\.js)['\"]" "$f" >/dev/null; then
+    err "$f: schemas must not import Nest, services, controllers or DAOs"
   fi
 done
 
-# (f) repositories must not depend on services or controllers
-for f in $(find src -path '*/repositories/*.ts'); do
+# (f) DAOs must not depend on services or controllers
+for f in $(find src -path '*/dao/*.ts'); do
   if grep -En "from ['\"][^'\"]*\.(service|controller)\.js['\"]" "$f" >/dev/null; then
-    err "$f: repositories must not import .service.js or .controller.js"
+    err "$f: DAOs must not import .service.js or .controller.js"
   fi
 done
 
-# (i) mappers are plain functions: no Nest, services, repositories or Prisma client
+# (i) mappers are plain functions: no Nest, services, DAOs or Prisma client
 for f in $(find src -path '*/mapper/*.mapper.ts'); do
-  if grep -En "from ['\"](@nestjs/[^'\"]*|[^'\"]*\.(service|controller|repository)\.js|[^'\"]*/database/[^'\"]*)['\"]" "$f" >/dev/null; then
-    err "$f: mappers must not import Nest, services, controllers, repositories or src/database"
+  if grep -En "from ['\"](@nestjs/[^'\"]*|[^'\"]*\.(service|controller|dao)\.js|[^'\"]*/database/[^'\"]*)['\"]" "$f" >/dev/null; then
+    err "$f: mappers must not import Nest, services, controllers, DAOs or src/database"
   fi
 done
 

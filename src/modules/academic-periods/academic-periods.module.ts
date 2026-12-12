@@ -2,10 +2,10 @@ import { Module } from '@nestjs/common';
 import { CommonModule } from '../../common/common.module.js';
 import { IesModule } from '../ies/ies.module.js';
 import { AcademicPeriodsController } from './academic-periods.controller.js';
-import { AcademicPeriodsRepository } from './repositories/academic-periods.repository.js';
-import { InMemoryAcademicPeriodsRepository } from './repositories/in-memory-academic-periods.repository.js';
-import { InMemoryPeriodIesConfigRepository } from './repositories/in-memory-period-ies-config.repository.js';
-import { PeriodIesConfigRepository } from './repositories/period-ies-config.repository.js';
+import { AcademicPeriodDao } from './dao/academic-period.dao.js';
+import { InMemoryAcademicPeriodDao } from './dao/in-memory-academic-period.dao.js';
+import { InMemoryPeriodIesConfigDao } from './dao/in-memory-period-ies-config.dao.js';
+import { PeriodIesConfigDao } from './dao/period-ies-config.dao.js';
 import { AcademicPeriodsService } from './services/academic-periods.service.js';
 import { PeriodIesService } from './services/period-ies.service.js';
 import { PeriodLifecycleService } from './services/period-lifecycle.service.js';
@@ -18,12 +18,12 @@ import { PeriodLifecycleService } from './services/period-lifecycle.service.js';
     PeriodLifecycleService,
     PeriodIesService,
     {
-      provide: AcademicPeriodsRepository,
-      useClass: InMemoryAcademicPeriodsRepository,
+      provide: AcademicPeriodDao,
+      useClass: InMemoryAcademicPeriodDao,
     },
     {
-      provide: PeriodIesConfigRepository,
-      useClass: InMemoryPeriodIesConfigRepository,
+      provide: PeriodIesConfigDao,
+      useClass: InMemoryPeriodIesConfigDao,
     },
   ],
   exports: [AcademicPeriodsService, PeriodIesService],

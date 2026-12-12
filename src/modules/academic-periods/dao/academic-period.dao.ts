@@ -5,7 +5,7 @@ import type { PeriodQueryDto } from '../dto/period-query.dto.js';
 
 export type NewPeriod = Omit<AcademicPeriod, keyof BaseEntity>;
 
-export abstract class AcademicPeriodsRepository {
+export abstract class AcademicPeriodDao {
   abstract create(data: NewPeriod, tx?: Transaction): Promise<AcademicPeriod>;
   abstract findById(
     id: string,

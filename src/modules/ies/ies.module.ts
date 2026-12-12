@@ -6,15 +6,15 @@ import {
 } from './grading-model-availability.js';
 import { IesController } from './ies.controller.js';
 import { IesService } from './ies.service.js';
-import { IesRepository } from './repositories/ies.repository.js';
-import { InMemoryIesRepository } from './repositories/in-memory-ies.repository.js';
+import { IesDao } from './dao/ies.dao.js';
+import { InMemoryIesDao } from './dao/in-memory-ies.dao.js';
 
 @Module({
   imports: [CommonModule],
   controllers: [IesController],
   providers: [
     IesService,
-    { provide: IesRepository, useClass: InMemoryIesRepository },
+    { provide: IesDao, useClass: InMemoryIesDao },
     {
       provide: GradingModelAvailability,
       useClass: PendingGradingModelAvailability,

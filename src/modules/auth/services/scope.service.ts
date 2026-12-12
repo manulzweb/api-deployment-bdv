@@ -18,7 +18,7 @@ export class ScopeService {
 
   /**
    * Filter for lists. Add it to the query:
-   *   repository.findAll({ ...scope.filterFor(user) })
+   *   dao.findAll({ ...scope.filterFor(user) })
    */
   filterFor(user: AuthUser): { iesId?: string; studentId?: string } {
     if (user.scope.type === 'IES') {

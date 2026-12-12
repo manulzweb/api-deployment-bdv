@@ -17,8 +17,8 @@ const INVALID_LINK_MESSAGE =
   'The recovery link is invalid, already used or expired.';
 
 /**
- * Delegates to Better Auth, which stores a single-use token valid for 15
- * minutes in the `verification` table.
+ * Delegates to Better Auth, which stores a single-use token valid for
+ * RESET_LINK_TTL_MINUTES in the `verification` table.
  */
 @Injectable()
 export class PasswordRecoveryService {

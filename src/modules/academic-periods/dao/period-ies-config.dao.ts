@@ -8,7 +8,7 @@ export type PeriodIesChanges = Partial<
   Omit<PeriodIesConfig, keyof BaseEntity | keyof PeriodIesKey>
 >;
 
-export abstract class PeriodIesConfigRepository {
+export abstract class PeriodIesConfigDao {
   abstract find(
     key: PeriodIesKey,
     tx?: Transaction,

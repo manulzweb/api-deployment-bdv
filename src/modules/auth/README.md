@@ -21,9 +21,9 @@ src/modules/auth/
 ├── interfaces/               TIPOS
 │   └── records.interface.ts      filas de la BD (sesión, usuario)
 │
-├── repositories/             CAPA DE DATOS (solo habla con la BD)
-│   ├── session.repository.ts
-│   └── user.repository.ts
+├── dao/                      CAPA DE DATOS (solo habla con la BD)
+│   ├── session.dao.ts
+│   └── user.dao.ts
 │
 ├── providers/                SEGURIDAD capas 1-2: verifica la FIRMA
 │   └── jwt-signature.provider.ts header Authorization: Bearer <jwt>
@@ -73,7 +73,7 @@ import { ScopeService } from '../auth/index.js';
 @Controller('students')
 export class StudentsController {
   constructor(
-    private readonly students: StudentsRepository,
+    private readonly students: StudentDao,
     private readonly scope: ScopeService,
   ) {}
 

@@ -40,7 +40,7 @@ Un trigger rechaza `UPDATE`, `DELETE` y `TRUNCATE`.
 
 ## 3. Tablas pendientes
 
-Hoy estos módulos guardan en memoria (`InMemoryStore`) detrás de un repositorio abstracto. Al crear cada tabla solo cambia la implementación del repositorio.
+Hoy estos módulos guardan en memoria (`InMemoryStore`) detrás de un DAO abstracto. Al crear cada tabla solo cambia la implementación del DAO.
 
 ### ies
 

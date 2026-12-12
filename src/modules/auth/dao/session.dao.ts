@@ -8,7 +8,7 @@ import type { SessionRecord } from '../interfaces/records.interface.js';
  * it works the same with pg, Prisma or Drizzle.
  */
 @Injectable()
-export class SessionRepository {
+export class SessionDao {
   constructor(@Inject(BETTER_AUTH) private readonly auth: BetterAuth) {}
 
   async findById(sessionId: string): Promise<SessionRecord | null> {

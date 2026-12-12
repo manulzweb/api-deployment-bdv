@@ -25,7 +25,7 @@ Cada módulo de negocio contiene los componentes que necesita:
 
 - Controller
 - Service
-- Repository (clase abstracta más implementación)
+- DAO (clase abstracta más implementación), como en fleet-core-api
 - Schemas (Zod)
 - DTO (tipos inferidos de los esquemas)
 - Mapper (entidad → DTO de respuesta)
@@ -36,7 +36,7 @@ No todos los módulos necesitan todos los componentes.
 
 - Los controladores atienden HTTP y declaran permisos y documentación.
 - Los servicios implementan las reglas de negocio y coordinan operaciones.
-- Los repositorios encapsulan el acceso a datos.
+- Los DAO encapsulan el acceso a datos.
 - Los esquemas Zod validan la entrada y describen las respuestas.
 - Los DTO son solo tipos `z.infer` de los esquemas.
 - Los mappers convierten entidades en DTO de respuesta y evitan que campos internos lleguen a la API.

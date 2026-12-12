@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { MailerService } from '@nestjs-modules/mailer';
 import { fileURLToPath } from 'node:url';
+import { RESET_LINK_TTL_MINUTES } from '../../config/password-reset.js';
 
 /**
  * Logo embedded inline (CID) so mail clients show it without loading remote
@@ -31,7 +32,7 @@ export class MailService {
         `Hello, ${name}.`,
         '',
         'We received a request to reset your password on the Beca de tu Vida platform.',
-        'To choose a new password, open this link (it expires in 15 minutes and works only once):',
+        `To choose a new password, open this link (it expires in ${RESET_LINK_TTL_MINUTES} minutes and works only once):`,
         safeResetUrl,
         '',
         'If you did not ask for this change, ignore this message. Your current password stays valid.',
@@ -45,7 +46,7 @@ export class MailService {
             <h2 style="margin-top: 0; color: #0f4c81;">Beca de tu Vida</h2>
             <p>Hello, <strong>${safeName}</strong>.</p>
             <p>We received a request to reset your password on the <strong>Beca de tu Vida</strong> platform.</p>
-            <p>Click the button below to choose a new password. For your security, this link expires in <strong>15 minutes</strong> and works only once.</p>
+            <p>Click the button below to choose a new password. For your security, this link expires in <strong>${RESET_LINK_TTL_MINUTES} minutes</strong> and works only once.</p>
             <p style="margin: 28px 0;">
               <a href="${safeResetUrl}" style="display:inline-block;padding:12px 20px;background:#0f4c81;color:#ffffff;text-decoration:none;border-radius:6px;font-weight:600;">
                 Reset password

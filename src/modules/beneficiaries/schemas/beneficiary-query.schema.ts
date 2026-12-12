@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { cohortYearSchema } from './cohort-year.schema.js';
 
 import { beneficiaryResponseSchema } from './beneficiary-response.schema.js';
 
@@ -17,7 +18,7 @@ export const beneficiaryQuerySchema = z.strictObject({
 
   status: beneficiaryResponseSchema.shape.status.optional(),
 
-  cohortYear: queryInteger.pipe(z.number().min(1900).max(9999)).optional(),
+  cohortYear: queryInteger.pipe(cohortYearSchema).optional(),
 
   page: queryInteger.pipe(z.number().min(1).max(100000)).default(1),
 

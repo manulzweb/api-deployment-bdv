@@ -110,22 +110,26 @@ export function describeChange(
   const sent = asObject(body);
   if (sent && Object.keys(sent).length > 0) change['body'] = sent;
 
-  if (Array.isArray(result)) {
-    change['result'] = { type: 'list', total: result.length };
-  } else {
-    const record = asObject(result);
-    const summary = record
-      ? Object.fromEntries(
-          SUMMARY_FIELDS.filter((key) => key in record).map((key) => [
-            key,
-            record[key],
-          ]),
-        )
-      : {};
-    if (Object.keys(summary).length > 0) change['result'] = summary;
-  }
+  const summary = summarizeResult(result);
+  if (summary) change['result'] = summary;
 
   return Object.keys(change).length > 0 ? change : undefined;
+}
+
+/** A list is summarized by its size; a record, by its identifying fields. */
+function summarizeResult(result: unknown): JsonObject | undefined {
+  if (Array.isArray(result)) return { type: 'list', total: result.length };
+
+  const record = asObject(result);
+  if (!record) return undefined;
+
+  const summary = Object.fromEntries(
+    SUMMARY_FIELDS.filter((key) => key in record).map((key) => [
+      key,
+      record[key],
+    ]),
+  );
+  return Object.keys(summary).length > 0 ? summary : undefined;
 }
 
 function asObject(value: unknown): JsonObject | undefined {

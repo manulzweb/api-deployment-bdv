@@ -21,6 +21,7 @@ import { PasswordRecoveryService } from './password-recovery.service.js';
 import { forgotPasswordSchema } from './schemas/forgot-password.schema.js';
 import { recoveryResponseSchema } from './schemas/recovery-response.schema.js';
 import { resetPasswordSchema } from './schemas/reset-password.schema.js';
+import { RESET_LINK_TTL_MINUTES } from '../../config/password-reset.js';
 
 /**
  * Password recovery (HU-24) on top of the Better Auth instance of HU-23, whose
@@ -39,8 +40,7 @@ export class PasswordRecoveryController {
   @Throttle({ default: { limit: 3, ttl: 60_000 } })
   @ApiOperation({
     summary: 'Request a password recovery link',
-    description:
-      'Emails a single-use link that expires in 15 minutes. The answer does not reveal whether the email is registered.',
+    description: `Emails a single-use link that expires in ${RESET_LINK_TTL_MINUTES} minutes. The answer does not reveal whether the email is registered.`,
   })
   @ApiOkResponse({
     description: 'Generic answer.',

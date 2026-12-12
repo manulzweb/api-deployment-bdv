@@ -16,14 +16,14 @@ import type { IesQueryDto } from './dto/ies-query.dto.js';
 import type { UpdateIesDto } from './dto/update-ies.dto.js';
 import { GradingModelAvailability } from './grading-model-availability.js';
 import type { GradingModelPublishedEvent, Ies } from './ies.types.js';
-import { IesRepository } from './repositories/ies.repository.js';
+import { IesDao } from './dao/ies.dao.js';
 
 const AUDIT_ENTITY = 'ies';
 
 @Injectable()
 export class IesService {
   constructor(
-    private readonly repository: IesRepository,
+    private readonly iesDao: IesDao,
     private readonly transactions: TransactionRunner,
     private readonly audit: AuditLogger,
     private readonly gradingModels: GradingModelAvailability,
@@ -35,7 +35,7 @@ export class IesService {
     return this.transactions.run(async (tx) => {
       await this.assertNitIsAvailable(dto.taxId, tx);
 
-      const created = await this.repository.create(
+      const created = await this.iesDao.create(
         {
           ...dto,
           contactInfo: dto.contactInfo ?? null,
@@ -62,9 +62,9 @@ export class IesService {
   async findAll(query: IesQueryDto, user: AuthUser): Promise<Ies[]> {
     switch (user.scope.type) {
       case 'GLOBAL':
-        return this.repository.findAll(query);
+        return this.iesDao.findAll(query);
       case 'IES':
-        return this.repository.findAll({ ...query, id: user.scope.iesId });
+        return this.iesDao.findAll({ ...query, id: user.scope.iesId });
       case 'STUDENT':
         return [];
     }
@@ -77,7 +77,7 @@ export class IesService {
   }
 
   async exists(id: string, tx?: Transaction): Promise<boolean> {
-    return (await this.repository.findById(id, tx)) !== null;
+    return (await this.iesDao.findById(id, tx)) !== null;
   }
 
   update(id: string, dto: UpdateIesDto, user: AuthUser): Promise<Ies> {
@@ -119,7 +119,7 @@ export class IesService {
     tx: Transaction,
     author: { userId: string | null; reason?: string | null },
   ): Promise<Ies> {
-    const updated = await this.repository.update(current.id, changes, tx);
+    const updated = await this.iesDao.update(current.id, changes, tx);
 
     await this.audit.record(
       {
@@ -137,7 +137,7 @@ export class IesService {
   }
 
   private async getById(id: string, tx?: Transaction): Promise<Ies> {
-    const ies = await this.repository.findById(id, tx);
+    const ies = await this.iesDao.findById(id, tx);
     if (!ies) throw new NotFoundException(`IES "${id}" does not exist.`);
     return ies;
   }
@@ -147,7 +147,7 @@ export class IesService {
     tx: Transaction,
     ownId?: string,
   ): Promise<void> {
-    const existing = await this.repository.findByNit(taxId, tx);
+    const existing = await this.iesDao.findByNit(taxId, tx);
     if (existing && existing.id !== ownId) {
       throw new ConflictException(
         `An IES with tax id "${taxId}" is already registered.`,

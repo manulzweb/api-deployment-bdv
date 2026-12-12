@@ -22,12 +22,12 @@ import type {
 } from '../academic-periods.types.js';
 import type { ClosePeriodDto } from '../dto/close-period.dto.js';
 import type { ExtendDeadlineDto } from '../dto/extend-deadline.dto.js';
-import { AcademicPeriodsRepository } from '../repositories/academic-periods.repository.js';
+import { AcademicPeriodDao } from '../dao/academic-period.dao.js';
 import {
-  PeriodIesConfigRepository,
+  PeriodIesConfigDao,
   type PeriodIesChanges,
   type PeriodIesKey,
-} from '../repositories/period-ies-config.repository.js';
+} from '../dao/period-ies-config.dao.js';
 import { getEffectiveDeadline } from '../rules/effective-deadline.js';
 import { AcademicPeriodsService } from './academic-periods.service.js';
 
@@ -45,8 +45,8 @@ interface ChangeContext {
 export class PeriodIesService {
   constructor(
     private readonly periods: AcademicPeriodsService,
-    private readonly periodsRepository: AcademicPeriodsRepository,
-    private readonly configs: PeriodIesConfigRepository,
+    private readonly periodDao: AcademicPeriodDao,
+    private readonly configs: PeriodIesConfigDao,
     private readonly ies: IesService,
     private readonly scope: ScopeService,
     private readonly transactions: TransactionRunner,
@@ -117,7 +117,7 @@ export class PeriodIesService {
     key: PeriodIesKey,
     referenceDate = new Date(),
   ): Promise<boolean> {
-    const period = await this.periodsRepository.findById(key.periodId);
+    const period = await this.periodDao.findById(key.periodId);
     if (period?.status !== PeriodStatus.OPEN) return false;
 
     const config = await this.configs.find(key);

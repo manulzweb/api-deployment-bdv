@@ -4,7 +4,7 @@
 - [x] AUTH-T002: Configurar better-auth con Postgres y sin registro público.
 - [x] AUTH-T003: Configurar el plugin JWT con EdDSA.
 - [x] AUTH-T004: Implementar `JwtSignatureProvider`.
-- [x] AUTH-T005: Implementar los repositorios de sesión y usuario.
+- [x] AUTH-T005: Implementar los DAO de sesión y usuario.
 - [x] AUTH-T006: Implementar `AuthenticatedUserService`.
 - [x] AUTH-T007: Definir roles, permisos y `PERMISSIONS_BY_ROLE`.
 - [x] AUTH-T008: Implementar `AccessPolicy` y `@RequirePermission`.

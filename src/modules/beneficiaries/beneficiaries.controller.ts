@@ -19,6 +19,7 @@ import {
   ApiParam,
   ApiQuery,
 } from '@nestjs/swagger';
+import { COHORT_YEAR_RANGE } from './schemas/cohort-year.schema.js';
 
 import { Permission } from '../../common/enums/index.js';
 import { RequirePermission } from '../../common/decorators/index.js';
@@ -107,8 +108,8 @@ export class BeneficiariesController {
     required: false,
     schema: {
       type: 'integer',
-      minimum: 1900,
-      maximum: 9999,
+      minimum: COHORT_YEAR_RANGE.min,
+      maximum: COHORT_YEAR_RANGE.max,
     },
   })
   @ApiQuery({

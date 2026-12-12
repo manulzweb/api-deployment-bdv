@@ -16,8 +16,8 @@ Sigue la secuencia de la sección 14.5 del diseño funcional.
 
 ## Fase 3: IES y periodos 🟡
 
-- Módulos de IES y periodos con repositorios en memoria.
-- Pendiente: tablas Prisma y repositorios Prisma.
+- Módulos de IES y periodos con DAO en memoria.
+- Pendiente: tablas Prisma y DAO Prisma.
 - Pendiente: conectar `AuditLogger` a la bitácora.
 
 ## Fase 4: Estudiantes 🟡

@@ -4,6 +4,7 @@ import pg from 'pg';
 import { Role } from '../../../common/enums/index.js';
 import type { AuthConfig } from './auth.config.js';
 import { PasswordResetHooks, toResetUser } from './password-reset-hooks.js';
+import { RESET_LINK_TTL_MINUTES } from '../../../config/password-reset.js';
 
 /**
  * BETTER-AUTH CONFIGURATION
@@ -14,7 +15,8 @@ import { PasswordResetHooks, toResetUser } from './password-reset-hooks.js';
  *   - issuing the signed JWT (GET /api/auth/token) and publishing its public
  *     key (GET /api/auth/jwks),
  *   - password recovery (POST /api/auth/request-password-reset and
- *     POST /api/auth/reset-password), with a single-use 15-minute token.
+ *     POST /api/auth/reset-password), with a short-lived, single-use token
+ *     (RESET_LINK_TTL_MINUTES).
  *
  * It does NOT decide who can do what: the provider and the module policy do.
  *
@@ -37,8 +39,8 @@ export function createBetterAuth(
       enabled: true,
       // No self sign-up: nobody can create an account with an arbitrary role.
       disableSignUp: true,
-      // The recovery link expires after 15 minutes and is single-use.
-      resetPasswordTokenExpiresIn: 900,
+      // The recovery link is short-lived and single-use.
+      resetPasswordTokenExpiresIn: RESET_LINK_TTL_MINUTES * 60,
       sendResetPassword: ({ user, url }) =>
         passwordReset.sendResetPassword({ user: toResetUser(user), url }),
       onPasswordReset: ({ user }) =>

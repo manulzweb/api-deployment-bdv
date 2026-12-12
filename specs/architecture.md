@@ -64,7 +64,7 @@ ies/
 ├── ies.types.ts
 ├── dto/            tipos z.infer (entrada y respuesta)
 ├── mapper/         ies.mapper.ts: entidad → IesResponseDto
-├── repositories/   ies.repository.ts (abstracta) e in-memory-ies.repository.ts
+├── dao/            ies.dao.ts (abstracta) e in-memory-ies.dao.ts
 └── schemas/        esquemas Zod de entrada y respuesta
 ```
 
@@ -87,7 +87,7 @@ Un módulo grande puede agrupar servicios en `services/` y reglas puras en `rule
 - Registra auditoría con `AuditLogger` y publica eventos con `EventPublisher`.
 - Lanza las excepciones HTTP de NestJS adecuadas.
 
-### Repository
+### DAO
 
 - Clase abstracta usada como token de inyección.
 - Implementación en memoria mientras no exista la tabla; después, con Prisma.
@@ -109,8 +109,8 @@ Un módulo grande puede agrupar servicios en `services/` y reglas puras en `rule
 
 - Controllers → services y mappers.
 - Mappers → entidades y DTO de respuesta.
-- Services → repositorios abstractos y puertos de `common/`.
-- Repositorios → Prisma o almacenamiento en memoria.
+- Services → DAO abstractos y puertos de `common/`.
+- DAO → Prisma o almacenamiento en memoria.
 - Los esquemas no dependen de NestJS ni de servicios.
 - Los módulos dependen de `common/`; `common/` nunca depende de un módulo.
 - Los módulos usan `auth` solo a través de `src/modules/auth/index.ts`.

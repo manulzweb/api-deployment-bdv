@@ -12,8 +12,8 @@ import { AuditLogger } from '../../common/ports/audit-logger.js';
 import { TransactionRunner } from '../../common/ports/transaction-runner.js';
 import { GradingModelAvailability } from './grading-model-availability.js';
 import { IesService } from './ies.service.js';
-import { IesRepository } from './repositories/ies.repository.js';
-import { InMemoryIesRepository } from './repositories/in-memory-ies.repository.js';
+import { IesDao } from './dao/ies.dao.js';
+import { InMemoryIesDao } from './dao/in-memory-ies.dao.js';
 
 describe('IesService', () => {
   const gradingModels = { hasPublishedModel: vi.fn() };
@@ -34,7 +34,7 @@ describe('IesService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         IesService,
-        { provide: IesRepository, useClass: InMemoryIesRepository },
+        { provide: IesDao, useClass: InMemoryIesDao },
         { provide: TransactionRunner, useValue: transactions },
         { provide: AuditLogger, useValue: audit },
         { provide: GradingModelAvailability, useValue: gradingModels },

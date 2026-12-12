@@ -11,8 +11,8 @@ import { PasswordResetHooks } from './config/password-reset-hooks.js';
 import { AUTH_CONFIG, BETTER_AUTH } from './constants/auth.tokens.js';
 import { AccessPolicy } from '../../common/guards/access.policy.js';
 import { JwtSignatureProvider } from './providers/jwt-signature.provider.js';
-import { SessionRepository } from './repositories/session.repository.js';
-import { UserRepository } from './repositories/user.repository.js';
+import { SessionDao } from './dao/session.dao.js';
+import { UserDao } from './dao/user.dao.js';
 import { AuthenticatedUserService } from './services/authenticated-user.service.js';
 import { ScopeService } from './services/scope.service.js';
 
@@ -62,8 +62,8 @@ export class AuthModule {
         { provide: BETTER_AUTH, useValue: auth },
         { provide: PasswordResetHooks, useValue: passwordResetHooks },
         // Data layer
-        SessionRepository,
-        UserRepository,
+        SessionDao,
+        UserDao,
         // Security layers 1 to 4
         JwtSignatureProvider,
         AuthenticatedUserService,
