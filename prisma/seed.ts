@@ -8,11 +8,14 @@
  *   code, document number, model code) and inserted or updated.
  * - Passwords are hashed like better-auth does and come from SEED_PASSWORD.
  * - Does not write to audit_logs.
+ * - Creates the schema of each test IES with scripts/migrate-tenants.ts and
+ *   puts the beneficiaries there (public.beneficiary_index follows by trigger).
  *
  * It uses `pg` and plain SQL so it runs with `node` (type stripping) without
  * a build step.
  */
 import 'dotenv/config';
+import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { hashPassword } from 'better-auth/crypto';
 import pg from 'pg';
@@ -43,11 +46,12 @@ async function upsertIes(
   db: PoolClient,
   name: string,
   taxId: string,
+  schemaName: string,
   status: 'ACTIVE' | 'DRAFT',
 ): Promise<string> {
   const { rows } = await db.query<{ id: string }>(
-    `INSERT INTO ies (id, name, tax_id, status, delegates_grading_model, contact_info, updated_at)
-     VALUES ($1, $2, $3, $4::"IesStatus", false, $5, now())
+    `INSERT INTO ies (id, name, tax_id, schema_name, status, delegates_grading_model, contact_info, updated_at)
+     VALUES ($1, $2, $3, $4, $5::"IesStatus", false, $6, now())
      ON CONFLICT ((lower(tax_id))) DO UPDATE
        SET name = EXCLUDED.name, status = EXCLUDED.status, updated_at = now()
      RETURNING id`,
@@ -55,6 +59,7 @@ async function upsertIes(
       randomUUID(),
       name,
       taxId,
+      schemaName,
       status,
       JSON.stringify({ email: 'contact@example.com' }),
     ],
@@ -96,21 +101,22 @@ async function upsertPeriod(
 
 async function upsertBeneficiary(
   db: PoolClient,
+  schema: string,
   documentNumber: string,
   fullName: string,
   email: string,
-  iesId: string,
   programId: string,
 ): Promise<string> {
+  // `schema` comes from the constants of this file and matches ies_[a-z0-9_]+.
   const { rows } = await db.query<{ id: string }>(
-    `INSERT INTO beneficiaries (id, full_name, document_number, email, phone, origin_school,
-       ies_id, program_id, current_semester, admission_date, cohort_year, updated_at)
-     VALUES ($1, $2, $3, $4, '3000000000', 'Test School', $5, $6, 1, '2026-02-01', 2026, now())
+    `INSERT INTO "${schema}".beneficiaries (id, full_name, document_number, email, phone,
+       origin_school, program_id, current_semester, admission_date, cohort_year, updated_at)
+     VALUES ($1, $2, $3, $4, '3000000000', 'Test School', $5, 1, '2026-02-01', 2026, now())
      ON CONFLICT (document_number) DO UPDATE
        SET full_name = EXCLUDED.full_name, email = EXCLUDED.email,
-           ies_id = EXCLUDED.ies_id, program_id = EXCLUDED.program_id, updated_at = now()
+           program_id = EXCLUDED.program_id, updated_at = now()
      RETURNING id`,
-    [randomUUID(), fullName, documentNumber, email, iesId, programId],
+    [randomUUID(), fullName, documentNumber, email, programId],
   );
   return rows[0]!.id;
 }
@@ -218,17 +224,31 @@ async function upsertGradingModel(
   return versionId;
 }
 
-async function seed(db: PoolClient, passwordHash: string): Promise<void> {
+const ACTIVE_SCHEMA = 'ies_demo_active';
+const DRAFT_SCHEMA = 'ies_demo_draft';
+
+interface SharedData {
+  activeIes: string;
+  activeProgram: string;
+}
+
+/** Shared data in "public": IES, programs, periods, staff and grading models. */
+async function seedShared(
+  db: PoolClient,
+  passwordHash: string,
+): Promise<SharedData> {
   const activeIes = await upsertIes(
     db,
     'Test University (active)',
     '900000001-1',
+    ACTIVE_SCHEMA,
     'ACTIVE',
   );
   const draftIes = await upsertIes(
     db,
     'Test University (draft)',
     '900000002-2',
+    DRAFT_SCHEMA,
     'DRAFT',
   );
   const activeProgram = await upsertProgram(db, activeIes);
@@ -286,24 +306,6 @@ async function seed(db: PoolClient, passwordHash: string): Promise<void> {
     passwordHash,
   );
 
-  for (const n of [1, 2]) {
-    const email = `student${n}@example.com`;
-    const fullName = `Test Student ${n}`;
-    const studentId = await upsertBeneficiary(
-      db,
-      `100000000${n}`,
-      fullName,
-      email,
-      activeIes,
-      activeProgram,
-    );
-    await upsertUser(
-      db,
-      { email, name: fullName, role: 'STUDENT', iesId: activeIes, studentId },
-      passwordHash,
-    );
-  }
-
   await upsertGradingModel(
     db,
     'SINGLE_GRADE_AVERAGE_3',
@@ -324,19 +326,60 @@ async function seed(db: PoolClient, passwordHash: string): Promise<void> {
      ON CONFLICT (ies_id, program_id, from_period_id) DO NOTHING`,
     [randomUUID(), activeIes, cutoffsVersion, openPeriod, adminId],
   );
+  return { activeIes, activeProgram };
+}
+
+/** Two beneficiaries of the active IES, in its schema, with their users. */
+async function seedStudents(
+  db: PoolClient,
+  passwordHash: string,
+  { activeIes, activeProgram }: SharedData,
+): Promise<void> {
+  for (const n of [1, 2]) {
+    const email = `student${n}@example.com`;
+    const fullName = `Test Student ${n}`;
+    const studentId = await upsertBeneficiary(
+      db,
+      ACTIVE_SCHEMA,
+      `100000000${n}`,
+      fullName,
+      email,
+      activeProgram,
+    );
+    await upsertUser(
+      db,
+      { email, name: fullName, role: 'STUDENT', iesId: activeIes, studentId },
+      passwordHash,
+    );
+  }
+}
+
+async function inTransaction<T>(
+  db: PoolClient,
+  work: () => Promise<T>,
+): Promise<T> {
+  await db.query('BEGIN');
+  try {
+    const result = await work();
+    await db.query('COMMIT');
+    return result;
+  } catch (error) {
+    await db.query('ROLLBACK');
+    throw error;
+  }
 }
 
 const pool = new pg.Pool({ connectionString: DATABASE_URL });
 const client = await pool.connect();
 try {
   const passwordHash = await hashPassword(SEED_PASSWORD);
-  await client.query('BEGIN');
-  await seed(client, passwordHash);
-  await client.query('COMMIT');
+  const shared = await inTransaction(client, () =>
+    seedShared(client, passwordHash),
+  );
+  // Creates or migrates the schema of each test IES.
+  execFileSync('node', ['scripts/migrate-tenants.ts'], { stdio: 'inherit' });
+  await inTransaction(client, () => seedStudents(client, passwordHash, shared));
   console.log('Seed completed.');
-} catch (error) {
-  await client.query('ROLLBACK');
-  throw error;
 } finally {
   client.release();
   await pool.end();
