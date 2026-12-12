@@ -215,7 +215,9 @@ model CutoffGrade {
   notGraded        Boolean           @default(false) @map("not_graded")
   notGradedReason  String?           @map("not_graded_reason")
   notes            String?
+  /// A SUBMITTED grade is locked (trigger): reopening it as DRAFT needs a reason.
   status           CutoffGradeStatus @default(DRAFT)
+  correctionReason String?           @map("correction_reason")
   registeredById   String?           @map("registered_by_id")
   submittedAt      DateTime?         @map("submitted_at") @db.Timestamptz(3)
   createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)

@@ -154,7 +154,8 @@ model Jwks {
 // columns, plural table names, text ids with a generated UUID.
 // Rules Prisma cannot express (CHECK constraints, case-insensitive unique tax
 // id, the lock on published grading model versions, the consolidated views)
-// are in the SQL of the migration 20261212190000_program_data.
+// are in the SQL of the migrations 20261212190000_program_data and
+// 20261215000000_grading_rules.
 // =============================================================================
 
 // ---------- IES, programs and academic periods ----------
@@ -274,7 +275,7 @@ model PeriodIesConfig {
 // grading_models is the header; each change creates a grading_model_versions
 // row. A version has exactly one configuration, by model type:
 //   SINGLE_GRADE -> single_grade_configs (DIRECT, or AVERAGE of 2 to 5 grades)
-//   CUTOFFS      -> cutoff_configs (1 to 5 cutoffs)
+//   CUTOFFS      -> cutoff_configs (1 to 6 cutoffs)
 // grading_model_components holds the grades or cutoffs, with their weights.
 // ies_grading_models assigns a version to an IES (or one of its programs)
 // from one period until another.
@@ -340,7 +341,9 @@ model GradingModel {
   @@map("grading_models")
 }
 
-/// A PUBLISHED version cannot be edited (trigger); only archived.
+/// Created as DRAFT and published once its components are complete. A PUBLISHED
+/// version, its configuration and its components cannot be edited (triggers);
+/// only archived.
 model GradingModelVersion {
   id                   String                    @id @default(uuid())
   gradingModelId       String                    @map("grading_model_id")
@@ -399,7 +402,7 @@ model SingleGradeConfig {
 /// Configuration of a CUTOFFS version.
 model CutoffConfig {
   versionId           String              @id @map("version_id")
-  /// 1 to 5, chosen by the administrator.
+  /// 1 to 6, chosen for each IES (functional design, section 4.2).
   cutoffCount         Int                 @map("cutoff_count")
   gradeType           CutoffGradeType     @map("grade_type")
   /// Only for PROGRESS: project the final grade from the progress.
@@ -417,7 +420,7 @@ model CutoffConfig {
 model GradingModelComponent {
   id        String   @id @default(uuid())
   versionId String   @map("version_id")
-  /// 1 to 5.
+  /// 1 to 6, without gaps when the version is published.
   position  Int
   name      String   @db.VarChar(100)
   weightPct Decimal? @map("weight_pct") @db.Decimal(5, 2)

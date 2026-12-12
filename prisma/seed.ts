@@ -184,10 +184,9 @@ async function upsertGradingModel(
   const versionId = randomUUID();
   await db.query(
     `INSERT INTO grading_model_versions (id, grading_model_id, version, scale_min, scale_max,
-       decimals, passing_grade, risk_threshold, periodicity, status, published_by_id,
-       published_at, updated_at)
-     VALUES ($1, $2, 1, 0, 5, 1, 3, 3.3, 'SEMIANNUAL', 'PUBLISHED', $3, now(), now())`,
-    [versionId, modelId, publishedById],
+       decimals, passing_grade, risk_threshold, periodicity, updated_at)
+     VALUES ($1, $2, 1, 0, 5, 1, 3, 3.3, 'SEMIANNUAL', now())`,
+    [versionId, modelId],
   );
   const components =
     modelType === 'CUTOFFS'
@@ -221,6 +220,13 @@ async function upsertGradingModel(
       [randomUUID(), versionId, index + 1, componentName, weight],
     );
   }
+  // Published last: the database rejects an incomplete published version.
+  await db.query(
+    `UPDATE grading_model_versions
+     SET status = 'PUBLISHED', published_by_id = $2, published_at = now(), updated_at = now()
+     WHERE id = $1`,
+    [versionId, publishedById],
+  );
   return versionId;
 }
 
