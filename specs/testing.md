@@ -16,6 +16,8 @@ Contra PostgreSQL en Testcontainers:
 - `test/database-schema.integration-spec.ts`: restricciones, triggers, vistas consolidadas e idempotencia del seed.
 - `test/tenants.integration-spec.ts`: las migraciones reales de dos IES; aislamiento entre esquemas, reversión de una transacción de IES con su fila de bitácora, `public.beneficiary_index`, IES sin esquema y el manejo de las vistas en `scripts/migrate-tenants.ts` (solo `public.v_*`, solo con migraciones pendientes, sin ocultar el error de la migración).
 
+`test/database-rules.integration-spec.ts` aplica las migraciones y el seed en un PostgreSQL vacío y comprueba con SQL directo que la base de datos rechaza los datos que incumplen el diseño funcional.
+
 ## Escenarios obligatorios
 
 - Credenciales incorrectas.

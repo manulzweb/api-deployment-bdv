@@ -83,7 +83,11 @@ Las tablas en `public` y por esquema IES (`ies_<code>`) ya existen en las migrac
 
 Campos de `docs/hu-06-registro-administracion-beneficiarios.md`: `full_name`, `document_number` (único global vía `public.beneficiary_index` sincronizado por el trigger `trg_beneficiaries_sync_index`), `email`, `phone`, `origin_school`, `program_id`, `current_semester`, `admission_date`, `cohort_year`, `status`.
 
-## 4. Migraciones
+## 4. Reglas de calificación
+
+La base de datos hace cumplir el número de cortes de cada IES (de 1 a 6), los pesos, la escala, el bloqueo de lo publicado o enviado y el cierre. La lista completa, comparada con el diseño funcional, está en `docs/reglas-diseno-base-de-datos.md`.
+
+## 5. Migraciones
 
 ### Esquema `public` (`prisma/migrations/`)
 
@@ -95,14 +99,19 @@ Campos de `docs/hu-06-registro-administracion-beneficiarios.md`: `full_name`, `d
 | `20261211180000_ies_and_academic_periods`        | Tablas `ies`, `academic_periods` y `period_ies_configs`                                                       |
 | `20261212190000_program_data`                    | Tablas de programas, modelos de calificación, reglas, catálogos, `beneficiary_index` y vistas                 |
 | `20261214110000_fix_database_schema`             | FKs e índices de `user`, índices de reglas/asignaciones y checks de plazos, pesos y formularios (`NOT VALID`) |
+| `20261214120000_user_status_and_constraints`     | Estado de la cuenta y checks de rol y alcance (`NOT VALID`)                                                   |
 | `20261214120100_fix_database_triggers_and_views` | Bloqueo de versiones `ARCHIVED`, actualización en sitio de `beneficiary_index` y 18 vistas consolidadas       |
+| `20261214130000_validate_user_constraints`       | Valida los checks de `user` que ninguna fila incumple                                                         |
+| `20261215000000_grading_rules`                   | Reglas de calificación de `public`                                                                            |
 
 ### Esquema por IES (`prisma/tenant/migrations/`)
 
-| Migración                               | Contenido                                                                                        |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `20261212190000_init`                   | Tablas de beneficiarios, seguimiento, planes de condonación, evidencias, riesgo, alertas, tareas |
-| `20261214152714_fix_tenant_constraints` | Índices de `beneficiaries`, `condonation_plans` y `evidences` y checks de integridad en tenant   |
+| Migración                                       | Contenido                                                                                        |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `20261212190000_init`                           | Tablas de beneficiarios, seguimiento, planes de condonación, evidencias, riesgo, alertas, tareas |
+| `20261214152714_fix_tenant_constraints`         | Índices de `beneficiaries`, `condonation_plans` y `evidences` y checks de integridad en tenant   |
+| `20261215000000_cutoff_grade_correction_reason` | Columna `cutoff_grades.correction_reason`                                                        |
+| `20261215000100_grading_rules`                  | Reglas de notas, fichas y cierres (checks `NOT VALID`)                                           |
 
 ### Cómo se aplican
 
