@@ -24,3 +24,4 @@
 - La persistencia en PostgreSQL de IES y periodos salió de este PR (es trabajo de HU-01 y HU-05); queda, sin fusionar, en `feature/prisma-persistence-ies-periods`.
 - CI: CodeQL falla si encuentra algún hallazgo (antes, con `upload: false`, pasaba siempre) y lista cada uno con su archivo y línea. `actions/checkout` pasa a v5, que corre en Node 24.
 - Seguridad: la CSP (Content Security Policy) de Helmet queda activa también fuera de producción; Swagger UI funciona con ella. Fuera de producción solo se omite `upgrade-insecure-requests`, porque ahí se usa HTTP. Era el hallazgo `js/insecure-helmet-configuration` de CodeQL. Prueba e2e nueva.
+- `AGENTS.md` entra al repositorio (antes estaba en el `.gitignore`): reglas para personas y agentes de IA sobre alcance, idioma, estructura, capas, buenas prácticas, seguridad, fechas, pruebas, controles antes del commit, Git y documentación.
