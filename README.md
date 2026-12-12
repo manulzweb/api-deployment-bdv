@@ -61,4 +61,4 @@ Cada versión se publica en [Releases](https://github.com/Beca-de-tu-vida/bdv-ba
 - [Seguridad](SECURITY.md)
 - [Diseño funcional](docs/diseno-funcional-v1.0.md)
 - [Arquitectura](specs/architecture.md), [API](specs/api.md), [base de datos](specs/database.md) y [estado de los requisitos](specs/requirements.md)
-- [Registro de cambios](documentation/changelog/)
+- [Registro de cambios](docs/changelog/)

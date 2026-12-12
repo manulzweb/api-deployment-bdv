@@ -12,11 +12,11 @@
 - Estructura de fleet-core-api: módulos en `src/modules/`, Prisma en `src/database/`, configuración en `src/config/`, `scripts/check-structure.sh` en CI y especificación del proyecto en `specs/`.
 - `src/common` organizado por tipo como en fleet-core-api: `decorators/`, `dto/`, `entities/`, `enums/`, `guards/`, `interceptors/`, `ports/`, `schemas/` y `utils/`. El interceptor de la bitácora pasa a `common/` y escribe por el puerto `AuditLogWriter`; `check-structure.sh` impide que `common/` dependa de los módulos.
 - Mappers como en fleet-core-api: `IesMapper`, `PeriodMapper` y `AuditLogMapper` convierten las entidades en DTO de respuesta; los controladores responden con ellos y `check-structure.sh` exige que sean funciones puras.
-- Auditoría con la skill `nestjs-code-audit` en `documentation/audits/11-12-2026-nestjs-code-audit.md`. Corregidos:
+- Auditoría con la skill `nestjs-code-audit` en `docs/audits/11-12-2026-nestjs-code-audit.md`. Corregidos:
   - RUN-001: una fecha sin hora se interpreta en hora de Colombia; `endDate`, `gradeDeadline` y `newDeadline` incluyen el día completo.
   - SEC-001: `csurf` (archivado) reemplazado por `csrf-csrf`, con pruebas e2e del token.
   - TOOL-001: ESLint ignora las skills instaladas en `.agents/` y `.claude/`.
-- Auditoría de clean code en `documentation/audits/11-12-2026-clean-code-audit.md`, con el árbol del PR. Aplicadas sus recomendaciones:
+- Auditoría de clean code en `docs/audits/11-12-2026-clean-code-audit.md`, con el árbol del PR. Aplicadas sus recomendaciones:
   - La capa de datos se llama DAO, como en fleet-core-api: `dao/<entidad>.dao.ts` con la clase `<Entidad>Dao`.
   - `describeChange` sin `else`, con cláusulas de guarda.
   - `configureSecurity` y `configureCsrf` divididas en funciones de un solo paso; el CSRF vive en `src/config/csrf.ts`.

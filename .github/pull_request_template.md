@@ -17,5 +17,5 @@
 - [ ] Pasan los controles de `CONTRIBUTING.md`.
 - [ ] Si cambian rutas o esquemas, `docs/openapi.json` está regenerado y el frontend está avisado.
 - [ ] Si cambia la base de datos, incluye su migración de Prisma.
-- [ ] El cambio está anotado en `documentation/changelog/`.
+- [ ] El cambio está anotado en `docs/changelog/`.
 - [ ] No hay secretos ni datos personales.
