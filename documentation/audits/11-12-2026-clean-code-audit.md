@@ -2,29 +2,29 @@
 
 - **Rama:** `refactor/integrate-user-stories`, que se fusionará en `develop`.
 - **Alcance:** las correcciones de calidad. La persistencia en PostgreSQL de IES y periodos (IES-007 y PER-009) salió de este PR porque es trabajo de las historias HU-01 y HU-05; quedó, sin fusionar, en la rama `feature/prisma-persistence-ies-periods`.
-- **Cómo se midió:** un script recorre el AST de TypeScript de los 132 archivos de `src/` (sin pruebas ni código generado, unas 5.000 líneas y 244 funciones). Después se revisó a mano cada caso marcado.
+- **Cómo se midió:** un script recorre el AST de TypeScript de los 132 archivos de `src/` (sin pruebas ni código generado, unas 5.000 líneas y 243 funciones). Después se revisó a mano cada caso marcado.
 
 ## Veredicto
 
-**Aplica.** El código sigue las buenas prácticas de forma consistente. Quedan seis mejoras menores, ninguna bloqueante (ver "Recomendaciones").
+**Aplica.** El código sigue las buenas prácticas de forma consistente. Las mejoras R1 a R5 ya están aplicadas en este PR; R6 queda para los dueños de HU-01 y HU-05 (ver "Recomendaciones").
 
 ## Resumen por práctica
 
-| #   | Práctica                                   | Resultado                 | Evidencia                                                                                                         |
-| --- | ------------------------------------------ | ------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| 1   | Cláusulas de guarda y retorno temprano     | Aplica                    | 1 `else` en 132 archivos; ningún `else if`, `if` anidado en 3 niveles ni ternario anidado                         |
-| 2   | Funciones cortas, una sola responsabilidad | Aplica, con 2 excepciones | 8 de 244 funciones superan 30 líneas; 6 son configuración o plantillas                                            |
-| 3   | Pocos parámetros                           | Aplica                    | 4 funciones con 4 parámetros; ninguna con más                                                                     |
-| 4   | Nombres que explican la intención          | Aplica                    | Código en inglés; enums en vez de cadenas sueltas                                                                 |
-| 5   | SOLID                                      | Aplica, con 1 pendiente   | Puertos abstractos e inyección de dependencias; dos puertos de bitácora (OOP-001, de los dueños de las historias) |
-| 6   | Patrones de NestJS                         | Aplica                    | Módulos, DI, guard, interceptor, pipe Zod, DTO y mappers                                                          |
-| 7   | Manejo de errores                          | Aplica                    | Excepciones HTTP con mensaje claro; cada `catch` está justificado                                                 |
-| 8   | Tipado estricto                            | Aplica                    | 0 `any`, 0 `!`, 0 `let`, 14 `as` en los bordes                                                                    |
-| 9   | Sin valores mágicos                        | Parcial                   | "15 minutos" repetido en 5 sitios; el año `1900`, en 3                                                            |
-| 10  | Sin código muerto                          | Parcial                   | knip sin hallazgos, pero la clave `database` de `configuration.ts` no se usa                                      |
-| 11  | Comentarios que explican el porqué         | Aplica                    | JSDoc en inglés; los comentarios explican decisiones, no repiten el código                                        |
-| 12  | Pruebas                                    | Aplica                    | 168 unitarias (90,6 % de líneas), 35 e2e y la de integración de la imagen Docker                                  |
-| 13  | Estilo uniforme y automático               | Aplica                    | prettier, ESLint, oxlint, cspell, knip y `check:structure` en verde y en el CI                                    |
+| #   | Práctica                                   | Resultado               | Evidencia                                                                                                         |
+| --- | ------------------------------------------ | ----------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| 1   | Cláusulas de guarda y retorno temprano     | Aplica                  | 0 `else` en 132 archivos (R1); ningún `else if`, `if` anidado en 3 niveles ni ternario anidado                    |
+| 2   | Funciones cortas, una sola responsabilidad | Aplica                  | 6 de 243 funciones superan 30 líneas y todas son configuración o plantillas (R2)                                  |
+| 3   | Pocos parámetros                           | Aplica                  | 3 funciones con 4 parámetros; ninguna con más                                                                     |
+| 4   | Nombres que explican la intención          | Aplica                  | Código en inglés; enums en vez de cadenas sueltas                                                                 |
+| 5   | SOLID                                      | Aplica, con 1 pendiente | Puertos abstractos e inyección de dependencias; dos puertos de bitácora (OOP-001, de los dueños de las historias) |
+| 6   | Patrones de NestJS                         | Aplica                  | Módulos, DI, guard, interceptor, pipe Zod, DTO y mappers                                                          |
+| 7   | Manejo de errores                          | Aplica                  | Excepciones HTTP con mensaje claro; cada `catch` está justificado                                                 |
+| 8   | Tipado estricto                            | Aplica                  | 0 `any`, 0 `!`, 0 `let`, 14 `as` en los bordes                                                                    |
+| 9   | Sin valores mágicos                        | Aplica                  | `RESET_LINK_TTL_MINUTES` y `COHORT_YEAR_RANGE` (R3, R4)                                                           |
+| 10  | Sin código muerto                          | Aplica                  | knip sin hallazgos; quitada la clave `database` sin uso (R5)                                                      |
+| 11  | Comentarios que explican el porqué         | Aplica                  | JSDoc en inglés; los comentarios explican decisiones, no repiten el código                                        |
+| 12  | Pruebas                                    | Aplica                  | 168 unitarias (90,6 % de líneas), 35 e2e y la de integración de la imagen Docker                                  |
+| 13  | Estilo uniforme y automático               | Aplica                  | prettier, ESLint, oxlint, cspell, knip y `check:structure` en verde y en el CI                                    |
 
 ## 1. Cláusulas de guarda (guard clauses)
 
@@ -55,22 +55,25 @@ Las reglas de negocio usan funciones guardianas que solo lanzan la excepción y 
 - `assertNotClosedForIes` (`period-ies.service.ts`);
 - `ScopeService.assertIesAccess` (`auth/services/scope.service.ts`).
 
-La única excepción es `src/common/utils/audited-request.ts:115`. Ahí, `if (Array.isArray(result)) { … } else { … }` se puede escribir con retorno temprano (recomendación R1).
+La única excepción era `describeChange` (`src/common/utils/audited-request.ts`). Ya no tiene `else`: el resumen del resultado pasó a `summarizeResult`, con cláusulas de guarda (R1).
 
 ## 2. Funciones cortas y responsabilidad única
 
-Hay 8 funciones de más de 30 líneas:
+`configureSecurity` y `configureCsrf` ya están divididas (R2):
 
-| Función                                                     | Líneas | Valoración                                                                                                                      |
-| ----------------------------------------------------------- | -----: | ------------------------------------------------------------------------------------------------------------------------------- |
-| `configureCsrf` (`src/app.setup.ts:120`)                    |     64 | Mezcla cuatro pasos: la cookie del navegador, la protección, el endpoint del token y el error. Conviene dividirla (R2)          |
-| `configureSecurity` (`src/app.setup.ts:52`)                 |     51 | Mezcla la validación de la configuración, Helmet, CORS y cookies. Conviene sacar `readCookieSecret` y `readTrustedOrigins` (R2) |
-| `createBetterAuth` (`auth/config/better-auth.config.ts:24`) |     57 | Es un objeto de configuración declarativo. Aceptable                                                                            |
-| fábrica de `MailModule` (`mail/mail.module.ts:29`)          |     52 | Es configuración declarativa. Aceptable                                                                                         |
-| `sendPasswordRecoveryEmail` (`mail/mail.service.ts:19`)     |     49 | Casi todo es la plantilla HTML. Aceptable; se podría mover a un archivo de plantilla                                            |
-| `AuthModule.forRoot` (`auth/auth.module.ts:42`)             |     40 | Lista de proveedores. Aceptable                                                                                                 |
-| `AuthenticatedUserService.find`                             |     33 | Es el ejemplo de cláusulas de guarda de arriba. Correcta                                                                        |
-| `PasswordResetNotifier.onModuleInit`                        |     32 | Registra dos callbacks con su `try/catch`. Aceptable                                                                            |
+- `configureSecurity` (`src/app.setup.ts`) solo encadena pasos con nombre: `readSecuritySettings` (lee y valida con cláusulas de guarda), `securityHeaders`, `corsOptions`, `cookieParser` y `configureCsrf`.
+- `configureCsrf` pasó a `src/config/csrf.ts` y se compone de `assignClientId`, `serveCsrfToken` y `sendCsrfError`. Recibe las rutas exentas como parámetro, así que no depende de las rutas de auth.
+
+Quedan 6 funciones de más de 30 líneas, todas aceptables:
+
+| Función                                                  | Líneas | Valoración                                                                |
+| -------------------------------------------------------- | -----: | ------------------------------------------------------------------------- |
+| `createBetterAuth` (`auth/config/better-auth.config.ts`) |     57 | Objeto de configuración declarativo                                       |
+| fábrica de `MailModule` (`mail/mail.module.ts`)          |     52 | Configuración declarativa                                                 |
+| `sendPasswordRecoveryEmail` (`mail/mail.service.ts`)     |     49 | Casi todo es la plantilla HTML; se podría mover a un archivo de plantilla |
+| `AuthModule.forRoot` (`auth/auth.module.ts`)             |     40 | Lista de proveedores                                                      |
+| `AuthenticatedUserService.find`                          |     33 | Es el ejemplo de cláusulas de guarda de arriba                            |
+| `PasswordResetNotifier.onModuleInit`                     |     32 | Registra dos callbacks con su `try/catch`                                 |
 
 En cuanto a responsabilidad única:
 
@@ -81,12 +84,13 @@ En cuanto a responsabilidad única:
 
 ## 3. Parámetros
 
-Ninguna función recibe más de 4 parámetros:
+Ninguna función recibe más de 4 parámetros, y solo 3 reciben 4:
 
 - `AuditInterceptor.record`;
 - `PeriodIesService.save`;
-- `IesService.applyChanges`;
-- el manejador de errores de Express en `app.setup.ts`, cuya firma impone Express.
+- `IesService.applyChanges`.
+
+El manejador de errores de CSRF también recibe 4, pero esa firma la impone Express.
 
 Los dos servicios ya agrupan el autor y el contexto en un objeto (`ChangeContext` y `author`). No hace falta cambiar nada.
 
@@ -102,11 +106,11 @@ Los dos servicios ya agrupan el autor y el contexto en un objeto (`ChangeContext
   - un servicio por responsabilidad;
   - los mappers solo convierten (lo exige `check:structure`, regla i);
   - las reglas puras están en `rules/`.
-- **O, abierto/cerrado:** cambiar el almacenamiento solo cambia el enlace del puerto en el módulo. La rama `feature/prisma-persistence-ies-periods` lo demuestra: no toca ningún servicio.
-- **L, sustitución de Liskov:** las implementaciones en memoria y las de prueba (`FakeTransactionRunner`, `RecordingAuditLogger`) sustituyen a los puertos sin cambiar los servicios.
+- **O, abierto/cerrado:** cambiar el almacenamiento solo cambia el enlace del DAO en el módulo. La rama `feature/prisma-persistence-ies-periods` lo demuestra: no toca ningún servicio.
+- **L, sustitución de Liskov:** los DAO en memoria y las implementaciones de prueba (`FakeTransactionRunner`, `RecordingAuditLogger`) sustituyen a los puertos sin cambiar los servicios.
 - **I, segregación de interfaces:** puertos pequeños de un solo método (`TransactionRunner.run`, `AuditLogger.record`, `EventPublisher.publish`).
 - **D, inversión de dependencias:**
-  - los servicios dependen de clases abstractas, no de Prisma;
+  - los servicios dependen de DAO abstractos (`IesDao`, `AcademicPeriodDao`, `PeriodIesConfigDao`), no de Prisma;
   - `common/` no depende de `modules/` (`check:structure`, regla h).
 - **Pendiente (OOP-001):** hay dos puertos para escribir en la bitácora, `AuditLogger` y `AuditLogWriter`. Unificarlos va junto con la persistencia, así que queda para los dueños de HU-01 y HU-05 (está resuelto en la rama aparte).
 
@@ -137,24 +141,39 @@ Los dos servicios ya agrupan el autor y el contexto en un objeto (`ChangeContext
 
 ## 9. Valores mágicos
 
-- La duración del enlace de recuperación es `900` segundos en `better-auth.config.ts:41`, y "15 minutos" aparece escrito en el correo, en Swagger y en dos comentarios. Una constante `RESET_LINK_TTL_MINUTES` evitaría que se desincronicen (R3).
-- El año mínimo de cohorte, `1900`, se repite en dos esquemas y en el controlador de beneficiarios (R4).
+- La duración del enlace de recuperación es `RESET_LINK_TTL_MINUTES` (`src/config/password-reset.ts`). La usan better-auth (`* 60` segundos), el correo y la descripción de Swagger, así que ya no pueden desincronizarse (R3).
+- El rango del año de cohorte es `COHORT_YEAR_RANGE`, en `beneficiaries/schemas/cohort-year.schema.ts`. Lo usan los dos esquemas y Swagger mediante `cohortYearSchema` (R4).
+- Los valores de seguridad también tienen nombre: `MIN_SECRET_LENGTH` y `ONE_YEAR_IN_SECONDS` (`src/app.setup.ts`).
 
 ## 10. Código muerto
 
 - knip no encuentra exportaciones ni dependencias sin uso.
-- Pero `src/config/configuration.ts` carga `database.{host,database,password,username,port}` desde `POSTGRES_*`, y nadie lo lee: Prisma usa `DATABASE_URL` (R5).
+- Se quitó de `src/config/configuration.ts` la clave `database` (`POSTGRES_*`), que nadie leía: Prisma usa `DATABASE_URL` (R5). Las variables `POSTGRES_*` siguen en `.env.example` porque las usa `docker-compose.yml`.
+
+## 11. Nombres de la capa de datos: DAO
+
+Como en fleet-core-api, la capa de datos se llama DAO: `dao/<entidad>.dao.ts` con la clase `<Entidad>Dao`.
+
+| Antes                                                                                         | Ahora                                                                  |
+| --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `ies/repositories/ies.repository.ts` (`IesRepository`)                                        | `ies/dao/ies.dao.ts` (`IesDao`)                                        |
+| `academic-periods/repositories/academic-periods.repository.ts` (`AcademicPeriodsRepository`)  | `academic-periods/dao/academic-period.dao.ts` (`AcademicPeriodDao`)    |
+| `academic-periods/repositories/period-ies-config.repository.ts` (`PeriodIesConfigRepository`) | `academic-periods/dao/period-ies-config.dao.ts` (`PeriodIesConfigDao`) |
+| `auth/repositories/session.repository.ts` (`SessionRepository`)                               | `auth/dao/session.dao.ts` (`SessionDao`)                               |
+| `auth/repositories/user.repository.ts` (`UserRepository`)                                     | `auth/dao/user.dao.ts` (`UserDao`)                                     |
+
+Las versiones en memoria siguen el mismo patrón (`InMemoryIesDao`, `InMemoryAcademicPeriodDao`, `InMemoryPeriodIesConfigDao`). `check:structure` comprueba las reglas sobre `dao/`.
 
 ## Recomendaciones
 
-Todas son menores y ninguna bloquea la fusión:
+R1 a R5 están aplicadas en este PR; R6 queda fuera:
 
-- **R1:** quitar el `else` de `describeChange` (`audited-request.ts:115`) con un retorno temprano.
-- **R2:** dividir `configureCsrf` y `configureSecurity` en funciones de un solo paso.
-- **R3:** una constante para la duración del enlace de recuperación (900 segundos / 15 minutos).
-- **R4:** una constante para el año mínimo de cohorte (`1900`).
-- **R5:** borrar la clave `database` sin uso de `configuration.ts`.
-- **R6:** OOP-001 (unificar los puertos de bitácora) y ARCH-001 (persistencia) quedan para los dueños de HU-01 y HU-05; la propuesta está en `feature/prisma-persistence-ies-periods`.
+- **R1 (aplicada):** `describeChange` sin `else`, con `summarizeResult` y cláusulas de guarda.
+- **R2 (aplicada):** `configureSecurity` y `configureCsrf` divididas en funciones de un solo paso; el CSRF vive en `src/config/csrf.ts`.
+- **R3 (aplicada):** `RESET_LINK_TTL_MINUTES` para la duración del enlace de recuperación.
+- **R4 (aplicada):** `COHORT_YEAR_RANGE` y `cohortYearSchema` para el año de cohorte.
+- **R5 (aplicada):** quitada la clave `database` sin uso de `configuration.ts`.
+- **R6 (fuera de este PR):** OOP-001 (unificar los puertos de bitácora) y ARCH-001 (persistencia) quedan para los dueños de HU-01 y HU-05; la propuesta está en `feature/prisma-persistence-ies-periods`.
 
 ## Árbol del PR
 
@@ -189,6 +208,7 @@ bdv-backend/
 │   └── openapi.json [~]
 ├── documentation/
 │   ├── audits/
+│   │   ├── 11-12-2026-clean-code-audit.md [+]
 │   │   └── 11-12-2026-nestjs-code-audit.md [+]
 │   └── changelog/
 │       ├── 10-12-2026-changelog.md [+]
@@ -288,6 +308,8 @@ bdv-backend/
 │   │   └── common.module.ts [+]
 │   ├── config/
 │   │   ├── configuration.ts [+]
+│   │   ├── csrf.ts [+]
+│   │   ├── password-reset.ts [+]
 │   │   ├── swagger.config.ts [+]
 │   │   └── throttle.ts [+]
 │   ├── database/
@@ -297,6 +319,11 @@ bdv-backend/
 │   │   └── logo_alcaldia.png [+]
 │   ├── modules/
 │   │   ├── academic-periods/
+│   │   │   ├── dao/
+│   │   │   │   ├── academic-period.dao.ts [+]
+│   │   │   │   ├── in-memory-academic-period.dao.ts [+]
+│   │   │   │   ├── in-memory-period-ies-config.dao.ts [+]
+│   │   │   │   └── period-ies-config.dao.ts [+]
 │   │   │   ├── dto/
 │   │   │   │   ├── close-period.dto.ts [+]
 │   │   │   │   ├── create-period.dto.ts [+]
@@ -308,11 +335,6 @@ bdv-backend/
 │   │   │   ├── mapper/
 │   │   │   │   ├── period.mapper.spec.ts [+]
 │   │   │   │   └── period.mapper.ts [+]
-│   │   │   ├── repositories/
-│   │   │   │   ├── academic-periods.repository.ts [+]
-│   │   │   │   ├── in-memory-academic-periods.repository.ts [+]
-│   │   │   │   ├── in-memory-period-ies-config.repository.ts [+]
-│   │   │   │   └── period-ies-config.repository.ts [+]
 │   │   │   ├── rules/
 │   │   │   │   ├── effective-deadline.ts [+]
 │   │   │   │   ├── period-calendar.spec.ts [+]
@@ -357,13 +379,13 @@ bdv-backend/
 │   │   │   ├── controllers/
 │   │   │   │   ├── auth.controller.spec.ts [+]
 │   │   │   │   └── auth.controller.ts [+]
+│   │   │   ├── dao/
+│   │   │   │   ├── session.dao.ts [+]
+│   │   │   │   └── user.dao.ts [+]
 │   │   │   ├── interfaces/
 │   │   │   │   └── records.interface.ts [+]
 │   │   │   ├── providers/
 │   │   │   │   └── jwt-signature.provider.ts [+]
-│   │   │   ├── repositories/
-│   │   │   │   ├── session.repository.ts [+]
-│   │   │   │   └── user.repository.ts [+]
 │   │   │   ├── schemas/
 │   │   │   │   ├── login.schema.ts [+]
 │   │   │   │   └── user-record.schema.ts [+]
@@ -396,6 +418,7 @@ bdv-backend/
 │   │   │   │   ├── beneficiary-query.schema.ts [+]
 │   │   │   │   ├── beneficiary-response.schema.spec.ts [+]
 │   │   │   │   ├── beneficiary-response.schema.ts [+]
+│   │   │   │   ├── cohort-year.schema.ts [+]
 │   │   │   │   ├── create-beneficiary.schema.spec.ts [+]
 │   │   │   │   ├── create-beneficiary.schema.ts [+]
 │   │   │   │   ├── update-beneficiary-status.schema.spec.ts [+]
@@ -408,6 +431,9 @@ bdv-backend/
 │   │   │   ├── beneficiaries.service.spec.ts [+]
 │   │   │   └── beneficiaries.service.ts [+]
 │   │   ├── ies/
+│   │   │   ├── dao/
+│   │   │   │   ├── ies.dao.ts [+]
+│   │   │   │   └── in-memory-ies.dao.ts [+]
 │   │   │   ├── dto/
 │   │   │   │   ├── create-ies.dto.ts [+]
 │   │   │   │   ├── ies-query.dto.ts [+]
@@ -416,9 +442,6 @@ bdv-backend/
 │   │   │   ├── mapper/
 │   │   │   │   ├── ies.mapper.spec.ts [+]
 │   │   │   │   └── ies.mapper.ts [+]
-│   │   │   ├── repositories/
-│   │   │   │   ├── ies.repository.ts [+]
-│   │   │   │   └── in-memory-ies.repository.ts [+]
 │   │   │   ├── schemas/
 │   │   │   │   ├── create-ies.schema.ts [+]
 │   │   │   │   ├── ies-query.schema.ts [+]

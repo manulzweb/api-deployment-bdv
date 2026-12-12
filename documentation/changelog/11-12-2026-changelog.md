@@ -16,3 +16,9 @@
   - RUN-001: una fecha sin hora se interpreta en hora de Colombia; `endDate`, `gradeDeadline` y `newDeadline` incluyen el día completo.
   - SEC-001: `csurf` (archivado) reemplazado por `csrf-csrf`, con pruebas e2e del token.
   - TOOL-001: ESLint ignora las skills instaladas en `.agents/` y `.claude/`.
+- Auditoría de clean code en `documentation/audits/11-12-2026-clean-code-audit.md`, con el árbol del PR. Aplicadas sus recomendaciones:
+  - La capa de datos se llama DAO, como en fleet-core-api: `dao/<entidad>.dao.ts` con la clase `<Entidad>Dao`.
+  - `describeChange` sin `else`, con cláusulas de guarda.
+  - `configureSecurity` y `configureCsrf` divididas en funciones de un solo paso; el CSRF vive en `src/config/csrf.ts`.
+  - Constantes `RESET_LINK_TTL_MINUTES` y `COHORT_YEAR_RANGE`; quitada la clave `database` sin uso de `configuration.ts`.
+- La persistencia en PostgreSQL de IES y periodos salió de este PR (es trabajo de HU-01 y HU-05); queda, sin fusionar, en `feature/prisma-persistence-ies-periods`.
