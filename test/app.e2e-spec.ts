@@ -23,3 +23,24 @@ it('rejects access to the current user without authentication', async () => {
     await app.close();
   }
 });
+
+it('sends a content security policy outside production, without the HTTPS upgrade', async () => {
+  const module = await Test.createTestingModule({
+    imports: [AppModule],
+  }).compile();
+  const app = module.createNestApplication<NestExpressApplication>({
+    bodyParser: false,
+  });
+  try {
+    configureSecurity(app, app.get(ConfigService));
+    configureApp(app);
+    await app.init();
+    const response = await request(app.getHttpServer()).get('/health');
+    const policy = String(response.headers['content-security-policy']);
+    expect(policy).toContain("default-src 'self'");
+    expect(policy).toContain("script-src 'self'");
+    expect(policy).not.toContain('upgrade-insecure-requests');
+  } finally {
+    await app.close();
+  }
+});

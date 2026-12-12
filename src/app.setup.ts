@@ -111,10 +111,16 @@ function readTrustedOrigins(config: ConfigService): string[] {
     .filter(Boolean);
 }
 
-/** Helmet headers; the content security policy and strict transport security only in production. */
+/**
+ * Helmet headers. The content security policy is always on (Swagger UI works
+ * with it). Outside production the app runs over plain HTTP, so it neither
+ * asks browsers to upgrade requests to HTTPS nor sends strict transport security.
+ */
 function securityHeaders(production: boolean) {
   return helmet({
-    contentSecurityPolicy: production ? undefined : false,
+    contentSecurityPolicy: {
+      directives: { upgradeInsecureRequests: production ? [] : null },
+    },
     strictTransportSecurity: production
       ? { maxAge: ONE_YEAR_IN_SECONDS, includeSubDomains: true }
       : false,
