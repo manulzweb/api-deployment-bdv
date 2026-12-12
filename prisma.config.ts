@@ -7,6 +7,10 @@ import { defineConfig } from 'prisma/config';
  */
 export default defineConfig({
   schema: 'prisma/schema.prisma',
-  migrations: { path: 'prisma/migrations' },
+  migrations: {
+    path: 'prisma/migrations',
+    // Test data only (never in production): SEED_PASSWORD=... npx prisma db seed
+    seed: 'node prisma/seed.ts',
+  },
   datasource: { url: process.env['DATABASE_URL'] },
 });
