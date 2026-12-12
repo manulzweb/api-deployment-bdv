@@ -4,3 +4,4 @@
 - Plantillas de PR y de issues (historia y error), `CONTRIBUTING.md` y `SECURITY.md`.
 - `README.md` propio del proyecto en lugar de la plantilla de NestJS.
 - Documentación en una sola carpeta: `documentation/audits` y `documentation/changelog` pasan a `docs/audits` y `docs/changelog`.
+- El `Quality Gate` corre también en cada push a `develop`, para que lo que entra sin PR pase por los mismos controles.
