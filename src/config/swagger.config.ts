@@ -1,0 +1,26 @@
+import { INestApplication } from '@nestjs/common';
+import {
+  SwaggerModule,
+  DocumentBuilder,
+  type OpenAPIObject,
+} from '@nestjs/swagger';
+
+export function createOpenApiDocument(app: INestApplication): OpenAPIObject {
+  const config = new DocumentBuilder()
+    .setTitle('Beca de tu Vida API')
+    .setDescription('Backend API of the Beca de tu Vida platform.')
+    .setVersion('1.0')
+    .addServer('/')
+    .addTag('auth', 'Authentication and session routes')
+    .addTag('Beneficiaries', 'Beneficiary registration and management')
+    .addTag('IES', 'Higher education institutions')
+    .addTag('Academic Periods', 'Academic periods and their deadlines per IES')
+    .addTag('Audit', 'Audit log')
+    .addBearerAuth()
+    .build();
+  return SwaggerModule.createDocument(app, config);
+}
+
+export function swaggerConfig(app: INestApplication): void {
+  SwaggerModule.setup('api/docs', app, () => createOpenApiDocument(app));
+}

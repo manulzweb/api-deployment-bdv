@@ -1,0 +1,132 @@
+// Database schema.
+//
+// The user, session, account, verification and jwks tables belong to better-auth:
+// their table and column names must match what better-auth expects
+// (src/modules/auth/config/better-auth.config.ts). better-auth generates ids and dates.
+// The connection (DATABASE_URL) is set in prisma.config.ts.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  SOFT_DELETE
+  STATUS_CHANGE
+  PROMOTION
+  PERIOD_REOPEN
+  EVIDENCE_UPLOAD
+  REPORT_EXPORT
+}
+
+// Audit log. Insert and read only: the migration adds a trigger that
+// rejects UPDATE, DELETE and TRUNCATE.
+model AuditLog {
+  id        String      @id @default(uuid())
+  userId    String      @map("user_id")
+  userRole  String      @map("user_role")
+  iesId     String?     @map("ies_id")
+  action    AuditAction
+  entity    String
+  entityId  String      @map("entity_id")
+  // Indexed for the student's "History" tab.
+  studentId String?     @map("student_id")
+  oldValue  Json?       @map("old_value")
+  newValue  Json?       @map("new_value")
+  reason    String?     @db.Text
+  sourceIp  String?     @map("source_ip")
+  createdAt DateTime    @default(now()) @map("created_at")
+
+  @@index([studentId, createdAt])
+  @@index([userId])
+  @@index([iesId])
+  @@index([entity, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model User {
+  id            String    @id
+  name          String
+  email         String    @unique
+  emailVerified Boolean   @default(false)
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @default(now()) @updatedAt
+  /// Role: ADMIN, SUPERVISOR, IES_OPERATOR or STUDENT (see src/common/enums/index.ts).
+  role          String    @default("STUDENT")
+  /// IES of an IES_OPERATOR (or of a STUDENT).
+  iesId         String?
+  /// Student record, for the STUDENT role.
+  studentId     String?
+  sessions      Session[]
+  accounts      Account[]
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @default(now()) @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+/// Ed25519 keys better-auth signs the JWTs with (jwt plugin).
+model Jwks {
+  id         String    @id
+  publicKey  String
+  privateKey String
+  createdAt  DateTime
+  expiresAt  DateTime?
+  alg        String?
+  crv        String?
+
+  @@map("jwks")
+}

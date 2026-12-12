@@ -5,7 +5,8 @@ import { NestFactory } from '@nestjs/core';
 import { format } from 'prettier';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module.js';
-import { configureApp, createOpenApiDocument } from './app.setup.js';
+import { configureApp } from './app.setup.js';
+import { createOpenApiDocument } from './config/swagger.config.js';
 
 const app = await NestFactory.create<NestExpressApplication>(AppModule, {
   logger: false,

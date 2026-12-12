@@ -1,0 +1,138 @@
+import type { Role } from '../../src/common/enums/index.js';
+import type { ModuleMetadata } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { Test } from '@nestjs/testing';
+import { memoryAdapter } from 'better-auth/adapters/memory';
+import { randomBytes } from 'node:crypto';
+import request from 'supertest';
+import { configureApp } from '../../src/app.setup.js';
+import type { AuthConfig } from '../../src/modules/auth/config/auth.config.js';
+import { createBetterAuth } from '../../src/modules/auth/config/better-auth.config.js';
+import { PasswordResetHooks } from '../../src/modules/auth/config/password-reset-hooks.js';
+import { AuthModule, mountBetterAuth } from '../../src/modules/auth/index.js';
+
+const BASE_URL = 'http://localhost:3002';
+const PASSWORD = 'ClaveSegura123';
+
+const config: AuthConfig = {
+  baseURL: BASE_URL,
+  secret: randomBytes(32).toString('hex'),
+  databaseUrl: 'unused',
+  trustedOrigins: [BASE_URL],
+  jwtIssuer: BASE_URL,
+  jwtAudience: BASE_URL,
+};
+
+export interface ApiSession {
+  get(path: string): request.Test;
+  post(path: string, body?: object): request.Test;
+  patch(path: string, body?: object): request.Test;
+}
+
+/** Feature modules running behind the real authentication, without a database. */
+export class TestApi {
+  private constructor(
+    private readonly app: NestExpressApplication,
+    private readonly auth: ReturnType<typeof createBetterAuth>,
+  ) {}
+
+  static async start(
+    imports: NonNullable<ModuleMetadata['imports']>,
+  ): Promise<TestApi> {
+    const passwordResetHooks = new PasswordResetHooks();
+    const auth = createBetterAuth(
+      config,
+      memoryAdapter({
+        user: [],
+        session: [],
+        account: [],
+        verification: [],
+        jwks: [],
+        rateLimit: [],
+      }),
+      passwordResetHooks,
+    );
+    const moduleRef = await Test.createTestingModule({
+      imports: [
+        AuthModule.forRoot({ config, auth, passwordResetHooks }),
+        ...imports,
+      ],
+    }).compile();
+    const app = moduleRef.createNestApplication<NestExpressApplication>({
+      bodyParser: false,
+      logger: false,
+    });
+    mountBetterAuth(app);
+    configureApp(app);
+    await app.init();
+    return new TestApi(app, auth);
+  }
+
+  /** Session without a token. */
+  anonymous(): ApiSession {
+    return this.createSession();
+  }
+
+  /** Creates a user with `role` and signs it in through the public routes. */
+  async signInAs(role: Role, iesId?: string): Promise<ApiSession> {
+    const email = `${randomBytes(6).toString('hex')}@example.com`;
+    await this.createUser(email, role, iesId);
+    return this.signIn(email);
+  }
+
+  /** Creates a user that signs in with `password`. */
+  async createUser(
+    email: string,
+    role: Role,
+    iesId?: string,
+    password = PASSWORD,
+  ): Promise<void> {
+    const context = await this.auth.$context;
+    const user = await context.internalAdapter.createUser(
+      { email, name: role, role, iesId },
+      { method: 'admin' },
+    );
+    await context.internalAdapter.linkAccount({
+      userId: user.id,
+      providerId: 'credential',
+      accountId: user.id,
+      password: await context.password.hash(password),
+    });
+  }
+
+  /** Signs in through the public routes and returns a session with its JWT. */
+  async signIn(email: string, password = PASSWORD): Promise<ApiSession> {
+    const server = this.app.getHttpServer();
+    const login = await request(server)
+      .post('/auth/login')
+      .set('Origin', BASE_URL)
+      .send({ email, password })
+      .expect(200);
+    const refresh = await request(server)
+      .post('/auth/refresh')
+      .set('Cookie', login.headers['set-cookie'])
+      .expect(200);
+    return this.createSession((refresh.body as { token: string }).token);
+  }
+
+  /** Sends a request outside the versioned API, such as `/auth/*`. */
+  request(): ReturnType<typeof request> {
+    return request(this.app.getHttpServer());
+  }
+
+  close(): Promise<void> {
+    return this.app.close();
+  }
+
+  private createSession(token?: string): ApiSession {
+    const send = (method: 'get' | 'post' | 'patch', path: string) => {
+      const test = request(this.app.getHttpServer())[method](`/api/v1${path}`);
+      return token ? test.set('Authorization', `Bearer ${token}`) : test;
+    };
+    return {
+      get: (path) => send('get', path),
+      post: (path, body) => send('post', path).send(body),
+      patch: (path, body) => send('patch', path).send(body),
+    };
+  }
+}

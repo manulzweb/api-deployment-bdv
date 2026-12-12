@@ -1,0 +1,90 @@
+import { betterAuth, type BetterAuthOptions } from 'better-auth';
+import { jwt, openAPI } from 'better-auth/plugins';
+import pg from 'pg';
+import { Role } from '../../../common/enums/index.js';
+import type { AuthConfig } from './auth.config.js';
+import { PasswordResetHooks, toResetUser } from './password-reset-hooks.js';
+import { RESET_LINK_TTL_MINUTES } from '../../../config/password-reset.js';
+
+/**
+ * BETTER-AUTH CONFIGURATION
+ *
+ * better-auth handles:
+ *   - login (POST /api/auth/sign-in/email) and logout,
+ *   - storing sessions in the database,
+ *   - issuing the signed JWT (GET /api/auth/token) and publishing its public
+ *     key (GET /api/auth/jwks),
+ *   - password recovery (POST /api/auth/request-password-reset and
+ *     POST /api/auth/reset-password), with a short-lived, single-use token
+ *     (RESET_LINK_TTL_MINUTES).
+ *
+ * It does NOT decide who can do what: the provider and the module policy do.
+ *
+ * @param database  Optional. Tests pass an in-memory database.
+ * @param passwordReset  Receives the reset emails and the completed resets.
+ */
+export function createBetterAuth(
+  config: AuthConfig,
+  database?: BetterAuthOptions['database'],
+  passwordReset = new PasswordResetHooks(),
+) {
+  return betterAuth({
+    baseURL: config.baseURL,
+    basePath: '/api/auth',
+    secret: config.secret,
+    database: database ?? new pg.Pool({ connectionString: config.databaseUrl }),
+    trustedOrigins: config.trustedOrigins,
+
+    emailAndPassword: {
+      enabled: true,
+      // No self sign-up: nobody can create an account with an arbitrary role.
+      disableSignUp: true,
+      // The recovery link is short-lived and single-use.
+      resetPasswordTokenExpiresIn: RESET_LINK_TTL_MINUTES * 60,
+      sendResetPassword: ({ user, url }) =>
+        passwordReset.sendResetPassword({ user: toResetUser(user), url }),
+      onPasswordReset: ({ user }) =>
+        passwordReset.onPasswordReset({ user: toResetUser(user) }),
+    },
+
+    session: {
+      // No cache: every validation hits the database, so logout revokes access immediately.
+      cookieCache: { enabled: false },
+    },
+
+    user: {
+      additionalFields: {
+        // `input: false` = no public endpoint can write these fields.
+        // This prevents anyone from changing their own role from the browser.
+        role: {
+          type: 'string',
+          required: true,
+          defaultValue: Role.STUDENT,
+          input: false,
+        },
+        iesId: { type: 'string', required: false, input: false },
+        studentId: { type: 'string', required: false, input: false },
+      },
+    },
+
+    plugins: [
+      jwt({
+        // Signs with Ed25519 (EdDSA): private key in the DB, public key at /api/auth/jwks.
+        jwks: { keyPairConfig: { alg: 'EdDSA', crv: 'Ed25519' } },
+        jwt: {
+          issuer: config.jwtIssuer,
+          audience: config.jwtAudience,
+          expirationTime: '10m',
+          // The token ONLY carries the session id (`sub` = user id).
+          // It deliberately does NOT carry the role: the role is always read from the DB.
+          definePayload: ({ session }) => ({ sid: session.id }),
+        },
+      }),
+      // Documents the Better Auth routes at /api/auth/reference.
+      openAPI(),
+    ],
+  });
+}
+
+/** better-auth instance type, used to inject it with @Inject(BETTER_AUTH). */
+export type BetterAuth = ReturnType<typeof createBetterAuth>;
