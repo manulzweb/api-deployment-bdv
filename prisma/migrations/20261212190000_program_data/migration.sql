@@ -1,11 +1,5 @@
 -- CreateEnum
-CREATE TYPE "IesStatus" AS ENUM ('DRAFT', 'ACTIVE', 'INACTIVE');
-
--- CreateEnum
 CREATE TYPE "ProgramSchedule" AS ENUM ('DAY', 'NIGHT', 'MIXED', 'VIRTUAL');
-
--- CreateEnum
-CREATE TYPE "PeriodStatus" AS ENUM ('SCHEDULED', 'OPEN', 'CLOSED');
 
 -- CreateEnum
 CREATE TYPE "GradingModelType" AS ENUM ('SINGLE_GRADE', 'CUTOFFS');
@@ -37,20 +31,9 @@ CREATE TYPE "RiskDimension" AS ENUM ('ACADEMIC', 'WELLBEING', 'LIFE_PROJECT', 'C
 -- CreateEnum
 CREATE TYPE "RiskLevel" AS ENUM ('NO_DATA', 'MINIMAL', 'LOW', 'MODERATE', 'HIGH');
 
--- CreateTable
-CREATE TABLE "ies" (
-    "id" TEXT NOT NULL,
-    "name" VARCHAR(200) NOT NULL,
-    "tax_id" VARCHAR(30) NOT NULL,
-    "schema_name" VARCHAR(63) NOT NULL,
-    "contact_info" JSONB,
-    "status" "IesStatus" NOT NULL DEFAULT 'DRAFT',
-    "delegates_grading_model" BOOLEAN NOT NULL DEFAULT false,
-    "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updated_at" TIMESTAMPTZ(3) NOT NULL,
-
-    CONSTRAINT "ies_pkey" PRIMARY KEY ("id")
-);
+-- AlterTable
+ALTER TABLE "ies" ADD COLUMN     "delegates_grading_model" BOOLEAN NOT NULL DEFAULT false,
+ADD COLUMN     "schema_name" VARCHAR(63);
 
 -- CreateTable
 CREATE TABLE "programs" (
@@ -64,37 +47,6 @@ CREATE TABLE "programs" (
     "updated_at" TIMESTAMPTZ(3) NOT NULL,
 
     CONSTRAINT "programs_pkey" PRIMARY KEY ("id")
-);
-
--- CreateTable
-CREATE TABLE "academic_periods" (
-    "id" TEXT NOT NULL,
-    "code" VARCHAR(30) NOT NULL,
-    "start_date" TIMESTAMPTZ(3) NOT NULL,
-    "end_date" TIMESTAMPTZ(3) NOT NULL,
-    "grade_deadline" TIMESTAMPTZ(3) NOT NULL,
-    "grade_cutoff_windows" JSONB NOT NULL DEFAULT '[]',
-    "self_report_windows" JSONB NOT NULL DEFAULT '[]',
-    "status" "PeriodStatus" NOT NULL DEFAULT 'SCHEDULED',
-    "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updated_at" TIMESTAMPTZ(3) NOT NULL,
-
-    CONSTRAINT "academic_periods_pkey" PRIMARY KEY ("id")
-);
-
--- CreateTable
-CREATE TABLE "period_ies_configs" (
-    "period_id" TEXT NOT NULL,
-    "ies_id" TEXT NOT NULL,
-    "extended_deadline" TIMESTAMPTZ(3),
-    "extension_reason" TEXT,
-    "closed" BOOLEAN NOT NULL DEFAULT false,
-    "closed_at" TIMESTAMPTZ(3),
-    "closing_reason" TEXT,
-    "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updated_at" TIMESTAMPTZ(3) NOT NULL,
-
-    CONSTRAINT "period_ies_configs_pkey" PRIMARY KEY ("period_id","ies_id")
 );
 
 -- CreateTable
@@ -256,16 +208,7 @@ CREATE TABLE "beneficiary_index" (
 );
 
 -- CreateIndex
-CREATE UNIQUE INDEX "ies_schema_name_key" ON "ies"("schema_name");
-
--- CreateIndex
 CREATE UNIQUE INDEX "programs_ies_id_name_schedule_key" ON "programs"("ies_id", "name", "schedule");
-
--- CreateIndex
-CREATE UNIQUE INDEX "academic_periods_code_key" ON "academic_periods"("code");
-
--- CreateIndex
-CREATE INDEX "period_ies_configs_ies_id_idx" ON "period_ies_configs"("ies_id");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "grading_models_code_key" ON "grading_models"("code");
@@ -294,14 +237,11 @@ CREATE UNIQUE INDEX "beneficiary_index_beneficiary_id_key" ON "beneficiary_index
 -- CreateIndex
 CREATE INDEX "beneficiary_index_ies_id_idx" ON "beneficiary_index"("ies_id");
 
+-- CreateIndex
+CREATE UNIQUE INDEX "ies_schema_name_key" ON "ies"("schema_name");
+
 -- AddForeignKey
 ALTER TABLE "programs" ADD CONSTRAINT "programs_ies_id_fkey" FOREIGN KEY ("ies_id") REFERENCES "ies"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "period_ies_configs" ADD CONSTRAINT "period_ies_configs_period_id_fkey" FOREIGN KEY ("period_id") REFERENCES "academic_periods"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "period_ies_configs" ADD CONSTRAINT "period_ies_configs_ies_id_fkey" FOREIGN KEY ("ies_id") REFERENCES "ies"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "grading_model_versions" ADD CONSTRAINT "grading_model_versions_grading_model_id_fkey" FOREIGN KEY ("grading_model_id") REFERENCES "grading_models"("id") ON DELETE RESTRICT ON UPDATE CASCADE;

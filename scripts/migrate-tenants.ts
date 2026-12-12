@@ -28,7 +28,7 @@ const pool = new pg.Pool({ connectionString: databaseUrl });
 try {
   const { rows } = await pool.query<{ schema_name: string }>(
     `SELECT schema_name FROM public.ies
-     WHERE $1::text IS NULL OR schema_name = $1
+     WHERE schema_name IS NOT NULL AND ($1::text IS NULL OR schema_name = $1)
      ORDER BY schema_name`,
     [onlySchema ?? null],
   );

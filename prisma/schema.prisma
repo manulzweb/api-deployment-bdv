@@ -177,10 +177,12 @@ enum PeriodStatus {
 model Ies {
   id                    String    @id @default(uuid())
   name                  String    @db.VarChar(200)
-  /// NIT. Unique without regard to case (index in the migration SQL).
-  taxId                 String    @map("tax_id") @db.VarChar(30)
+  /// NIT. Stored in upper case; the migration also adds a unique index on
+  /// lower(tax_id), so the uniqueness ignores case.
+  taxId                 String    @unique @map("tax_id") @db.VarChar(30)
   /// Postgres schema with the data of its beneficiaries, e.g. "ies_demo_active".
-  schemaName            String    @unique @map("schema_name") @db.VarChar(63)
+  /// Null until the schema is created (scripts/migrate-tenants.ts).
+  schemaName            String?   @unique @map("schema_name") @db.VarChar(63)
   contactInfo           Json?     @map("contact_info")
   status                IesStatus @default(DRAFT)
   /// When true, the IES_OPERATOR of this IES may configure its grading model.
@@ -193,6 +195,7 @@ model Ies {
   gradingModels      IesGradingModel[]
   beneficiaryIndexes BeneficiaryIndex[]
 
+  @@index([name])
   @@map("ies")
 }
 
@@ -234,25 +237,28 @@ model AcademicPeriod {
   gradingModelsFrom IesGradingModel[] @relation("GradingModelFromPeriod")
   gradingModelsTo   IesGradingModel[] @relation("GradingModelToPeriod")
 
+  @@index([status])
+  @@index([startDate])
   @@map("academic_periods")
 }
 
 /// Exceptions of a period for one IES: extended deadline and closing.
 model PeriodIesConfig {
+  id               String    @id @default(uuid())
   periodId         String    @map("period_id")
   iesId            String    @map("ies_id")
   extendedDeadline DateTime? @map("extended_deadline") @db.Timestamptz(3)
-  extensionReason  String?   @map("extension_reason")
+  extensionReason  String?   @map("extension_reason") @db.Text
   closed           Boolean   @default(false)
   closedAt         DateTime? @map("closed_at") @db.Timestamptz(3)
-  closingReason    String?   @map("closing_reason")
+  closingReason    String?   @map("closing_reason") @db.Text
   createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   period AcademicPeriod @relation(fields: [periodId], references: [id], onDelete: Restrict)
   ies    Ies            @relation(fields: [iesId], references: [id], onDelete: Restrict)
 
-  @@id([periodId, iesId])
+  @@unique([periodId, iesId])
   @@index([iesId])
   @@map("period_ies_configs")
 }
