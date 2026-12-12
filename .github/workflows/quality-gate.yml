@@ -5,13 +5,16 @@ on:
   pull_request:
     branches: [main, develop]
     types: [opened, synchronize, reopened, edited, ready_for_review]
+  push:
+    branches: [develop]
 permissions:
   contents: read
 concurrency:
-  group: quality-${{ github.event.pull_request.number }}
+  group: quality-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 jobs:
   git-validation:
+    if: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     steps:
       - name: Validate branch and PR description
@@ -87,5 +90,11 @@ jobs:
     steps:
       - name: Require every job to succeed
         env:
+          EVENT: ${{ github.event_name }}
           RESULTS: ${{ toJSON(needs) }}
-        run: jq -e 'all(.[]; .result == "success")' <<< "$RESULTS"
+        # A direct push has no PR to validate, so only there git-validation may be skipped.
+        run: |
+          jq -e --arg event "$EVENT" 'to_entries | all(.[];
+            .value.result == "success" or
+            ($event == "push" and .key == "git-validation" and .value.result == "skipped")
+          )' <<< "$RESULTS"

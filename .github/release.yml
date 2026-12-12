@@ -1,0 +1,13 @@
+# .github/release.yml
+# Groups the generated release notes by pull request label.
+
+changelog:
+  categories:
+    - title: New features
+      labels: [enhancement]
+    - title: Bug fixes
+      labels: [bug]
+    - title: Documentation
+      labels: [documentation]
+    - title: Other changes
+      labels: ['*']

@@ -12,11 +12,11 @@
 - Estructura de fleet-core-api: módulos en `src/modules/`, Prisma en `src/database/`, configuración en `src/config/`, `scripts/check-structure.sh` en CI y especificación del proyecto en `specs/`.
 - `src/common` organizado por tipo como en fleet-core-api: `decorators/`, `dto/`, `entities/`, `enums/`, `guards/`, `interceptors/`, `ports/`, `schemas/` y `utils/`. El interceptor de la bitácora pasa a `common/` y escribe por el puerto `AuditLogWriter`; `check-structure.sh` impide que `common/` dependa de los módulos.
 - Mappers como en fleet-core-api: `IesMapper`, `PeriodMapper` y `AuditLogMapper` convierten las entidades en DTO de respuesta; los controladores responden con ellos y `check-structure.sh` exige que sean funciones puras.
-- Auditoría con la skill `nestjs-code-audit` en `documentation/audits/11-12-2026-nestjs-code-audit.md`. Corregidos:
+- Auditoría con la skill `nestjs-code-audit` en `docs/audits/11-12-2026-nestjs-code-audit.md`. Corregidos:
   - RUN-001: una fecha sin hora se interpreta en hora de Colombia; `endDate`, `gradeDeadline` y `newDeadline` incluyen el día completo.
   - SEC-001: `csurf` (archivado) reemplazado por `csrf-csrf`, con pruebas e2e del token.
   - TOOL-001: ESLint ignora las skills instaladas en `.agents/` y `.claude/`.
-- Auditoría de clean code en `documentation/audits/11-12-2026-clean-code-audit.md`, con el árbol del PR. Aplicadas sus recomendaciones:
+- Auditoría de clean code en `docs/audits/11-12-2026-clean-code-audit.md`, con el árbol del PR. Aplicadas sus recomendaciones:
   - La capa de datos se llama DAO, como en fleet-core-api: `dao/<entidad>.dao.ts` con la clase `<Entidad>Dao`.
   - `describeChange` sin `else`, con cláusulas de guarda.
   - `configureSecurity` y `configureCsrf` divididas en funciones de un solo paso; el CSRF vive en `src/config/csrf.ts`.
@@ -24,3 +24,4 @@
 - La persistencia en PostgreSQL de IES y periodos salió de este PR (es trabajo de HU-01 y HU-05); queda, sin fusionar, en `feature/prisma-persistence-ies-periods`.
 - CI: CodeQL falla si encuentra algún hallazgo (antes, con `upload: false`, pasaba siempre) y lista cada uno con su archivo y línea. `actions/checkout` pasa a v5, que corre en Node 24.
 - Seguridad: la CSP (Content Security Policy) de Helmet queda activa también fuera de producción; Swagger UI funciona con ella. Fuera de producción solo se omite `upgrade-insecure-requests`, porque ahí se usa HTTP. Era el hallazgo `js/insecure-helmet-configuration` de CodeQL. Prueba e2e nueva.
+- `AGENTS.md` entra al repositorio (antes estaba en el `.gitignore`): reglas para personas y agentes de IA sobre alcance, idioma, estructura, capas, buenas prácticas, seguridad, fechas, pruebas, controles antes del commit, Git y documentación.
