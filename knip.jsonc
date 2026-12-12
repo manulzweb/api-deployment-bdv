@@ -9,6 +9,10 @@
     "src/common/decorators/index.ts",
     "src/modules/beneficiaries/dto/beneficiary-response.dto.ts",
     "src/modules/beneficiaries/dto/beneficiary-list-response.dto.ts",
+    // One Postgres schema per IES: Prisma CLI config and the tenant migration runner.
+    "prisma.tenant.config.ts",
+    "scripts/migrate-tenants.ts",
+    "prisma/tenant/schema.prisma",
   ],
   // Existing dependencies without a call site Knip can resolve.
   "ignoreDependencies": ["multer", "@nestjs/mau", "source-map-support"],
