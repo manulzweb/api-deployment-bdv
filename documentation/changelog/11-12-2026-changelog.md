@@ -22,3 +22,4 @@
   - `configureSecurity` y `configureCsrf` divididas en funciones de un solo paso; el CSRF vive en `src/config/csrf.ts`.
   - Constantes `RESET_LINK_TTL_MINUTES` y `COHORT_YEAR_RANGE`; quitada la clave `database` sin uso de `configuration.ts`.
 - La persistencia en PostgreSQL de IES y periodos salió de este PR (es trabajo de HU-01 y HU-05); queda, sin fusionar, en `feature/prisma-persistence-ies-periods`.
+- CI: CodeQL falla si encuentra algún hallazgo (antes, con `upload: false`, pasaba siempre) y lista cada uno con su archivo y línea. `actions/checkout` pasa a v5, que corre en Node 24.

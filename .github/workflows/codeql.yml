@@ -16,7 +16,7 @@ jobs:
     name: CodeQL Analysis
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: github/codeql-action/init@v4
         with:
           languages: javascript-typescript
@@ -24,5 +24,13 @@ jobs:
           build-mode: none
       - uses: github/codeql-action/analyze@v4
         with:
-          # Code scanning upload is unavailable in this private repository.
+          # Code scanning upload is unavailable in this private repository,
+          # so the results are checked below instead of on GitHub.
           upload: false
+          output: codeql-results
+      - name: Fail on CodeQL findings
+        run: |
+          jq -r '.runs[].results[]? | "\(.ruleId): \(.message.text) (\(.locations[0].physicalLocation.artifactLocation.uri):\(.locations[0].physicalLocation.region.startLine))"' codeql-results/*.sarif
+          count=$(jq -s '[.[].runs[].results[]?] | length' codeql-results/*.sarif)
+          echo "CodeQL findings: $count"
+          test "$count" -eq 0
