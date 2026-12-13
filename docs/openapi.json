@@ -678,6 +678,7 @@
                   },
                   "email": {
                     "type": "string",
+                    "maxLength": 254,
                     "format": "email",
                     "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
                   },
@@ -751,6 +752,7 @@
                     },
                     "email": {
                       "type": "string",
+                      "maxLength": 254,
                       "format": "email",
                       "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
                     },
@@ -862,6 +864,12 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "The beneficiary, IES or program does not exist or is outside the user scope."
+          },
+          "409": {
+            "description": "The document number is already registered in any IES."
           },
           "501": {
             "description": "Beneficiary persistence is not implemented yet.",
@@ -1004,6 +1012,7 @@
                           },
                           "email": {
                             "type": "string",
+                            "maxLength": 254,
                             "format": "email",
                             "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
                           },
@@ -1148,6 +1157,9 @@
               }
             }
           },
+          "404": {
+            "description": "The beneficiary, IES or program does not exist or is outside the user scope."
+          },
           "501": {
             "description": "Beneficiary persistence is not implemented yet.",
             "content": {
@@ -1218,6 +1230,7 @@
                     },
                     "email": {
                       "type": "string",
+                      "maxLength": 254,
                       "format": "email",
                       "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
                     },
@@ -1329,6 +1342,9 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "The beneficiary, IES or program does not exist or is outside the user scope."
           },
           "501": {
             "description": "Beneficiary persistence is not implemented yet.",
@@ -1392,6 +1408,7 @@
                   },
                   "email": {
                     "type": "string",
+                    "maxLength": 254,
                     "format": "email",
                     "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
                   },
@@ -1435,6 +1452,7 @@
                     },
                     "email": {
                       "type": "string",
+                      "maxLength": 254,
                       "format": "email",
                       "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
                     },
@@ -1546,6 +1564,9 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "The beneficiary, IES or program does not exist or is outside the user scope."
           },
           "501": {
             "description": "Beneficiary persistence is not implemented yet.",
@@ -1653,6 +1674,7 @@
                     },
                     "email": {
                       "type": "string",
+                      "maxLength": 254,
                       "format": "email",
                       "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
                     },
@@ -1764,6 +1786,12 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "The beneficiary, IES or program does not exist or is outside the user scope."
+          },
+          "409": {
+            "description": "The status transition is not allowed (functional design, section 5.1)."
           },
           "501": {
             "description": "Beneficiary persistence is not implemented yet.",
