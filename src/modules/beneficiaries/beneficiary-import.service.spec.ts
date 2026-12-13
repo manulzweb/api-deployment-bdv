@@ -1,0 +1,266 @@
+import {
+  BadRequestException,
+  ConflictException,
+  NotImplementedException,
+} from '@nestjs/common';
+import { AuthorizationModule } from '@nestjs/authorization';
+import { Test } from '@nestjs/testing';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { AccessPolicy } from '../../common/guards/access.policy.js';
+import { AuditLogger } from '../../common/ports/audit-logger.js';
+import { TransactionRunner } from '../../common/ports/transaction-runner.js';
+import { buildBeneficiary } from '../../../test/fixtures/beneficiaries.js';
+import {
+  FakeBeneficiaryDao,
+  FakeIesDirectory,
+  FakeProgramDirectory,
+} from '../../../test/support/beneficiary-fakes.js';
+import {
+  FakeTransactionRunner,
+  RecordingAuditLogger,
+} from '../../../test/support/recording-ports.js';
+import { adminUser, operatorOf } from '../../../test/support/users.js';
+import {
+  buildXlsx,
+  type CellInput,
+} from '../../../test/support/xlsx-builder.js';
+import { ScopeService } from '../auth/index.js';
+import { BeneficiariesService } from './beneficiaries.service.js';
+import { BeneficiaryImportService } from './beneficiary-import.service.js';
+import {
+  BeneficiaryDao,
+  DuplicateDocumentNumberError,
+} from './dao/beneficiary.dao.js';
+import { IesDirectory } from './ies-directory.js';
+import { IMPORT_COLUMNS, type ImportColumn } from './import/import-template.js';
+import {
+  PendingProgramDirectory,
+  ProgramDirectory,
+} from './program-directory.js';
+
+/** Synthetic row in template order; no real person is described here. */
+const row = (
+  documentNumber: string,
+  overrides: Partial<Record<ImportColumn, CellInput>> = {},
+): CellInput[] => {
+  const values: Record<ImportColumn, CellInput> = {
+    fullName: 'Test Student',
+    documentNumber,
+    email: 'student@example.com',
+    phone: '3001234567',
+    originSchool: 'Test School',
+    iesId: 'ies-a',
+    programId: 'program-a',
+    currentSemester: 1,
+    admissionDate: '2026-08-01',
+    cohortYear: 2026,
+    ...overrides,
+  };
+  return IMPORT_COLUMNS.map((column) => values[column]);
+};
+
+const workbook = (...rows: CellInput[][]) => ({
+  content: buildXlsx({ rows: [[...IMPORT_COLUMNS], ...rows] }),
+  fileName: 'beneficiaries.xlsx',
+});
+
+describe('BeneficiaryImportService', () => {
+  let dao: FakeBeneficiaryDao;
+  let audit: RecordingAuditLogger;
+  let importService: BeneficiaryImportService;
+
+  const build = async (programs: ProgramDirectory) => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [AuthorizationModule.forRoot()],
+      providers: [
+        BeneficiariesService,
+        BeneficiaryImportService,
+        AccessPolicy,
+        ScopeService,
+        { provide: BeneficiaryDao, useValue: dao },
+        { provide: TransactionRunner, useValue: new FakeTransactionRunner() },
+        { provide: AuditLogger, useValue: audit },
+        { provide: IesDirectory, useValue: new FakeIesDirectory() },
+        { provide: ProgramDirectory, useValue: programs },
+      ],
+    }).compile();
+    return moduleRef.get(BeneficiaryImportService);
+  };
+
+  beforeEach(async () => {
+    dao = new FakeBeneficiaryDao();
+    audit = new RecordingAuditLogger();
+    importService = await build(new FakeProgramDirectory());
+  });
+
+  it('registers every valid row through the single registration rules', async () => {
+    const result = await importService.importWorkbook(
+      workbook(row('1'), row('2')),
+      adminUser,
+    );
+
+    expect(result).toMatchObject({ totalRows: 2, validRows: 2, rejected: [] });
+    expect(result.imported.map(({ row: number }) => number)).toEqual([2, 3]);
+    expect([...dao.rows.keys()]).toEqual(
+      result.imported.map(({ beneficiary }) => beneficiary.id),
+    );
+    expect(audit.entries.map(({ action }) => action)).toEqual([
+      'CREATE',
+      'CREATE',
+    ]);
+  });
+
+  it('merges template and business rejections in row order', async () => {
+    dao.rows.set('stored', buildBeneficiary({ documentNumber: '3' }));
+
+    const result = await importService.importWorkbook(
+      workbook(
+        row('1'),
+        row('2', { email: 'not-an-email' }),
+        row('3'),
+        row('1'),
+        row('5', { programId: 'program-missing' }),
+      ),
+      adminUser,
+    );
+
+    expect(result.totalRows).toBe(5);
+    expect(result.validRows).toBe(3);
+    expect(result.imported.map(({ row: number }) => number)).toEqual([2]);
+    expect(
+      result.rejected.map(({ row: number, reason, errors }) => [
+        number,
+        reason,
+        errors[0]?.field,
+      ]),
+    ).toEqual([
+      [3, 'INVALID_ROW', 'email'],
+      [4, 'ALREADY_REGISTERED', 'documentNumber'],
+      [5, 'DUPLICATE_IN_FILE', 'documentNumber'],
+      [6, 'NOT_FOUND', null],
+    ]);
+  });
+
+  it('applies the operator scope to every row', async () => {
+    const result = await importService.importWorkbook(
+      workbook(row('1'), row('2', { iesId: 'ies-b', programId: 'program-b' })),
+      operatorOf('ies-a'),
+    );
+
+    expect(result.imported.map(({ row: number }) => number)).toEqual([2]);
+    expect(result.rejected).toEqual([
+      {
+        row: 3,
+        reason: 'NOT_FOUND',
+        errors: [{ field: null, message: expect.any(String) }],
+      },
+    ]);
+    expect([...dao.rows.values()].map(({ iesId }) => iesId)).toEqual(['ies-a']);
+  });
+
+  it('stops with 501 and reports nothing as imported while programs are pending', async () => {
+    importService = await build(new PendingProgramDirectory());
+
+    await expect(
+      importService.importWorkbook(workbook(row('1')), adminUser),
+    ).rejects.toThrow(NotImplementedException);
+    expect(dao.rows.size).toBe(0);
+  });
+
+  it('reports a duplicate caught by the unique index as ALREADY_REGISTERED', async () => {
+    dao.failNextCreateWith = new DuplicateDocumentNumberError();
+
+    const result = await importService.importWorkbook(
+      workbook(row('1')),
+      adminUser,
+    );
+
+    expect(result.rejected).toEqual([
+      {
+        row: 2,
+        reason: 'ALREADY_REGISTERED',
+        errors: [{ field: 'documentNumber', message: expect.any(String) }],
+      },
+    ]);
+  });
+
+  it('does not report an unrelated conflict as a duplicate document', async () => {
+    const unrelated = new ConflictException('Some other conflict.');
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        BeneficiaryImportService,
+        {
+          provide: BeneficiariesService,
+          useValue: { create: vi.fn().mockRejectedValue(unrelated) },
+        },
+      ],
+    }).compile();
+
+    await expect(
+      moduleRef
+        .get(BeneficiaryImportService)
+        .importWorkbook(workbook(row('1')), adminUser),
+    ).rejects.toBe(unrelated);
+  });
+
+  it('keeps earlier rows registered when the infrastructure fails later (current behavior)', async () => {
+    const create = dao.create.bind(dao);
+    vi.spyOn(dao, 'create')
+      .mockImplementationOnce(create)
+      .mockRejectedValueOnce(new Error('connection lost'));
+
+    await expect(
+      importService.importWorkbook(
+        workbook(row('1'), row('2'), row('3')),
+        adminUser,
+      ),
+    ).rejects.toThrow('connection lost');
+    // Row 2 stays stored and audited, row 3 is never processed, and the
+    // error response lists none of them: see the pending decision.
+    expect([...dao.rows.values()].map((b) => b.documentNumber)).toEqual(['1']);
+    expect(audit.entries.map(({ action }) => action)).toEqual(['CREATE']);
+  });
+
+  it('lets a retry of the same file reject the rows already registered', async () => {
+    await importService.importWorkbook(workbook(row('1')), adminUser);
+
+    const retry = await importService.importWorkbook(
+      workbook(row('1'), row('2')),
+      adminUser,
+    );
+
+    expect(retry.imported.map(({ row: number }) => number)).toEqual([3]);
+    expect(retry.rejected).toEqual([
+      expect.objectContaining({ row: 2, reason: 'ALREADY_REGISTERED' }),
+    ]);
+  });
+
+  it('does not turn an unexpected failure into a rejected row', async () => {
+    dao.failNextCreateWith = new Error('connection lost');
+
+    await expect(
+      importService.importWorkbook(workbook(row('1')), adminUser),
+    ).rejects.toThrow('connection lost');
+  });
+
+  it('answers 400 for a file that is not an .xlsx workbook', async () => {
+    await expect(
+      importService.importWorkbook(
+        { ...workbook(row('1')), fileName: 'beneficiaries.csv' },
+        adminUser,
+      ),
+    ).rejects.toThrow('Only .xlsx workbooks are accepted.');
+  });
+
+  it('answers 400 with a safe message for a broken workbook', async () => {
+    const attempt = importService.importWorkbook(
+      { content: new Uint8Array([1, 2, 3]), fileName: 'x.XLSX' },
+      adminUser,
+    );
+
+    await expect(attempt).rejects.toThrow(BadRequestException);
+    await expect(attempt).rejects.toThrow(
+      'The file is not a valid XLSX workbook.',
+    );
+  });
+});

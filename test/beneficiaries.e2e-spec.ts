@@ -6,10 +6,36 @@ import {
   beneficiaryValidationErrorSchema,
   beneficiaryNotImplementedErrorSchema,
 } from '../src/modules/beneficiaries/schemas/beneficiary-error.schema.js';
+import { beneficiaryListResponseSchema } from '../src/modules/beneficiaries/schemas/beneficiary-list-response.schema.js';
+import { beneficiaryImportResponseSchema } from '../src/modules/beneficiaries/schemas/beneficiary-import-response.schema.js';
+import {
+  forbiddenErrorSchema,
+  httpErrorSchema,
+  unauthorizedErrorSchema,
+} from '../src/modules/beneficiaries/schemas/beneficiary-error.schema.js';
+import { BeneficiaryImportController } from '../src/modules/beneficiaries/beneficiary-import.controller.js';
+import {
+  IMPORT_COLUMNS,
+  IMPORT_LIMITS,
+} from '../src/modules/beneficiaries/import/import-template.js';
+import { buildXlsx, type CellInput } from './support/xlsx-builder.js';
+
+/**
+ * The import route is not registered by BeneficiariesModule until its
+ * contract is approved; the tests mount its controller on their own.
+ */
+class ProposedImportRouteModule {}
+const ProposedImportRoute = {
+  module: ProposedImportRouteModule,
+  imports: [BeneficiariesModule],
+  controllers: [BeneficiaryImportController],
+};
 
 describe('Beneficiaries (e2e)', () => {
   let api: TestApi;
   let admin: ApiSession;
+  let iesA: string;
+  let iesB: string;
 
   const validBeneficiary = {
     fullName: 'Test Student',
@@ -17,7 +43,7 @@ describe('Beneficiaries (e2e)', () => {
     email: 'student@example.com',
     phone: '3001234567',
     originSchool: 'Test School',
-    iesId: 'ies-example-id',
+    iesId: '',
     programId: 'program-example-id',
     currentSemester: 1,
     admissionDate: '2026-08-01',
@@ -25,9 +51,18 @@ describe('Beneficiaries (e2e)', () => {
   };
 
   beforeAll(async () => {
-    api = await TestApi.start([BeneficiariesModule]);
+    api = await TestApi.start([BeneficiariesModule, ProposedImportRoute]);
     admin = await api.signInAs(Role.ADMIN);
+    iesA = await createIes('IES A', '900000001-1');
+    iesB = await createIes('IES B', '900000002-2');
+    validBeneficiary.iesId = iesA;
   });
+
+  /** Registers an IES through the HU-01 API and returns its id. */
+  async function createIes(name: string, taxId: string): Promise<string> {
+    const response = await admin.post('/ies', { name, taxId }).expect(201);
+    return (response.body as { id: string }).id;
+  }
 
   afterAll(() => api?.close());
 
@@ -193,6 +228,42 @@ describe('Beneficiaries (e2e)', () => {
       .expect(501);
   });
 
+  it('should return 404 for an IES that does not exist', async () => {
+    await admin
+      .post('/beneficiaries')
+      .send({ ...validBeneficiary, iesId: 'ies-missing' })
+      .expect(404);
+  });
+
+  it('should hide another IES from an operator when registering', async () => {
+    const operator = await api.signInAs(Role.IES_OPERATOR, iesA);
+
+    await operator
+      .post('/beneficiaries')
+      .send({ ...validBeneficiary, iesId: iesB })
+      .expect(404);
+  });
+
+  it('should keep an operator inside its IES when it filters by another', async () => {
+    const operator = await api.signInAs(Role.IES_OPERATOR, iesA);
+
+    const response = await operator
+      .get('/beneficiaries')
+      .query({ iesId: iesB })
+      .expect(200);
+
+    expect(beneficiaryListResponseSchema.parse(response.body)).toEqual({
+      data: [],
+      pagination: { page: 1, limit: 20, total: 0, totalPages: 0 },
+    });
+  });
+
+  it('should return 501 for an operator listing its own IES', async () => {
+    const operator = await api.signInAs(Role.IES_OPERATOR, iesA);
+
+    await operator.get('/beneficiaries').expect(501);
+  });
+
   it('should reject invalid status changes', async () => {
     await admin
       .patch('/beneficiaries/beneficiary-1/status')
@@ -202,5 +273,124 @@ describe('Beneficiaries (e2e)', () => {
         effectiveDate: '2026-12-11',
       })
       .expect(400);
+  });
+
+  describe('POST /beneficiaries/import (proposed contract)', () => {
+    const workbookRow = (
+      iesId: string,
+      documentNumber: string,
+    ): CellInput[] => {
+      const values = { ...validBeneficiary, iesId, documentNumber };
+      return IMPORT_COLUMNS.map((column) => values[column]);
+    };
+
+    const workbook = (...rows: CellInput[][]) =>
+      Buffer.from(buildXlsx({ rows: [[...IMPORT_COLUMNS], ...rows] }));
+
+    const upload = (session: ApiSession, file: Buffer, name = 'list.xlsx') =>
+      session.post('/beneficiaries/import').attach('file', file, name);
+
+    /** Error body with a single string message, as Swagger documents it. */
+    const expectError = (body: unknown, statusCode: number) =>
+      expect(httpErrorSchema.parse(body).statusCode).toBe(statusCode);
+
+    it('should not be registered by the production module yet', () => {
+      const controllers: unknown = Reflect.getMetadata(
+        'controllers',
+        BeneficiariesModule,
+      );
+
+      expect(controllers).not.toContain(BeneficiaryImportController);
+    });
+
+    it('should require a role that manages students', async () => {
+      const file = workbook(workbookRow(iesA, '1'));
+      const anonymous = await upload(api.anonymous(), file).expect(401);
+      const supervisor = await upload(
+        await api.signInAs(Role.SUPERVISOR),
+        file,
+      ).expect(403);
+
+      expect(unauthorizedErrorSchema.safeParse(anonymous.body).success).toBe(
+        true,
+      );
+      expect(forbiddenErrorSchema.safeParse(supervisor.body).success).toBe(
+        true,
+      );
+    });
+
+    it('should return 400 without a file', async () => {
+      const response = await admin.post('/beneficiaries/import').expect(400);
+
+      expectError(response.body, 400);
+    });
+
+    it('should return 400 for a file that is not an XLSX workbook', async () => {
+      const csv = await upload(
+        admin,
+        Buffer.from('fullName\nAna'),
+        'list.csv',
+      ).expect(400);
+      const notZip = await upload(admin, Buffer.from('not a zip')).expect(400);
+
+      expectError(csv.body, 400);
+      expectError(notZip.body, 400);
+    });
+
+    it('should return 413 for a file larger than 2 MiB', async () => {
+      const response = await upload(
+        admin,
+        Buffer.alloc(IMPORT_LIMITS.maxFileBytes + 1),
+      ).expect(413);
+
+      expectError(response.body, 413);
+    });
+
+    it('should reject every row of another IES for an operator', async () => {
+      const operator = await api.signInAs(Role.IES_OPERATOR, iesA);
+
+      const response = await upload(
+        operator,
+        workbook(workbookRow(iesB, '1'), workbookRow(iesB, '2')),
+      ).expect(200);
+
+      expect(
+        beneficiaryImportResponseSchema.parse(response.body),
+      ).toMatchObject({
+        totalRows: 2,
+        validRows: 2,
+        importedRows: 0,
+        rejectedRows: 2,
+        rejected: [
+          { row: 2, reason: 'NOT_FOUND' },
+          { row: 3, reason: 'NOT_FOUND' },
+        ],
+      });
+    });
+
+    it('should report invalid rows without importing anything', async () => {
+      const invalid = workbookRow(iesA, '1');
+      invalid[IMPORT_COLUMNS.indexOf('email')] = 'not-an-email';
+
+      const response = await upload(admin, workbook(invalid)).expect(200);
+
+      expect(
+        beneficiaryImportResponseSchema.parse(response.body),
+      ).toMatchObject({
+        importedRows: 0,
+        rejected: [{ row: 2, reason: 'INVALID_ROW' }],
+      });
+    });
+
+    it('should return 501 instead of claiming an import while persistence is pending', async () => {
+      const response = await upload(
+        admin,
+        workbook(workbookRow(iesA, '1')),
+      ).expect(501);
+
+      expect(
+        beneficiaryNotImplementedErrorSchema.safeParse(response.body).success,
+      ).toBe(true);
+    });
   });
 });

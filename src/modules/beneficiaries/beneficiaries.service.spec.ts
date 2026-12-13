@@ -1,18 +1,421 @@
-import { Test, TestingModule } from '@nestjs/testing';
+import {
+  ConflictException,
+  NotFoundException,
+  NotImplementedException,
+} from '@nestjs/common';
+import { AuthorizationModule } from '@nestjs/authorization';
+import { Test } from '@nestjs/testing';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { BeneficiaryStatus } from '../../common/enums/index.js';
+import { AccessPolicy } from '../../common/guards/access.policy.js';
+import { AuditLogger } from '../../common/ports/audit-logger.js';
+import { TransactionRunner } from '../../common/ports/transaction-runner.js';
+import {
+  FakeTransactionRunner,
+  RecordingAuditLogger,
+} from '../../../test/support/recording-ports.js';
+import { adminUser, operatorOf } from '../../../test/support/users.js';
+import {
+  FakeBeneficiaryDao,
+  FakeIesDirectory,
+  FakeProgramDirectory,
+} from '../../../test/support/beneficiary-fakes.js';
+import {
+  buildBeneficiary,
+  buildCreateBeneficiaryDto,
+} from '../../../test/fixtures/beneficiaries.js';
+import { ScopeService } from '../auth/index.js';
+import type { AuthUser } from '../../common/decorators/index.js';
+import type { Beneficiary } from './beneficiaries.types.js';
 import { BeneficiariesService } from './beneficiaries.service.js';
+import {
+  BeneficiaryDao,
+  DuplicateDocumentNumberError,
+} from './dao/beneficiary.dao.js';
+import { PendingBeneficiaryDao } from './dao/pending-beneficiary.dao.js';
+import { IesDirectory } from './ies-directory.js';
+import {
+  PendingProgramDirectory,
+  ProgramDirectory,
+} from './program-directory.js';
+
+const pagination = { page: 1, limit: 20 };
 
 describe('BeneficiariesService', () => {
+  let dao: FakeBeneficiaryDao;
+  let transactions: FakeTransactionRunner;
+  let audit: RecordingAuditLogger;
   let service: BeneficiariesService;
 
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [BeneficiariesService],
-    }).compile();
+  const store = (overrides: Partial<Beneficiary> = {}) => {
+    const beneficiary = buildBeneficiary(overrides);
+    dao.rows.set(beneficiary.id, beneficiary);
+    return beneficiary;
+  };
 
-    service = module.get<BeneficiariesService>(BeneficiariesService);
+  const build = async (overrides: {
+    dao?: BeneficiaryDao;
+    programs?: ProgramDirectory;
+  }) => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [AuthorizationModule.forRoot()],
+      providers: [
+        BeneficiariesService,
+        AccessPolicy,
+        ScopeService,
+        { provide: BeneficiaryDao, useValue: overrides.dao ?? dao },
+        { provide: TransactionRunner, useValue: transactions },
+        { provide: AuditLogger, useValue: audit },
+        { provide: IesDirectory, useValue: new FakeIesDirectory() },
+        {
+          provide: ProgramDirectory,
+          useValue: overrides.programs ?? new FakeProgramDirectory(),
+        },
+      ],
+    }).compile();
+    return moduleRef.get(BeneficiariesService);
+  };
+
+  beforeEach(async () => {
+    dao = new FakeBeneficiaryDao();
+    transactions = new FakeTransactionRunner();
+    audit = new RecordingAuditLogger();
+    service = await build({});
   });
 
   it('should be defined', () => {
     expect(service).toBeDefined();
+  });
+
+  describe('create', () => {
+    it('registers an ACTIVE beneficiary and audits it in the same transaction', async () => {
+      const created = await service.create(
+        buildCreateBeneficiaryDto(),
+        adminUser,
+      );
+
+      expect(created).toMatchObject({
+        status: BeneficiaryStatus.ACTIVE,
+        iesId: 'ies-a',
+        documentNumber: '1000000001',
+      });
+      expect(audit.entries).toMatchObject([
+        {
+          action: 'CREATE',
+          entity: 'beneficiary',
+          entityId: created.id,
+          iesId: 'ies-a',
+          userId: adminUser.id,
+        },
+      ]);
+      expect(audit.transactions).toEqual([transactions.tx]);
+    });
+
+    it('keeps personal data out of the registration audit entry', async () => {
+      const created = await service.create(
+        buildCreateBeneficiaryDto(),
+        adminUser,
+      );
+
+      expect(audit.entries[0]?.newValue).toEqual({
+        id: created.id,
+        iesId: 'ies-a',
+        programId: 'program-a',
+        currentSemester: 1,
+        admissionDate: '2026-08-01',
+        cohortYear: 2026,
+        status: BeneficiaryStatus.ACTIVE,
+      });
+    });
+
+    it('lets an operator register in its own IES', async () => {
+      await expect(
+        service.create(buildCreateBeneficiaryDto(), operatorOf('ies-a')),
+      ).resolves.toMatchObject({ iesId: 'ies-a' });
+    });
+
+    it('answers 404 when an operator registers in another IES', async () => {
+      await expect(
+        service.create(
+          buildCreateBeneficiaryDto({ iesId: 'ies-b', programId: 'program-b' }),
+          operatorOf('ies-a'),
+        ),
+      ).rejects.toThrow(NotFoundException);
+      expect(dao.rows.size).toBe(0);
+      expect(audit.entries).toEqual([]);
+    });
+
+    it('rejects an IES that does not exist', async () => {
+      await expect(
+        service.create(
+          buildCreateBeneficiaryDto({ iesId: 'ies-missing' }),
+          adminUser,
+        ),
+      ).rejects.toThrow('IES "ies-missing" does not exist.');
+    });
+
+    it.each([
+      ['does not exist', 'program-missing'],
+      ['belongs to another IES', 'program-b'],
+    ])('rejects a program that %s', async (_case, programId) => {
+      await expect(
+        service.create(buildCreateBeneficiaryDto({ programId }), adminUser),
+      ).rejects.toThrow(NotFoundException);
+      expect(dao.rows.size).toBe(0);
+    });
+
+    it('rejects a document number registered in any IES', async () => {
+      store({ iesId: 'ies-b', documentNumber: '1000000001' });
+
+      await expect(
+        service.create(buildCreateBeneficiaryDto(), adminUser),
+      ).rejects.toThrow(ConflictException);
+      expect(audit.entries).toEqual([]);
+    });
+
+    it('answers 409 when the unique index rejects a concurrent duplicate', async () => {
+      dao.failNextCreateWith = new DuplicateDocumentNumberError();
+
+      await expect(
+        service.create(buildCreateBeneficiaryDto(), adminUser),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('does not turn other database errors into duplicates', async () => {
+      dao.failNextCreateWith = new Error('connection lost');
+
+      await expect(
+        service.create(buildCreateBeneficiaryDto(), adminUser),
+      ).rejects.toThrow('connection lost');
+    });
+
+    it('answers 501 while the programs have no public interface', async () => {
+      service = await build({ programs: new PendingProgramDirectory() });
+
+      await expect(
+        service.create(buildCreateBeneficiaryDto(), adminUser),
+      ).rejects.toThrow(NotImplementedException);
+    });
+  });
+
+  describe('findAll', () => {
+    beforeEach(() => {
+      store({ id: 'b-1', iesId: 'ies-a' });
+      store({ id: 'b-2', iesId: 'ies-b', documentNumber: '2' });
+    });
+
+    it('lists every IES for the administrator', async () => {
+      const page = await service.findAll(pagination, adminUser);
+
+      expect(page.data.map(({ id }) => id)).toEqual(['b-1', 'b-2']);
+      expect(page.meta).toMatchObject({ total: 2, totalPages: 1 });
+    });
+
+    it('restricts an operator to its IES whatever the filters say', async () => {
+      const page = await service.findAll(pagination, operatorOf('ies-a'));
+
+      expect(page.data.map(({ id }) => id)).toEqual(['b-1']);
+      expect(dao.filters).toEqual([{ iesId: 'ies-a' }]);
+    });
+
+    it('returns an empty page when an operator asks for another IES', async () => {
+      const page = await service.findAll(
+        { ...pagination, iesId: 'ies-b' },
+        operatorOf('ies-a'),
+      );
+
+      expect(page).toMatchObject({ data: [], meta: { total: 0 } });
+      expect(dao.filters).toEqual([]);
+    });
+
+    it('keeps the client filters inside the scope', async () => {
+      await service.findAll(
+        {
+          ...pagination,
+          status: BeneficiaryStatus.ACTIVE,
+          cohortYear: 2026,
+          search: 'Test',
+        },
+        operatorOf('ies-a'),
+      );
+
+      expect(dao.filters).toEqual([
+        {
+          iesId: 'ies-a',
+          status: BeneficiaryStatus.ACTIVE,
+          cohortYear: 2026,
+          search: 'Test',
+        },
+      ]);
+    });
+
+    it('returns an empty page for a student scope', async () => {
+      const student: AuthUser = {
+        ...adminUser,
+        scope: { type: 'STUDENT', studentId: 'b-1', iesId: 'ies-a' },
+      };
+
+      await expect(service.findAll(pagination, student)).resolves.toMatchObject(
+        { data: [], meta: { total: 0 } },
+      );
+      expect(dao.filters).toEqual([]);
+    });
+
+    it('computes the pages from the total', async () => {
+      const page = await service.findAll({ page: 2, limit: 1 }, adminUser);
+
+      expect(page.data.map(({ id }) => id)).toEqual(['b-2']);
+      expect(page.meta).toMatchObject({ page: 2, total: 2, totalPages: 2 });
+    });
+  });
+
+  describe('findOne', () => {
+    it('returns a beneficiary of the operator IES', async () => {
+      const stored = store({ iesId: 'ies-a' });
+
+      await expect(
+        service.findOne(stored.id, operatorOf('ies-a')),
+      ).resolves.toEqual(stored);
+    });
+
+    it.each([
+      ['does not exist', 'missing'],
+      ['belongs to another IES', 'beneficiary-1'],
+    ])('answers 404 when it %s', async (_case, id) => {
+      store({ iesId: 'ies-b' });
+
+      await expect(service.findOne(id, operatorOf('ies-a'))).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+  });
+
+  describe('update', () => {
+    it('saves the changes and audits only the changed fields', async () => {
+      const stored = store();
+
+      const updated = await service.update(
+        stored.id,
+        { phone: '3007654321' },
+        adminUser,
+      );
+
+      expect(updated.phone).toBe('3007654321');
+      expect(audit.entries).toEqual([
+        expect.objectContaining({
+          action: 'UPDATE',
+          entityId: stored.id,
+          iesId: 'ies-a',
+          oldValue: { phone: '3001234567' },
+          newValue: { phone: '3007654321' },
+        }),
+      ]);
+      expect(audit.transactions).toEqual([transactions.tx]);
+    });
+
+    it('answers 404 for a beneficiary of another IES and changes nothing', async () => {
+      const stored = store({ iesId: 'ies-b' });
+
+      await expect(
+        service.update(stored.id, { phone: '3007654321' }, operatorOf('ies-a')),
+      ).rejects.toThrow(NotFoundException);
+      expect(dao.rows.get(stored.id)?.phone).toBe('3001234567');
+      expect(audit.entries).toEqual([]);
+    });
+  });
+
+  describe('updateStatus', () => {
+    const suspend = {
+      status: BeneficiaryStatus.SUSPENDED,
+      reason: 'Academic suspension',
+      effectiveDate: '2026-12-11',
+    };
+
+    it('changes the status, keeps the history and audits the reason', async () => {
+      const stored = store();
+
+      const updated = await service.updateStatus(stored.id, suspend, adminUser);
+
+      expect(updated.status).toBe(BeneficiaryStatus.SUSPENDED);
+      expect(dao.history).toEqual([
+        {
+          previousStatus: BeneficiaryStatus.ACTIVE,
+          newStatus: BeneficiaryStatus.SUSPENDED,
+          reason: 'Academic suspension',
+          effectiveDate: '2026-12-11',
+          changedById: adminUser.id,
+        },
+      ]);
+      expect(audit.entries).toEqual([
+        expect.objectContaining({
+          action: 'STATUS_CHANGE',
+          entityId: stored.id,
+          iesId: 'ies-a',
+          oldValue: { status: BeneficiaryStatus.ACTIVE },
+          newValue: {
+            status: BeneficiaryStatus.SUSPENDED,
+            effectiveDate: '2026-12-11',
+          },
+          reason: 'Academic suspension',
+        }),
+      ]);
+    });
+
+    it.each([
+      [BeneficiaryStatus.WITHDRAWN, BeneficiaryStatus.ACTIVE],
+      [BeneficiaryStatus.ACTIVE, BeneficiaryStatus.ACTIVE],
+      [BeneficiaryStatus.ACTIVE, BeneficiaryStatus.CONDONED],
+    ])(
+      'answers 409 for %s → %s without writing',
+      async (current, requested) => {
+        const stored = store({ status: current });
+
+        await expect(
+          service.updateStatus(
+            stored.id,
+            { ...suspend, status: requested },
+            adminUser,
+          ),
+        ).rejects.toThrow(ConflictException);
+        expect(dao.history).toEqual([]);
+        expect(audit.entries).toEqual([]);
+      },
+    );
+
+    it('answers 409 when another request changed the status meanwhile', async () => {
+      const stored = store();
+      dao.beforeChangeStatus = () => {
+        dao.rows.set(stored.id, {
+          ...stored,
+          status: BeneficiaryStatus.WITHDRAWN,
+        });
+      };
+
+      await expect(
+        service.updateStatus(stored.id, suspend, adminUser),
+      ).rejects.toThrow('The beneficiary status changed meanwhile');
+      expect(dao.history).toEqual([]);
+      expect(audit.entries).toEqual([]);
+    });
+
+    it('answers 404 before checking the transition outside the scope', async () => {
+      const stored = store({ iesId: 'ies-b' });
+
+      await expect(
+        service.updateStatus(stored.id, suspend, operatorOf('ies-a')),
+      ).rejects.toThrow(NotFoundException);
+      expect(dao.history).toEqual([]);
+    });
+  });
+
+  it('answers 501 for every operation while persistence is pending', async () => {
+    service = await build({ dao: new PendingBeneficiaryDao() });
+
+    await expect(service.findOne('b-1', adminUser)).rejects.toThrow(
+      NotImplementedException,
+    );
+    await expect(service.findAll(pagination, adminUser)).rejects.toThrow(
+      NotImplementedException,
+    );
   });
 });
