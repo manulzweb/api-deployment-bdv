@@ -5,7 +5,8 @@
  * messages. This helper keeps only the technical signals (name, code, command,
  * response code) and redacts e-mails, URLs and reset tokens before logging.
  */
-const EMAIL_PATTERN = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
+// Matches whole runs of e-mail characters, so long texts are scanned only once.
+const EMAIL_CHARACTERS_PATTERN = /[A-Z0-9._%+@-]+/gi;
 const URL_PATTERN = /https?:\/\/\S+/gi;
 const RESET_TOKEN_PATTERN = /reset-password:\S+/gi;
 
@@ -25,9 +26,14 @@ function asString(value: unknown): string | undefined {
   return undefined;
 }
 
+/** Redacts any run with an "@": hiding too much is safer than leaking an e-mail. */
+function redactEmail(text: string): string {
+  return text.includes('@') ? '[email]' : text;
+}
+
 function sanitize(value: string): string {
   return value
-    .replace(EMAIL_PATTERN, '[email]')
+    .replace(EMAIL_CHARACTERS_PATTERN, redactEmail)
     .replace(URL_PATTERN, '[url]')
     .replace(RESET_TOKEN_PATTERN, '[reset-token]');
 }

@@ -8,6 +8,7 @@ import { ConfigService } from '@nestjs/config';
 import type { BetterAuth } from '../auth/config/better-auth.config.js';
 import { BETTER_AUTH } from '../auth/constants/auth.tokens.js';
 import { describeError } from '../../common/utils/error-details.js';
+import { stripTrailingSlashes } from '../../common/utils/strip-trailing-slashes.js';
 import type { RecoveryResponse } from './dto/recovery-response.dto.js';
 import type { ResetPasswordDto } from './dto/reset-password.dto.js';
 
@@ -32,9 +33,9 @@ export class PasswordRecoveryService {
   /** Always answers the same message, so it does not reveal which emails exist. */
   async requestPasswordReset(email: string): Promise<RecoveryResponse> {
     // The link uses the configured frontend, never the Origin header.
-    const frontendUrl = this.config
-      .get<string>('FRONTEND_URL', 'http://localhost:5173')
-      .replace(/\/+$/, '');
+    const frontendUrl = stripTrailingSlashes(
+      this.config.get<string>('FRONTEND_URL', 'http://localhost:5173'),
+    );
 
     try {
       await this.auth.api.requestPasswordReset({
