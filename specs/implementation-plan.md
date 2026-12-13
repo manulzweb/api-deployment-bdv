@@ -25,10 +25,11 @@ Sigue la secuencia de la sección 14.5 del diseño funcional.
 - Contratos y validación de beneficiarios.
 - Pendiente: persistencia, carga masiva y reglas de estado.
 
-## Fase 5: Modelo de calificación ⬜
+## Fase 5: Modelo de calificación 🟡
 
-- Configurador M1-M4, versionado y herencia.
-- Evento `grading-model.published` hacia IES.
+- Configurador M1-M4 con DAO en memoria: plantillas, borradores, publicación y asignación a IES (HU-03).
+- La primera asignación activa la IES; evento `grading-model.assigned`.
+- Pendiente: DAO Prisma, nueva versión y herencia (BDV-004) y cálculo (BDV-009).
 
 ## Fase 6: Seguimiento ⬜
 
