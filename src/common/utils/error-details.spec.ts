@@ -31,6 +31,22 @@ describe('describeError', () => {
     expect(description).toContain('[reset-token]');
   });
 
+  it('redacts every e-mail and keeps the surrounding text', () => {
+    expect(
+      describeError(
+        '550 <first.last+tag@example.com>, root@localhost rejected',
+      ),
+    ).toBe('550 <[email]>, [email] rejected');
+  });
+
+  it('sanitizes very long messages in linear time', () => {
+    const message = 'a'.repeat(200_000);
+    const startedAt = performance.now();
+
+    expect(describeError(message)).toBe(message);
+    expect(performance.now() - startedAt).toBeLessThan(1_000);
+  });
+
   it('handles non-error values without throwing', () => {
     expect(describeError('plain failure')).toBe('plain failure');
     expect(describeError(undefined)).toBe('unknown error');

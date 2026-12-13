@@ -30,7 +30,7 @@ La imagen Docker de producción contra PostgreSQL en Testcontainers: migraciones
 
 ## Cobertura
 
-`npm run test:cov` genera la cobertura en local. El análisis de SonarQube (solo en `develop`) todavía no la recibe.
+`npm run test:cov` genera la cobertura de las pruebas unitarias. El workflow de SonarQube la ejecuta y la publica en cada push a `develop`.
 
 ## Criterio de completitud
 
