@@ -5,7 +5,7 @@ Sigue la secuencia de la sección 14.5 del diseño funcional.
 ## Fase 1: Base del proyecto ✅
 
 - NestJS, TypeScript, Zod y Swagger.
-- Variables de entorno, Docker y CI (calidad, pruebas, Trivy, SonarCloud).
+- Variables de entorno, Docker y CI (calidad, pruebas, Trivy, SonarQube).
 - Estructura `src/modules/` y `scripts/check-structure.sh`.
 
 ## Fase 2: Seguridad y bitácora ✅

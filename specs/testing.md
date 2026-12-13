@@ -30,7 +30,7 @@ La imagen Docker de producción contra PostgreSQL en Testcontainers: migraciones
 
 ## Cobertura
 
-`npm run test:cov` publica la cobertura en SonarCloud (solo en `main`).
+`npm run test:cov` genera la cobertura en local. El análisis de SonarQube (solo en `develop`) todavía no la recibe.
 
 ## Criterio de completitud
 

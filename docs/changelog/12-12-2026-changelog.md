@@ -5,3 +5,4 @@
 - `README.md` propio del proyecto en lugar de la plantilla de NestJS.
 - Documentación en una sola carpeta: `documentation/audits` y `documentation/changelog` pasan a `docs/audits` y `docs/changelog`.
 - El `Quality Gate` corre también en cada push a `develop`, para que lo que entra sin PR pase por los mismos controles.
+- SonarQube: el análisis pasa de SonarCloud a SonarQube Community y corre en cada push a `develop` (antes solo en `main`, donde nunca llegó a ejecutarse). El análisis ya no ejecuta las pruebas ni recibe la cobertura, y no bloquea por el Quality Gate.
