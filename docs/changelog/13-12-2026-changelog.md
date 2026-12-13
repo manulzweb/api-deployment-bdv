@@ -1,0 +1,18 @@
+# Changelog — 13/12/2026
+
+- Beneficiarios (HU-06): entidad de dominio `Beneficiary` con `iesId` resuelto por la capa de datos (la tabla del esquema de cada IES no lo guarda) y `admissionDate` como día de calendario `YYYY-MM-DD`, sin conversión de zona horaria.
+- Beneficiarios: DAO abstracto `BeneficiaryDao`. Mientras no exista la infraestructura compartida para el esquema de cada IES, el módulo enlaza `PendingBeneficiaryDao`, que responde `501`: no se guardan beneficiarios en memoria. El contrato exige que `changeStatus` solo escriba si el estado guardado sigue siendo el leído; si no, el servicio responde `409`.
+- Beneficiarios: `BeneficiaryMapper` (entidad, listado e informe de importación).
+- Beneficiarios: transiciones de estado de la sección 5.1 del diseño funcional; una transición no permitida responde `409`. Provisionales: sin reversión de `BENEFIT_LOST` hasta conocer su estado destino y `409` al pedir el mismo estado.
+- Beneficiarios: alcance por IES con `ScopeService` (`filterFor`, `assertIesAccess`, `assertStudentAccess`). Fuera del alcance, `404`; un operador que filtra por otra IES recibe una página vacía.
+- Beneficiarios: el alta comprueba la IES (servicio público de HU-01), el programa (puerto `ProgramDirectory`, que responde `501` mientras los programas no tengan interfaz pública) y el documento en todas las IES.
+- Beneficiarios: el correo admite como máximo 254 caracteres (columna `VARCHAR(254)`) en el alta, la edición y la carga masiva. Ajuste del contrato pendiente de revisión del equipo.
+- Beneficiarios: el servicio audita alta, edición y cambio de estado con `AuditLogger` dentro de `TransactionRunner.run`. Hoy ambos puertos usan adaptadores provisionales (`InMemoryTransactionRunner` y `NoopAuditLogger`): no hay atomicidad real ni bitácora persistente. La entrada del alta ya no copia nombre, documento, correo, teléfono ni colegio.
+- Beneficiarios: carga masiva con contrato propuesto `POST /api/v1/beneficiaries/import` (pendiente de aprobación del equipo y del frontend). Cada fila válida se registra con `BeneficiariesService.create`; el informe separa filas validadas e importadas, y los errores inesperados (como el `501` actual) detienen la importación sin informarse como filas rechazadas.
+- Beneficiarios: lector XLSX endurecido: descompresión en trozos de 4 KiB, partes repetidas o truncadas, XML bien formado (etiquetas, atributos, entidades), filas y celdas ordenadas y coherentes, límites de columnas, celdas y textos, tipos de celda no admitidos, texto fonético y límite de fecha propio de cada sistema (1900 y 1904). Fixtures XLSX sintéticos generados con openpyxl.
+- Dependencia nueva: `fflate` 0.8.2 (descompresión ZIP sin dependencias propias).
+- Swagger: rutas de beneficiarios con `404`, `409` y la ruta propuesta de importación; se regeneró `docs/openapi.json`.
+- Beneficiarios (iteración 3): `DuplicateDocumentNumberException` (mismo cuerpo `409`) permite que la carga masiva clasifique solo el documento duplicado como `ALREADY_REGISTERED`; cualquier otro conflicto detiene la importación.
+- Beneficiarios: la ruta propuesta `POST /api/v1/beneficiaries/import` pasa a `BeneficiaryImportController`, que el módulo no registra hasta aprobar el contrato. Ya no se sirve ni aparece en `docs/openapi.json`; las pruebas e2e la montan aparte. Sus respuestas `400`, `401`, `403`, `413` y `501` se documentan con los cuerpos observados en e2e.
+- Beneficiarios: el escáner XML admite como máximo 64 atributos por elemento (una etiqueta con 300 000 bloqueaba el proceso más de un segundo).
+- Beneficiarios: documentados el fallo parcial de la carga masiva, la privacidad de la auditoría de edición y los límites de CPU y memoria, con sus solicitudes de decisión.
