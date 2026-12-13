@@ -1,0 +1,88 @@
+import type { BaseEntity } from '../../../common/entities/base.entity.js';
+import type { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
+import type { Transaction } from '../../../common/ports/transaction-runner.js';
+import type { BeneficiaryQueryDto } from '../dto/beneficiary-query.dto.js';
+import type {
+  Beneficiary,
+  BeneficiaryStatusChange,
+} from '../beneficiaries.types.js';
+
+export type NewBeneficiary = Omit<Beneficiary, keyof BaseEntity>;
+
+/** Fields the update endpoint may change. */
+export type BeneficiaryChanges = Partial<
+  Pick<
+    Beneficiary,
+    'fullName' | 'email' | 'phone' | 'originSchool' | 'admissionDate'
+  >
+>;
+
+/** Filters of the list, already restricted to the user's scope. */
+export type BeneficiaryFilter = Omit<BeneficiaryQueryDto, 'page' | 'limit'>;
+
+export interface BeneficiaryRows {
+  data: Beneficiary[];
+  total: number;
+}
+
+/**
+ * Thrown by {@link BeneficiaryDao.create} when the database rejects the
+ * document number because it already exists in any IES (unique index of
+ * `public.beneficiary_index`). Other database errors must not use it.
+ */
+export class DuplicateDocumentNumberError extends Error {
+  constructor() {
+    super('The document number is already registered.');
+    this.name = DuplicateDocumentNumberError.name;
+  }
+}
+
+/**
+ * Thrown by {@link BeneficiaryDao.changeStatus} when the stored status is no
+ * longer `previousStatus`: another request changed it after it was read.
+ */
+export class StaleBeneficiaryStatusError extends Error {
+  constructor() {
+    super('The beneficiary status changed after it was read.');
+    this.name = StaleBeneficiaryStatusError.name;
+  }
+}
+
+/**
+ * Data access for beneficiaries. Each one lives in the schema of its IES; the
+ * implementation picks the schema from trusted data, never from the client.
+ */
+export abstract class BeneficiaryDao {
+  /** Throws {@link DuplicateDocumentNumberError} on a duplicate document. */
+  abstract create(data: NewBeneficiary, tx?: Transaction): Promise<Beneficiary>;
+  abstract findById(id: string, tx?: Transaction): Promise<Beneficiary | null>;
+  /** Looks in every IES, through the global beneficiary index. */
+  abstract isDocumentNumberRegistered(
+    documentNumber: string,
+    tx?: Transaction,
+  ): Promise<boolean>;
+  /**
+   * One page of matches sorted by full name and then id, so the order is
+   * stable. `search` matches the name, the document number or the email.
+   */
+  abstract findAll(
+    filter: BeneficiaryFilter,
+    pagination: PaginationQueryDto,
+  ): Promise<BeneficiaryRows>;
+  abstract update(
+    id: string,
+    changes: BeneficiaryChanges,
+    tx?: Transaction,
+  ): Promise<Beneficiary>;
+  /**
+   * Saves the new status and its history row in the same transaction, only
+   * if the stored status still equals `change.previousStatus` (for example
+   * `UPDATE … WHERE id = $1 AND status = $2`); otherwise it writes nothing
+   * and throws {@link StaleBeneficiaryStatusError}.
+   */
+  abstract changeStatus(
+    id: string,
+    change: BeneficiaryStatusChange,
+    tx?: Transaction,
+  ): Promise<Beneficiary>;
+}
