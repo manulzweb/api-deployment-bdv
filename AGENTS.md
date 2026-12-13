@@ -146,7 +146,7 @@ Además:
 
 ## 10. Git
 
-- Ramas: `feature/<hu>-<descripcion>`, `fix/…`, `refactor/…`, `ci/…`. Los PR van a `develop`; `main` es la rama de producción (SonarCloud solo analiza `main`).
+- Ramas: `feature/<hu>-<descripcion>`, `fix/…`, `refactor/…`, `ci/…`. Los PR van a `develop`; `main` es la rama de producción (SonarQube Community solo analiza `develop`).
 - Commits en inglés con Conventional Commits y scope en kebab-case, o con el prefijo `[US-123]`: `refactor(api): …`, `fix(periods): …`. Las líneas del cuerpo, de máximo 100 caracteres.
 - Sin atribución a IA: ni `Co-Authored-By` de Claude u otro asistente, ni pies "Generated with…" en commits o PR. Los commits van a nombre de quien los hace.
 - No reescribas historia compartida (`develop`, `main`, ramas de otros) sin acordarlo con el equipo.

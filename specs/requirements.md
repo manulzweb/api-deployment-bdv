@@ -72,5 +72,5 @@ Fuente: `docs/diseno-funcional-v1.0.md`. Estado: ✅ hecho, 🟡 parcial, ⬜ pe
 - ✅ NFR-004: Códigos HTTP adecuados.
 - ✅ NFR-005: Documentación OpenAPI.
 - ✅ NFR-006: Pruebas unitarias, e2e y de integración.
-- ✅ NFR-007: Imagen Docker sin vulnerabilidades altas (Trivy) y análisis en SonarCloud.
+- ✅ NFR-007: Imagen Docker sin vulnerabilidades altas (Trivy) y análisis en SonarQube.
 - ✅ NFR-008: Código en inglés; documentación en español.
