@@ -36,7 +36,8 @@ La matriz rol → permisos está en `src/common/enums/index.ts` y sigue la secci
 
 - No hay registro público (`disableSignUp`).
 - `role`, `iesId` y `studentId` son campos `input: false`: ninguna ruta pública los escribe.
-- Los usuarios se crean por seed o por el futuro módulo de gestión de usuarios.
+- En desarrollo, los usuarios los crea el seed (`seeders.md`), que se niega a correr en producción porque todos comparten una contraseña.
+- En producción los crea un `ADMIN` con `/users` (HU-21). Ningún script crea el primer `ADMIN` (AUTH-T017).
 
 ## 4. Recuperación de contraseña
 

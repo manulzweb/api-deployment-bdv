@@ -3,9 +3,10 @@
  *
  *   SEED_PASSWORD=... npx prisma db seed
  *
- * - Refuses to run when NODE_ENV is "production".
+ * - Runs only when NODE_ENV is "development" or "test".
  * - Idempotent: every row is found by a business key (email, tax id, period
- *   code, document number, model code) and inserted or updated.
+ *   code, document number, model code) and inserted only when missing. The
+ *   "DO UPDATE SET x = table.x" clauses change nothing: they return the id.
  * - Passwords are hashed like better-auth does and come from SEED_PASSWORD.
  * - Does not write to audit_logs.
  * - Creates the schema of each test IES with scripts/migrate-tenants.ts and
@@ -24,8 +25,10 @@ import type { PoolClient } from 'pg';
 const DATABASE_URL = process.env['DATABASE_URL'];
 const SEED_PASSWORD = process.env['SEED_PASSWORD'];
 
-if (process.env['NODE_ENV'] === 'production') {
-  throw new Error('The test seed must not run in production.');
+if (!['development', 'test'].includes(process.env['NODE_ENV'] ?? '')) {
+  throw new Error(
+    'The test seed runs only when NODE_ENV is development or test.',
+  );
 }
 if (!DATABASE_URL) {
   throw new Error('DATABASE_URL is required.');
@@ -52,8 +55,7 @@ async function upsertIes(
   const { rows } = await db.query<{ id: string }>(
     `INSERT INTO ies (id, name, tax_id, schema_name, status, delegates_grading_model, contact_info, updated_at)
      VALUES ($1, $2, $3, $4, $5::"IesStatus", false, $6, now())
-     ON CONFLICT ((lower(tax_id))) DO UPDATE
-       SET name = EXCLUDED.name, status = EXCLUDED.status, updated_at = now()
+     ON CONFLICT ((lower(tax_id))) DO UPDATE SET id = ies.id
      RETURNING id`,
     [
       randomUUID(),
@@ -71,7 +73,7 @@ async function upsertProgram(db: PoolClient, iesId: string): Promise<string> {
   const { rows } = await db.query<{ id: string }>(
     `INSERT INTO programs (id, ies_id, name, duration_semesters, schedule, updated_at)
      VALUES ($1, $2, 'Systems Engineering', 10, 'DAY', now())
-     ON CONFLICT (ies_id, name, schedule) DO UPDATE SET updated_at = now()
+     ON CONFLICT (ies_id, name, schedule) DO UPDATE SET id = programs.id
      RETURNING id`,
     [randomUUID(), iesId],
   );
@@ -89,10 +91,7 @@ async function upsertPeriod(
   const { rows } = await db.query<{ id: string }>(
     `INSERT INTO academic_periods (id, code, start_date, end_date, grade_deadline, status, updated_at)
      VALUES ($1, $2, $3, $4, $5, $6::"PeriodStatus", now())
-     ON CONFLICT (code) DO UPDATE
-       SET start_date = EXCLUDED.start_date, end_date = EXCLUDED.end_date,
-           grade_deadline = EXCLUDED.grade_deadline, status = EXCLUDED.status,
-           updated_at = now()
+     ON CONFLICT (code) DO UPDATE SET id = academic_periods.id
      RETURNING id`,
     [randomUUID(), code, start, end, gradeDeadline, status],
   );
@@ -112,9 +111,7 @@ async function upsertBeneficiary(
     `INSERT INTO "${schema}".beneficiaries (id, full_name, document_number, email, phone,
        origin_school, program_id, current_semester, admission_date, cohort_year, updated_at)
      VALUES ($1, $2, $3, $4, '3000000000', 'Test School', $5, 1, '2026-02-01', 2026, now())
-     ON CONFLICT (document_number) DO UPDATE
-       SET full_name = EXCLUDED.full_name, email = EXCLUDED.email,
-           program_id = EXCLUDED.program_id, updated_at = now()
+     ON CONFLICT (document_number) DO UPDATE SET full_name = beneficiaries.full_name
      RETURNING id`,
     [randomUUID(), fullName, documentNumber, email, programId],
   );
@@ -130,9 +127,7 @@ async function upsertUser(
   const { rows } = await db.query<{ id: string }>(
     `INSERT INTO "user" (id, name, email, "emailVerified", role, "iesId", "studentId")
      VALUES ($1, $2, $3, true, $4, $5, $6)
-     ON CONFLICT (email) DO UPDATE
-       SET name = EXCLUDED.name, role = EXCLUDED.role, "iesId" = EXCLUDED."iesId",
-           "studentId" = EXCLUDED."studentId", "updatedAt" = now()
+     ON CONFLICT (email) DO UPDATE SET email = "user".email
      RETURNING id`,
     [
       randomUUID(),
@@ -144,18 +139,13 @@ async function upsertUser(
     ],
   );
   const userId = rows[0]!.id;
-  const updated = await db.query(
-    `UPDATE account SET password = $2, "updatedAt" = now()
-     WHERE "userId" = $1 AND "providerId" = 'credential'`,
-    [userId, passwordHash],
+  await db.query(
+    `INSERT INTO account (id, "accountId", "providerId", "userId", password, "updatedAt")
+     SELECT $1, $2, 'credential', $2, $3, now()
+     WHERE NOT EXISTS (
+       SELECT 1 FROM account WHERE "userId" = $2 AND "providerId" = 'credential')`,
+    [randomUUID(), userId, passwordHash],
   );
-  if (updated.rowCount === 0) {
-    await db.query(
-      `INSERT INTO account (id, "accountId", "providerId", "userId", password, "updatedAt")
-       VALUES ($1, $2, 'credential', $2, $3, now())`,
-      [randomUUID(), userId, passwordHash],
-    );
-  }
   return userId;
 }
 
@@ -170,7 +160,7 @@ async function upsertGradingModel(
   const model = await db.query<{ id: string }>(
     `INSERT INTO grading_models (id, code, name, model_type, updated_at)
      VALUES ($1, $2, $3, $4::"GradingModelType", now())
-     ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, updated_at = now()
+     ON CONFLICT (code) DO UPDATE SET id = grading_models.id
      RETURNING id`,
     [randomUUID(), code, name, modelType],
   );

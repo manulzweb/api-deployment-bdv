@@ -23,12 +23,23 @@ API de la plataforma Beca de tu Vida: instituciones (IES), periodos académicos,
    docker compose up --build --watch
    ```
 
-3. Define `DATABASE_URL` en `.env` (hay un ejemplo en el archivo) y, en otra terminal, aplica las migraciones:
+Al arrancar, el contenedor `api` aplica las migraciones pendientes: primero las de `public` y
+luego las del esquema de cada IES. Para aplicar una migración nueva, vuelve a ejecutar el comando
+anterior. Para usar Prisma fuera de Compose, define `DATABASE_URL` en `.env` (hay un ejemplo en el
+archivo).
 
-   ```sh
-   npm ci
-   npm run db:migrate
-   ```
+Con `NODE_ENV` igual a `development` o `test`, el arranque también carga miles de filas
+ficticias con `prisma/seeds/*.sql` y `prisma/seed.ts`: solo inserta lo que falta. Para crear los
+usuarios, define `SEED_PASSWORD` en `.env` (mínimo 8 caracteres; si es más corta se omiten); es la contraseña de todos. Cambiarla
+después no modifica los usuarios existentes. Los archivos se copian en la imagen; si los cambias, usa
+`--build`.
+
+| Rol            | Correos de prueba                                                                           |
+| -------------- | ------------------------------------------------------------------------------------------- |
+| `ADMIN`        | `admin@example.com`                                                                         |
+| `SUPERVISOR`   | `supervisor@example.com`                                                                    |
+| `IES_OPERATOR` | `operator.{active,draft,north,south}@example.com`                                           |
+| `STUDENT`      | `student{1,2}@example.com`, `sim.{north,south,demo_active,demo_draft}.{1..300}@example.com` |
 
 | Recurso            | Dirección                              |
 | ------------------ | -------------------------------------- |

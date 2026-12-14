@@ -68,7 +68,7 @@ Fuente: `docs/diseno-funcional-v1.0.md`. Estado: ✅ hecho, 🟡 parcial, ⬜ pe
 
 - ✅ NFR-001: Configuración por variables de entorno.
 - ✅ NFR-002: Migraciones de Prisma.
-- ⬜ NFR-003: Seed reproducible.
+- ✅ NFR-003: Seed reproducible en desarrollo (ver `seeders.md`).
 - ✅ NFR-004: Códigos HTTP adecuados.
 - ✅ NFR-005: Documentación OpenAPI.
 - ✅ NFR-006: Pruebas unitarias, e2e y de integración.

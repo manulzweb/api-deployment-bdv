@@ -41,3 +41,5 @@ Contra PostgreSQL en Testcontainers:
 ## Criterio de completitud
 
 Una funcionalidad está completa cuando sus criterios de aceptación están verificados por pruebas y la implementación coincide con su especificación.
+
+`test/seeds.integration-spec.ts` ejecuta los seeds de desarrollo (`prisma/seeds/*.sql` y `prisma/seed.ts`) como lo hace el arranque de Compose, dos veces, sobre un PostgreSQL real.

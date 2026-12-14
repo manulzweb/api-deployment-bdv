@@ -43,3 +43,6 @@
 - Migración `20261214130000_validate_user_constraints`: valida las restricciones `NOT VALID` de `user`. La que incumpla alguna fila queda `NOT VALID` con un `WARNING`, sin detener el despliegue; hay que corregir esas filas y ejecutar `VALIDATE CONSTRAINT` a mano. Un `ADMIN` activo que incumpla las reglas impide desactivar y cambiar roles hasta corregirlo.
 - Prueba de integración `test/users.integration-spec.ts` (Postgres real): concurrencia, correo repetido y búsqueda.
 - Reglas de calificación sobre datos existentes: sus migraciones pasan a `20261215*`, sus `CHECK` son `NOT VALID` y la columna `correction_reason` va en su propia migración. `scripts/migrate-tenants.ts` intenta todas las IES aunque una falle, para que las vistas `public.v_*` se puedan regenerar.
+- Datos ficticios para desarrollo: `prisma/seeds/01-public.sql`, `prisma/seed.ts` y `prisma/seeds/02-tenant.sql` cargan IES, usuarios y 300 beneficiarios simulados por IES con su seguimiento. Solo insertan lo que falta y solo con `NODE_ENV` `development` o `test`.
+- `docker compose up` aplica las migraciones pendientes (`public` y esquemas de IES) y después los seeds. Sin `SEED_PASSWORD`, o con menos de 8 caracteres, no crea usuarios y la API arranca igual.
+- `prisma/seed.ts` ya no sobrescribe filas existentes. `.omc/` se ignora en git (excepto `.omc/skills/`) y en la imagen de Docker.

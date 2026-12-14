@@ -31,6 +31,26 @@ services:
           console.log(url.href);
         ')
         export DATABASE_URL
+        # Apply pending migrations: the public schema here, every IES schema below.
+        npm run db:migrate
+        case "$${NODE_ENV}" in
+          development | test)
+            # Fictitious data, insert only: shared rows, then users (seed.ts also
+            # migrates the schema of every IES), then the rows of each IES.
+            npx --no-install prisma db execute --file prisma/seeds/01-public.sql
+            seed_password=$${SEED_PASSWORD:-}
+            if [ "$${#seed_password}" -ge 8 ]; then
+              node prisma/seed.ts
+            else
+              echo "SEED_PASSWORD is missing or shorter than 8 characters: no users are seeded."
+              node scripts/migrate-tenants.ts
+            fi
+            npx --no-install prisma db execute --file prisma/seeds/02-tenant.sql
+            ;;
+          *)
+            node scripts/migrate-tenants.ts
+            ;;
+        esac
         exec npm run start:dev
     depends_on:
       db:
