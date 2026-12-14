@@ -2,6 +2,10 @@ import {
   AuditLogger,
   type AuditEntry,
 } from '../../src/common/ports/audit-logger.js';
+import {
+  AuditLogWriter,
+  type AuditRecordInput,
+} from '../../src/common/ports/audit-log-writer.js';
 import { EventPublisher } from '../../src/common/ports/event-publisher.js';
 import {
   TransactionRunner,
@@ -32,5 +36,16 @@ export class RecordingEventPublisher extends EventPublisher {
 
   async publish(name: string, payload: object): Promise<void> {
     this.events.push({ name, payload });
+  }
+}
+
+/** Audit log writer that keeps the rows and the transaction of each one. */
+export class RecordingAuditLogWriter extends AuditLogWriter {
+  readonly records: AuditRecordInput[] = [];
+  readonly transactions: Transaction[] = [];
+
+  async record(input: AuditRecordInput, tx?: Transaction): Promise<void> {
+    this.records.push(input);
+    this.transactions.push(tx);
   }
 }
