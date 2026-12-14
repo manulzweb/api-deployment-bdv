@@ -1,0 +1,48 @@
+# Changelog — 14/12/2026
+
+- `GET /health` respondía 404: ahora responde `200` con `{ "status": "ok" }`, sin autenticación y sin consultar la base de datos. Swagger declara la etiqueta `Health` y `docs/openapi.json` incluye la ruta.
+- **Esquema `public` (`prisma/schema.prisma`, migración `20261214110000_fix_database_schema`):**
+  - Añadidas claves foráneas e índices en `user.iesId` → `ies(id)` y `user.studentId` → `beneficiary_index(beneficiary_id)` (`ON DELETE RESTRICT`).
+  - Añadidos índices faltantes en `ies_grading_models` (`from_period_id`, `to_period_id`), `promotion_rules` (`version_id`) y `risk_rules` (`version_id`).
+  - Añadidas restricciones `CHECK` para la coherencia de `grade_deadline` en `academic_periods`, pesos válidos en `risk_rules` y versiones positivas en `self_report_forms`. La de roles válidos (`user_role_check`) queda para la migración de HU-21.
+  - Las claves foráneas y los `CHECK` nuevos (también los del esquema por IES) se crean `NOT VALID`: se aplican a cada fila nueva o modificada, pero no revisan las existentes, así que los datos anteriores no bloquean la migración. La migración ya no reescribe `grade_deadline` de los periodos existentes: los que no cumplan la regla deben corregirse antes de su próximo cambio.
+  - La migración usa la marca de tiempo `20261214110000` para aplicarse antes de la de HU-21 (`20261214120000_user_status_and_constraints`).
+  - Corregidas las fechas límite de notas en `prisma/seed.ts` para cumplir `start_date < grade_deadline <= end_date`.
+- **Triggers y vistas consolidadas (migración `20261214120100_fix_database_triggers_and_views`):**
+  - `bdv_grading_model_version_locked()` bloquea ahora ediciones y eliminaciones tanto en versiones `PUBLISHED` como `ARCHIVED` (permitiendo únicamente la transición `PUBLISHED` → `ARCHIVED`).
+  - `bdv_sync_beneficiary_index()` actualiza en sitio `public.beneficiary_index` cuando cambia el documento de un beneficiario, preservando `created_at` y evitando conflictos con `user_studentId_fkey`.
+  - `bdv_refresh_consolidated_views()` incluye las 18 tablas de esquema por IES.
+- **Esquema por IES (`prisma/tenant/schema.prisma`, migración `20261214152714_fix_tenant_constraints`):**
+  - Añadidos índices en `beneficiaries(email)`, `condonation_plans(created_by_id)` y claves foráneas de `evidences`.
+  - Añadidas restricciones `CHECK` para fichas cerradas con `closed_at`, cortes marcados como `not_graded` sin nota, notas no negativas y contadores/versiones válidos en planes y evidencias.
+- **Scripts, pruebas y documentación:**
+  - Expuestos `npm run seed` y `npm run db:migrate:tenants` en `package.json` y actualizado `scripts/migrate-tenants.ts` para ejecutar el CLI de Prisma directamente con Node en cualquier sistema operativo.
+  - Añadida la suite de integración `test/database-schema.integration-spec.ts` (Testcontainers + PostgreSQL 16).
+  - Actualizadas `specs/database.md` y `specs/seeders.md`.
+- **Un esquema por IES (ADR-004):**
+  - Añadido: la API puede llegar al esquema de cada IES. `TenantPrismaService` da el cliente de Prisma de una IES (o de la IES de un beneficiario, por `public.beneficiary_index`) y el puerto `TenantTransactionRunner` abre una transacción en ese esquema. Ningún módulo los usa todavía: beneficiarios sigue respondiendo `501` hasta que llegue su DAO Prisma.
+  - Añadido: `npm run prisma:generate` y `postinstall` generan también el cliente de las IES (`src/generated/prisma-tenant`).
+  - Añadido: etapa `migrate` del `Dockerfile`, un job que migra `public` y luego cada IES, sin seeds y con usuario sin privilegios. La etapa `runtime` no cambia.
+  - Cambiado: el cliente de `public` y los de las IES comparten una sola pool de conexiones, que se cierra al apagar la API. better-auth conserva la suya.
+  - Cambiado: `.env.example` sube `NODE_HEAP_MB` de 384 a 512 (`nest start --watch` también compila el cliente de las IES y con 384 MB se queda sin memoria) y `APP_MEM_LIMIT` de 512M a 1G, para que el heap no ocupe todo el contenedor. Copia los valores a tu `.env`.
+  - Corregido: `scripts/migrate-tenants.ts` fallaba (`2BP01`) con una migración de IES que borra o cambia una columna leída por una vista `public.v_*`. Ahora, solo si hay migraciones pendientes, borra antes las vistas `public.v_*` que leen tablas de una IES (ninguna otra) y las regenera al final, aunque falle una IES. Si la regeneración también falla, el error que se informa es el de la migración.
+  - Documentación: ADR-004 y las secciones afectadas de `architecture.md`, `database.md`, `security.md` y `testing.md`.
+- HU-21, administración de usuarios y permisos (`src/modules/users/`): alta, listado, edición, desactivación y reactivación de cuentas. Rutas `POST/GET /users`, `GET/PATCH /users/:id`, `POST /users/:id/deactivate` y `POST /users/:id/activate`.
+- Permiso nuevo `users:manage`, solo para `ADMIN`. Supervisor, operador y estudiante reciben `403`.
+- Estado de la cuenta (`UserStatus`: `ACTIVE`, `INACTIVE`). Un usuario desactivado recibe `401` con el JWT que ya tenía, y se cierran sus sesiones. Un estado ausente o desconocido se trata como desactivado.
+- El alta crea la cuenta sin contraseña y envía el enlace de un solo uso de la recuperación de contraseña (HU-24); nadie maneja contraseñas en claro.
+- Reglas: un operador exige una IES existente y no inactiva, y los roles de Secretaría no llevan IES; el correo no se repite (409); nadie cambia su propio rol ni se desactiva; siempre queda un administrador activo; las cuentas de estudiante no se editan desde aquí (HU-06).
+- Migración `20261214120000_user_status_and_constraints`: columna `status` y restricciones de rol y de coherencia entre rol y alcance. Se crean `NOT VALID`, así que no revisan las filas existentes.
+- `@Auditable` en las rutas de escritura; la edición y los cambios de estado exigen un motivo de al menos 5 caracteres.
+- Pruebas unitarias (servicio, reglas, esquemas, mapper, matriz de permisos) y e2e de acceso por rol, alta con enlace, duplicados, desactivación y autoprotección.
+- Auditoría previa: `docs/audits/14-12-2026-hu-21-usuarios-permisos-audit.md`.
+- HU-21 (corrección): un usuario `INACTIVE` ya no puede iniciar sesión ni usar `/api/auth/*`. better-auth rechaza la creación de la sesión (`databaseHooks.session.create.before`, `401` con código `ACCOUNT_INACTIVE`); las sesiones que tenía se borran al desactivarlo y dejan de servir en `get-session`, `token` y `/auth/refresh`.
+- HU-21 (corrección): el enlace de invitación de una cuenta nueva vale 48 horas (`INVITATION_LINK_TTL_HOURS`) en lugar de los 15 minutos de la recuperación, que no cambian. Se envía con su propio correo (`MailService.sendAccountInvitationEmail`) y lo acepta la misma ruta `POST /auth/reset-password`.
+- HU-21 (corrección): el control del último administrador activo y el cambio se hacen en una sola transacción que bloquea las filas de los administradores activos (`UsersDao.withAdminsLocked`), así que dos peticiones simultáneas no pueden dejar el sistema sin ninguno. El bloqueo se toma con un `UPDATE`, que actualiza su `updatedAt`. Cambiar solo el nombre ya no reescribe el rol.
+- HU-21 (corrección): si otra petición toma el correo entre la comprobación y el alta, se responde `409` en lugar de `500`. Reactivar una cuenta con IES inexistente o inactiva responde `400`. En la búsqueda, `%`, `_` y `\` se buscan como texto.
+- Migración `20261214130000_validate_user_constraints`: valida las restricciones `NOT VALID` de `user`. La que incumpla alguna fila queda `NOT VALID` con un `WARNING`, sin detener el despliegue; hay que corregir esas filas y ejecutar `VALIDATE CONSTRAINT` a mano. Un `ADMIN` activo que incumpla las reglas impide desactivar y cambiar roles hasta corregirlo.
+- Prueba de integración `test/users.integration-spec.ts` (Postgres real): concurrencia, correo repetido y búsqueda.
+- Reglas de calificación sobre datos existentes: sus migraciones pasan a `20261215*`, sus `CHECK` son `NOT VALID` y la columna `correction_reason` va en su propia migración. `scripts/migrate-tenants.ts` intenta todas las IES aunque una falle, para que las vistas `public.v_*` se puedan regenerar.
+- Datos ficticios para desarrollo: `prisma/seeds/01-public.sql`, `prisma/seed.ts` y `prisma/seeds/02-tenant.sql` cargan IES, usuarios y 300 beneficiarios simulados por IES con su seguimiento. Solo insertan lo que falta y solo con `NODE_ENV` `development` o `test`.
+- `docker compose up` aplica las migraciones pendientes (`public` y esquemas de IES) y después los seeds. Sin `SEED_PASSWORD`, o con menos de 8 caracteres, no crea usuarios y la API arranca igual.
+- `prisma/seed.ts` ya no sobrescribe filas existentes. `.omc/` se ignora en git (excepto `.omc/skills/`) y en la imagen de Docker.

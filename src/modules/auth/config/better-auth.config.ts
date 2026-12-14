@@ -1,7 +1,12 @@
-import { betterAuth, type BetterAuthOptions } from 'better-auth';
+import {
+  APIError,
+  betterAuth,
+  type BetterAuthOptions,
+  type GenericEndpointContext,
+} from 'better-auth';
 import { jwt, openAPI } from 'better-auth/plugins';
 import pg from 'pg';
-import { Role } from '../../../common/enums/index.js';
+import { Role, UserStatus } from '../../../common/enums/index.js';
 import type { AuthConfig } from './auth.config.js';
 import { PasswordResetHooks, toResetUser } from './password-reset-hooks.js';
 import { RESET_LINK_TTL_MINUTES } from '../../../config/password-reset.js';
@@ -47,6 +52,14 @@ export function createBetterAuth(
         passwordReset.onPasswordReset({ user: toResetUser(user) }),
     },
 
+    databaseHooks: {
+      session: {
+        // Every session, whatever route creates it, belongs to an ACTIVE
+        // account: an INACTIVE one can neither sign in nor use /api/auth/*.
+        create: { before: (session, ctx) => assertActiveAccount(session, ctx) },
+      },
+    },
+
     session: {
       // No cache: every validation hits the database, so logout revokes access immediately.
       cookieCache: { enabled: false },
@@ -60,6 +73,13 @@ export function createBetterAuth(
           type: 'string',
           required: true,
           defaultValue: Role.STUDENT,
+          input: false,
+        },
+        // Only the user management module (HU-21) changes it, server side.
+        status: {
+          type: 'string',
+          required: true,
+          defaultValue: UserStatus.ACTIVE,
           input: false,
         },
         iesId: { type: 'string', required: false, input: false },
@@ -84,6 +104,24 @@ export function createBetterAuth(
       openAPI(),
     ],
   });
+}
+
+/**
+ * Fails closed: a missing user, or a missing or unknown status, counts as
+ * deactivated, as in AuthenticatedUserService.
+ */
+async function assertActiveAccount(
+  { userId }: { userId: string },
+  ctx: GenericEndpointContext | null,
+): Promise<void> {
+  const user = await ctx?.context.internalAdapter.findUserById(userId);
+  const status = (user as { status?: unknown } | null | undefined)?.status;
+  if (status !== UserStatus.ACTIVE) {
+    throw APIError.fromStatus('UNAUTHORIZED', {
+      message: 'The account is inactive.',
+      code: 'ACCOUNT_INACTIVE',
+    });
+  }
 }
 
 /** better-auth instance type, used to inject it with @Inject(BETTER_AUTH). */

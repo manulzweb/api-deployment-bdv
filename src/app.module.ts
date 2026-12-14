@@ -11,9 +11,11 @@ import { AuditInterceptor } from './common/interceptors/audit.interceptor.js';
 import { AuthModule } from './modules/auth/index.js';
 import { BeneficiariesModule } from './modules/beneficiaries/beneficiaries.module.js';
 import configuration from './config/configuration.js';
+import { HealthModule } from './modules/health/health.module.js';
 import { IesModule } from './modules/ies/ies.module.js';
 import { MailModule } from './modules/mail/mail.module.js';
 import { PasswordRecoveryModule } from './modules/password-recovery/password-recovery.module.js';
+import { UsersModule } from './modules/users/users.module.js';
 import { PrismaModule } from './database/prisma.module.js';
 
 @Module({
@@ -24,6 +26,7 @@ import { PrismaModule } from './database/prisma.module.js';
     }),
     ThrottlerModule.forRoot(throttleConfig),
     PrismaModule,
+    HealthModule,
     MailModule,
     AuditModule,
     // forRoot() lee BETTER_AUTH_* y DATABASE_URL: ConfigModule debe ir antes.
@@ -32,6 +35,7 @@ import { PrismaModule } from './database/prisma.module.js';
     BeneficiariesModule,
     IesModule,
     AcademicPeriodsModule,
+    UsersModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

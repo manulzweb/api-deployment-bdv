@@ -36,6 +36,7 @@ export enum Permission {
   REPORTS_VIEW = 'reports:view',
   EXPORT = 'export',
   AUDIT_LOG_VIEW = 'audit-log:view',
+  USERS_MANAGE = 'users:manage', // HU-21: Admin only
 }
 
 /** Section 11 matrix: the permissions of each role. */
@@ -54,6 +55,7 @@ export const PERMISSIONS_BY_ROLE: Record<Role, Permission[]> = {
     Permission.REPORTS_VIEW,
     Permission.EXPORT,
     Permission.AUDIT_LOG_VIEW,
+    Permission.USERS_MANAGE,
   ],
   // Section 3.1: approves or rejects plans, reviews risk, views and exports reports.
   [Role.SUPERVISOR]: [
@@ -79,6 +81,12 @@ export const PERMISSIONS_BY_ROLE: Record<Role, Permission[]> = {
     Permission.REPORTS_VIEW,
   ],
 };
+
+/** Whether an account may sign in (HU-21). Anything but ACTIVE is refused. */
+export enum UserStatus {
+  ACTIVE = 'ACTIVE',
+  INACTIVE = 'INACTIVE',
+}
 
 /** Lifecycle of an IES (HU-01). */
 export enum IesStatus {

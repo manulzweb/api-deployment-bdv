@@ -21,9 +21,9 @@ src/
 ├── common/      piezas compartidas, por tipo: decorators/, dto/, entities/, enums/,
 │                guards/, interceptors/, ports/, schemas/, utils/
 ├── config/      configuración: swagger, throttle, csrf, password-reset…
-├── database/    PrismaModule y PrismaService
+├── database/    Prisma: cliente público, clientes por IES y transacciones
 ├── modules/     un módulo por funcionalidad
-└── generated/   cliente de Prisma (no se edita a mano)
+└── generated/   clientes de Prisma (no se editan a mano)
 ```
 
 Un módulo contiene lo que necesita:
