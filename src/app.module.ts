@@ -11,7 +11,6 @@ import { AuditInterceptor } from './common/interceptors/audit.interceptor.js';
 import { AuthModule } from './modules/auth/index.js';
 import { BeneficiariesModule } from './modules/beneficiaries/beneficiaries.module.js';
 import configuration from './config/configuration.js';
-import { GradingModelsModule } from './modules/grading-models/grading-models.module.js';
 import { IesModule } from './modules/ies/ies.module.js';
 import { MailModule } from './modules/mail/mail.module.js';
 import { PasswordRecoveryModule } from './modules/password-recovery/password-recovery.module.js';
@@ -33,7 +32,6 @@ import { PrismaModule } from './database/prisma.module.js';
     BeneficiariesModule,
     IesModule,
     AcademicPeriodsModule,
-    GradingModelsModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
