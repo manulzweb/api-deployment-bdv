@@ -8,9 +8,11 @@ import {
 } from '../../../common/enums/index.js';
 import type { VersionContentInput } from '../grading-models.types.js';
 
-/** Cutoffs (CUTOFFS) or grades (SINGLE_GRADE with AVERAGE) a version may have. */
-const MAX_COMPONENTS = 5;
+/** Cutoffs of a CUTOFFS version (section 4.2 of the functional design). */
+const MAX_CUTOFFS = 6;
+/** Grades of an AVERAGE version (CHECK of `single_grade_configs`). */
 const MIN_AVERAGE_GRADES = 2;
+const MAX_AVERAGE_GRADES = 5;
 /** Weighted components must add up to exactly this percentage. */
 const TOTAL_WEIGHT_PCT = 100;
 
@@ -65,7 +67,7 @@ export function draftIssues(
     ...scaleIssues(content),
     ...optionalRuleIssues(content),
     ...configIssues(modelType, content),
-    ...componentIssues(content),
+    ...componentIssues(modelType, content),
   ];
 }
 
@@ -189,19 +191,30 @@ function singleGradeConfigIssues(content: Content): string[] {
   if (singleGradeConfig.averageType === null) {
     issues.push('The AVERAGE mode needs averageType.');
   }
-  if (components.length < MIN_AVERAGE_GRADES) {
+  if (
+    components.length < MIN_AVERAGE_GRADES ||
+    components.length > MAX_AVERAGE_GRADES
+  ) {
     issues.push(
-      `The AVERAGE mode needs ${MIN_AVERAGE_GRADES} to ${MAX_COMPONENTS} grades.`,
+      `The AVERAGE mode needs ${MIN_AVERAGE_GRADES} to ${MAX_AVERAGE_GRADES} grades.`,
     );
   }
   return issues;
 }
 
-function componentIssues(content: Content): string[] {
+function componentIssues(
+  modelType: GradingModelType,
+  content: Content,
+): string[] {
   const { components } = content;
   const issues: string[] = [];
-  if (components.length < 1 || components.length > MAX_COMPONENTS) {
-    issues.push(`A version has 1 to ${MAX_COMPONENTS} components.`);
+  if (components.length < 1)
+    issues.push('A version needs at least one component.');
+  if (
+    modelType === GradingModelType.CUTOFFS &&
+    components.length > MAX_CUTOFFS
+  ) {
+    issues.push(`A CUTOFFS version has 1 to ${MAX_CUTOFFS} cutoffs.`);
   }
 
   const sequential = components.every(

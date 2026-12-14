@@ -40,7 +40,7 @@ interface SingleGradeConfig {
 /** A grade (SINGLE_GRADE) or a cutoff (CUTOFFS) of a version. */
 interface GradingComponent {
   id: string;
-  /** 1 to 5, in the order the IES reports them. */
+  /** 1 to 6 cutoffs, or 1 to 5 grades, in the order the IES reports them. */
   position: number;
   name: string;
   weightPct: number | null;

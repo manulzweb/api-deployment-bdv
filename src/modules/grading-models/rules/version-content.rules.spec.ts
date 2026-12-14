@@ -111,17 +111,33 @@ describe('Version content rules', () => {
     ]);
   });
 
-  it('accepts at most five components with unique names', () => {
+  it('accepts up to six cutoffs with unique names', () => {
     const content = contentOf('M2');
     content.components = Array.from({ length: 6 }, (_, index) => ({
-      name: index === 5 ? 'Cutoff 1' : `Cutoff ${index + 1}`,
+      name: `Cutoff ${index + 1}`,
       weightPct: null,
       required: true,
       position: index + 1,
     }));
+    expect(draftIssues(GradingModelType.CUTOFFS, content)).toEqual([]);
+
+    content.components.push({ ...content.components[0], position: 7 });
     expect(draftIssues(GradingModelType.CUTOFFS, content)).toEqual([
-      'A version has 1 to 5 components.',
+      'A CUTOFFS version has 1 to 6 cutoffs.',
       'Component names must be unique.',
+    ]);
+  });
+
+  it('averages at most five grades', () => {
+    const average = contentOf('AVERAGE');
+    average.components = Array.from({ length: 6 }, (_, index) => ({
+      name: `Grade ${index + 1}`,
+      weightPct: null,
+      required: true,
+      position: index + 1,
+    }));
+    expect(draftIssues(GradingModelType.SINGLE_GRADE, average)).toEqual([
+      'The AVERAGE mode needs 2 to 5 grades.',
     ]);
   });
 

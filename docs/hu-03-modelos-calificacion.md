@@ -9,7 +9,7 @@ Usa las tablas de `schema.prisma` (versión B) sin cambios; los modelos viven en
 - `grading_models`: cabecera con código único y tipo, `CUTOFFS` (por cortes) o `SINGLE_GRADE` (nota única).
 - `grading_model_versions`: escala, decimales, nota mínima, umbral de riesgo, periodicidad, asistencia, inglés, méritos y materias perdidas. Estado `DRAFT` → `PUBLISHED`; una versión publicada no se edita (también lo impide un trigger).
 - `cutoff_configs` o `single_grade_configs`: una sola configuración por versión, según el tipo.
-- `grading_model_components`: los cortes o notas (posición 1 a 5, nombre y peso).
+- `grading_model_components`: los cortes o notas (posición 1 a 6 en cortes, 1 a 5 en notas; nombre y peso).
 - `promotion_rules` y `risk_rules`: reglas propias de la versión.
 - `ies_grading_models`: qué versión usa una IES, o uno de sus programas, desde un periodo.
 
@@ -39,7 +39,7 @@ Todas las rutas exigen sesión (`401` sin token) y responden `200` salvo las cre
 | `POST /api/v1/ies/:iesId/grading-model-assignments` | `grading-model:configure` y alcance de IES | Pone una versión `PUBLISHED` en vigor desde un periodo, para la IES o un programa, y cierra la anterior. La primera activa la IES. |
 | `GET /api/v1/ies/:iesId/grading-model-assignments`  | cualquier usuario                          | Asignaciones de la IES, la más reciente primero. `404` fuera del alcance del usuario.                                              |
 
-Reglas al guardar un borrador (`400`), las mismas que los CHECK de la migración: `scaleMin < scaleMax`; nota mínima, umbral de riesgo y nota de inglés dentro de la escala; asistencia, inglés y materias perdidas solo cuando se siguen; la configuración que corresponde al tipo; 1 a 5 componentes con nombres únicos; pesos solo en cortes ponderados o promedio ponderado.
+Reglas al guardar un borrador (`400`), las mismas que los CHECK de la migración: `scaleMin < scaleMax`; nota mínima, umbral de riesgo y nota de inglés dentro de la escala; asistencia, inglés y materias perdidas solo cuando se siguen; la configuración que corresponde al tipo; 1 a 6 cortes con nombres únicos; pesos solo en cortes ponderados o promedio ponderado.
 
 Reglas al publicar (`400`): además, en los modelos con pesos cada componente tiene peso y suman exactamente 100,00.
 
@@ -63,4 +63,5 @@ Reglas al asignar: la versión debe estar `PUBLISHED` (`409`), el periodo debe e
 1. DAO Prisma de modelos, versiones y asignaciones (hoy en memoria, como IES y periodos). Las asignaciones y las fichas tienen llaves foráneas a `ies`, `academic_periods` y `programs`, así que depende de que esas tablas persistan.
 2. Validar que `programId` pertenece a la IES cuando exista el módulo de programas (HU-02).
 3. Exponer `delegatesGradingModel` en la entidad IES (HU-01) para que un operador con delegación pueda asignar modelos.
-4. Nueva versión desde una publicada y resolución del modelo vigente (`BDV-004`), y cálculo de notas (`BDV-009`).
+4. El límite de 6 cortes necesita la migración `20261212230000_grading_rules` (rama `feat/grading-database-rules`); el CHECK de develop todavía permite 5 al persistir en Prisma.
+5. Nueva versión desde una publicada y resolución del modelo vigente (`BDV-004`), y cálculo de notas (`BDV-009`).

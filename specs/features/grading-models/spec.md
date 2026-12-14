@@ -7,7 +7,7 @@ Fuente: backlog de backend, EP-BE-03 (HU-BE-03.1 a 03.3), y la sección 4 del di
 - `grading_models`: cabecera con código único y tipo (`CUTOFFS` o `SINGLE_GRADE`).
 - `grading_model_versions`: escala, decimales, nota mínima, umbral de riesgo, periodicidad, asistencia, inglés, méritos y materias perdidas. Estados `DRAFT` → `PUBLISHED` (→ `ARCHIVED`).
 - `cutoff_configs` o `single_grade_configs`: una sola configuración por versión, según el tipo.
-- `grading_model_components`: los cortes o notas (posición 1 a 5, nombre, peso).
+- `grading_model_components`: los cortes o notas (posición 1 a 6 en cortes, 1 a 5 en notas; nombre y peso).
 - `promotion_rules` y `risk_rules`: reglas propias de la versión (`version_id` nulo = regla global).
 - `ies_grading_models`: qué versión usa una IES, o uno de sus programas, desde un periodo.
 
@@ -40,7 +40,7 @@ Al guardar un borrador (`400`), las mismas que los CHECK de la migración:
 - `minAttendancePct`, `englishPassingGrade` y `maxFailedSubjects` solo cuando se siguen.
 - `CUTOFFS` exige `cutoffConfig`; `SINGLE_GRADE`, `singleGradeConfig`. `projectProgress` solo con `PROGRESS`.
 - `DIRECT`: una nota, sin `averageType`. `AVERAGE`: 2 a 5 notas y `averageType`.
-- 1 a 5 componentes, con nombres únicos; la posición es el orden en que llegan.
+- 1 a 6 cortes (`CUTOFFS`), con nombres únicos; la posición es el orden en que llegan.
 - Solo los cortes ponderados y el promedio ponderado llevan `weightPct`.
 
 Al publicar (`400`): además, en los modelos con pesos, cada componente tiene peso y suman exactamente 100,00.
