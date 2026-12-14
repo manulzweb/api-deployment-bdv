@@ -20,3 +20,6 @@ import type {
   AccessScope,
   AuthUser,
 } from '../../src/common/decorators/index.js';
+
+export const studentOf = (iesId: string): AuthUser =>
+  buildUser(Role.STUDENT, { type: 'STUDENT', studentId: 'student-1', iesId });

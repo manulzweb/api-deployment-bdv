@@ -46,3 +46,10 @@
 - Datos ficticios para desarrollo: `prisma/seeds/01-public.sql`, `prisma/seed.ts` y `prisma/seeds/02-tenant.sql` cargan IES, usuarios y 300 beneficiarios simulados por IES con su seguimiento. Solo insertan lo que falta y solo con `NODE_ENV` `development` o `test`.
 - `docker compose up` aplica las migraciones pendientes (`public` y esquemas de IES) y después los seeds. Sin `SEED_PASSWORD`, o con menos de 8 caracteres, no crea usuarios y la API arranca igual.
 - `prisma/seed.ts` ya no sobrescribe filas existentes. `.omc/` se ignora en git (excepto `.omc/skills/`) y en la imagen de Docker.
+- HU-02: módulo de programas académicos en `src/modules/programs` sobre la tabla `programs` (sin migración nueva). Rutas `/api/v1/programs` con listado paginado, totales (`/kpis`), detalle, alta, edición y activación o desactivación (`/:id/status`). No hay borrado: un programa se desactiva.
+- El listado, el detalle y los totales cuentan los beneficiarios de cada programa en el esquema de su IES.
+- La bitácora se escribe en la misma transacción que el cambio: `AuditLogWriter.record` acepta la transacción y `PrismaTransactionRunner` la abre. `AuditService` usa el cliente de esa transacción.
+- `src/database`: `PrismaTransactionRunner`, `transactionClient` y `conflictOnDuplicate` (índice único → `409`), iguales a los de la rama `feature/prisma-persistence-ies-periods`.
+- `check-structure.sh` permite que los DAO importen `src/database/prisma.service.js`.
+- Enum `ProgramSchedule` en `common/enums` y etiqueta `Programs` en Swagger.
+- Decisiones 21 a 23 en `specs/decisions/spec-discrepancies.md`.
