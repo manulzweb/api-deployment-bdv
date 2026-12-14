@@ -82,6 +82,7 @@ model Beneficiary {
   @@index([status])
   @@index([programId])
   @@index([cohortYear])
+  @@index([email])
   @@map("beneficiaries")
 }
 
@@ -378,6 +379,7 @@ model CondonationPlan {
 
   @@index([beneficiaryId, periodId])
   @@index([status])
+  @@index([createdById])
   @@map("condonation_plans")
 }
 
@@ -485,6 +487,10 @@ model Evidence {
 
   @@index([beneficiaryId, periodId])
   @@index([status])
+  @@index([planId])
+  @@index([activityExecutionId])
+  @@index([trackingRecordId])
+  @@index([interviewId])
   @@map("evidences")
 }
 
