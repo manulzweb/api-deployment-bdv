@@ -1,10 +1,12 @@
 # Changelog — 14/12/2026
 
 - `GET /health` respondía 404: ahora responde `200` con `{ "status": "ok" }`, sin autenticación y sin consultar la base de datos. Swagger declara la etiqueta `Health` y `docs/openapi.json` incluye la ruta.
-- **Esquema `public` (`prisma/schema.prisma`, migración `20261214120000_fix_database_schema`):**
+- **Esquema `public` (`prisma/schema.prisma`, migración `20261214110000_fix_database_schema`):**
   - Añadidas claves foráneas e índices en `user.iesId` → `ies(id)` y `user.studentId` → `beneficiary_index(beneficiary_id)` (`ON DELETE RESTRICT`).
   - Añadidos índices faltantes en `ies_grading_models` (`from_period_id`, `to_period_id`), `promotion_rules` (`version_id`) y `risk_rules` (`version_id`).
-  - Añadidas restricciones `CHECK` para roles válidos (`user_role_check`), coherencia de `grade_deadline` en `academic_periods`, pesos válidos en `risk_rules` y versiones positivas en `self_report_forms`.
+  - Añadidas restricciones `CHECK` para la coherencia de `grade_deadline` en `academic_periods`, pesos válidos en `risk_rules` y versiones positivas en `self_report_forms`. La de roles válidos (`user_role_check`) queda para la migración de HU-21.
+  - Las claves foráneas y los `CHECK` nuevos (también los del esquema por IES) se crean `NOT VALID`: se aplican a cada fila nueva o modificada, pero no revisan las existentes, así que los datos anteriores no bloquean la migración. La migración ya no reescribe `grade_deadline` de los periodos existentes: los que no cumplan la regla deben corregirse antes de su próximo cambio.
+  - La migración usa la marca de tiempo `20261214110000` para aplicarse antes de la de HU-21 (`20261214120000_user_status_and_constraints`).
   - Corregidas las fechas límite de notas en `prisma/seed.ts` para cumplir `start_date < grade_deadline <= end_date`.
 - **Triggers y vistas consolidadas (migración `20261214120100_fix_database_triggers_and_views`):**
   - `bdv_grading_model_version_locked()` bloquea ahora ediciones y eliminaciones tanto en versiones `PUBLISHED` como `ARCHIVED` (permitiendo únicamente la transición `PUBLISHED` → `ARCHIVED`).

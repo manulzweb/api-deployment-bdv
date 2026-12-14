@@ -22,7 +22,7 @@ Son de better-auth: sus nombres de tabla y columna deben coincidir con los que e
 
 Campos propios en `user`:
 
-- `role`: TEXT, no nulo, por defecto `'STUDENT'`. Valores permitidos por restricción `user_role_check`: `ADMIN`, `SUPERVISOR`, `IES_OPERATOR`, `STUDENT`.
+- `role`: TEXT, no nulo, por defecto `'STUDENT'`. Valores: `ADMIN`, `SUPERVISOR`, `IES_OPERATOR`, `STUDENT`.
 - `iesId`: TEXT, nulo, con FK a `ies(id)` (`ON DELETE RESTRICT`). IES del operador (o del estudiante).
 - `studentId`: TEXT, único y nulo, con FK a `beneficiary_index(beneficiary_id)` (`ON DELETE RESTRICT`). Registro del estudiante, para el rol `STUDENT`.
 
@@ -86,15 +86,15 @@ Campos de `docs/hu-06-registro-administracion-beneficiarios.md`: `full_name`, `d
 
 ### Esquema `public` (`prisma/migrations/`)
 
-| Migración                                        | Contenido                                                                                               |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| `20261210000000_auth`                            | Tablas de better-auth                                                                                   |
-| `20261210162233_audit_logs`                      | Enum `AuditAction`, tabla `audit_logs` y trigger de solo inserción                                      |
-| `20261211120000_english_roles`                   | `estudianteId` → `studentId`; roles `OPERADOR` → `IES_OPERATOR` y `ESTUDIANTE` → `STUDENT`              |
-| `20261211180000_ies_and_academic_periods`        | Tablas `ies`, `academic_periods` y `period_ies_configs`                                                 |
-| `20261212190000_program_data`                    | Tablas de programas, modelos de calificación, reglas, catálogos, `beneficiary_index` y vistas           |
-| `20261214120000_fix_database_schema`             | FKs e índices de `user`, índices de reglas/asignaciones y checks de roles, plazos, pesos y formularios  |
-| `20261214120100_fix_database_triggers_and_views` | Bloqueo de versiones `ARCHIVED`, actualización en sitio de `beneficiary_index` y 18 vistas consolidadas |
+| Migración                                        | Contenido                                                                                                     |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `20261210000000_auth`                            | Tablas de better-auth                                                                                         |
+| `20261210162233_audit_logs`                      | Enum `AuditAction`, tabla `audit_logs` y trigger de solo inserción                                            |
+| `20261211120000_english_roles`                   | `estudianteId` → `studentId`; roles `OPERADOR` → `IES_OPERATOR` y `ESTUDIANTE` → `STUDENT`                    |
+| `20261211180000_ies_and_academic_periods`        | Tablas `ies`, `academic_periods` y `period_ies_configs`                                                       |
+| `20261212190000_program_data`                    | Tablas de programas, modelos de calificación, reglas, catálogos, `beneficiary_index` y vistas                 |
+| `20261214110000_fix_database_schema`             | FKs e índices de `user`, índices de reglas/asignaciones y checks de plazos, pesos y formularios (`NOT VALID`) |
+| `20261214120100_fix_database_triggers_and_views` | Bloqueo de versiones `ARCHIVED`, actualización en sitio de `beneficiary_index` y 18 vistas consolidadas       |
 
 ### Esquema por IES (`prisma/tenant/migrations/`)
 

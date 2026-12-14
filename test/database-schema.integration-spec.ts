@@ -67,12 +67,8 @@ it('enforces database constraints, triggers, seed idempotency and consolidated v
       consolidatedBeneficiaries.rows.map((r) => r.document_number),
     ).toEqual(['1000000001', '1000000002']);
 
-    // User role and foreign keys are enforced at the database level.
-    await expectQueryError(
-      pool,
-      `INSERT INTO "user" (id, name, email, role) VALUES ($1, 'Invalid Role', 'invalid-role@example.com', 'SUPERUSER')`,
-      [randomUUID()],
-    );
+    // User foreign keys are enforced at the database level. The role check
+    // belongs to the HU-21 migration.
     await expectQueryError(
       pool,
       `INSERT INTO "user" (id, name, email, role, "iesId") VALUES ($1, 'Missing IES', 'missing-ies@example.com', 'IES_OPERATOR', $2)`,
