@@ -1,6 +1,14 @@
 import { ConfigModule } from '@nestjs/config';
 import { Global, Module } from '@nestjs/common';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { Role } from '../src/common/enums/index.js';
 import { AuditService } from '../src/modules/audit/audit.service.js';
 import { IesModule } from '../src/modules/ies/ies.module.js';
@@ -10,6 +18,9 @@ import { UsersModule } from '../src/modules/users/users.module.js';
 import { TestApi, type ApiSession } from './support/test-api.js';
 
 const sentLinks: string[] = [];
+const mailbox = { failing: false };
+const HOUR_MS = 60 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
 
 @Global()
 @Module({
@@ -19,6 +30,10 @@ const sentLinks: string[] = [];
       useValue: {
         sendPasswordRecoveryEmail: (_e: string, _n: string, url: string) =>
           Promise.resolve(void sentLinks.push(url)),
+        sendAccountInvitationEmail: (_e: string, _n: string, url: string) =>
+          mailbox.failing
+            ? Promise.reject(new Error('SMTP down'))
+            : Promise.resolve(void sentLinks.push(url)),
       },
     },
     { provide: AuditService, useValue: { record: () => Promise.resolve() } },
@@ -68,6 +83,7 @@ describe('Users (e2e)', () => {
 
   beforeEach(() => {
     sentLinks.length = 0;
+    mailbox.failing = false;
   });
 
   afterAll(() => api?.close());
@@ -133,6 +149,54 @@ describe('Users (e2e)', () => {
         'FirstPassword#2027',
       );
       await session.get('/users').expect(403);
+    });
+
+    it('keeps the invitation link valid for two days, unlike a recovery link', async () => {
+      const invite = async (email: string): Promise<string> => {
+        await createUser({ email, name: 'Late', role: Role.SUPERVISOR }).expect(
+          201,
+        );
+        const link = sentLinks.pop() ?? '';
+        return link.split('/reset-password/')[1]?.split('?')[0] ?? '';
+      };
+      const reset = (token: string) =>
+        api
+          .request()
+          .post('/auth/reset-password')
+          .send({ token, newPassword: 'LatePassword#2027' });
+      const onTime = await invite('on.time@example.com');
+      const late = await invite('too.late@example.com');
+      await api
+        .request()
+        .post('/auth/forgot-password')
+        .send({ email: 'too.late@example.com' })
+        .expect(200);
+      await vi.waitFor(() => expect(sentLinks).toHaveLength(1));
+      const recovery =
+        sentLinks.pop()?.split('/reset-password/')[1]?.split('?')[0] ?? '';
+
+      vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 16 * MINUTE_MS });
+      try {
+        await reset(recovery).expect(400);
+        vi.setSystemTime(Date.now() + 47 * HOUR_MS);
+        await reset(onTime).expect(200);
+        vi.setSystemTime(Date.now() + 2 * HOUR_MS);
+        await reset(late).expect(400);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('creates the account even when the invitation email fails', async () => {
+      mailbox.failing = true;
+      const response = await createUser({
+        email: 'no.mail@example.com',
+        name: 'No Mail',
+        role: Role.SUPERVISOR,
+      }).expect(201);
+
+      expect(sentLinks).toEqual([]);
+      await admin.get(`/users/${idOf(response)}`).expect(200);
     });
 
     it('rejects a repeated email with 409 and bad data with 400', async () => {
@@ -203,6 +267,7 @@ describe('Users (e2e)', () => {
       const email = 'blocked@example.com';
       await api.createUser(email, Role.SUPERVISOR);
       const target = await api.signIn(email);
+      const cookie = (await api.logIn(email).expect(200)).headers['set-cookie'];
       await target.get('/users').expect(403); // authenticated, but not an administrator
       const id = await idByEmail(email);
 
@@ -210,7 +275,32 @@ describe('Users (e2e)', () => {
         .post(`/users/${id}/deactivate`, { reason: 'Left the program' })
         .expect(200);
       await target.get('/users').expect(401); // the same token stops working
-      await (await api.signIn(email)).get('/users').expect(401); // and so does a new one
+      // The better-auth session is gone too: no session, no new JWT.
+      const session = await api
+        .request()
+        .get('/api/auth/get-session')
+        .set('Cookie', cookie)
+        .expect(200);
+      expect(session.body).toBeNull();
+      await api
+        .request()
+        .get('/api/auth/token')
+        .set('Cookie', cookie)
+        .expect(401);
+      await api
+        .request()
+        .post('/auth/refresh')
+        .set('Cookie', cookie)
+        .expect(401);
+      // And no new session can be opened, through either login route.
+      const login = await api.logIn(email).expect(401);
+      expect(login.body).toMatchObject({ code: 'ACCOUNT_INACTIVE' });
+      await api
+        .request()
+        .post('/api/auth/sign-in/email')
+        .set('Origin', 'http://localhost:3002')
+        .send({ email, password: 'ClaveSegura123' }) // gitleaks:allow -- Test login fixture.
+        .expect(401);
       await admin
         .post(`/users/${id}/deactivate`, { reason: 'Again please' })
         .expect(409);

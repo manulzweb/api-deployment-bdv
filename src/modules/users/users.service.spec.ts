@@ -52,7 +52,7 @@ describe('UsersService', () => {
         iesId: 'ies-1',
         studentId: null,
       });
-      expect(invitation.send).toHaveBeenCalledWith('op@example.com');
+      expect(invitation.send).toHaveBeenCalledWith(user);
     });
 
     it('requires an IES for an operator and forbids one for the Secretariat', async () => {
@@ -94,10 +94,18 @@ describe('UsersService', () => {
       });
     });
 
-    it('still creates the account when the invitation cannot be sent', async () => {
-      invitation.send.mockResolvedValueOnce(undefined);
-      const user = await createOperator();
-      expect(await service.findOne(user.id)).toMatchObject({ id: user.id });
+    it('answers 409 when the email is taken between the check and the insert', async () => {
+      await createOperator();
+      vi.spyOn(dao, 'findByEmail').mockResolvedValueOnce(null);
+      vi.spyOn(dao, 'create').mockRejectedValueOnce(new Error('unique'));
+
+      await expect(createOperator()).rejects.toMatchObject({ status: 409 });
+    });
+
+    it('does not hide other insert errors', async () => {
+      vi.spyOn(dao, 'create').mockRejectedValueOnce(new Error('database down'));
+
+      await expect(createOperator()).rejects.toThrow('database down');
     });
   });
 
@@ -110,6 +118,19 @@ describe('UsersService', () => {
         adminUser,
       );
       expect(updated).toMatchObject({ role: Role.SUPERVISOR, iesId: null });
+    });
+
+    it('does not write the role back when only the name changes', async () => {
+      const operator = await createOperator();
+      const update = vi.spyOn(dao, 'update');
+
+      await service.update(
+        operator.id,
+        { name: 'Renamed', reason: 'Typo' },
+        adminUser,
+      );
+
+      expect(update.mock.calls[0]?.[1].role).toBeUndefined();
     });
 
     it('moves an operator to another IES', async () => {
@@ -202,15 +223,51 @@ describe('UsersService', () => {
       ).resolves.toMatchObject({ status: UserStatus.INACTIVE });
     });
 
+    it('lets only one of two concurrent changes take an administrator away', async () => {
+      const first = await createAdmin('first@example.com');
+      const second = await createAdmin('second@example.com');
+
+      const results = await Promise.allSettled([
+        service.deactivate(first.id, { ...adminUser, id: second.id }),
+        service.update(
+          second.id,
+          { role: Role.SUPERVISOR, reason: 'Demotion' },
+          { ...adminUser, id: first.id },
+        ),
+      ]);
+
+      expect(results.map(({ status }) => status).sort()).toEqual([
+        'fulfilled',
+        'rejected',
+      ]);
+      expect(results.find(({ status }) => status === 'rejected')).toMatchObject(
+        { reason: { status: 409 } },
+      );
+      await expect(dao.countActiveAdmins('nobody')).resolves.toBe(1);
+    });
+
     it('reactivates an inactive account and rejects an active one', async () => {
       const operator: User = await createOperator();
-      await expect(service.activate(operator.id)).rejects.toMatchObject({
-        status: 409,
-      });
+      await expect(
+        service.activate(operator.id, adminUser),
+      ).rejects.toMatchObject({ status: 409 });
       await service.deactivate(operator.id, adminUser);
-      await expect(service.activate(operator.id)).resolves.toMatchObject({
-        status: UserStatus.ACTIVE,
+      await expect(
+        service.activate(operator.id, adminUser),
+      ).resolves.toMatchObject({ status: UserStatus.ACTIVE });
+    });
+
+    it('does not reactivate an operator of an inactive IES', async () => {
+      const operator = await createOperator();
+      await service.deactivate(operator.id, adminUser);
+      ies.findOne.mockResolvedValueOnce({
+        id: 'ies-1',
+        status: IesStatus.INACTIVE,
       });
+
+      await expect(service.activate(operator.id, adminUser)).rejects.toThrow(
+        BadRequestException,
+      );
     });
   });
 

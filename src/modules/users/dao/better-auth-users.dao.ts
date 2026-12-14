@@ -1,13 +1,27 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { Where } from 'better-auth';
+import type { DBTransactionAdapter, Where } from 'better-auth';
 import type { Page } from '../../../common/dto/page.js';
 import type { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
 import { Role, UserStatus } from '../../../common/enums/index.js';
+import type { Transaction } from '../../../common/ports/transaction-runner.js';
 import { toPage } from '../../../common/utils/to-page.js';
 import type { BetterAuth } from '../../auth/config/better-auth.config.js';
 import { BETTER_AUTH } from '../../auth/constants/auth.tokens.js';
 import type { User } from '../users.types.js';
 import { UsersDao, type NewUser, type UserFilter } from './users.dao.js';
+
+/** What the DAO uses of a better-auth adapter, plain or in a transaction. */
+type UserTables = Pick<
+  DBTransactionAdapter,
+  'findOne' | 'update' | 'count' | 'deleteMany'
+>;
+
+const USER_MODEL = 'user';
+const SESSION_MODEL = 'session';
+const ACTIVE_ADMINS: Where[] = [
+  { field: 'role', value: Role.ADMIN },
+  { field: 'status', value: UserStatus.ACTIVE },
+];
 
 /** `user` row with the extra fields defined in better-auth.config.ts. */
 interface UserRow {
@@ -42,10 +56,14 @@ export class BetterAuthUsersDao extends UsersDao {
     return toUser(row as UserRow);
   }
 
-  async findById(id: string): Promise<User | null> {
-    const { internalAdapter } = await this.auth.$context;
-    const row = await internalAdapter.findUserById(id);
-    return row ? toUser(row as UserRow) : null;
+  async findById(id: string, tx?: Transaction): Promise<User | null> {
+    const row = await (
+      await this.db(tx)
+    ).findOne<UserRow>({
+      model: USER_MODEL,
+      where: [{ field: 'id', value: id }],
+    });
+    return row ? toUser(row) : null;
   }
 
   async findByEmail(email: string): Promise<User | null> {
@@ -58,8 +76,11 @@ export class BetterAuthUsersDao extends UsersDao {
     filter: UserFilter,
     pagination: PaginationQueryDto,
   ): Promise<Page<User>> {
-    const { internalAdapter } = await this.auth.$context;
-    const where = toWhere(filter);
+    const { adapter, internalAdapter } = await this.auth.$context;
+    const where = toWhere({
+      ...filter,
+      search: toLiteralTerm(filter.search, adapter.id),
+    });
     const [rows, total] = await Promise.all([
       internalAdapter.listUsers(
         pagination.limit,
@@ -79,25 +100,71 @@ export class BetterAuthUsersDao extends UsersDao {
   async update(
     id: string,
     changes: Partial<Omit<NewUser, 'email' | 'studentId'>>,
+    tx?: Transaction,
   ): Promise<User> {
-    const { internalAdapter } = await this.auth.$context;
-    const row = await internalAdapter.updateUser(id, changes);
-    return toUser(row as UserRow);
+    const row = await (
+      await this.db(tx)
+    ).update<UserRow>({
+      model: USER_MODEL,
+      where: [{ field: 'id', value: id }],
+      update: changes,
+    });
+    if (!row) throw new Error(`User "${id}" vanished during the update.`);
+    return toUser(row);
   }
 
-  async countActiveAdmins(excludedId: string): Promise<number> {
-    const { internalAdapter } = await this.auth.$context;
-    return internalAdapter.countTotalUsers([
-      { field: 'role', value: Role.ADMIN },
-      { field: 'status', value: UserStatus.ACTIVE },
-      { field: 'id', operator: 'ne', value: excludedId },
-    ]);
+  async countActiveAdmins(
+    excludedId: string,
+    tx?: Transaction,
+  ): Promise<number> {
+    return (await this.db(tx)).count({
+      model: USER_MODEL,
+      where: [
+        ...ACTIVE_ADMINS,
+        { field: 'id', operator: 'ne', value: excludedId },
+      ],
+    });
   }
 
-  async revokeSessions(userId: string): Promise<void> {
-    const { internalAdapter } = await this.auth.$context;
-    await internalAdapter.deleteUserSessions(userId);
+  async revokeSessions(userId: string, tx?: Transaction): Promise<void> {
+    await (
+      await this.db(tx)
+    ).deleteMany({
+      model: SESSION_MODEL,
+      where: [{ field: 'userId', value: userId }],
+    });
   }
+
+  async withAdminsLocked<T>(work: (tx: Transaction) => Promise<T>): Promise<T> {
+    const { adapter } = await this.auth.$context;
+    return adapter.transaction(async (trx) => {
+      // The adapter has no SELECT ... FOR UPDATE: rewriting the status with
+      // its own value takes the same row locks (and refreshes updatedAt).
+      await trx.updateMany({
+        model: USER_MODEL,
+        where: ACTIVE_ADMINS,
+        update: { status: UserStatus.ACTIVE },
+      });
+      return work(trx);
+    });
+  }
+
+  /** The transaction adapter given by withAdminsLocked, or the plain one. */
+  private async db(tx?: Transaction): Promise<UserTables> {
+    if (tx) return tx as UserTables;
+    return (await this.auth.$context).adapter;
+  }
+}
+
+/**
+ * The SQL adapters put the term inside a LIKE pattern as it comes, so `%` and
+ * `_` must be escaped to be searched for. The in-memory one compares text.
+ */
+function toLiteralTerm(
+  term: string | undefined,
+  adapterId: string,
+): string | undefined {
+  return adapterId === 'memory' ? term : term?.replace(/[\\%_]/g, '\\$&');
 }
 
 /**

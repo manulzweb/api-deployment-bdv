@@ -4933,7 +4933,7 @@
             }
           },
           "400": {
-            "description": "Invalid input data."
+            "description": "Invalid input data, or the IES of the user is inactive."
           },
           "403": {
             "description": "Requires the ADMIN role."

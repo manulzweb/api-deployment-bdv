@@ -13,6 +13,7 @@
 - No hay registro público ni forma de cambiar el propio rol.
 - Solo `ADMIN` (permiso `users:manage`) crea, edita, desactiva y reactiva cuentas con `/users` (HU-21).
 - Un usuario `INACTIVE` no accede aunque conserve un JWT vigente (`401`).
+- Un usuario `INACTIVE` no inicia sesión ni por `/auth/login` ni por `/api/auth/*` (`401`, código `ACCOUNT_INACTIVE`): un hook `databaseHooks.session.create.before` rechaza cualquier sesión nueva. Al desactivarlo se borran sus sesiones abiertas.
 
 ## Criterios de aceptación
 
@@ -26,6 +27,7 @@
 - `POST /api/auth/update-user` no permite cambiar `role` ni `iesId`.
 - Rol sin `users:manage` en `/users`: `403`.
 - Un `IES_OPERATOR` sin IES, o un rol de Secretaría con IES: `400`. Correo repetido: `409`.
-- Nadie cambia su propio rol ni se desactiva; el último `ADMIN` activo no pierde acceso: `409`.
+- Nadie cambia su propio rol ni se desactiva; el último `ADMIN` activo no pierde acceso: `409`, también con peticiones simultáneas.
+- Reactivar una cuenta cuya IES no existe o está inactiva: `400`.
 - Usuario desactivado con JWT vigente: `401`; al reactivarlo vuelve a entrar.
-- El alta no recibe ni devuelve contraseñas: el usuario la define con el enlace enviado a su correo.
+- El alta no recibe ni devuelve contraseñas: el usuario la define con el enlace enviado a su correo, de un solo uso y válido 48 horas (`INVITATION_LINK_TTL_HOURS`). El enlace de recuperación sigue durando 15 minutos.

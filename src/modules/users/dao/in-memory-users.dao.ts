@@ -4,6 +4,7 @@ import type { PaginationQueryDto } from '../../../common/dto/pagination-query.dt
 import { Role, UserStatus } from '../../../common/enums/index.js';
 import { InMemoryStore } from '../../../common/utils/in-memory-store.js';
 import { toPage } from '../../../common/utils/to-page.js';
+import type { Transaction } from '../../../common/ports/transaction-runner.js';
 import type { User } from '../users.types.js';
 import { UsersDao, type NewUser, type UserFilter } from './users.dao.js';
 
@@ -12,6 +13,8 @@ import { UsersDao, type NewUser, type UserFilter } from './users.dao.js';
 export class InMemoryUsersDao extends UsersDao {
   private readonly store = new InMemoryStore<User>();
   readonly revokedSessionsOf: string[] = [];
+  /** Tail of the work queued by withAdminsLocked, which runs one at a time. */
+  private adminLock: Promise<unknown> = Promise.resolve();
 
   async create(data: NewUser): Promise<User> {
     return this.store.insert(data);
@@ -69,5 +72,12 @@ export class InMemoryUsersDao extends UsersDao {
 
   async revokeSessions(userId: string): Promise<void> {
     this.revokedSessionsOf.push(userId);
+  }
+
+  /** Runs one `work` at a time, as the row locks of the database do. */
+  withAdminsLocked<T>(work: (tx: Transaction) => Promise<T>): Promise<T> {
+    const run = this.adminLock.then(() => work(undefined));
+    this.adminLock = run.catch(() => undefined);
+    return run;
   }
 }

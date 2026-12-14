@@ -192,12 +192,16 @@ export class UsersController {
     description: 'User activated.',
     standardSchema: userResponseSchema,
   })
+  @ApiBadRequestResponse({
+    description: 'Invalid input data, or the IES of the user is inactive.',
+  })
   @ApiNotFoundResponse({ description: 'User not found.' })
   @ApiConflictResponse({ description: 'The account is already active.' })
   async activate(
     @Param('id', { schema: identifierSchema }) id: string,
     @Body({ schema: changeUserStatusSchema }) _dto: ChangeUserStatusDto,
+    @CurrentUser() actor: AuthUser,
   ): Promise<UserResponseDto> {
-    return UsersMapper.toResponse(await this.usersService.activate(id));
+    return UsersMapper.toResponse(await this.usersService.activate(id, actor));
   }
 }

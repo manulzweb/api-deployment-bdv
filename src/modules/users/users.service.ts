@@ -7,9 +7,10 @@ import {
 import type { AuthUser } from '../../common/decorators/index.js';
 import type { Page } from '../../common/dto/page.js';
 import { IesStatus, Role, UserStatus } from '../../common/enums/index.js';
+import type { Transaction } from '../../common/ports/transaction-runner.js';
 import { IesService } from '../ies/ies.service.js';
 import { AccountInvitation } from './account-invitation.js';
-import { UsersDao } from './dao/users.dao.js';
+import { UsersDao, type NewUser } from './dao/users.dao.js';
 import type { CreateUserDto } from './dto/create-user.dto.js';
 import type { UpdateUserDto } from './dto/update-user.dto.js';
 import type { UserQueryDto } from './dto/user-query.dto.js';
@@ -35,7 +36,7 @@ export class UsersService {
     if (iesId) await this.assertIesIsUsable(iesId, actor);
     await this.assertEmailIsAvailable(dto.email);
 
-    const created = await this.users.create({
+    const created = await this.insert({
       email: dto.email,
       name: dto.name,
       role: dto.role,
@@ -43,7 +44,7 @@ export class UsersService {
       iesId,
       studentId: null,
     });
-    await this.invitation.send(created.email);
+    await this.invitation.send(created);
     return created;
   }
 
@@ -57,8 +58,51 @@ export class UsersService {
   }
 
   /** Changes the name, the role or the IES of a Secretariat or operator account. */
-  async update(id: string, dto: UpdateUserDto, actor: AuthUser): Promise<User> {
+  update(id: string, dto: UpdateUserDto, actor: AuthUser): Promise<User> {
+    // Only a role change can take the last administrator away.
+    if (dto.role === undefined) return this.applyUpdate(id, dto, actor);
+    return this.users.withAdminsLocked((tx) =>
+      this.applyUpdate(id, dto, actor, tx),
+    );
+  }
+
+  /** Blocks the account and closes its open sessions. */
+  deactivate(id: string, actor: AuthUser): Promise<User> {
+    return this.users.withAdminsLocked(async (tx) => {
+      const current = await this.getById(id, tx);
+      assertNotSelf(actor.id, id);
+      if (current.status === UserStatus.INACTIVE) {
+        throw new ConflictException('The account is already inactive.');
+      }
+      await this.assertCanLoseAdminAccess(current, tx);
+
+      const updated = await this.users.update(
+        id,
+        { status: UserStatus.INACTIVE },
+        tx,
+      );
+      await this.users.revokeSessions(id, tx);
+      return updated;
+    });
+  }
+
+  /** Unblocks the account. Its IES, if it has one, must still be usable. */
+  async activate(id: string, actor: AuthUser): Promise<User> {
     const current = await this.getById(id);
+    if (current.status === UserStatus.ACTIVE) {
+      throw new ConflictException('The account is already active.');
+    }
+    if (current.iesId) await this.assertIesIsUsable(current.iesId, actor);
+    return this.users.update(id, { status: UserStatus.ACTIVE });
+  }
+
+  private async applyUpdate(
+    id: string,
+    dto: UpdateUserDto,
+    actor: AuthUser,
+    tx?: Transaction,
+  ): Promise<User> {
+    const current = await this.getById(id, tx);
     if (current.role === Role.STUDENT) {
       throw new ConflictException(
         'Student accounts are managed with their beneficiary record.',
@@ -71,34 +115,24 @@ export class UsersService {
     if (iesId && iesId !== current.iesId) {
       await this.assertIesIsUsable(iesId, actor);
     }
-    if (role !== current.role)
-      await this.assertCanLoseAdminRole(current, actor);
+    if (role !== current.role) {
+      assertNotSelf(actor.id, current.id);
+      await this.assertCanLoseAdminAccess(current, tx);
+    }
 
-    return this.users.update(id, { name: dto.name, role, iesId });
+    // `dto.role`, not `role`: without the lock, writing back the role read
+    // above could undo a concurrent promotion.
+    return this.users.update(id, { name: dto.name, role: dto.role, iesId }, tx);
   }
 
-  /** Blocks the account and closes its open sessions. */
-  async deactivate(id: string, actor: AuthUser): Promise<User> {
-    const current = await this.getById(id);
-    assertNotSelf(actor.id, id);
-    if (current.status === UserStatus.INACTIVE) {
-      throw new ConflictException('The account is already inactive.');
+  /** Another request may take the email between the check and the insert. */
+  private async insert(data: NewUser): Promise<User> {
+    try {
+      return await this.users.create(data);
+    } catch (error) {
+      await this.assertEmailIsAvailable(data.email); // 409 when that happened
+      throw error;
     }
-    await this.assertCanLoseAdminAccess(current);
-
-    const updated = await this.users.update(id, {
-      status: UserStatus.INACTIVE,
-    });
-    await this.users.revokeSessions(id);
-    return updated;
-  }
-
-  async activate(id: string): Promise<User> {
-    const current = await this.getById(id);
-    if (current.status === UserStatus.ACTIVE) {
-      throw new ConflictException('The account is already active.');
-    }
-    return this.users.update(id, { status: UserStatus.ACTIVE });
   }
 
   /** Moving away from IES_OPERATOR drops the IES unless the body says otherwise. */
@@ -111,23 +145,21 @@ export class UsersService {
     return role === Role.IES_OPERATOR ? current.iesId : null;
   }
 
-  private async assertCanLoseAdminRole(
+  /** Call it inside withAdminsLocked, so that the count cannot go stale. */
+  private async assertCanLoseAdminAccess(
     current: User,
-    actor: AuthUser,
+    tx: Transaction,
   ): Promise<void> {
-    assertNotSelf(actor.id, current.id);
-    await this.assertCanLoseAdminAccess(current);
-  }
-
-  private async assertCanLoseAdminAccess(current: User): Promise<void> {
     const isActiveAdmin =
       current.role === Role.ADMIN && current.status === UserStatus.ACTIVE;
     if (!isActiveAdmin) return;
-    assertAnotherActiveAdmin(await this.users.countActiveAdmins(current.id));
+    assertAnotherActiveAdmin(
+      await this.users.countActiveAdmins(current.id, tx),
+    );
   }
 
-  private async getById(id: string): Promise<User> {
-    const user = await this.users.findById(id);
+  private async getById(id: string, tx?: Transaction): Promise<User> {
+    const user = await this.users.findById(id, tx);
     if (!user) throw new NotFoundException(`User "${id}" does not exist.`);
     return user;
   }
