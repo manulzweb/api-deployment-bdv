@@ -17,7 +17,6 @@ import {
   ApiCreatedResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
-  ApiResponse,
   ApiParam,
   ApiQuery,
 } from '@nestjs/swagger';
@@ -40,10 +39,7 @@ import { beneficiaryResponseSchema } from './schemas/beneficiary-response.schema
 import { beneficiaryListResponseSchema } from './schemas/beneficiary-list-response.schema.js';
 import { updateBeneficiaryStatusSchema } from './schemas/update-beneficiary-status.schema.js';
 
-import {
-  beneficiaryValidationErrorSchema,
-  beneficiaryNotImplementedErrorSchema,
-} from './schemas/beneficiary-error.schema.js';
+import { beneficiaryValidationErrorSchema } from './schemas/beneficiary-error.schema.js';
 
 import type { CreateBeneficiaryDto } from './dto/create-beneficiary.dto.js';
 import type { UpdateBeneficiaryDto } from './dto/update-beneficiary.dto.js';
@@ -61,11 +57,6 @@ import type { BeneficiaryListResponseDto } from './dto/beneficiary-list-response
   description: 'Invalid beneficiary data.',
   standardSchema: beneficiaryValidationErrorSchema,
 })
-@ApiResponse({
-  status: 501,
-  description: 'Beneficiary persistence is not implemented yet.',
-  standardSchema: beneficiaryNotImplementedErrorSchema,
-})
 @ApiNotFoundResponse({
   description:
     'The beneficiary, IES or program does not exist or is outside the user scope.',
@@ -76,11 +67,10 @@ export class BeneficiariesController {
   @Post()
   @ApiOperation({
     summary: 'Register a beneficiary',
-    description:
-      'Validates beneficiary data. Persistence is pending implementation.',
+    description: 'Registers an ACTIVE beneficiary in its IES.',
   })
   @ApiCreatedResponse({
-    description: 'Planned beneficiary registration response.',
+    description: 'The registered beneficiary.',
     standardSchema: beneficiaryResponseSchema,
   })
   @ApiConflictResponse({
@@ -100,7 +90,7 @@ export class BeneficiariesController {
   @ApiOperation({
     summary: 'List beneficiaries',
     description:
-      'Validates filtering and pagination parameters. Persistence is pending.',
+      "Lists the beneficiaries of the user's scope, one page at a time.",
   })
   @ApiQuery({
     name: 'search',
@@ -152,7 +142,7 @@ export class BeneficiariesController {
     },
   })
   @ApiOkResponse({
-    description: 'Planned paginated beneficiary response.',
+    description: 'Paginated beneficiary response.',
     standardSchema: beneficiaryListResponseSchema,
   })
   async findAll(
@@ -168,14 +158,14 @@ export class BeneficiariesController {
   @Get(':id')
   @ApiOperation({
     summary: 'Get a beneficiary by ID',
-    description: 'Persistence is pending implementation.',
+    description: "Returns a beneficiary of the user's scope by id.",
   })
   @ApiParam({
     name: 'id',
     type: String,
   })
   @ApiOkResponse({
-    description: 'Planned beneficiary detail response.',
+    description: 'The beneficiary detail.',
     standardSchema: beneficiaryResponseSchema,
   })
   async findOne(
@@ -191,15 +181,14 @@ export class BeneficiariesController {
   @Patch(':id')
   @ApiOperation({
     summary: 'Update a beneficiary',
-    description:
-      'At least one editable field must be provided. Persistence is pending.',
+    description: 'At least one editable field must be provided.',
   })
   @ApiParam({
     name: 'id',
     type: String,
   })
   @ApiOkResponse({
-    description: 'Planned beneficiary update response.',
+    description: 'The updated beneficiary.',
     standardSchema: beneficiaryResponseSchema,
   })
   async update(
@@ -219,14 +208,15 @@ export class BeneficiariesController {
   @Patch(':id/status')
   @ApiOperation({
     summary: 'Update beneficiary status',
-    description: 'Validates status change data. Persistence is pending.',
+    description:
+      'Applies an allowed status transition and records its history.',
   })
   @ApiParam({
     name: 'id',
     type: String,
   })
   @ApiOkResponse({
-    description: 'Planned beneficiary status response.',
+    description: 'The beneficiary with its new status.',
     standardSchema: beneficiaryResponseSchema,
   })
   @ApiConflictResponse({

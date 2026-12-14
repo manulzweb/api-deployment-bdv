@@ -18,6 +18,7 @@ import { PasswordRecoveryModule } from './modules/password-recovery/password-rec
 import { UsersModule } from './modules/users/users.module.js';
 import { ProgramsModule } from './modules/programs/programs.module.js';
 import { PrismaModule } from './database/prisma.module.js';
+import { NotificationsModule } from './modules/notifications/notifications.module.js';
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { PrismaModule } from './database/prisma.module.js';
     AcademicPeriodsModule,
     UsersModule,
     ProgramsModule,
+    NotificationsModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

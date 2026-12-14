@@ -1,24 +1,22 @@
-import {
-  ConflictException,
-  NotFoundException,
-  NotImplementedException,
-} from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { AuthorizationModule } from '@nestjs/authorization';
 import { Test } from '@nestjs/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BeneficiaryStatus } from '../../common/enums/index.js';
 import { AccessPolicy } from '../../common/guards/access.policy.js';
 import { AuditLogger } from '../../common/ports/audit-logger.js';
-import { TransactionRunner } from '../../common/ports/transaction-runner.js';
+import { TenantTransactionRunner } from '../../common/ports/tenant-transaction-runner.js';
+import { IesSchemaNotFoundError } from '../../database/tenant-prisma.service.js';
 import {
-  FakeTransactionRunner,
+  FakeTenantTransactionRunner,
   RecordingAuditLogger,
 } from '../../../test/support/recording-ports.js';
 import { adminUser, operatorOf } from '../../../test/support/users.js';
 import {
-  FakeBeneficiaryDao,
   FakeIesDirectory,
   FakeProgramDirectory,
+  InMemoryBeneficiaryDao,
+  reference,
 } from '../../../test/support/beneficiary-fakes.js';
 import {
   buildBeneficiary,
@@ -32,18 +30,14 @@ import {
   BeneficiaryDao,
   DuplicateDocumentNumberError,
 } from './dao/beneficiary.dao.js';
-import { PendingBeneficiaryDao } from './dao/pending-beneficiary.dao.js';
 import { IesDirectory } from './ies-directory.js';
-import {
-  PendingProgramDirectory,
-  ProgramDirectory,
-} from './program-directory.js';
+import { ProgramDirectory } from './program-directory.js';
 
 const pagination = { page: 1, limit: 20 };
 
 describe('BeneficiariesService', () => {
-  let dao: FakeBeneficiaryDao;
-  let transactions: FakeTransactionRunner;
+  let dao: InMemoryBeneficiaryDao;
+  let transactions: FakeTenantTransactionRunner;
   let audit: RecordingAuditLogger;
   let service: BeneficiariesService;
 
@@ -64,7 +58,7 @@ describe('BeneficiariesService', () => {
         AccessPolicy,
         ScopeService,
         { provide: BeneficiaryDao, useValue: overrides.dao ?? dao },
-        { provide: TransactionRunner, useValue: transactions },
+        { provide: TenantTransactionRunner, useValue: transactions },
         { provide: AuditLogger, useValue: audit },
         { provide: IesDirectory, useValue: new FakeIesDirectory() },
         {
@@ -77,8 +71,8 @@ describe('BeneficiariesService', () => {
   };
 
   beforeEach(async () => {
-    dao = new FakeBeneficiaryDao();
-    transactions = new FakeTransactionRunner();
+    dao = new InMemoryBeneficiaryDao();
+    transactions = new FakeTenantTransactionRunner();
     audit = new RecordingAuditLogger();
     service = await build({});
   });
@@ -109,6 +103,15 @@ describe('BeneficiariesService', () => {
         },
       ]);
       expect(audit.transactions).toEqual([transactions.tx]);
+      expect(dao.registrationHistory).toEqual([
+        {
+          beneficiaryId: created.id,
+          newStatus: BeneficiaryStatus.ACTIVE,
+          reason: 'Initial registration',
+          effectiveDate: '2026-08-01',
+          changedById: adminUser.id,
+        },
+      ]);
     });
 
     it('keeps personal data out of the registration audit entry', async () => {
@@ -189,12 +192,78 @@ describe('BeneficiariesService', () => {
       ).rejects.toThrow('connection lost');
     });
 
-    it('answers 501 while the programs have no public interface', async () => {
-      service = await build({ programs: new PendingProgramDirectory() });
+    it('rejects an inactive program with 409', async () => {
+      const programs = new FakeProgramDirectory();
+      programs.programs.set(
+        'program-a',
+        reference('program-a', 'ies-a', { active: false }),
+      );
+      service = await build({ programs });
 
       await expect(
         service.create(buildCreateBeneficiaryDto(), adminUser),
-      ).rejects.toThrow(NotImplementedException);
+      ).rejects.toThrow('Program "program-a" is inactive.');
+      expect(dao.rows.size).toBe(0);
+      expect(transactions.iesIds).toEqual([]);
+    });
+
+    it('rejects a semester beyond the program duration with 400', async () => {
+      const programs = new FakeProgramDirectory();
+      programs.programs.set(
+        'program-a',
+        reference('program-a', 'ies-a', { durationSemesters: 4 }),
+      );
+      service = await build({ programs });
+
+      await expect(
+        service.create(
+          buildCreateBeneficiaryDto({ currentSemester: 5 }),
+          adminUser,
+        ),
+      ).rejects.toThrow(
+        'Semester 5 exceeds the program duration of 4 semesters.',
+      );
+      expect(dao.rows.size).toBe(0);
+    });
+
+    it('answers 409 when the IES has no tenant schema yet', async () => {
+      transactions.failWith = new IesSchemaNotFoundError(
+        'ies-a',
+        'has no schema yet',
+      );
+
+      await expect(
+        service.create(buildCreateBeneficiaryDto(), adminUser),
+      ).rejects.toThrow(
+        'IES "ies-a" is not ready to register beneficiaries yet.',
+      );
+    });
+
+    it('checks public data outside the tenant transaction', async () => {
+      const ies = new FakeIesDirectory();
+      const programs = new FakeProgramDirectory();
+      const exists = vi.spyOn(ies, 'exists');
+      const findById = vi.spyOn(programs, 'findById');
+      const built = await Test.createTestingModule({
+        imports: [AuthorizationModule.forRoot()],
+        providers: [
+          BeneficiariesService,
+          AccessPolicy,
+          ScopeService,
+          { provide: BeneficiaryDao, useValue: dao },
+          { provide: TenantTransactionRunner, useValue: transactions },
+          { provide: AuditLogger, useValue: audit },
+          { provide: IesDirectory, useValue: ies },
+          { provide: ProgramDirectory, useValue: programs },
+        ],
+      }).compile();
+
+      await built
+        .get(BeneficiariesService)
+        .create(buildCreateBeneficiaryDto(), adminUser);
+
+      expect(exists).toHaveBeenCalledWith('ies-a');
+      expect(findById).toHaveBeenCalledWith('program-a');
     });
   });
 
@@ -408,14 +477,16 @@ describe('BeneficiariesService', () => {
     });
   });
 
-  it('answers 501 for every operation while persistence is pending', async () => {
-    service = await build({ dao: new PendingBeneficiaryDao() });
+  it('keeps a registered beneficiary available to later reads', async () => {
+    const created = await service.create(
+      buildCreateBeneficiaryDto(),
+      adminUser,
+    );
 
-    await expect(service.findOne('b-1', adminUser)).rejects.toThrow(
-      NotImplementedException,
+    await expect(service.findOne(created.id, adminUser)).resolves.toEqual(
+      created,
     );
-    await expect(service.findAll(pagination, adminUser)).rejects.toThrow(
-      NotImplementedException,
-    );
+    const page = await service.findAll(pagination, adminUser);
+    expect(page.data.map(({ id }) => id)).toEqual([created.id]);
   });
 });

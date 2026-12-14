@@ -8,7 +8,7 @@ export default defineConfig({
     globals: true,
     root: './',
     // mock/ guarda la copia de referencia del módulo de auth: no se prueba.
-    exclude: [...configDefaults.exclude, 'mock/**'],
+    exclude: [...configDefaults.exclude, 'mock/**', '.claude/**'],
     include: ['**/*.spec.ts'],
     coverage: { reporter: ['text', 'lcov'] },
   },

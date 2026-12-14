@@ -18,7 +18,6 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiPayloadTooLargeResponse,
-  ApiResponse,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
@@ -33,7 +32,6 @@ import type { BeneficiaryImportResponseDto } from './dto/beneficiary-import-resp
 import { IMPORT_LIMITS } from './import/import-template.js';
 import { BeneficiaryMapper } from './mapper/beneficiary.mapper.js';
 import {
-  beneficiaryNotImplementedErrorSchema,
   forbiddenErrorSchema,
   httpErrorSchema,
   unauthorizedErrorSchema,
@@ -49,13 +47,7 @@ interface UploadedWorkbook {
 /** Form field that carries the workbook. */
 const IMPORT_FILE_FIELD = 'file';
 
-/**
- * Bulk import of beneficiaries: PROPOSED CONTRACT, pending team and frontend
- * approval. `BeneficiariesModule` does not register this controller, so the
- * route is not served nor published in the OpenAPI document; the e2e tests
- * mount it on their own. Publishing it means adding it to the module's
- * `controllers`.
- */
+/** Bulk import of beneficiaries (functional design, section 13). */
 @ApiTags('Beneficiaries')
 @ApiBearerAuth()
 @Controller('beneficiaries')
@@ -74,9 +66,9 @@ export class BeneficiaryImportController {
     }),
   )
   @ApiOperation({
-    summary: 'Import beneficiaries from an XLSX workbook (proposed contract)',
+    summary: 'Import beneficiaries from an XLSX workbook',
     description:
-      'PROPOSED CONTRACT, pending team and frontend approval. Reads the first worksheet of an XLSX file (at most 2 MiB and 1000 data rows; row 1 holds the template headers). Each valid row is registered with the same rules as a single registration; the report separates the rows validated from the rows actually imported. Any other failure, such as 501 while persistence is pending, stops the import; rows registered before it stay registered.',
+      'Reads the first worksheet of an XLSX file (at most 2 MiB and 1000 data rows; row 1 holds the template headers). Each valid row is registered with the same rules as a single registration; the report separates the rows validated from the rows actually imported. Business rejections are reported per row; infrastructure failures stop the import, and rows registered before them stay registered.',
   })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
@@ -108,12 +100,6 @@ export class BeneficiaryImportController {
   @ApiPayloadTooLargeResponse({
     description: 'The file exceeds 2 MiB.',
     standardSchema: httpErrorSchema,
-  })
-  @ApiResponse({
-    status: 501,
-    description:
-      'Beneficiary persistence or program lookup is not implemented yet.',
-    standardSchema: beneficiaryNotImplementedErrorSchema,
   })
   async importWorkbook(
     @UploadedFile() file: UploadedWorkbook | undefined,

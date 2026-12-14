@@ -685,7 +685,7 @@
     },
     "/api/v1/beneficiaries": {
       "post": {
-        "description": "Validates beneficiary data. Persistence is pending implementation.",
+        "description": "Registers an ACTIVE beneficiary in its IES.",
         "operationId": "BeneficiariesController_create_v1",
         "parameters": [],
         "requestBody": {
@@ -763,7 +763,7 @@
         },
         "responses": {
           "201": {
-            "description": "Planned beneficiary registration response.",
+            "description": "The registered beneficiary.",
             "content": {
               "application/json": {
                 "schema": {
@@ -899,31 +899,6 @@
           },
           "409": {
             "description": "The document number is already registered in any IES."
-          },
-          "501": {
-            "description": "Beneficiary persistence is not implemented yet.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "message": {
-                      "type": "string"
-                    },
-                    "error": {
-                      "type": "string",
-                      "enum": ["Not Implemented"]
-                    },
-                    "statusCode": {
-                      "type": "number",
-                      "enum": [501]
-                    }
-                  },
-                  "required": ["message", "error", "statusCode"],
-                  "additionalProperties": false
-                }
-              }
-            }
           }
         },
         "security": [
@@ -935,7 +910,7 @@
         "tags": ["Beneficiaries"]
       },
       "get": {
-        "description": "Validates filtering and pagination parameters. Persistence is pending.",
+        "description": "Lists the beneficiaries of the user's scope, one page at a time.",
         "operationId": "BeneficiariesController_findAll_v1",
         "parameters": [
           {
@@ -1018,7 +993,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Planned paginated beneficiary response.",
+            "description": "Paginated beneficiary response.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1188,31 +1163,6 @@
           },
           "404": {
             "description": "The beneficiary, IES or program does not exist or is outside the user scope."
-          },
-          "501": {
-            "description": "Beneficiary persistence is not implemented yet.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "message": {
-                      "type": "string"
-                    },
-                    "error": {
-                      "type": "string",
-                      "enum": ["Not Implemented"]
-                    },
-                    "statusCode": {
-                      "type": "number",
-                      "enum": [501]
-                    }
-                  },
-                  "required": ["message", "error", "statusCode"],
-                  "additionalProperties": false
-                }
-              }
-            }
           }
         },
         "security": [
@@ -1226,7 +1176,7 @@
     },
     "/api/v1/beneficiaries/{id}": {
       "get": {
-        "description": "Persistence is pending implementation.",
+        "description": "Returns a beneficiary of the user's scope by id.",
         "operationId": "BeneficiariesController_findOne_v1",
         "parameters": [
           {
@@ -1241,7 +1191,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Planned beneficiary detail response.",
+            "description": "The beneficiary detail.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1374,31 +1324,6 @@
           },
           "404": {
             "description": "The beneficiary, IES or program does not exist or is outside the user scope."
-          },
-          "501": {
-            "description": "Beneficiary persistence is not implemented yet.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "message": {
-                      "type": "string"
-                    },
-                    "error": {
-                      "type": "string",
-                      "enum": ["Not Implemented"]
-                    },
-                    "statusCode": {
-                      "type": "number",
-                      "enum": [501]
-                    }
-                  },
-                  "required": ["message", "error", "statusCode"],
-                  "additionalProperties": false
-                }
-              }
-            }
           }
         },
         "security": [
@@ -1410,7 +1335,7 @@
         "tags": ["Beneficiaries"]
       },
       "patch": {
-        "description": "At least one editable field must be provided. Persistence is pending.",
+        "description": "At least one editable field must be provided.",
         "operationId": "BeneficiariesController_update_v1",
         "parameters": [
           {
@@ -1463,7 +1388,7 @@
         },
         "responses": {
           "200": {
-            "description": "Planned beneficiary update response.",
+            "description": "The updated beneficiary.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1596,31 +1521,6 @@
           },
           "404": {
             "description": "The beneficiary, IES or program does not exist or is outside the user scope."
-          },
-          "501": {
-            "description": "Beneficiary persistence is not implemented yet.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "message": {
-                      "type": "string"
-                    },
-                    "error": {
-                      "type": "string",
-                      "enum": ["Not Implemented"]
-                    },
-                    "statusCode": {
-                      "type": "number",
-                      "enum": [501]
-                    }
-                  },
-                  "required": ["message", "error", "statusCode"],
-                  "additionalProperties": false
-                }
-              }
-            }
           }
         },
         "security": [
@@ -1634,7 +1534,7 @@
     },
     "/api/v1/beneficiaries/{id}/status": {
       "patch": {
-        "description": "Validates status change data. Persistence is pending.",
+        "description": "Applies an allowed status transition and records its history.",
         "operationId": "BeneficiariesController_updateStatus_v1",
         "parameters": [
           {
@@ -1685,7 +1585,7 @@
         },
         "responses": {
           "200": {
-            "description": "Planned beneficiary status response.",
+            "description": "The beneficiary with its new status.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1821,9 +1721,143 @@
           },
           "409": {
             "description": "The status transition is not allowed (functional design, section 5.1)."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update beneficiary status",
+        "tags": ["Beneficiaries"]
+      }
+    },
+    "/api/v1/beneficiaries/import": {
+      "post": {
+        "description": "Reads the first worksheet of an XLSX file (at most 2 MiB and 1000 data rows; row 1 holds the template headers). Each valid row is registered with the same rules as a single registration; the report separates the rows validated from the rows actually imported. Business rejections are reported per row; infrastructure failures stop the import, and rows registered before them stay registered.",
+        "operationId": "BeneficiaryImportController_importWorkbook_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["file"],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Import report: imported rows and rejected rows with reasons.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "totalRows": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "validRows": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "importedRows": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "rejectedRows": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "imported": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "row": {
+                            "type": "integer",
+                            "minimum": 2,
+                            "maximum": 9007199254740991
+                          },
+                          "id": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["row", "id"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "rejected": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "row": {
+                            "type": "integer",
+                            "minimum": 2,
+                            "maximum": 9007199254740991
+                          },
+                          "reason": {
+                            "type": "string",
+                            "enum": [
+                              "INVALID_ROW",
+                              "DUPLICATE_IN_FILE",
+                              "ALREADY_REGISTERED",
+                              "NOT_FOUND"
+                            ]
+                          },
+                          "errors": {
+                            "minItems": 1,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "field": {
+                                  "nullable": true,
+                                  "type": "string"
+                                },
+                                "message": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": ["field", "message"],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": ["row", "reason", "errors"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "totalRows",
+                    "validRows",
+                    "importedRows",
+                    "rejectedRows",
+                    "imported",
+                    "rejected"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
           },
-          "501": {
-            "description": "Beneficiary persistence is not implemented yet.",
+          "400": {
+            "description": "Missing file, not an .xlsx workbook, or a workbook that breaks the template or its limits. `message` is a single string.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1833,12 +1867,82 @@
                       "type": "string"
                     },
                     "error": {
-                      "type": "string",
-                      "enum": ["Not Implemented"]
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": ["message", "error", "statusCode"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
                     },
                     "statusCode": {
                       "type": "number",
-                      "enum": [501]
+                      "enum": [401]
+                    },
+                    "errorCode": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["message", "statusCode", "errorCode"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The role lacks students:manage.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "number",
+                      "enum": [403]
+                    }
+                  },
+                  "required": ["message", "statusCode"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The file exceeds 2 MiB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
                     }
                   },
                   "required": ["message", "error", "statusCode"],
@@ -1853,7 +1957,7 @@
             "bearer": []
           }
         ],
-        "summary": "Update beneficiary status",
+        "summary": "Import beneficiaries from an XLSX workbook",
         "tags": ["Beneficiaries"]
       }
     },
@@ -2441,6 +2545,803 @@
         ],
         "summary": "Update an IES",
         "tags": ["IES"]
+      }
+    },
+    "/api/v1/programs": {
+      "get": {
+        "description": "Paginated, with the beneficiaries of each program. An IES_OPERATOR only gets the programs of its IES; a STUDENT gets an empty page. Use `iesId` and `active=true` for the program selector.",
+        "operationId": "ProgramsController_findAll_v1",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "iesId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "schedule",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["DAY", "NIGHT", "MIXED", "VIRTUAL"]
+            }
+          },
+          {
+            "name": "active",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["true", "false"]
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 150
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Programs within the scope of the user.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "iesId": {
+                            "type": "string"
+                          },
+                          "ies": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["id", "name"],
+                            "additionalProperties": false
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "durationSemesters": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "schedule": {
+                            "type": "string",
+                            "enum": ["DAY", "NIGHT", "MIXED", "VIRTUAL"]
+                          },
+                          "active": {
+                            "type": "boolean"
+                          },
+                          "beneficiaryCount": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "iesId",
+                          "ies",
+                          "name",
+                          "durationSemesters",
+                          "schedule",
+                          "active",
+                          "beneficiaryCount",
+                          "createdAt",
+                          "updatedAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "page": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "limit": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "total": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "totalPages": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "hasNext": {
+                          "type": "boolean"
+                        },
+                        "hasPrev": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "page",
+                        "limit",
+                        "total",
+                        "totalPages",
+                        "hasNext",
+                        "hasPrev"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["data", "meta"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List programs",
+        "tags": ["Programs"]
+      },
+      "post": {
+        "description": "Creates an active program. Name and schedule are unique within the IES.",
+        "operationId": "ProgramsController_create_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "iesId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "example": "Ingeniería de Sistemas"
+                  },
+                  "durationSemesters": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20,
+                    "example": 10
+                  },
+                  "schedule": {
+                    "type": "string",
+                    "enum": ["DAY", "NIGHT", "MIXED", "VIRTUAL"]
+                  }
+                },
+                "required": ["iesId", "name", "durationSemesters", "schedule"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Program created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "iesId": {
+                      "type": "string"
+                    },
+                    "ies": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["id", "name"],
+                      "additionalProperties": false
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "durationSemesters": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "schedule": {
+                      "type": "string",
+                      "enum": ["DAY", "NIGHT", "MIXED", "VIRTUAL"]
+                    },
+                    "active": {
+                      "type": "boolean"
+                    },
+                    "beneficiaryCount": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "iesId",
+                    "ies",
+                    "name",
+                    "durationSemesters",
+                    "schedule",
+                    "active",
+                    "beneficiaryCount",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data."
+          },
+          "403": {
+            "description": "Requires the ADMIN role."
+          },
+          "404": {
+            "description": "IES not found."
+          },
+          "409": {
+            "description": "The IES already has a program with that name and schedule."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Register a program",
+        "tags": ["Programs"]
+      }
+    },
+    "/api/v1/programs/kpis": {
+      "get": {
+        "description": "Total, active and inactive programs and their beneficiaries, within the scope of the user.",
+        "operationId": "ProgramsController_getKpis_v1",
+        "parameters": [
+          {
+            "name": "iesId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Totals for the summary cards.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "active": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "inactive": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "linkedBeneficiaries": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "total",
+                    "active",
+                    "inactive",
+                    "linkedBeneficiaries"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Program totals",
+        "tags": ["Programs"]
+      }
+    },
+    "/api/v1/programs/{id}": {
+      "get": {
+        "description": "Answers 404 when the program is outside the scope of the user.",
+        "operationId": "ProgramsController_findOne_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Program details.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "iesId": {
+                      "type": "string"
+                    },
+                    "ies": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["id", "name"],
+                      "additionalProperties": false
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "durationSemesters": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "schedule": {
+                      "type": "string",
+                      "enum": ["DAY", "NIGHT", "MIXED", "VIRTUAL"]
+                    },
+                    "active": {
+                      "type": "boolean"
+                    },
+                    "beneficiaryCount": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "iesId",
+                    "ies",
+                    "name",
+                    "durationSemesters",
+                    "schedule",
+                    "active",
+                    "beneficiaryCount",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data."
+          },
+          "404": {
+            "description": "Program not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get a program",
+        "tags": ["Programs"]
+      },
+      "patch": {
+        "description": "Changes the name, duration or schedule; `reason` goes to the audit log. The IES cannot change.",
+        "operationId": "ProgramsController_update_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "example": "Ingeniería de Sistemas"
+                  },
+                  "durationSemesters": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20,
+                    "example": 10
+                  },
+                  "schedule": {
+                    "type": "string",
+                    "enum": ["DAY", "NIGHT", "MIXED", "VIRTUAL"]
+                  },
+                  "reason": {
+                    "nullable": true,
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Program updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "iesId": {
+                      "type": "string"
+                    },
+                    "ies": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["id", "name"],
+                      "additionalProperties": false
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "durationSemesters": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "schedule": {
+                      "type": "string",
+                      "enum": ["DAY", "NIGHT", "MIXED", "VIRTUAL"]
+                    },
+                    "active": {
+                      "type": "boolean"
+                    },
+                    "beneficiaryCount": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "iesId",
+                    "ies",
+                    "name",
+                    "durationSemesters",
+                    "schedule",
+                    "active",
+                    "beneficiaryCount",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data."
+          },
+          "403": {
+            "description": "Requires the ADMIN role."
+          },
+          "404": {
+            "description": "Program not found."
+          },
+          "409": {
+            "description": "The IES already has a program with that name and schedule."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update a program",
+        "tags": ["Programs"]
+      }
+    },
+    "/api/v1/programs/{id}/status": {
+      "patch": {
+        "description": "Programs are never deleted: deactivate them instead. `reason` goes to the audit log.",
+        "operationId": "ProgramsController_updateStatus_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "reason": {
+                    "nullable": true,
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "required": ["active"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Status changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "iesId": {
+                      "type": "string"
+                    },
+                    "ies": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["id", "name"],
+                      "additionalProperties": false
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "durationSemesters": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "schedule": {
+                      "type": "string",
+                      "enum": ["DAY", "NIGHT", "MIXED", "VIRTUAL"]
+                    },
+                    "active": {
+                      "type": "boolean"
+                    },
+                    "beneficiaryCount": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "iesId",
+                    "ies",
+                    "name",
+                    "durationSemesters",
+                    "schedule",
+                    "active",
+                    "beneficiaryCount",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data."
+          },
+          "403": {
+            "description": "Requires the ADMIN role."
+          },
+          "404": {
+            "description": "Program not found."
+          },
+          "409": {
+            "description": "The program already has that status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Activate or deactivate a program",
+        "tags": ["Programs"]
       }
     },
     "/api/v1/academic-periods": {
@@ -3768,9 +4669,37 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 500
+                  },
+                  "gradeDeadline": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                      },
+                      {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      }
+                    ]
+                  },
+                  "endDate": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                      },
+                      {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      }
+                    ]
                   }
                 },
-                "required": ["reason"],
+                "required": ["reason", "gradeDeadline"],
                 "additionalProperties": false
               }
             }
@@ -4021,6 +4950,20 @@
                       "nullable": true,
                       "type": "string"
                     },
+                    "closureRequestedAt": {
+                      "nullable": true,
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "closureRequestedById": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "closureRequestReason": {
+                      "nullable": true,
+                      "type": "string"
+                    },
                     "createdAt": {
                       "type": "string",
                       "format": "date-time",
@@ -4041,6 +4984,9 @@
                     "closed",
                     "closedAt",
                     "closingReason",
+                    "closureRequestedAt",
+                    "closureRequestedById",
+                    "closureRequestReason",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -4073,7 +5019,7 @@
     },
     "/api/v1/academic-periods/{periodId}/ies/{iesId}/close": {
       "post": {
-        "description": "An IES_OPERATOR can only close the period of its own IES.",
+        "description": "Approves a pending closure request for an IES.",
         "operationId": "AcademicPeriodsController_closeForIes_v1",
         "parameters": [
           {
@@ -4157,6 +5103,20 @@
                       "nullable": true,
                       "type": "string"
                     },
+                    "closureRequestedAt": {
+                      "nullable": true,
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "closureRequestedById": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "closureRequestReason": {
+                      "nullable": true,
+                      "type": "string"
+                    },
                     "createdAt": {
                       "type": "string",
                       "format": "date-time",
@@ -4177,6 +5137,9 @@
                     "closed",
                     "closedAt",
                     "closingReason",
+                    "closureRequestedAt",
+                    "closureRequestedById",
+                    "closureRequestReason",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -4195,7 +5158,7 @@
             "description": "Period or IES not found."
           },
           "409": {
-            "description": "The period is not OPEN or the IES already closed it."
+            "description": "There is no pending closure request or the period is not OPEN."
           }
         },
         "security": [
@@ -4203,7 +5166,312 @@
             "bearer": []
           }
         ],
-        "summary": "Close an academic period for an IES",
+        "summary": "Approve closure for an IES",
+        "tags": ["Academic Periods"]
+      }
+    },
+    "/api/v1/academic-periods/{periodId}/ies/{iesId}/request-closure": {
+      "post": {
+        "description": "An IES_OPERATOR asks an ADMIN to close the period of its own IES. The IES stays open until the request is approved.",
+        "operationId": "AcademicPeriodsController_requestClosure_v1",
+        "parameters": [
+          {
+            "name": "periodId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "iesId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "default": {},
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "nullable": true,
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Closure requested.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "periodId": {
+                      "type": "string"
+                    },
+                    "iesId": {
+                      "type": "string"
+                    },
+                    "extendedDeadline": {
+                      "nullable": true,
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "extensionReason": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "closed": {
+                      "type": "boolean"
+                    },
+                    "closedAt": {
+                      "nullable": true,
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "closingReason": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "closureRequestedAt": {
+                      "nullable": true,
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "closureRequestedById": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "closureRequestReason": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "periodId",
+                    "iesId",
+                    "extendedDeadline",
+                    "extensionReason",
+                    "closed",
+                    "closedAt",
+                    "closingReason",
+                    "closureRequestedAt",
+                    "closureRequestedById",
+                    "closureRequestReason",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data."
+          },
+          "403": {
+            "description": "The role lacks the permission."
+          },
+          "404": {
+            "description": "Period or IES not found."
+          },
+          "409": {
+            "description": "The period is not OPEN, is already closed, or has a pending request."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Request closure for an IES",
+        "tags": ["Academic Periods"]
+      }
+    },
+    "/api/v1/academic-periods/{periodId}/ies/{iesId}/reject-closure": {
+      "post": {
+        "description": "Discards the pending request with a reason; the IES may request the closure again.",
+        "operationId": "AcademicPeriodsController_rejectClosure_v1",
+        "parameters": [
+          {
+            "name": "periodId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "iesId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "required": ["reason"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Closure request rejected.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "periodId": {
+                      "type": "string"
+                    },
+                    "iesId": {
+                      "type": "string"
+                    },
+                    "extendedDeadline": {
+                      "nullable": true,
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "extensionReason": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "closed": {
+                      "type": "boolean"
+                    },
+                    "closedAt": {
+                      "nullable": true,
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "closingReason": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "closureRequestedAt": {
+                      "nullable": true,
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "closureRequestedById": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "closureRequestReason": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "periodId",
+                    "iesId",
+                    "extendedDeadline",
+                    "extensionReason",
+                    "closed",
+                    "closedAt",
+                    "closingReason",
+                    "closureRequestedAt",
+                    "closureRequestedById",
+                    "closureRequestReason",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data."
+          },
+          "403": {
+            "description": "The role lacks the permission."
+          },
+          "404": {
+            "description": "Period or IES not found."
+          },
+          "409": {
+            "description": "There is no pending closure request or the IES already closed the period."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reject closure for an IES",
         "tags": ["Academic Periods"]
       }
     },
@@ -4980,803 +6248,6 @@
         ],
         "summary": "Reactivate a user",
         "tags": ["Users"]
-      }
-    },
-    "/api/v1/programs": {
-      "get": {
-        "description": "Paginated, with the beneficiaries of each program. An IES_OPERATOR only gets the programs of its IES; a STUDENT gets an empty page. Use `iesId` and `active=true` for the program selector.",
-        "operationId": "ProgramsController_findAll_v1",
-        "parameters": [
-          {
-            "name": "page",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "default": 1,
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            }
-          },
-          {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "default": 20,
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 100
-            }
-          },
-          {
-            "name": "iesId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 100
-            }
-          },
-          {
-            "name": "schedule",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "enum": ["DAY", "NIGHT", "MIXED", "VIRTUAL"]
-            }
-          },
-          {
-            "name": "active",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "enum": ["true", "false"]
-            }
-          },
-          {
-            "name": "search",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 150
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Programs within the scope of the user.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string"
-                          },
-                          "iesId": {
-                            "type": "string"
-                          },
-                          "ies": {
-                            "type": "object",
-                            "properties": {
-                              "id": {
-                                "type": "string"
-                              },
-                              "name": {
-                                "type": "string"
-                              }
-                            },
-                            "required": ["id", "name"],
-                            "additionalProperties": false
-                          },
-                          "name": {
-                            "type": "string"
-                          },
-                          "durationSemesters": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
-                          },
-                          "schedule": {
-                            "type": "string",
-                            "enum": ["DAY", "NIGHT", "MIXED", "VIRTUAL"]
-                          },
-                          "active": {
-                            "type": "boolean"
-                          },
-                          "beneficiaryCount": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
-                          },
-                          "createdAt": {
-                            "type": "string",
-                            "format": "date-time",
-                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                          },
-                          "updatedAt": {
-                            "type": "string",
-                            "format": "date-time",
-                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "iesId",
-                          "ies",
-                          "name",
-                          "durationSemesters",
-                          "schedule",
-                          "active",
-                          "beneficiaryCount",
-                          "createdAt",
-                          "updatedAt"
-                        ],
-                        "additionalProperties": false
-                      }
-                    },
-                    "meta": {
-                      "type": "object",
-                      "properties": {
-                        "page": {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
-                        },
-                        "limit": {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
-                        },
-                        "total": {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
-                        },
-                        "totalPages": {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
-                        },
-                        "hasNext": {
-                          "type": "boolean"
-                        },
-                        "hasPrev": {
-                          "type": "boolean"
-                        }
-                      },
-                      "required": [
-                        "page",
-                        "limit",
-                        "total",
-                        "totalPages",
-                        "hasNext",
-                        "hasPrev"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "required": ["data", "meta"],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input data."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "List programs",
-        "tags": ["Programs"]
-      },
-      "post": {
-        "description": "Creates an active program. Name and schedule are unique within the IES.",
-        "operationId": "ProgramsController_create_v1",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "iesId": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 100
-                  },
-                  "name": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 200,
-                    "example": "Ingeniería de Sistemas"
-                  },
-                  "durationSemesters": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 20,
-                    "example": 10
-                  },
-                  "schedule": {
-                    "type": "string",
-                    "enum": ["DAY", "NIGHT", "MIXED", "VIRTUAL"]
-                  }
-                },
-                "required": ["iesId", "name", "durationSemesters", "schedule"],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Program created.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string"
-                    },
-                    "iesId": {
-                      "type": "string"
-                    },
-                    "ies": {
-                      "type": "object",
-                      "properties": {
-                        "id": {
-                          "type": "string"
-                        },
-                        "name": {
-                          "type": "string"
-                        }
-                      },
-                      "required": ["id", "name"],
-                      "additionalProperties": false
-                    },
-                    "name": {
-                      "type": "string"
-                    },
-                    "durationSemesters": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    },
-                    "schedule": {
-                      "type": "string",
-                      "enum": ["DAY", "NIGHT", "MIXED", "VIRTUAL"]
-                    },
-                    "active": {
-                      "type": "boolean"
-                    },
-                    "beneficiaryCount": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    },
-                    "createdAt": {
-                      "type": "string",
-                      "format": "date-time",
-                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                    },
-                    "updatedAt": {
-                      "type": "string",
-                      "format": "date-time",
-                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "iesId",
-                    "ies",
-                    "name",
-                    "durationSemesters",
-                    "schedule",
-                    "active",
-                    "beneficiaryCount",
-                    "createdAt",
-                    "updatedAt"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input data."
-          },
-          "403": {
-            "description": "Requires the ADMIN role."
-          },
-          "404": {
-            "description": "IES not found."
-          },
-          "409": {
-            "description": "The IES already has a program with that name and schedule."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Register a program",
-        "tags": ["Programs"]
-      }
-    },
-    "/api/v1/programs/kpis": {
-      "get": {
-        "description": "Total, active and inactive programs and their beneficiaries, within the scope of the user.",
-        "operationId": "ProgramsController_getKpis_v1",
-        "parameters": [
-          {
-            "name": "iesId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 100
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Totals for the summary cards.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "total": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    },
-                    "active": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    },
-                    "inactive": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    },
-                    "linkedBeneficiaries": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    }
-                  },
-                  "required": [
-                    "total",
-                    "active",
-                    "inactive",
-                    "linkedBeneficiaries"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input data."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Program totals",
-        "tags": ["Programs"]
-      }
-    },
-    "/api/v1/programs/{id}": {
-      "get": {
-        "description": "Answers 404 when the program is outside the scope of the user.",
-        "operationId": "ProgramsController_findOne_v1",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 100
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Program details.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string"
-                    },
-                    "iesId": {
-                      "type": "string"
-                    },
-                    "ies": {
-                      "type": "object",
-                      "properties": {
-                        "id": {
-                          "type": "string"
-                        },
-                        "name": {
-                          "type": "string"
-                        }
-                      },
-                      "required": ["id", "name"],
-                      "additionalProperties": false
-                    },
-                    "name": {
-                      "type": "string"
-                    },
-                    "durationSemesters": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    },
-                    "schedule": {
-                      "type": "string",
-                      "enum": ["DAY", "NIGHT", "MIXED", "VIRTUAL"]
-                    },
-                    "active": {
-                      "type": "boolean"
-                    },
-                    "beneficiaryCount": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    },
-                    "createdAt": {
-                      "type": "string",
-                      "format": "date-time",
-                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                    },
-                    "updatedAt": {
-                      "type": "string",
-                      "format": "date-time",
-                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "iesId",
-                    "ies",
-                    "name",
-                    "durationSemesters",
-                    "schedule",
-                    "active",
-                    "beneficiaryCount",
-                    "createdAt",
-                    "updatedAt"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input data."
-          },
-          "404": {
-            "description": "Program not found."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Get a program",
-        "tags": ["Programs"]
-      },
-      "patch": {
-        "description": "Changes the name, duration or schedule; `reason` goes to the audit log. The IES cannot change.",
-        "operationId": "ProgramsController_update_v1",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 100
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 200,
-                    "example": "Ingeniería de Sistemas"
-                  },
-                  "durationSemesters": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 20,
-                    "example": 10
-                  },
-                  "schedule": {
-                    "type": "string",
-                    "enum": ["DAY", "NIGHT", "MIXED", "VIRTUAL"]
-                  },
-                  "reason": {
-                    "nullable": true,
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 500
-                  }
-                },
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Program updated.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string"
-                    },
-                    "iesId": {
-                      "type": "string"
-                    },
-                    "ies": {
-                      "type": "object",
-                      "properties": {
-                        "id": {
-                          "type": "string"
-                        },
-                        "name": {
-                          "type": "string"
-                        }
-                      },
-                      "required": ["id", "name"],
-                      "additionalProperties": false
-                    },
-                    "name": {
-                      "type": "string"
-                    },
-                    "durationSemesters": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    },
-                    "schedule": {
-                      "type": "string",
-                      "enum": ["DAY", "NIGHT", "MIXED", "VIRTUAL"]
-                    },
-                    "active": {
-                      "type": "boolean"
-                    },
-                    "beneficiaryCount": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    },
-                    "createdAt": {
-                      "type": "string",
-                      "format": "date-time",
-                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                    },
-                    "updatedAt": {
-                      "type": "string",
-                      "format": "date-time",
-                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "iesId",
-                    "ies",
-                    "name",
-                    "durationSemesters",
-                    "schedule",
-                    "active",
-                    "beneficiaryCount",
-                    "createdAt",
-                    "updatedAt"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input data."
-          },
-          "403": {
-            "description": "Requires the ADMIN role."
-          },
-          "404": {
-            "description": "Program not found."
-          },
-          "409": {
-            "description": "The IES already has a program with that name and schedule."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Update a program",
-        "tags": ["Programs"]
-      }
-    },
-    "/api/v1/programs/{id}/status": {
-      "patch": {
-        "description": "Programs are never deleted: deactivate them instead. `reason` goes to the audit log.",
-        "operationId": "ProgramsController_updateStatus_v1",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 100
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "active": {
-                    "type": "boolean"
-                  },
-                  "reason": {
-                    "nullable": true,
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 500
-                  }
-                },
-                "required": ["active"],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Status changed.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string"
-                    },
-                    "iesId": {
-                      "type": "string"
-                    },
-                    "ies": {
-                      "type": "object",
-                      "properties": {
-                        "id": {
-                          "type": "string"
-                        },
-                        "name": {
-                          "type": "string"
-                        }
-                      },
-                      "required": ["id", "name"],
-                      "additionalProperties": false
-                    },
-                    "name": {
-                      "type": "string"
-                    },
-                    "durationSemesters": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    },
-                    "schedule": {
-                      "type": "string",
-                      "enum": ["DAY", "NIGHT", "MIXED", "VIRTUAL"]
-                    },
-                    "active": {
-                      "type": "boolean"
-                    },
-                    "beneficiaryCount": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    },
-                    "createdAt": {
-                      "type": "string",
-                      "format": "date-time",
-                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                    },
-                    "updatedAt": {
-                      "type": "string",
-                      "format": "date-time",
-                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "iesId",
-                    "ies",
-                    "name",
-                    "durationSemesters",
-                    "schedule",
-                    "active",
-                    "beneficiaryCount",
-                    "createdAt",
-                    "updatedAt"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input data."
-          },
-          "403": {
-            "description": "Requires the ADMIN role."
-          },
-          "404": {
-            "description": "Program not found."
-          },
-          "409": {
-            "description": "The program already has that status."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Activate or deactivate a program",
-        "tags": ["Programs"]
       }
     }
   },

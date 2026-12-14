@@ -18,8 +18,10 @@ import { EventPublisher } from '../../../common/ports/event-publisher.js';
 import { TransactionRunner } from '../../../common/ports/transaction-runner.js';
 import { IesService } from '../../ies/ies.service.js';
 import { AcademicPeriodDao } from '../dao/academic-period.dao.js';
-import { InMemoryAcademicPeriodDao } from '../dao/in-memory-academic-period.dao.js';
-import { InMemoryPeriodIesConfigDao } from '../dao/in-memory-period-ies-config.dao.js';
+import {
+  InMemoryAcademicPeriodDao,
+  InMemoryPeriodIesConfigDao,
+} from '../../../../test/support/in-memory-ies-periods.js';
 import { PeriodIesConfigDao } from '../dao/period-ies-config.dao.js';
 import { AcademicPeriodsService } from './academic-periods.service.js';
 import { createPeriodSchema } from '../schemas/create-period.schema.js';
@@ -181,11 +183,19 @@ describe('Academic period services', () => {
       await lifecycle.close(id, { reason: 'End' }, adminUser);
       const reopened = await lifecycle.reopen(
         id,
-        { reason: 'Correction' },
+        {
+          reason: 'Correction',
+          gradeDeadline: new Date('2027-06-20'),
+          endDate: new Date('2027-07-31'),
+        },
         adminUser,
       );
 
-      expect(reopened.status).toBe(PeriodStatus.OPEN);
+      expect(reopened).toMatchObject({
+        status: PeriodStatus.OPEN,
+        gradeDeadline: new Date('2027-06-20'),
+        endDate: new Date('2027-07-31'),
+      });
       expect(audit.entries.slice(-2)).toMatchObject([
         { action: 'STATUS_CHANGE', reason: 'End' },
         { action: 'PERIOD_REOPEN', reason: 'Correction' },
@@ -199,13 +209,40 @@ describe('Academic period services', () => {
         ConflictException,
       );
       await expect(
-        lifecycle.reopen(id, { reason: 'X' }, adminUser),
+        lifecycle.reopen(
+          id,
+          { reason: 'X', gradeDeadline: new Date('2027-06-20') },
+          adminUser,
+        ),
       ).rejects.toThrow(ConflictException);
       await lifecycle.open(id, adminUser);
       await expect(lifecycle.open(id, adminUser)).rejects.toThrow(
         ConflictException,
       );
       expect(events.events).toHaveLength(1);
+    });
+
+    it('requires future coherent dates when reopening', async () => {
+      const { id } = await createOpenPeriod();
+      await lifecycle.close(id, {}, adminUser);
+
+      await expect(
+        lifecycle.reopen(
+          id,
+          { reason: 'Correction', gradeDeadline: new Date('2020-01-01') },
+          adminUser,
+        ),
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        lifecycle.reopen(
+          id,
+          {
+            reason: 'Correction',
+            gradeDeadline: new Date('2027-07-01'),
+          },
+          adminUser,
+        ),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 
@@ -274,39 +311,81 @@ describe('Academic period services', () => {
       await expect(extend(id, '2027-06-25')).rejects.toThrow(ConflictException);
     });
 
-    it('closes the period once for an IES and blocks its grades', async () => {
+    it('requests and approves closure once for an IES and blocks its grades', async () => {
       const { id } = await createOpenPeriod();
       const key = { periodId: id, iesId: 'ies-1' };
       const operator = operatorOf('ies-1');
 
-      const closed = await periodIes.close(key, { reason: 'Done' }, operator);
+      const requested = await periodIes.requestClosure(
+        key,
+        { reason: 'Done' },
+        operator,
+      );
+      expect(requested).toMatchObject({
+        closed: false,
+        closureRequestReason: 'Done',
+        closureRequestedById: operator.id,
+      });
+      const closed = await periodIes.approveClosure(key, {}, adminUser);
 
       expect(closed).toMatchObject({ closed: true, closingReason: 'Done' });
-      expect(audit.entries.at(-1)).toMatchObject({
-        action: 'STATUS_CHANGE',
-        iesId: 'ies-1',
-        userId: operator.id,
-      });
+      // Rejecting an approved request would erase who asked for the closure.
+      await expect(
+        periodIes.rejectClosure(key, { reason: 'Too late' }, adminUser),
+      ).rejects.toThrow(ConflictException);
+      expect(audit.entries.slice(-2)).toMatchObject([
+        {
+          action: 'STATUS_CHANGE',
+          iesId: 'ies-1',
+          userId: operator.id,
+        },
+        {
+          action: 'STATUS_CHANGE',
+          iesId: 'ies-1',
+          userId: adminUser.id,
+        },
+      ]);
       await expect(
         periodIes.canWriteGrades(key, calendar.startDate),
       ).resolves.toBe(false);
-      await expect(periodIes.close(key, {}, operator)).rejects.toThrow(
+      await expect(periodIes.requestClosure(key, {}, operator)).rejects.toThrow(
         ConflictException,
       );
       await expect(extend(id, '2027-06-25')).rejects.toThrow(ConflictException);
     });
 
-    it('only closes an OPEN period within the scope of the user', async () => {
+    it('only allows scoped operators to request closure on an OPEN period', async () => {
       const { id } = await createPeriod();
       const key = { periodId: id, iesId: 'ies-1' };
 
-      await expect(periodIes.close(key, {}, adminUser)).rejects.toThrow(
-        ConflictException,
-      );
+      await expect(
+        periodIes.requestClosure(key, {}, adminUser),
+      ).rejects.toThrow();
       scope.assertIesAccess.mockRejectedValueOnce(new NotFoundException());
       await expect(
-        periodIes.close(key, {}, operatorOf('other')),
+        periodIes.requestClosure(key, {}, operatorOf('other')),
       ).rejects.toThrow(NotFoundException);
+    });
+
+    it('rejects a pending closure request with a reason and permits another request', async () => {
+      const { id } = await createOpenPeriod();
+      const key = { periodId: id, iesId: 'ies-1' };
+      const operator = operatorOf('ies-1');
+      await periodIes.requestClosure(key, {}, operator);
+      await expect(periodIes.requestClosure(key, {}, operator)).rejects.toThrow(
+        ConflictException,
+      );
+      await periodIes.rejectClosure(
+        key,
+        { reason: 'Still working' },
+        adminUser,
+      );
+      const requested = await periodIes.requestClosure(key, {}, operator);
+      expect(requested.closureRequestedAt).toBeInstanceOf(Date);
+      expect(audit.entries.slice(-2)).toMatchObject([
+        { action: 'STATUS_CHANGE', reason: 'Still working' },
+        { action: 'STATUS_CHANGE', userId: operator.id },
+      ]);
     });
 
     it('answers 404 when the IES does not exist', async () => {

@@ -7,17 +7,17 @@ import type { AuthUser } from '../../common/decorators/index.js';
 import type { Page } from '../../common/dto/page.js';
 import { BeneficiaryStatus } from '../../common/enums/index.js';
 import { AuditLogger } from '../../common/ports/audit-logger.js';
-import {
-  TransactionRunner,
-  type Transaction,
-} from '../../common/ports/transaction-runner.js';
+import { TenantTransactionRunner } from '../../common/ports/tenant-transaction-runner.js';
+import type { Transaction } from '../../common/ports/transaction-runner.js';
 import { toPage } from '../../common/utils/to-page.js';
+import { IesSchemaNotFoundError } from '../../database/tenant-prisma.service.js';
 import { ScopeService } from '../auth/index.js';
 import type {
   Beneficiary,
   BeneficiaryStatusChange,
 } from './beneficiaries.types.js';
 import {
+  BeneficiaryNotFoundError,
   BeneficiaryDao,
   DuplicateDocumentNumberError,
   StaleBeneficiaryStatusError,
@@ -27,7 +27,12 @@ import type { BeneficiaryQueryDto } from './dto/beneficiary-query.dto.js';
 import type { CreateBeneficiaryDto } from './dto/create-beneficiary.dto.js';
 import type { UpdateBeneficiaryStatusDto } from './dto/update-beneficiary-status.dto.js';
 import type { UpdateBeneficiaryDto } from './dto/update-beneficiary.dto.js';
-import { DuplicateDocumentNumberException } from './beneficiary.errors.js';
+import {
+  DuplicateDocumentNumberException,
+  IesNotReadyException,
+  InactiveProgramException,
+  SemesterOutOfRangeException,
+} from './beneficiary.errors.js';
 import { IesDirectory } from './ies-directory.js';
 import { ProgramDirectory } from './program-directory.js';
 import { isAllowedStatusTransition } from './rules/status-transitions.js';
@@ -39,13 +44,14 @@ const INITIAL_STATUS = BeneficiaryStatus.ACTIVE;
 
 /**
  * Registration and management of beneficiaries (HU-06). Every operation is
- * limited to the IES the user may reach: outside it the answer is 404.
+ * limited to the IES the user may reach: outside it the answer is 404. Public
+ * checks run outside the tenant transaction; writes run inside it.
  */
 @Injectable()
 export class BeneficiariesService {
   constructor(
     private readonly beneficiaryDao: BeneficiaryDao,
-    private readonly transactions: TransactionRunner,
+    private readonly transactions: TenantTransactionRunner,
     private readonly audit: AuditLogger,
     private readonly scope: ScopeService,
     private readonly iesDirectory: IesDirectory,
@@ -58,18 +64,18 @@ export class BeneficiariesService {
     user: AuthUser,
   ): Promise<Beneficiary> {
     await this.scope.assertIesAccess(user, dto.iesId);
+    await this.assertEnrollmentTarget(dto);
+    await this.assertDocumentNumberIsAvailable(dto.documentNumber);
 
-    return this.transactions.run(async (tx) => {
-      await this.assertEnrollmentTarget(dto, tx);
-      await this.assertDocumentNumberIsAvailable(dto.documentNumber, tx);
-
-      const created = await this.insert(dto, tx);
+    return this.runInIes(dto.iesId, async (tx) => {
+      const created = await this.insert(dto, user.id, tx);
       await this.audit.record(
         {
           userId: user.id,
           action: 'CREATE',
           entity: AUDIT_ENTITY,
           entityId: created.id,
+          studentId: created.id,
           iesId: created.iesId,
           newValue: auditedRegistration(created),
         },
@@ -99,14 +105,15 @@ export class BeneficiariesService {
   }
 
   /** Edits the personal data and audits the previous and new values. */
-  update(
+  async update(
     id: string,
     dto: UpdateBeneficiaryDto,
     user: AuthUser,
   ): Promise<Beneficiary> {
-    return this.transactions.run(async (tx) => {
-      const current = await this.getAccessible(id, user, tx);
-      const updated = await this.beneficiaryDao.update(id, dto, tx);
+    const current = await this.getAccessible(id, user);
+    return this.runInIes(current.iesId, async (tx) => {
+      const stored = await this.getAccessible(id, user, tx);
+      const updated = await this.saveUpdate(id, dto, tx);
 
       await this.audit.record(
         {
@@ -114,8 +121,9 @@ export class BeneficiariesService {
           action: 'UPDATE',
           entity: AUDIT_ENTITY,
           entityId: id,
+          studentId: id,
           iesId: current.iesId,
-          oldValue: pickChangedFields(current, dto),
+          oldValue: pickChangedFields(stored, dto),
           newValue: pickChangedFields(updated, dto),
         },
         tx,
@@ -125,19 +133,22 @@ export class BeneficiariesService {
   }
 
   /** Applies a status transition of section 5.1 and keeps its history. */
-  updateStatus(
+  async updateStatus(
     id: string,
     { status, reason, effectiveDate }: UpdateBeneficiaryStatusDto,
     user: AuthUser,
   ): Promise<Beneficiary> {
-    return this.transactions.run(async (tx) => {
-      const current = await this.getAccessible(id, user, tx);
-      assertStatusTransition(current.status, status);
+    const current = await this.getAccessible(id, user);
+    assertStatusTransition(current.status, status);
+
+    return this.runInIes(current.iesId, async (tx) => {
+      const stored = await this.getAccessible(id, user, tx);
+      assertStatusTransition(stored.status, status);
 
       const updated = await this.saveStatus(
         id,
         {
-          previousStatus: current.status,
+          previousStatus: stored.status,
           newStatus: status,
           reason,
           effectiveDate,
@@ -151,8 +162,9 @@ export class BeneficiariesService {
           action: 'STATUS_CHANGE',
           entity: AUDIT_ENTITY,
           entityId: id,
+          studentId: id,
           iesId: current.iesId,
-          oldValue: { status: current.status },
+          oldValue: { status: stored.status },
           newValue: { status, effectiveDate },
           reason,
         },
@@ -162,12 +174,7 @@ export class BeneficiariesService {
     });
   }
 
-  /**
-   * Intersects the client filters with the scope of the shared policy
-   * (`ScopeService.filterFor`). This module only adds the intersection:
-   * null when nothing can match, such as an operator asking for another IES
-   * or a student scope, which has no list of beneficiaries.
-   */
+  /** Intersects the client filters with the scope of the shared policy. */
   private restrictToScope(
     filters: BeneficiaryFilter,
     user: AuthUser,
@@ -179,6 +186,24 @@ export class BeneficiariesService {
     return { ...filters, iesId };
   }
 
+  /** An IES without a tenant schema cannot register beneficiaries yet. */
+  private async runInIes<T>(
+    iesId: string,
+    work: (tx: Transaction) => Promise<T>,
+  ): Promise<T> {
+    try {
+      return await this.transactions.run(iesId, work);
+    } catch (error) {
+      if (
+        error instanceof IesSchemaNotFoundError &&
+        error.problem === 'has no schema yet'
+      ) {
+        throw new IesNotReadyException(iesId);
+      }
+      throw error;
+    }
+  }
+
   /** A status changed by a concurrent request answers 409, not a lost update. */
   private async saveStatus(
     id: string,
@@ -188,10 +213,29 @@ export class BeneficiariesService {
     try {
       return await this.beneficiaryDao.changeStatus(id, change, tx);
     } catch (error) {
+      if (error instanceof BeneficiaryNotFoundError) {
+        throw new NotFoundException(error.message);
+      }
       if (error instanceof StaleBeneficiaryStatusError) {
         throw new ConflictException(
           'The beneficiary status changed meanwhile; read it again and retry.',
         );
+      }
+      throw error;
+    }
+  }
+
+  /** Maps a missing tenant row to the same 404 as the initial scope lookup. */
+  private async saveUpdate(
+    id: string,
+    changes: UpdateBeneficiaryDto,
+    tx: Transaction,
+  ): Promise<Beneficiary> {
+    try {
+      return await this.beneficiaryDao.update(id, changes, tx);
+    } catch (error) {
+      if (error instanceof BeneficiaryNotFoundError) {
+        throw new NotFoundException(error.message);
       }
       throw error;
     }
@@ -212,30 +256,36 @@ export class BeneficiariesService {
     return beneficiary;
   }
 
-  /** The IES must exist and the program must belong to it. */
-  private async assertEnrollmentTarget(
-    { iesId, programId }: CreateBeneficiaryDto,
-    tx: Transaction,
-  ): Promise<void> {
-    if (!(await this.iesDirectory.exists(iesId, tx))) {
+  /** The IES must exist and the program must be active in it. */
+  private async assertEnrollmentTarget(dto: {
+    iesId: string;
+    programId: string;
+    currentSemester: number;
+  }): Promise<void> {
+    const { iesId, programId, currentSemester } = dto;
+    if (!(await this.iesDirectory.exists(iesId))) {
       throw new NotFoundException(`IES "${iesId}" does not exist.`);
     }
 
-    const program = await this.programs.findById(programId, tx);
-    if (program?.iesId !== iesId) {
+    const program = await this.programs.findById(programId);
+    if (!program || program.iesId !== iesId) {
       throw new NotFoundException(
         `Program "${programId}" does not exist in IES "${iesId}".`,
+      );
+    }
+    if (!program.active) throw new InactiveProgramException(programId);
+    if (currentSemester > program.durationSemesters) {
+      throw new SemesterOutOfRangeException(
+        currentSemester,
+        program.durationSemesters,
       );
     }
   }
 
   private async assertDocumentNumberIsAvailable(
     documentNumber: string,
-    tx: Transaction,
   ): Promise<void> {
-    if (
-      await this.beneficiaryDao.isDocumentNumberRegistered(documentNumber, tx)
-    ) {
+    if (await this.beneficiaryDao.isDocumentNumberRegistered(documentNumber)) {
       throw new DuplicateDocumentNumberException();
     }
   }
@@ -243,11 +293,16 @@ export class BeneficiariesService {
   /** The unique index still decides when two registrations race. */
   private async insert(
     dto: CreateBeneficiaryDto,
+    userId: string,
     tx: Transaction,
   ): Promise<Beneficiary> {
     try {
       return await this.beneficiaryDao.create(
-        { ...dto, status: INITIAL_STATUS },
+        {
+          ...dto,
+          status: INITIAL_STATUS,
+          changedById: userId,
+        },
         tx,
       );
     } catch (error) {

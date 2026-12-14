@@ -8,14 +8,6 @@ export const beneficiaryValidationErrorSchema = z.strictObject({
   statusCode: z.literal(400),
 });
 
-export const beneficiaryNotImplementedErrorSchema = z.strictObject({
-  message: z.string(),
-
-  error: z.literal('Not Implemented'),
-
-  statusCode: z.literal(501),
-});
-
 /**
  * Standard NestJS error body with a single `message` string, as answered by
  * the bulk import when it rejects the whole file (400) and by multer (413).

@@ -63,6 +63,20 @@ describe('ProgramsService', () => {
     service = moduleRef.get(ProgramsService);
   });
 
+  describe('findReference', () => {
+    it('returns the fields another module needs, or null', async () => {
+      const created = await createProgram('Ingeniería de Sistemas');
+
+      await expect(service.findReference(created.id)).resolves.toEqual({
+        id: created.id,
+        iesId: OWN_IES.id,
+        active: true,
+        durationSemesters: 10,
+      });
+      await expect(service.findReference('missing')).resolves.toBeNull();
+    });
+  });
+
   describe('create', () => {
     it('creates an active program and audits it in the same transaction', async () => {
       const created = await createProgram('Ingeniería de Sistemas');

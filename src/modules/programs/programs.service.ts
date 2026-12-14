@@ -91,6 +91,29 @@ export class ProgramsService {
     };
   }
 
+  /**
+   * Small program reference for other modules, without stats or user scope:
+   * the caller applies its own scope before using it.
+   */
+  async findReference(
+    id: string,
+    tx?: Transaction,
+  ): Promise<{
+    id: string;
+    iesId: string;
+    active: boolean;
+    durationSemesters: number;
+  } | null> {
+    const program = await this.programs.findById(id, tx);
+    if (!program) return null;
+    return {
+      id: program.id,
+      iesId: program.iesId,
+      active: program.active,
+      durationSemesters: program.durationSemesters,
+    };
+  }
+
   /** Answers 404 outside the user's scope, so the program is not revealed. */
   async findOne(id: string, user: AuthUser): Promise<ProgramWithStats> {
     const program = await this.getById(id);

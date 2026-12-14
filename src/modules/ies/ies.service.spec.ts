@@ -13,7 +13,7 @@ import { TransactionRunner } from '../../common/ports/transaction-runner.js';
 import { GradingModelAvailability } from './grading-model-availability.js';
 import { IesService } from './ies.service.js';
 import { IesDao } from './dao/ies.dao.js';
-import { InMemoryIesDao } from './dao/in-memory-ies.dao.js';
+import { InMemoryIesDao } from '../../../test/support/in-memory-ies-periods.js';
 
 describe('IesService', () => {
   const gradingModels = { hasPublishedModel: vi.fn() };

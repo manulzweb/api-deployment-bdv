@@ -37,6 +37,7 @@ import type { CreatePeriodDto } from './dto/create-period.dto.js';
 import type { ExtendDeadlineDto } from './dto/extend-deadline.dto.js';
 import type { PeriodQueryDto } from './dto/period-query.dto.js';
 import type { ReopenPeriodDto } from './dto/reopen-period.dto.js';
+import type { RejectClosureDto } from './dto/reject-closure.dto.js';
 import type { UpdatePeriodDto } from './dto/update-period.dto.js';
 import { closePeriodSchema } from './schemas/close-period.schema.js';
 import { createPeriodSchema } from './schemas/create-period.schema.js';
@@ -49,6 +50,7 @@ import {
 } from './schemas/period-response.schema.js';
 import { PeriodMapper } from './mapper/period.mapper.js';
 import { reopenPeriodSchema } from './schemas/reopen-period.schema.js';
+import { rejectClosureSchema } from './schemas/reject-closure.schema.js';
 import { updatePeriodSchema } from './schemas/update-period.schema.js';
 import { AcademicPeriodsService } from './services/academic-periods.service.js';
 import { PeriodIesService } from './services/period-ies.service.js';
@@ -232,13 +234,10 @@ export class AcademicPeriodsController {
 
   @Post(':periodId/ies/:iesId/close')
   @HttpCode(HttpStatus.OK)
-  @RequirePermission(
-    Permission.PERIOD_CLOSURE_APPROVE,
-    Permission.PERIOD_CLOSURE_REQUEST,
-  )
+  @RequirePermission(Permission.PERIOD_CLOSURE_APPROVE)
   @ApiOperation({
-    summary: 'Close an academic period for an IES',
-    description: 'An IES_OPERATOR can only close the period of its own IES.',
+    summary: 'Approve closure for an IES',
+    description: 'Approves a pending closure request for an IES.',
   })
   @ApiOkResponse({
     description: 'Period closed for the IES.',
@@ -246,7 +245,8 @@ export class AcademicPeriodsController {
   })
   @ApiNotFoundResponse({ description: 'Period or IES not found.' })
   @ApiConflictResponse({
-    description: 'The period is not OPEN or the IES already closed it.',
+    description:
+      'There is no pending closure request or the period is not OPEN.',
   })
   async closeForIes(
     @Param('periodId', { schema: identifierSchema }) periodId: string,
@@ -255,7 +255,63 @@ export class AcademicPeriodsController {
     @CurrentUser() user: AuthUser,
   ): Promise<PeriodIesConfigResponseDto> {
     return PeriodMapper.toIesConfigResponse(
-      await this.periodIes.close({ periodId, iesId }, dto, user),
+      await this.periodIes.approveClosure({ periodId, iesId }, dto, user),
+    );
+  }
+
+  @Post(':periodId/ies/:iesId/request-closure')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(Permission.PERIOD_CLOSURE_REQUEST)
+  @ApiOperation({
+    summary: 'Request closure for an IES',
+    description:
+      'An IES_OPERATOR asks an ADMIN to close the period of its own IES. The IES stays open until the request is approved.',
+  })
+  @ApiOkResponse({
+    description: 'Closure requested.',
+    standardSchema: periodIesConfigResponseSchema,
+  })
+  @ApiNotFoundResponse({ description: 'Period or IES not found.' })
+  @ApiConflictResponse({
+    description:
+      'The period is not OPEN, is already closed, or has a pending request.',
+  })
+  async requestClosure(
+    @Param('periodId', { schema: identifierSchema }) periodId: string,
+    @Param('iesId', { schema: identifierSchema }) iesId: string,
+    @Body({ schema: closePeriodSchema }) dto: ClosePeriodDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<PeriodIesConfigResponseDto> {
+    return PeriodMapper.toIesConfigResponse(
+      await this.periodIes.requestClosure({ periodId, iesId }, dto, user),
+    );
+  }
+
+  @Post(':periodId/ies/:iesId/reject-closure')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(Permission.PERIOD_CLOSURE_APPROVE)
+  @ApiOperation({
+    summary: 'Reject closure for an IES',
+    description:
+      'Discards the pending request with a reason; the IES may request the closure again.',
+  })
+  @ApiOkResponse({
+    description: 'Closure request rejected.',
+    standardSchema: periodIesConfigResponseSchema,
+  })
+  @ApiNotFoundResponse({ description: 'Period or IES not found.' })
+  @ApiConflictResponse({
+    description:
+      'There is no pending closure request or the IES already closed the period.',
+  })
+  async rejectClosure(
+    @Param('periodId', { schema: identifierSchema }) periodId: string,
+    @Param('iesId', { schema: identifierSchema }) iesId: string,
+    @Body({ schema: rejectClosureSchema }) dto: RejectClosureDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<PeriodIesConfigResponseDto> {
+    return PeriodMapper.toIesConfigResponse(
+      await this.periodIes.rejectClosure({ periodId, iesId }, dto, user),
     );
   }
 }

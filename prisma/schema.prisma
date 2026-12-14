@@ -75,6 +75,7 @@ model User {
   // Back-relations of the program tables (no new columns in "user").
   publishedGradingModels     GradingModelVersion[] @relation("GradingModelPublishedBy")
   registeredIesGradingModels IesGradingModel[]     @relation("IesGradingModelRegisteredBy")
+  requestedPeriodClosures    PeriodIesConfig[]     @relation("PeriodClosureRequester")
 
   @@index([iesId])
   @@map("user")
@@ -251,19 +252,23 @@ model AcademicPeriod {
 
 /// Exceptions of a period for one IES: extended deadline and closing.
 model PeriodIesConfig {
-  id               String    @id @default(uuid())
-  periodId         String    @map("period_id")
-  iesId            String    @map("ies_id")
-  extendedDeadline DateTime? @map("extended_deadline") @db.Timestamptz(3)
-  extensionReason  String?   @map("extension_reason") @db.Text
-  closed           Boolean   @default(false)
-  closedAt         DateTime? @map("closed_at") @db.Timestamptz(3)
-  closingReason    String?   @map("closing_reason") @db.Text
-  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id                   String    @id @default(uuid())
+  periodId             String    @map("period_id")
+  iesId                String    @map("ies_id")
+  extendedDeadline     DateTime? @map("extended_deadline") @db.Timestamptz(3)
+  extensionReason      String?   @map("extension_reason") @db.Text
+  closed               Boolean   @default(false)
+  closedAt             DateTime? @map("closed_at") @db.Timestamptz(3)
+  closingReason        String?   @map("closing_reason") @db.Text
+  closureRequestedAt   DateTime? @map("closure_requested_at") @db.Timestamptz(3)
+  closureRequestedById String?   @map("closure_requested_by_id")
+  closureRequestReason String?   @map("closure_request_reason") @db.Text
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  period AcademicPeriod @relation(fields: [periodId], references: [id], onDelete: Restrict)
-  ies    Ies            @relation(fields: [iesId], references: [id], onDelete: Restrict)
+  period             AcademicPeriod @relation(fields: [periodId], references: [id], onDelete: Restrict)
+  ies                Ies            @relation(fields: [iesId], references: [id], onDelete: Restrict)
+  closureRequestedBy User?          @relation("PeriodClosureRequester", fields: [closureRequestedById], references: [id], onDelete: Restrict)
 
   @@unique([periodId, iesId])
   @@index([iesId])

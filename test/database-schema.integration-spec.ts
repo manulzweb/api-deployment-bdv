@@ -1,13 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { createRequire } from 'node:module';
 import pg from 'pg';
 import { GenericContainer, Wait } from 'testcontainers';
 import { expect, it } from 'vitest';
-
-const prismaCli = createRequire(import.meta.url).resolve(
-  'prisma/build/index.js',
-);
+import { runPrismaCli } from './support/prisma-cli.js';
 
 async function expectQueryError(
   pool: pg.Pool,
@@ -35,10 +31,7 @@ it('enforces database constraints, triggers, seed idempotency and consolidated v
     SEED_PASSWORD: 'TestSeedPassword123',
   };
 
-  execFileSync(process.execPath, [prismaCli, 'migrate', 'deploy'], {
-    env: commandEnv,
-    stdio: 'pipe',
-  });
+  runPrismaCli(['migrate', 'deploy'], { env: commandEnv });
   execFileSync(process.execPath, ['prisma/seed.ts'], {
     env: commandEnv,
     stdio: 'pipe',

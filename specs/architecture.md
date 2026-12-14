@@ -18,6 +18,7 @@ src/
     ├── auth/               autenticación y autorización
     ├── password-recovery/  recuperación de contraseña
     ├── health/             GET /health público, sin consultar la base
+    ├── notifications/      correos que reaccionan a eventos del dominio
     ├── audit/              bitácora de auditoría
     ├── mail/               envío de correo (infraestructura)
     ├── ies/                instituciones de educación superior
@@ -66,7 +67,7 @@ ies/
 ├── ies.types.ts
 ├── dto/            tipos z.infer (entrada y respuesta)
 ├── mapper/         ies.mapper.ts: entidad → IesResponseDto
-├── dao/            ies.dao.ts (abstracta) e in-memory-ies.dao.ts
+├── dao/            ies.dao.ts (abstracta) y prisma-ies.dao.ts
 └── schemas/        esquemas Zod de entrada y respuesta
 ```
 
@@ -92,7 +93,7 @@ Un módulo grande puede agrupar servicios en `services/` y reglas puras en `rule
 ### DAO
 
 - Clase abstracta usada como token de inyección.
-- Implementación en memoria mientras no exista la tabla; después, con Prisma.
+- Implementación con Prisma. Las versiones en memoria viven en `test/support`.
 - Los DAO de datos de una IES toman su cliente de `TenantPrismaService` (ADR-004).
 - Sin reglas de negocio.
 

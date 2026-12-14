@@ -1,7 +1,7 @@
 import type { Role } from '../../src/common/enums/index.js';
 import type { ModuleMetadata } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { Test } from '@nestjs/testing';
+import { Test, type TestingModuleBuilder } from '@nestjs/testing';
 import { memoryAdapter } from 'better-auth/adapters/memory';
 import { randomBytes } from 'node:crypto';
 import request from 'supertest';
@@ -10,6 +10,19 @@ import type { AuthConfig } from '../../src/modules/auth/config/auth.config.js';
 import { createBetterAuth } from '../../src/modules/auth/config/better-auth.config.js';
 import { PasswordResetHooks } from '../../src/modules/auth/config/password-reset-hooks.js';
 import { AuthModule, mountBetterAuth } from '../../src/modules/auth/index.js';
+import { AuditLogger } from '../../src/common/ports/audit-logger.js';
+import { TransactionRunner } from '../../src/common/ports/transaction-runner.js';
+import { IesDao } from '../../src/modules/ies/dao/ies.dao.js';
+import { AcademicPeriodDao } from '../../src/modules/academic-periods/dao/academic-period.dao.js';
+import { PeriodIesConfigDao } from '../../src/modules/academic-periods/dao/period-ies-config.dao.js';
+import {
+  InMemoryAcademicPeriodDao,
+  InMemoryIesDao,
+  InMemoryPeriodIesConfigDao,
+  InMemoryTransactionRunner,
+  InMemoryAuditTransactionModule,
+  NoopAuditLogger,
+} from './in-memory-ies-periods.js';
 
 const BASE_URL = 'http://localhost:3002';
 const PASSWORD = 'ClaveSegura123';
@@ -38,6 +51,7 @@ export class TestApi {
 
   static async start(
     imports: NonNullable<ModuleMetadata['imports']>,
+    configureTestingModule?: (builder: TestingModuleBuilder) => void,
   ): Promise<TestApi> {
     const passwordResetHooks = new PasswordResetHooks();
     const auth = createBetterAuth(
@@ -52,12 +66,25 @@ export class TestApi {
       }),
       passwordResetHooks,
     );
-    const moduleRef = await Test.createTestingModule({
+    const builder = Test.createTestingModule({
       imports: [
         AuthModule.forRoot({ config, auth, passwordResetHooks }),
+        InMemoryAuditTransactionModule,
         ...imports,
       ],
-    }).compile();
+    })
+      .overrideProvider(IesDao)
+      .useClass(InMemoryIesDao)
+      .overrideProvider(AcademicPeriodDao)
+      .useClass(InMemoryAcademicPeriodDao)
+      .overrideProvider(PeriodIesConfigDao)
+      .useClass(InMemoryPeriodIesConfigDao)
+      .overrideProvider(TransactionRunner)
+      .useClass(InMemoryTransactionRunner)
+      .overrideProvider(AuditLogger)
+      .useClass(NoopAuditLogger);
+    configureTestingModule?.(builder);
+    const moduleRef = await builder.compile();
     const app = moduleRef.createNestApplication<NestExpressApplication>({
       bodyParser: false,
       logger: false,

@@ -21,7 +21,7 @@ const importRowErrorSchema = z.strictObject({
 });
 
 /**
- * Report of a bulk import (proposed contract, pending approval).
+ * Report of a bulk import.
  * `validRows` passed the template checks; `importedRows` were actually
  * stored. Every data row ends up either imported or rejected.
  */

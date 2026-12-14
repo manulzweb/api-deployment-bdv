@@ -1,31 +1,35 @@
 import { Module } from '@nestjs/common';
 import { CommonModule } from '../../common/common.module.js';
+import { TenantTransactionRunner } from '../../common/ports/tenant-transaction-runner.js';
+import { PrismaTenantTransactionRunner } from '../../database/prisma-tenant-transaction-runner.js';
 import { IesModule } from '../ies/ies.module.js';
+import { ProgramsModule } from '../programs/programs.module.js';
 import { BeneficiariesController } from './beneficiaries.controller.js';
 import { BeneficiariesService } from './beneficiaries.service.js';
+import { BeneficiaryImportController } from './beneficiary-import.controller.js';
 import { BeneficiaryImportService } from './beneficiary-import.service.js';
 import { BeneficiaryDao } from './dao/beneficiary.dao.js';
-import { PendingBeneficiaryDao } from './dao/pending-beneficiary.dao.js';
+import { PrismaBeneficiaryDao } from './dao/prisma-beneficiary.dao.js';
 import { IesDirectory, IesServiceDirectory } from './ies-directory.js';
 import {
-  PendingProgramDirectory,
   ProgramDirectory,
+  ProgramsServiceDirectory,
 } from './program-directory.js';
 
-/**
- * `BeneficiaryImportController` (POST /beneficiaries/import) is deliberately
- * left out of `controllers` until its proposed contract is approved; the
- * import service is exported so tests can mount that controller.
- */
+/** Beneficiary persistence lives in the schema of each IES (HU-06). */
 @Module({
-  imports: [CommonModule, IesModule],
-  controllers: [BeneficiariesController],
+  imports: [CommonModule, IesModule, ProgramsModule],
+  controllers: [BeneficiariesController, BeneficiaryImportController],
   providers: [
     BeneficiariesService,
     BeneficiaryImportService,
-    { provide: BeneficiaryDao, useClass: PendingBeneficiaryDao },
+    { provide: BeneficiaryDao, useClass: PrismaBeneficiaryDao },
+    {
+      provide: TenantTransactionRunner,
+      useClass: PrismaTenantTransactionRunner,
+    },
     { provide: IesDirectory, useClass: IesServiceDirectory },
-    { provide: ProgramDirectory, useClass: PendingProgramDirectory },
+    { provide: ProgramDirectory, useClass: ProgramsServiceDirectory },
   ],
   exports: [BeneficiaryImportService],
 })

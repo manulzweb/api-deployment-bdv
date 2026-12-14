@@ -5,6 +5,7 @@ import {
   INVITATION_LINK_TTL_HOURS,
   RESET_LINK_TTL_MINUTES,
 } from '../../config/password-reset.js';
+import { formatDeadlineDate } from './deadline-date.formatter.js';
 
 /**
  * Logo embedded inline (CID) so mail clients show it without loading remote
@@ -25,6 +26,19 @@ interface LinkEmailContent {
   validity: string;
   button: string;
   ignore: string;
+}
+
+export interface PeriodDeadlinesEmail {
+  periodCode: string;
+  windows: readonly PeriodDeadlineWindow[];
+  gradeDeadline: Date;
+}
+
+interface PeriodDeadlineWindow {
+  name?: string;
+  cutoffOrder?: number;
+  startDate: Date;
+  endDate: Date;
 }
 
 @Injectable()
@@ -66,6 +80,57 @@ export class MailService {
     });
   }
 
+  /** Notifies an IES operator of a period's grade submission dates. */
+  async sendPeriodDeadlinesEmail(
+    email: string,
+    name: string,
+    { periodCode, windows, gradeDeadline }: PeriodDeadlinesEmail,
+  ): Promise<void> {
+    const safeName = escapeHtml(name);
+    const safePeriodCode = escapeHtml(periodCode);
+    const formattedWindows = windows.map((window, index) => {
+      const label = window.name ?? `Cutoff ${window.cutoffOrder ?? index + 1}`;
+      return {
+        label,
+        start: formatDeadlineDate(window.startDate),
+        end: formatDeadlineDate(window.endDate),
+      };
+    });
+    const deadline = formatDeadlineDate(gradeDeadline);
+    const cutoffText =
+      formattedWindows.length > 0
+        ? formattedWindows
+            .map(({ label, start, end }) => `${label}: ${start} to ${end}`)
+            .join('\n')
+        : 'No grade cutoff windows are configured.';
+    const cutoffHtml =
+      formattedWindows.length > 0
+        ? `<ul>${formattedWindows.map(({ label, start, end }) => `<li><strong>${escapeHtml(label)}</strong>: ${start} to ${end}</li>`).join('')}</ul>`
+        : '<p>No grade cutoff windows are configured.</p>';
+
+    await this.mailerService.sendMail({
+      to: email,
+      subject: `Grade deadlines for academic period ${periodCode}`,
+      text: [
+        `Hello, ${name}.`,
+        '',
+        `Academic period ${periodCode} is open.`,
+        'Grade cutoff windows:',
+        cutoffText,
+        `Ordinary grade submission deadline: ${deadline}`,
+      ].join('\n'),
+      html: renderEmailLayout(
+        `<h2 style="margin-top: 0; color: #0f4c81;">Beca de tu Vida</h2>
+         <p>Hello, <strong>${safeName}</strong>.</p>
+         <p>Academic period <strong>${safePeriodCode}</strong> is open.</p>
+         <p>Grade cutoff windows:</p>
+         ${cutoffHtml}
+         <p>Ordinary grade submission deadline: <strong>${deadline}</strong></p>`,
+      ),
+      attachments: [logoAttachment()],
+    });
+  }
+
   /** Email with a single-use link to choose a password. */
   private async sendLinkEmail(
     email: string,
@@ -73,7 +138,7 @@ export class MailService {
     url: string,
     content: LinkEmailContent,
   ): Promise<void> {
-    const safeName = this.escapeHtml(name);
+    const safeName = escapeHtml(name);
     const safeUrl = encodeURI(url);
 
     await this.mailerService.sendMail({
@@ -88,47 +153,56 @@ export class MailService {
         '',
         content.ignore,
       ].join('\n'),
-      html: `
+      html: renderEmailLayout(
+        `<h2 style="margin-top: 0; color: #0f4c81;">Beca de tu Vida</h2>
+         <p>Hello, <strong>${safeName}</strong>.</p>
+         <p>${content.reason}</p>
+         <p>Click the button below to ${content.goal}. For your security, this link expires in <strong>${content.validity}</strong> and works only once.</p>
+         <p style="margin: 28px 0;">
+           <a href="${safeUrl}" style="display:inline-block;padding:12px 20px;background:#0f4c81;color:#ffffff;text-decoration:none;border-radius:6px;font-weight:600;">
+             ${content.button}
+           </a>
+         </p>
+         <p style="font-size: 13px; color: #4b5563;">If the button does not work, copy and paste this link into your browser:</p>
+         <p style="font-size: 13px; word-break: break-all; color: #0f4c81;">${safeUrl}</p>
+         <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 20px 0;" />
+         <p style="margin-bottom: 0; font-size: 12px; color: #6b7280;">
+           ${content.ignore}
+         </p>`,
+      ),
+      attachments: [logoAttachment()],
+    });
+  }
+}
+
+function renderEmailLayout(content: string): string {
+  return `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #1f2937;">
           <div style="padding: 24px; border: 1px solid #e5e7eb; border-radius: 8px;">
             <div style="text-align: center; margin-bottom: 16px;">
               <img src="cid:${LOGO_ALCALDIA_CID}" alt="Mayor's Office" width="180" style="display:inline-block;width:180px;max-width:100%;height:auto;border:0;" />
             </div>
-            <h2 style="margin-top: 0; color: #0f4c81;">Beca de tu Vida</h2>
-            <p>Hello, <strong>${safeName}</strong>.</p>
-            <p>${content.reason}</p>
-            <p>Click the button below to ${content.goal}. For your security, this link expires in <strong>${content.validity}</strong> and works only once.</p>
-            <p style="margin: 28px 0;">
-              <a href="${safeUrl}" style="display:inline-block;padding:12px 20px;background:#0f4c81;color:#ffffff;text-decoration:none;border-radius:6px;font-weight:600;">
-                ${content.button}
-              </a>
-            </p>
-            <p style="font-size: 13px; color: #4b5563;">If the button does not work, copy and paste this link into your browser:</p>
-            <p style="font-size: 13px; word-break: break-all; color: #0f4c81;">${safeUrl}</p>
-            <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 20px 0;" />
-            <p style="margin-bottom: 0; font-size: 12px; color: #6b7280;">
-              ${content.ignore}
-            </p>
+            ${content}
           </div>
         </div>
-      `,
-      attachments: [
-        {
-          filename: 'logo_alcaldia.png',
-          path: LOGO_ALCALDIA_PATH,
-          cid: LOGO_ALCALDIA_CID,
-          contentDisposition: 'inline',
-        },
-      ],
-    });
-  }
+      `;
+}
 
-  private escapeHtml(value: string): string {
-    return value
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  }
+function logoAttachment() {
+  return {
+    filename: 'logo_alcaldia.png',
+    path: LOGO_ALCALDIA_PATH,
+    cid: LOGO_ALCALDIA_CID,
+    contentDisposition: 'inline' as const,
+  };
+}
+
+/** Escapes untrusted values before inserting them into email HTML. */
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }

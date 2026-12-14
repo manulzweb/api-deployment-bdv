@@ -1,22 +1,19 @@
-import {
-  BadRequestException,
-  ConflictException,
-  NotImplementedException,
-} from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { AuthorizationModule } from '@nestjs/authorization';
 import { Test } from '@nestjs/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AccessPolicy } from '../../common/guards/access.policy.js';
 import { AuditLogger } from '../../common/ports/audit-logger.js';
-import { TransactionRunner } from '../../common/ports/transaction-runner.js';
+import { TenantTransactionRunner } from '../../common/ports/tenant-transaction-runner.js';
 import { buildBeneficiary } from '../../../test/fixtures/beneficiaries.js';
 import {
-  FakeBeneficiaryDao,
   FakeIesDirectory,
   FakeProgramDirectory,
+  InMemoryBeneficiaryDao,
+  reference,
 } from '../../../test/support/beneficiary-fakes.js';
 import {
-  FakeTransactionRunner,
+  FakeTenantTransactionRunner,
   RecordingAuditLogger,
 } from '../../../test/support/recording-ports.js';
 import { adminUser, operatorOf } from '../../../test/support/users.js';
@@ -33,10 +30,7 @@ import {
 } from './dao/beneficiary.dao.js';
 import { IesDirectory } from './ies-directory.js';
 import { IMPORT_COLUMNS, type ImportColumn } from './import/import-template.js';
-import {
-  PendingProgramDirectory,
-  ProgramDirectory,
-} from './program-directory.js';
+import { ProgramDirectory } from './program-directory.js';
 
 /** Synthetic row in template order; no real person is described here. */
 const row = (
@@ -65,7 +59,7 @@ const workbook = (...rows: CellInput[][]) => ({
 });
 
 describe('BeneficiaryImportService', () => {
-  let dao: FakeBeneficiaryDao;
+  let dao: InMemoryBeneficiaryDao;
   let audit: RecordingAuditLogger;
   let importService: BeneficiaryImportService;
 
@@ -78,7 +72,10 @@ describe('BeneficiaryImportService', () => {
         AccessPolicy,
         ScopeService,
         { provide: BeneficiaryDao, useValue: dao },
-        { provide: TransactionRunner, useValue: new FakeTransactionRunner() },
+        {
+          provide: TenantTransactionRunner,
+          useValue: new FakeTenantTransactionRunner(),
+        },
         { provide: AuditLogger, useValue: audit },
         { provide: IesDirectory, useValue: new FakeIesDirectory() },
         { provide: ProgramDirectory, useValue: programs },
@@ -88,7 +85,7 @@ describe('BeneficiaryImportService', () => {
   };
 
   beforeEach(async () => {
-    dao = new FakeBeneficiaryDao();
+    dao = new InMemoryBeneficiaryDao();
     audit = new RecordingAuditLogger();
     importService = await build(new FakeProgramDirectory());
   });
@@ -158,13 +155,59 @@ describe('BeneficiaryImportService', () => {
     expect([...dao.rows.values()].map(({ iesId }) => iesId)).toEqual(['ies-a']);
   });
 
-  it('stops with 501 and reports nothing as imported while programs are pending', async () => {
-    importService = await build(new PendingProgramDirectory());
+  it('reports an inactive program as a rejected row', async () => {
+    const programs = new FakeProgramDirectory();
+    programs.programs.set(
+      'program-a',
+      reference('program-a', 'ies-a', { active: false }),
+    );
+    importService = await build(programs);
 
-    await expect(
-      importService.importWorkbook(workbook(row('1')), adminUser),
-    ).rejects.toThrow(NotImplementedException);
+    const result = await importService.importWorkbook(
+      workbook(row('1'), row('2')),
+      adminUser,
+    );
+
+    expect(result.rejected).toEqual([
+      {
+        row: 2,
+        reason: 'NOT_FOUND',
+        errors: [{ field: null, message: 'Program "program-a" is inactive.' }],
+      },
+      {
+        row: 3,
+        reason: 'NOT_FOUND',
+        errors: [{ field: null, message: 'Program "program-a" is inactive.' }],
+      },
+    ]);
     expect(dao.rows.size).toBe(0);
+  });
+
+  it('reports a semester beyond the program duration as an invalid row', async () => {
+    const programs = new FakeProgramDirectory();
+    programs.programs.set(
+      'program-a',
+      reference('program-a', 'ies-a', { durationSemesters: 4 }),
+    );
+    importService = await build(programs);
+
+    const result = await importService.importWorkbook(
+      workbook(row('1', { currentSemester: 5 })),
+      adminUser,
+    );
+
+    expect(result.rejected).toEqual([
+      {
+        row: 2,
+        reason: 'INVALID_ROW',
+        errors: [
+          {
+            field: 'currentSemester',
+            message: 'Semester 5 exceeds the program duration of 4 semesters.',
+          },
+        ],
+      },
+    ]);
   });
 
   it('reports a duplicate caught by the unique index as ALREADY_REGISTERED', async () => {

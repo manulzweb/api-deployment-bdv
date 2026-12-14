@@ -7,7 +7,10 @@ import type {
   BeneficiaryStatusChange,
 } from '../beneficiaries.types.js';
 
-export type NewBeneficiary = Omit<Beneficiary, keyof BaseEntity>;
+/** A new beneficiary plus the user who writes its first history row. */
+export type NewBeneficiary = Omit<Beneficiary, keyof BaseEntity> & {
+  changedById: string;
+};
 
 /** Fields the update endpoint may change. */
 export type BeneficiaryChanges = Partial<
@@ -45,6 +48,14 @@ export class StaleBeneficiaryStatusError extends Error {
   constructor() {
     super('The beneficiary status changed after it was read.');
     this.name = StaleBeneficiaryStatusError.name;
+  }
+}
+
+/** Thrown when the public index no longer points to a beneficiary row. */
+export class BeneficiaryNotFoundError extends Error {
+  constructor(id: string) {
+    super(`Beneficiary "${id}" does not exist.`);
+    this.name = BeneficiaryNotFoundError.name;
   }
 }
 

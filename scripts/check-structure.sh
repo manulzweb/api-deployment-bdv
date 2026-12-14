@@ -11,7 +11,7 @@ err() {
 
 # Infrastructure modules: no controller or service of their own.
 is_infrastructure() {
-  [ "$1" = "mail" ]
+  [ "$1" = "mail" ] || [ "$1" = "notifications" ]
 }
 
 # (a) every module has its module file, a controller and a service
@@ -57,9 +57,9 @@ done
 
 # (f) DAOs must not depend on services or controllers
 for f in $(find src -path '*/dao/*.ts'); do
-  # src/database/prisma.service.js is the database client, not a feature service.
+  # Database client providers are not feature services.
   if grep -En "from ['\"][^'\"]*\.(service|controller)\.js['\"]" "$f" |
-    grep -v '/database/prisma.service.js' >/dev/null; then
+    grep -Ev '/database/(prisma|tenant-prisma)\.service\.js' >/dev/null; then
     err "$f: DAOs must not import .service.js or .controller.js"
   fi
 done

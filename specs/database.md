@@ -46,7 +46,7 @@ Un trigger rechaza `UPDATE`, `DELETE` y `TRUNCATE`.
 
 ## 3. Estado de tablas y persistencia en runtime
 
-Las tablas en `public` y por esquema IES (`ies_<code>`) ya existen en las migraciones. En runtime, la autenticación y la bitácora usan Prisma, mientras los módulos de IES, periodos y beneficiarios mantienen todavía sus DAO en memoria (`InMemory*Dao`) detrás de clases abstractas hasta completar sus historias.
+Las tablas en `public` y por esquema IES (`ies_<code>`) ya existen en las migraciones. En runtime, la autenticación, la bitácora, las IES, los programas, los periodos y los beneficiarios usan Prisma. Al crear una IES se genera `ies.schema_name`, pero el esquema solo existe después de ejecutar `npm run db:migrate:tenants`.
 
 ### ies
 

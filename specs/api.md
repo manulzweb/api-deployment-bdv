@@ -109,17 +109,19 @@ Jornadas: `DAY`, `NIGHT`, `MIXED`, `VIRTUAL`. No hay `DELETE`: un programa se de
 
 ## 6. Periodos académicos
 
-| Método | Ruta                                                     | Permiso                                             | Descripción                             |
-| ------ | -------------------------------------------------------- | --------------------------------------------------- | --------------------------------------- |
-| POST   | `/academic-periods`                                      | `ies:configure`                                     | Crea el periodo en `SCHEDULED`          |
-| GET    | `/academic-periods`                                      | autenticado                                         | Filtros `status`, `search` (código)     |
-| GET    | `/academic-periods/:id`                                  | autenticado                                         | Detalle                                 |
-| PATCH  | `/academic-periods/:id`                                  | `ies:configure`                                     | Edita; no acepta `status`               |
-| POST   | `/academic-periods/:id/open`                             | `ies:configure`                                     | `SCHEDULED` → `OPEN`                    |
-| POST   | `/academic-periods/:id/close`                            | `period-closure:approve`                            | `OPEN` → `CLOSED` para todas las IES    |
-| POST   | `/academic-periods/:id/reopen`                           | `period:reopen`                                     | `CLOSED` → `OPEN`; `reason` obligatorio |
-| POST   | `/academic-periods/:periodId/ies/:iesId/extend-deadline` | `ies:configure`                                     | Amplía el plazo de una IES              |
-| POST   | `/academic-periods/:periodId/ies/:iesId/close`           | `period-closure:approve` o `period-closure:request` | Cierra el periodo para una IES          |
+| Método | Ruta                                                     | Permiso                  | Descripción                                                                           |
+| ------ | -------------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------- |
+| POST   | `/academic-periods`                                      | `ies:configure`          | Crea el periodo en `SCHEDULED`                                                        |
+| GET    | `/academic-periods`                                      | autenticado              | Filtros `status`, `search` (código)                                                   |
+| GET    | `/academic-periods/:id`                                  | autenticado              | Detalle                                                                               |
+| PATCH  | `/academic-periods/:id`                                  | `ies:configure`          | Edita; no acepta `status`                                                             |
+| POST   | `/academic-periods/:id/open`                             | `ies:configure`          | `SCHEDULED` → `OPEN`                                                                  |
+| POST   | `/academic-periods/:id/close`                            | `period-closure:approve` | `OPEN` → `CLOSED` para todas las IES                                                  |
+| POST   | `/academic-periods/:id/reopen`                           | `period:reopen`          | `CLOSED` → `OPEN`; `reason` y `gradeDeadline` futuro obligatorios, `endDate` opcional |
+| POST   | `/academic-periods/:periodId/ies/:iesId/extend-deadline` | `ies:configure`          | Amplía el plazo de una IES                                                            |
+| POST   | `/academic-periods/:periodId/ies/:iesId/request-closure` | `period-closure:request` | El operador solicita el cierre de su IES                                              |
+| POST   | `/academic-periods/:periodId/ies/:iesId/close`           | `period-closure:approve` | Aprueba la solicitud y cierra la IES                                                  |
+| POST   | `/academic-periods/:periodId/ies/:iesId/reject-closure`  | `period-closure:approve` | Rechaza la solicitud; `reason` obligatorio                                            |
 
 ```json
 {
@@ -148,7 +150,7 @@ Reglas: `startDate < gradeDeadline <= endDate`; cada ventana empieza antes de te
 | PATCH  | `/beneficiaries/:id`        | `students:manage` | Edición parcial             |
 | PATCH  | `/beneficiaries/:id/status` | `students:manage` | Cambio de estado con motivo |
 
-Hoy validan la entrada y responden `501`: la persistencia está pendiente (ver `docs/hu-06-registro-administracion-beneficiarios.md`).
+`POST /beneficiaries/import` (`students:manage`): carga masiva por XLSX, campo `file`; responde `200` con el informe por fila. Detalle en `docs/hu-06-registro-administracion-beneficiarios.md`.
 
 ## 8. Bitácora
 

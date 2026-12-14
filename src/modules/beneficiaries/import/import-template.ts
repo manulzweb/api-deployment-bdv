@@ -1,8 +1,8 @@
 import type { CreateBeneficiaryDto } from '../dto/create-beneficiary.dto.js';
 
 /**
- * Bulk import template (HU-06, provisional until the frontend agreement):
- * the first row of the first worksheet holds these headers, in any order.
+ * Bulk import template (HU-06): the first row of the first worksheet holds
+ * these headers, in any order.
  */
 export const IMPORT_COLUMNS = [
   'fullName',
@@ -43,9 +43,8 @@ export const COLUMN_KINDS: Readonly<Record<ImportColumn, ColumnKind>> = {
 export const HEADER_ROW_NUMBER = 1;
 
 /**
- * Limits of an uploaded workbook. File size, rows and the first worksheet
- * follow the proposed contract (pending team and frontend approval); the rest
- * bound the work done on a hostile file.
+ * Limits of an uploaded workbook. They bound both the accepted file and the
+ * work done on a hostile file.
  */
 export const IMPORT_LIMITS = {
   /** Size of the uploaded (compressed) file. */

@@ -23,26 +23,26 @@ Registrar y administrar los beneficiarios del programa: alta individual y masiva
 | `beneficiaries.controller.ts`              | HTTP, permiso `students:manage`, Swagger; pasa el usuario autenticado y aplica el mapper.         |
 | `beneficiaries.service.ts`                 | Alcance por IES, IES y programa del alta, documento único, transiciones, transacción y auditoría. |
 | `beneficiary-import.service.ts`            | Carga masiva: lee y valida el libro y registra cada fila con `BeneficiariesService.create`.       |
-| `beneficiary-import.controller.ts`         | Ruta propuesta de carga masiva. **No registrada** en `BeneficiariesModule` hasta su aprobación.   |
+| `beneficiary-import.controller.ts`         | Ruta de carga masiva.                                                                             |
 | `beneficiary.errors.ts`                    | `DuplicateDocumentNumberException` (409 estándar) para distinguir el documento duplicado.         |
 | `beneficiaries.types.ts`                   | Entidad `Beneficiary` (con `iesId` resuelto por la capa de datos) y tipos de la importación.      |
-| `dao/beneficiary.dao.ts`                   | DAO abstracto. Hoy se enlaza `PendingBeneficiaryDao`, que responde `501`.                         |
+| `dao/beneficiary.dao.ts`                   | DAO abstracto. Se enlaza `PrismaBeneficiaryDao`, que escribe en el esquema de la IES.             |
 | `mapper/beneficiary.mapper.ts`             | Entidad → respuesta, página → listado e importación → informe.                                    |
 | `rules/status-transitions.ts`              | Transiciones de la sección 5.1 del diseño funcional.                                              |
-| `ies-directory.ts`, `program-directory.ts` | Puertos: IES (servicio público de HU-01) y programas (pendiente, `501`).                          |
+| `ies-directory.ts`, `program-directory.ts` | Puertos: IES (servicio público de HU-01) y programas (servicio público de HU-02).                 |
 | `import/`                                  | Lectura segura del XLSX (`xlsx-reader.ts`, `xml-scanner.ts`) y validación de filas.               |
 | `schemas/`, `dto/`                         | Contratos Zod y tipos inferidos.                                                                  |
 
 ## 4. Rutas
 
-| Método | Ruta                               | Estado                                                                                                                                                                                                                                                      |
-| ------ | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| POST   | `/api/v1/beneficiaries`            | Reglas implementadas; persistencia pendiente (`501`).                                                                                                                                                                                                       |
-| GET    | `/api/v1/beneficiaries`            | Alcance implementado; persistencia pendiente (`501`).                                                                                                                                                                                                       |
-| GET    | `/api/v1/beneficiaries/:id`        | Reglas implementadas; persistencia pendiente (`501`).                                                                                                                                                                                                       |
-| PATCH  | `/api/v1/beneficiaries/:id`        | Reglas implementadas; persistencia pendiente (`501`).                                                                                                                                                                                                       |
-| PATCH  | `/api/v1/beneficiaries/:id/status` | Reglas implementadas; persistencia pendiente (`501`).                                                                                                                                                                                                       |
-| POST   | `/api/v1/beneficiaries/import`     | **Contrato propuesto, no publicado**: el controlador existe pero el módulo no lo registra, así que la ruta no se sirve ni aparece en `docs/openapi.json`. Publicarla = añadir `BeneficiaryImportController` a `controllers` del módulo y regenerar OpenAPI. |
+| Método | Ruta                               | Estado                                                                        |
+| ------ | ---------------------------------- | ----------------------------------------------------------------------------- |
+| POST   | `/api/v1/beneficiaries`            | Implementada, con persistencia.                                               |
+| GET    | `/api/v1/beneficiaries`            | Implementada, con persistencia.                                               |
+| GET    | `/api/v1/beneficiaries/:id`        | Implementada, con persistencia.                                               |
+| PATCH  | `/api/v1/beneficiaries/:id`        | Implementada, con persistencia.                                               |
+| PATCH  | `/api/v1/beneficiaries/:id/status` | Implementada, con persistencia.                                               |
+| POST   | `/api/v1/beneficiaries/import`     | Implementada, con aceptación parcial por fila (diseño funcional, sección 13). |
 
 Todas exigen sesión (`401`) y `students:manage` (`403`).
 
@@ -66,9 +66,7 @@ Campos `status`, `reason` (1-500) y `effectiveDate`. Transiciones (sección 5.1)
 
 Provisional: `BENEFIT_LOST` no tiene reversión hasta que se decida a qué estado vuelve (el diseño dice que la Secretaría puede revertirlo); pedir el mismo estado responde `409` hasta que se confirme la política; `effectiveDate` futura no tiene un efecto definido.
 
-### 4.5 Carga masiva (contrato propuesto)
-
-Contrato completo para revisión del equipo y del frontend. **No aprobado ni publicado.**
+### 4.5 Carga masiva
 
 - **Ruta:** `POST /api/v1/beneficiaries/import`.
 - **Autenticación y permiso:** JWT válido con sesión activa (`Authorization: Bearer`) y `students:manage` (ADMIN e IES_OPERATOR). El operador solo puede registrar filas de su IES.
@@ -118,7 +116,6 @@ Contrato completo para revisión del equipo y del frontend. **No aprobado ni pub
   | 401    | Sin sesión válida                                                                                  | `{ message, statusCode: 401, errorCode }`                                                  |
   | 403    | Rol sin `students:manage`                                                                          | `{ message, statusCode: 403 }`                                                             |
   | 413    | Archivo de más de 2 MiB                                                                            | `{ message, error: "Payload Too Large", statusCode: 413 }`                                 |
-  | 501    | Persistencia o consulta de programas aún no disponibles                                            | `{ message, error: "Not Implemented", statusCode: 501 }`                                   |
 
   Cualquier otro error (otro conflicto, una falla de base de datos) también detiene la importación con su propio código.
 
@@ -170,11 +167,8 @@ Proyecto completo: 411 pruebas unitarias y 48 e2e, todas en verde. `npm run test
 
 ## 8. Pendiente
 
-- DAO Prisma por esquema de IES, transacciones reales y consultas globales (infraestructura compartida).
-- Interfaz pública de programas académicos.
-- Adaptador persistente de `AuditLogger` y `studentId` en el puerto (bitácora, HU-24).
 - Cuenta del estudiante, modelo de calificación, riesgo inicial y efectos en fichas.
-- Aprobación del endpoint de carga masiva y decisiones de estados.
+- Decisiones de estados (reversión de `BENEFIT_LOST`) y respuesta de la carga masiva ante un fallo de infraestructura.
 
 ## 9. Historial
 
@@ -183,3 +177,4 @@ Proyecto completo: 411 pruebas unitarias y 48 e2e, todas en verde. `npm run test
 - 13/12/2026 (iteración 1): entidad, DAO abstracto, mapper, alcance por IES, transiciones, auditoría en el servicio y lectura del XLSX.
 - 13/12/2026 (iteración 2): correo de 254 caracteres, lector XLSX endurecido, caso de uso y ruta propuesta de carga masiva, auditoría sin datos personales en el alta y control de estado concurrente.
 - 13/12/2026 (iteración 3): clasificación precisa del documento duplicado en la importación, ruta de importación sin publicar, esquemas de error verificados en e2e, límite de atributos XML, mediciones de CPU y memoria, y decisiones pendientes documentadas.
+- 14/12/2026: persistencia en el esquema de cada IES, programas reales, bitácora atómica con el estudiante y ruta de carga masiva publicada.

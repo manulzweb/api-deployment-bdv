@@ -7,6 +7,7 @@ import {
   type AuditRecordInput,
 } from '../../src/common/ports/audit-log-writer.js';
 import { EventPublisher } from '../../src/common/ports/event-publisher.js';
+import { TenantTransactionRunner } from '../../src/common/ports/tenant-transaction-runner.js';
 import {
   TransactionRunner,
   type Transaction,
@@ -17,6 +18,19 @@ export class FakeTransactionRunner extends TransactionRunner {
   readonly tx: Transaction = { name: 'fake-tx' };
 
   run<T>(work: (tx: Transaction) => Promise<T>): Promise<T> {
+    return work(this.tx);
+  }
+}
+
+/** Tenant runner with the same recognizable transaction, for unit and e2e. */
+export class FakeTenantTransactionRunner extends TenantTransactionRunner {
+  readonly tx: Transaction = { name: 'fake-tenant-tx' };
+  readonly iesIds: string[] = [];
+  failWith: Error | null = null;
+
+  run<T>(iesId: string, work: (tx: Transaction) => Promise<T>): Promise<T> {
+    this.iesIds.push(iesId);
+    if (this.failWith) return Promise.reject(this.failWith);
     return work(this.tx);
   }
 }

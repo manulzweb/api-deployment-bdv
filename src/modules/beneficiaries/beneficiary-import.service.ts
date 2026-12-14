@@ -5,7 +5,12 @@ import {
 } from '@nestjs/common';
 import type { AuthUser } from '../../common/decorators/index.js';
 import { BeneficiariesService } from './beneficiaries.service.js';
-import { DuplicateDocumentNumberException } from './beneficiary.errors.js';
+import {
+  DuplicateDocumentNumberException,
+  IesNotReadyException,
+  InactiveProgramException,
+  SemesterOutOfRangeException,
+} from './beneficiary.errors.js';
 import type {
   Beneficiary,
   BeneficiaryImport,
@@ -23,18 +28,17 @@ import { readFirstWorksheet } from './import/xlsx-reader.js';
 import { importRejectionReasonSchema } from './schemas/beneficiary-import-response.schema.js';
 
 const XLSX_EXTENSION = /\.xlsx$/i;
-const { ALREADY_REGISTERED, NOT_FOUND } = importRejectionReasonSchema.enum;
+const { ALREADY_REGISTERED, INVALID_ROW, NOT_FOUND } =
+  importRejectionReasonSchema.enum;
 
 /**
- * Bulk import of beneficiaries (HU-06, proposed contract). Each valid row is
- * registered through {@link BeneficiariesService.create}, so it follows the
- * same scope, IES, program, duplicate and audit rules as a single
- * registration, in its own transaction: a rejected row does not undo the
- * others. Only a duplicate document (409) or a missing or out-of-scope IES
- * or program (404) rejects a row; anything else, such as 501 while
- * persistence is pending, another conflict or a database failure, stops the
- * import and reaches the client unchanged. Rows registered before that stay
- * registered (see the partial failure decision in the HU-06 document).
+ * Bulk import of beneficiaries (HU-06). Each valid row is registered through
+ * {@link BeneficiariesService.create}, so it follows the same scope, IES,
+ * program, duplicate and audit rules as a single registration, in its own
+ * transaction: a rejected row does not undo the others. A duplicate document,
+ * a missing or unavailable IES or program, or a semester beyond the program
+ * duration rejects the row; an infrastructure failure stops the import.
+ * Rows registered before that stay registered (functional design, section 13).
  */
 @Injectable()
 export class BeneficiaryImportService {
@@ -93,9 +97,10 @@ function parseWorkbook({ content, fileName }: ImportFile): ImportValidation {
 }
 
 /**
- * Only the two expected business answers become a rejected row: a document
- * already registered and a missing or out-of-scope IES or program. Any other
- * error, including other conflicts, returns null and stops the import.
+ * Business answers become a rejected row; infrastructure failures return null
+ * and stop the import. The report keeps its existing reason codes: an
+ * unavailable IES or program is NOT_FOUND, and a semester the template cannot
+ * place in the program is INVALID_ROW.
  */
 function toRejection(row: number, error: unknown): ImportRejectionDto | null {
   if (error instanceof DuplicateDocumentNumberException) {
@@ -105,7 +110,18 @@ function toRejection(row: number, error: unknown): ImportRejectionDto | null {
       errors: [{ field: 'documentNumber', message: error.message }],
     };
   }
-  if (error instanceof NotFoundException) {
+  if (error instanceof SemesterOutOfRangeException) {
+    return {
+      row,
+      reason: INVALID_ROW,
+      errors: [{ field: 'currentSemester', message: error.message }],
+    };
+  }
+  if (
+    error instanceof NotFoundException ||
+    error instanceof InactiveProgramException ||
+    error instanceof IesNotReadyException
+  ) {
     return {
       row,
       reason: NOT_FOUND,

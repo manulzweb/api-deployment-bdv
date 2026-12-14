@@ -53,3 +53,15 @@
 - `check-structure.sh` permite que los DAO importen `src/database/prisma.service.js`.
 - Enum `ProgramSchedule` en `common/enums` y etiqueta `Programs` en Swagger.
 - Decisiones 21 a 23 en `specs/decisions/spec-discrepancies.md`.
+- **HU-01 y HU-05, persistencia:** las IES, los periodos y sus ajustes por IES se guardan en PostgreSQL (`PrismaIesDao`, `PrismaAcademicPeriodDao`, `PrismaPeriodIesConfigDao`). Antes se perdían al reiniciar la API. Los DAO en memoria pasan a `test/support`. El contrato de la API no cambia.
+  - Al crear una IES se genera el nombre de su esquema (`ies.schema_name`). El esquema se crea con `npm run db:migrate:tenants`.
+- **HU-24:** `PrismaAuditLogger` reemplaza a `NoopAuditLogger`: crear, editar y cambiar de estado IES, periodos y programas queda en `audit_logs`, en la misma transacción que el cambio. El rol se lee de la base de datos.
+- Pruebas de integración con PostgreSQL: `test/ies-periods.integration-spec.ts`.
+- **HU-05, cierre por IES (cambia la API):** el operador ya no cierra su IES: solicita el cierre con `POST …/ies/:iesId/request-closure` y el ADMIN la aprueba con `…/close` o la rechaza con `…/reject-closure` y un motivo. La respuesta añade `closureRequestedAt`, `closureRequestedById` y `closureRequestReason`. Migración `20261215100000_period_closure_request`.
+- **HU-05, reapertura (cambia la API):** `POST …/:id/reopen` exige `gradeDeadline` futuro además del motivo, y acepta `endDate`. Antes el periodo se reabría con el plazo vencido y no se podían cargar notas.
+- Pruebas: las de integración funcionan en Windows (`test/support/prisma-cli.ts`) y Vitest y Docker ignoran `.claude/`.
+- **HU-05, avisos de plazos:** al abrir un periodo, cada operador activo recibe un correo con las ventanas de los cortes y la fecha límite de notas, en hora de Colombia (módulo `notifications`). El envío va en segundo plano: un fallo se registra y no impide abrir. Las alertas en el tablero siguen pendientes.
+- `InProcessEventPublisher` reemplaza a `NoopEventPublisher`: los módulos se suscriben con el puerto `EventSubscriber`.
+- **HU-06, persistencia:** las rutas de beneficiarios guardan en el esquema de su IES (`PrismaBeneficiaryDao`) y dejan de responder `501`. El alta escribe la primera fila del historial de estados y cada cambio queda en la bitácora del estudiante, en la misma transacción.
+  - El programa debe estar activo (`409`) y el semestre no puede superar su duración (`400`). Una IES sin esquema responde `409`.
+- **HU-06, carga masiva:** publicada `POST /beneficiaries/import`. Cada fila se guarda o se rechaza por separado y la respuesta detalla los rechazos.

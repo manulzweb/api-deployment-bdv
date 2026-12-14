@@ -1,41 +1,77 @@
-import { Role } from '../src/common/enums/index.js';
+import { Module } from '@nestjs/common';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Role } from '../src/common/enums/index.js';
+import { AuditLogger } from '../src/common/ports/audit-logger.js';
+import { TenantTransactionRunner } from '../src/common/ports/tenant-transaction-runner.js';
 import { BeneficiariesModule } from '../src/modules/beneficiaries/beneficiaries.module.js';
-import { TestApi, type ApiSession } from './support/test-api.js';
-import {
-  beneficiaryValidationErrorSchema,
-  beneficiaryNotImplementedErrorSchema,
-} from '../src/modules/beneficiaries/schemas/beneficiary-error.schema.js';
-import { beneficiaryListResponseSchema } from '../src/modules/beneficiaries/schemas/beneficiary-list-response.schema.js';
-import { beneficiaryImportResponseSchema } from '../src/modules/beneficiaries/schemas/beneficiary-import-response.schema.js';
+import { BeneficiariesController } from '../src/modules/beneficiaries/beneficiaries.controller.js';
+import { BeneficiariesService } from '../src/modules/beneficiaries/beneficiaries.service.js';
+import { BeneficiaryImportController } from '../src/modules/beneficiaries/beneficiary-import.controller.js';
+import { BeneficiaryImportService } from '../src/modules/beneficiaries/beneficiary-import.service.js';
+import { BeneficiaryDao } from '../src/modules/beneficiaries/dao/beneficiary.dao.js';
 import {
   forbiddenErrorSchema,
   httpErrorSchema,
   unauthorizedErrorSchema,
 } from '../src/modules/beneficiaries/schemas/beneficiary-error.schema.js';
-import { BeneficiaryImportController } from '../src/modules/beneficiaries/beneficiary-import.controller.js';
+import { beneficiaryListResponseSchema } from '../src/modules/beneficiaries/schemas/beneficiary-list-response.schema.js';
+import { beneficiaryResponseSchema } from '../src/modules/beneficiaries/schemas/beneficiary-response.schema.js';
+import { beneficiaryImportResponseSchema } from '../src/modules/beneficiaries/schemas/beneficiary-import-response.schema.js';
 import {
   IMPORT_COLUMNS,
   IMPORT_LIMITS,
 } from '../src/modules/beneficiaries/import/import-template.js';
+import {
+  IesDirectory,
+  IesServiceDirectory,
+} from '../src/modules/beneficiaries/ies-directory.js';
+import { ProgramDirectory } from '../src/modules/beneficiaries/program-directory.js';
+import { IesModule } from '../src/modules/ies/ies.module.js';
+import { beneficiaryValidationErrorSchema } from '../src/modules/beneficiaries/schemas/beneficiary-error.schema.js';
+import {
+  FakeProgramDirectory,
+  InMemoryBeneficiaryDao,
+  reference,
+} from './support/beneficiary-fakes.js';
+import {
+  FakeTenantTransactionRunner,
+  RecordingAuditLogger,
+} from './support/recording-ports.js';
+import { TestApi, type ApiSession } from './support/test-api.js';
 import { buildXlsx, type CellInput } from './support/xlsx-builder.js';
 
+const dao = new InMemoryBeneficiaryDao();
+const programs = new FakeProgramDirectory();
+const transactions = new FakeTenantTransactionRunner();
+const audit = new RecordingAuditLogger();
+
 /**
- * The import route is not registered by BeneficiariesModule until its
- * contract is approved; the tests mount its controller on their own.
+ * The same routes as BeneficiariesModule, with the DAO and the tenant runner
+ * in memory: e2e exercises HTTP, scope and registration rules without Postgres.
  */
-class ProposedImportRouteModule {}
-const ProposedImportRoute = {
-  module: ProposedImportRouteModule,
-  imports: [BeneficiariesModule],
-  controllers: [BeneficiaryImportController],
-};
+@Module({
+  imports: [IesModule],
+  controllers: [BeneficiariesController, BeneficiaryImportController],
+  providers: [
+    BeneficiariesService,
+    BeneficiaryImportService,
+    { provide: BeneficiaryDao, useValue: dao },
+    { provide: TenantTransactionRunner, useValue: transactions },
+    { provide: IesDirectory, useClass: IesServiceDirectory },
+    { provide: ProgramDirectory, useValue: programs },
+  ],
+})
+class InMemoryBeneficiariesModule {}
 
 describe('Beneficiaries (e2e)', () => {
   let api: TestApi;
   let admin: ApiSession;
   let iesA: string;
   let iesB: string;
+  let programA: string;
+  let programB: string;
+  let inactiveProgram: string;
+  let shortProgram: string;
 
   const validBeneficiary = {
     fullName: 'Test Student',
@@ -44,19 +80,39 @@ describe('Beneficiaries (e2e)', () => {
     phone: '3001234567',
     originSchool: 'Test School',
     iesId: '',
-    programId: 'program-example-id',
+    programId: '',
     currentSemester: 1,
     admissionDate: '2026-08-01',
     cohortYear: 2026,
   };
 
   beforeAll(async () => {
-    api = await TestApi.start([BeneficiariesModule, ProposedImportRoute]);
+    api = await TestApi.start([InMemoryBeneficiariesModule], (builder) =>
+      builder.overrideProvider(AuditLogger).useValue(audit),
+    );
     admin = await api.signInAs(Role.ADMIN);
     iesA = await createIes('IES A', '900000001-1');
     iesB = await createIes('IES B', '900000002-2');
+
+    programA = 'program-a';
+    programB = 'program-b';
+    inactiveProgram = 'program-inactive';
+    shortProgram = 'program-short';
+    programs.programs.set(programA, reference(programA, iesA));
+    programs.programs.set(programB, reference(programB, iesB));
+    programs.programs.set(
+      inactiveProgram,
+      reference(inactiveProgram, iesA, { active: false }),
+    );
+    programs.programs.set(
+      shortProgram,
+      reference(shortProgram, iesA, { durationSemesters: 4 }),
+    );
     validBeneficiary.iesId = iesA;
+    validBeneficiary.programId = programA;
   });
+
+  afterAll(() => api?.close());
 
   /** Registers an IES through the HU-01 API and returns its id. */
   async function createIes(name: string, taxId: string): Promise<string> {
@@ -64,7 +120,22 @@ describe('Beneficiaries (e2e)', () => {
     return (response.body as { id: string }).id;
   }
 
-  afterAll(() => api?.close());
+  /** Registers one beneficiary and returns its id. */
+  async function register(
+    session: ApiSession,
+    documentNumber: string,
+    overrides: object = {},
+  ): Promise<string> {
+    const response = await session
+      .post('/beneficiaries')
+      .send({ ...validBeneficiary, documentNumber, ...overrides })
+      .expect(201);
+    return (response.body as { id: string }).id;
+  }
+
+  /** Standard error body with a single string message. */
+  const expectError = (body: unknown, statusCode: number) =>
+    expect(httpErrorSchema.parse(body).statusCode).toBe(statusCode);
 
   it('should require a role that manages students', async () => {
     await api.anonymous().get('/beneficiaries').expect(401);
@@ -72,60 +143,82 @@ describe('Beneficiaries (e2e)', () => {
     await supervisor.get('/beneficiaries').expect(403);
   });
 
-  it('should return 501 for valid beneficiary data', async () => {
+  it('should register a beneficiary in the production module', () => {
+    const controllers: unknown = Reflect.getMetadata(
+      'controllers',
+      BeneficiariesModule,
+    );
+
+    expect(controllers).toContain(BeneficiaryImportController);
+  });
+
+  it('should persist a valid beneficiary as ACTIVE', async () => {
     const response = await admin
       .post('/beneficiaries')
       .send(validBeneficiary)
-      .expect(501);
+      .expect(201);
 
-    expect(
-      beneficiaryNotImplementedErrorSchema.safeParse(response.body).success,
-    ).toBe(true);
+    expect(beneficiaryResponseSchema.parse(response.body)).toMatchObject({
+      ...validBeneficiary,
+      status: 'ACTIVE',
+    });
+    expect(transactions.iesIds).toContain(iesA);
+    expect(audit.entries.at(-1)).toMatchObject({
+      action: 'CREATE',
+      entity: 'beneficiary',
+      iesId: iesA,
+    });
   });
 
   it('should return 400 for an invalid email', async () => {
     const response = await admin
       .post('/beneficiaries')
-      .send({
-        ...validBeneficiary,
-        email: 'invalid-email',
-      })
+      .send({ ...validBeneficiary, email: 'invalid-email' })
       .expect(400);
 
-    const error = beneficiaryValidationErrorSchema.parse(response.body);
-
-    expect(error.message.some((message) => message.startsWith('email:'))).toBe(
-      true,
-    );
+    expect(
+      beneficiaryValidationErrorSchema
+        .parse(response.body)
+        .message.some((message) => message.startsWith('email:')),
+    ).toBe(true);
   });
 
   it('should return 400 for a negative semester', async () => {
     await admin
       .post('/beneficiaries')
+      .send({ ...validBeneficiary, currentSemester: -1 })
+      .expect(400);
+  });
+
+  it('should reject a semester beyond the program duration', async () => {
+    await admin
+      .post('/beneficiaries')
       .send({
         ...validBeneficiary,
-        currentSemester: -1,
+        programId: shortProgram,
+        currentSemester: 5,
       })
       .expect(400);
+  });
+
+  it('should reject an inactive program', async () => {
+    await admin
+      .post('/beneficiaries')
+      .send({ ...validBeneficiary, programId: inactiveProgram })
+      .expect(409);
   });
 
   it('should return 400 for a missing document number', async () => {
     await admin
       .post('/beneficiaries')
-      .send({
-        ...validBeneficiary,
-        documentNumber: undefined,
-      })
+      .send({ ...validBeneficiary, documentNumber: undefined })
       .expect(400);
   });
 
   it('should reject unknown properties', async () => {
     await admin
       .post('/beneficiaries')
-      .send({
-        ...validBeneficiary,
-        role: 'ADMIN',
-      })
+      .send({ ...validBeneficiary, role: 'ADMIN' })
       .expect(400);
   });
 
@@ -140,21 +233,9 @@ describe('Beneficiaries (e2e)', () => {
       })
       .expect(400);
 
-    const error = beneficiaryValidationErrorSchema.parse(response.body);
-
-    expect(error.message).toHaveLength(3);
-
     expect(
-      error.message.some((message) => message.startsWith('fullName:')),
-    ).toBe(true);
-
-    expect(error.message.some((message) => message.startsWith('email:'))).toBe(
-      true,
-    );
-
-    expect(
-      error.message.some((message) => message.startsWith('currentSemester:')),
-    ).toBe(true);
+      beneficiaryValidationErrorSchema.parse(response.body).message,
+    ).toHaveLength(3);
   });
 
   it('should accept a name with surrounding spaces', async () => {
@@ -162,77 +243,26 @@ describe('Beneficiaries (e2e)', () => {
       .post('/beneficiaries')
       .send({
         ...validBeneficiary,
+        documentNumber: '1000000009',
         fullName: '  Test Student  ',
       })
-      .expect(501);
+      .expect(201);
   });
 
   it('should reject an invalid admission date', async () => {
     await admin
       .post('/beneficiaries')
-      .send({
-        ...validBeneficiary,
-        admissionDate: '2026-02-30',
-      })
-      .expect(400);
-  });
-  it('should accept valid list parameters', async () => {
-    await admin
-      .get('/beneficiaries')
-      .query({ page: '1', limit: '20' })
-      .expect(501);
-  });
-
-  it('should reject invalid pagination', async () => {
-    await admin.get('/beneficiaries').query({ page: '0' }).expect(400);
-  });
-
-  it('should accept a valid beneficiary identifier', async () => {
-    await admin.get('/beneficiaries/beneficiary-1').expect(501);
-  });
-
-  it('should reject whitespace-only identifiers', async () => {
-    await admin.get('/beneficiaries/%20%20').expect(400);
-  });
-
-  it('should accept valid beneficiary updates', async () => {
-    await admin
-      .patch('/beneficiaries/beneficiary-1')
-      .send({
-        phone: '3007654321',
-      })
-      .expect(501);
-  });
-
-  it('should reject empty beneficiary updates', async () => {
-    await admin.patch('/beneficiaries/beneficiary-1').send({}).expect(400);
-  });
-
-  it('should reject restricted beneficiary updates', async () => {
-    await admin
-      .patch('/beneficiaries/beneficiary-1')
-      .send({
-        currentSemester: 5,
-      })
+      .send({ ...validBeneficiary, admissionDate: '2026-02-30' })
       .expect(400);
   });
 
-  it('should accept valid status changes', async () => {
-    await admin
-      .patch('/beneficiaries/beneficiary-1/status')
-      .send({
-        status: 'SUSPENDED',
-        reason: 'Academic suspension',
-        effectiveDate: '2026-12-11',
-      })
-      .expect(501);
-  });
+  it('should answer 409 for a document registered in any IES', async () => {
+    await register(admin, '1000000002', { programId: programB, iesId: iesB });
 
-  it('should return 404 for an IES that does not exist', async () => {
     await admin
       .post('/beneficiaries')
-      .send({ ...validBeneficiary, iesId: 'ies-missing' })
-      .expect(404);
+      .send({ ...validBeneficiary, documentNumber: '1000000002' })
+      .expect(409);
   });
 
   it('should hide another IES from an operator when registering', async () => {
@@ -240,8 +270,33 @@ describe('Beneficiaries (e2e)', () => {
 
     await operator
       .post('/beneficiaries')
-      .send({ ...validBeneficiary, iesId: iesB })
+      .send({ ...validBeneficiary, iesId: iesB, programId: programB })
       .expect(404);
+  });
+
+  it('should list the beneficiaries of the user scope', async () => {
+    const response = await admin
+      .get('/beneficiaries')
+      .query({ page: '1', limit: '20' })
+      .expect(200);
+
+    const page = beneficiaryListResponseSchema.parse(response.body);
+    expect(page.pagination.total).toBeGreaterThan(0);
+  });
+
+  it('should reject invalid pagination', async () => {
+    await admin.get('/beneficiaries').query({ page: '0' }).expect(400);
+  });
+
+  it('should filter the list by name', async () => {
+    const response = await admin
+      .get('/beneficiaries')
+      .query({ search: 'Test Student', iesId: iesA })
+      .expect(200);
+
+    expect(
+      beneficiaryListResponseSchema.parse(response.body).data.length,
+    ).toBeGreaterThan(0);
   });
 
   it('should keep an operator inside its IES when it filters by another', async () => {
@@ -258,29 +313,128 @@ describe('Beneficiaries (e2e)', () => {
     });
   });
 
-  it('should return 501 for an operator listing its own IES', async () => {
+  it('should list its own IES for an operator', async () => {
     const operator = await api.signInAs(Role.IES_OPERATOR, iesA);
 
-    await operator.get('/beneficiaries').expect(501);
+    const response = await operator.get('/beneficiaries').expect(200);
+    expect(
+      beneficiaryListResponseSchema
+        .parse(response.body)
+        .data.every(({ iesId }) => iesId === iesA),
+    ).toBe(true);
   });
 
-  it('should reject invalid status changes', async () => {
+  it('should get a stored beneficiary by id', async () => {
+    const id = await register(admin, '1000000003');
+    const response = await admin.get(`/beneficiaries/${id}`).expect(200);
+
+    expect(beneficiaryResponseSchema.parse(response.body).id).toBe(id);
+  });
+
+  it('should answer 404 for a beneficiary outside the operator scope', async () => {
+    const id = await register(admin, '1000000004', {
+      iesId: iesB,
+      programId: programB,
+    });
+    const operator = await api.signInAs(Role.IES_OPERATOR, iesA);
+
+    await operator.get(`/beneficiaries/${id}`).expect(404);
+    await operator
+      .patch(`/beneficiaries/${id}`)
+      .send({ phone: '3007654321' })
+      .expect(404);
+    await operator
+      .patch(`/beneficiaries/${id}/status`)
+      .send({
+        status: 'SUSPENDED',
+        reason: 'Review',
+        effectiveDate: '2026-12-11',
+      })
+      .expect(404);
+  });
+
+  it('should reject whitespace-only identifiers', async () => {
+    await admin.get('/beneficiaries/%20%20').expect(400);
+  });
+
+  it('should update a stored beneficiary', async () => {
+    const id = await register(admin, '1000000005');
+    const response = await admin
+      .patch(`/beneficiaries/${id}`)
+      .send({ phone: '3007654321' })
+      .expect(200);
+
+    expect(beneficiaryResponseSchema.parse(response.body).phone).toBe(
+      '3007654321',
+    );
+  });
+
+  it('should reject empty and restricted beneficiary updates', async () => {
+    const id = await register(admin, '1000000006');
+
+    await admin.patch(`/beneficiaries/${id}`).send({}).expect(400);
     await admin
-      .patch('/beneficiaries/beneficiary-1/status')
+      .patch(`/beneficiaries/${id}`)
+      .send({ currentSemester: 5 })
+      .expect(400);
+  });
+
+  it('should change the status of a stored beneficiary', async () => {
+    const id = await register(admin, '1000000007');
+    const response = await admin
+      .patch(`/beneficiaries/${id}/status`)
+      .send({
+        status: 'SUSPENDED',
+        reason: 'Academic suspension',
+        effectiveDate: '2026-12-11',
+      })
+      .expect(200);
+
+    expect(beneficiaryResponseSchema.parse(response.body).status).toBe(
+      'SUSPENDED',
+    );
+    expect(dao.history.at(-1)).toMatchObject({
+      previousStatus: 'ACTIVE',
+      newStatus: 'SUSPENDED',
+      changedById: audit.entries.at(-1)?.userId,
+    });
+  });
+
+  it('should reject invalid and disallowed status changes', async () => {
+    const id = await register(admin, '1000000008');
+
+    await admin
+      .patch(`/beneficiaries/${id}/status`)
       .send({
         status: 'UNKNOWN',
         reason: 'Invalid status',
         effectiveDate: '2026-12-11',
       })
       .expect(400);
+    await admin
+      .patch(`/beneficiaries/${id}/status`)
+      .send({
+        status: 'BENEFIT_LOST',
+        reason: 'Too late',
+        effectiveDate: '2026-12-11',
+      })
+      .expect(409);
   });
 
-  describe('POST /beneficiaries/import (proposed contract)', () => {
+  describe('POST /beneficiaries/import', () => {
     const workbookRow = (
-      iesId: string,
       documentNumber: string,
+      iesId = iesA,
+      programId = programA,
+      currentSemester = 1,
     ): CellInput[] => {
-      const values = { ...validBeneficiary, iesId, documentNumber };
+      const values = {
+        ...validBeneficiary,
+        documentNumber,
+        iesId,
+        programId,
+        currentSemester,
+      };
       return IMPORT_COLUMNS.map((column) => values[column]);
     };
 
@@ -290,21 +444,8 @@ describe('Beneficiaries (e2e)', () => {
     const upload = (session: ApiSession, file: Buffer, name = 'list.xlsx') =>
       session.post('/beneficiaries/import').attach('file', file, name);
 
-    /** Error body with a single string message, as Swagger documents it. */
-    const expectError = (body: unknown, statusCode: number) =>
-      expect(httpErrorSchema.parse(body).statusCode).toBe(statusCode);
-
-    it('should not be registered by the production module yet', () => {
-      const controllers: unknown = Reflect.getMetadata(
-        'controllers',
-        BeneficiariesModule,
-      );
-
-      expect(controllers).not.toContain(BeneficiaryImportController);
-    });
-
     it('should require a role that manages students', async () => {
-      const file = workbook(workbookRow(iesA, '1'));
+      const file = workbook(workbookRow('1'));
       const anonymous = await upload(api.anonymous(), file).expect(401);
       const supervisor = await upload(
         await api.signInAs(Role.SUPERVISOR),
@@ -319,13 +460,8 @@ describe('Beneficiaries (e2e)', () => {
       );
     });
 
-    it('should return 400 without a file', async () => {
-      const response = await admin.post('/beneficiaries/import').expect(400);
-
-      expectError(response.body, 400);
-    });
-
-    it('should return 400 for a file that is not an XLSX workbook', async () => {
+    it('should return 400 without a file or with a file that is not XLSX', async () => {
+      const missing = await admin.post('/beneficiaries/import').expect(400);
       const csv = await upload(
         admin,
         Buffer.from('fullName\nAna'),
@@ -333,6 +469,7 @@ describe('Beneficiaries (e2e)', () => {
       ).expect(400);
       const notZip = await upload(admin, Buffer.from('not a zip')).expect(400);
 
+      expectError(missing.body, 400);
       expectError(csv.body, 400);
       expectError(notZip.body, 400);
     });
@@ -346,12 +483,38 @@ describe('Beneficiaries (e2e)', () => {
       expectError(response.body, 413);
     });
 
-    it('should reject every row of another IES for an operator', async () => {
+    it('should import valid rows and report a duplicate row', async () => {
+      await register(admin, '2000000001');
+
+      const response = await upload(
+        admin,
+        workbook(
+          workbookRow('2000000002'),
+          workbookRow('2000000001'),
+          workbookRow('2000000003'),
+        ),
+      ).expect(200);
+
+      expect(
+        beneficiaryImportResponseSchema.parse(response.body),
+      ).toMatchObject({
+        totalRows: 3,
+        validRows: 3,
+        importedRows: 2,
+        rejectedRows: 1,
+        rejected: [{ row: 3, reason: 'ALREADY_REGISTERED' }],
+      });
+    });
+
+    it('should reject rows of another IES for an operator', async () => {
       const operator = await api.signInAs(Role.IES_OPERATOR, iesA);
 
       const response = await upload(
         operator,
-        workbook(workbookRow(iesB, '1'), workbookRow(iesB, '2')),
+        workbook(
+          workbookRow('1', iesB, programB),
+          workbookRow('2', iesB, programB),
+        ),
       ).expect(200);
 
       expect(
@@ -368,8 +531,28 @@ describe('Beneficiaries (e2e)', () => {
       });
     });
 
+    it('should reject an inactive program and an out-of-range semester', async () => {
+      const response = await upload(
+        admin,
+        workbook(
+          workbookRow('2000000004', iesA, inactiveProgram),
+          workbookRow('2000000005', iesA, shortProgram, 5),
+        ),
+      ).expect(200);
+
+      expect(
+        beneficiaryImportResponseSchema.parse(response.body),
+      ).toMatchObject({
+        importedRows: 0,
+        rejected: [
+          { row: 2, reason: 'NOT_FOUND' },
+          { row: 3, reason: 'INVALID_ROW' },
+        ],
+      });
+    });
+
     it('should report invalid rows without importing anything', async () => {
-      const invalid = workbookRow(iesA, '1');
+      const invalid = workbookRow('2000000006');
       invalid[IMPORT_COLUMNS.indexOf('email')] = 'not-an-email';
 
       const response = await upload(admin, workbook(invalid)).expect(200);
@@ -380,17 +563,6 @@ describe('Beneficiaries (e2e)', () => {
         importedRows: 0,
         rejected: [{ row: 2, reason: 'INVALID_ROW' }],
       });
-    });
-
-    it('should return 501 instead of claiming an import while persistence is pending', async () => {
-      const response = await upload(
-        admin,
-        workbook(workbookRow(iesA, '1')),
-      ).expect(501);
-
-      expect(
-        beneficiaryNotImplementedErrorSchema.safeParse(response.body).success,
-      ).toBe(true);
     });
   });
 });

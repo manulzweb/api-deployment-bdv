@@ -42,6 +42,9 @@ describe('PeriodMapper', () => {
       closed: true,
       closedAt: at,
       closingReason: 'Done',
+      closureRequestedAt: at,
+      closureRequestedById: 'user-1',
+      closureRequestReason: 'Please close',
       createdAt: at,
       updatedAt: at,
     });
@@ -49,6 +52,9 @@ describe('PeriodMapper', () => {
     expect(response).toMatchObject({
       extendedDeadline: null,
       closedAt: '2027-01-15T00:00:00.000Z',
+      closureRequestedAt: '2027-01-15T00:00:00.000Z',
+      closureRequestedById: 'user-1',
+      closureRequestReason: 'Please close',
     });
     expect(periodIesConfigResponseSchema.parse(response)).toEqual(response);
   });

@@ -1,6 +1,4 @@
 import { Module } from '@nestjs/common';
-import { TransactionRunner } from '../../common/ports/transaction-runner.js';
-import { PrismaTransactionRunner } from '../../database/prisma-transaction-runner.js';
 import { PrismaProgramBeneficiaryDao } from './dao/prisma-program-beneficiary.dao.js';
 import { PrismaProgramDao } from './dao/prisma-program.dao.js';
 import { ProgramBeneficiaryDao } from './dao/program-beneficiary.dao.js';
@@ -19,7 +17,7 @@ import { ProgramsService } from './programs.service.js';
     ProgramsService,
     { provide: ProgramDao, useClass: PrismaProgramDao },
     { provide: ProgramBeneficiaryDao, useClass: PrismaProgramBeneficiaryDao },
-    { provide: TransactionRunner, useClass: PrismaTransactionRunner },
   ],
+  exports: [ProgramsService],
 })
 export class ProgramsModule {}

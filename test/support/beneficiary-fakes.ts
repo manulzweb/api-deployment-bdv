@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { PaginationQueryDto } from '../../src/common/dto/pagination-query.dto.js';
+import { BeneficiaryStatus } from '../../src/common/enums/index.js';
 import type {
   Beneficiary,
   BeneficiaryStatusChange,
@@ -19,28 +20,58 @@ import {
 } from '../../src/modules/beneficiaries/program-directory.js';
 
 /** Test double: keeps rows in a map to exercise the service rules. */
-export class FakeBeneficiaryDao extends BeneficiaryDao {
+export class InMemoryBeneficiaryDao extends BeneficiaryDao {
   readonly rows = new Map<string, Beneficiary>();
+  /** Status changes, without the registration row. */
   readonly history: BeneficiaryStatusChange[] = [];
+  /** The first history row written by each create. */
+  readonly registrationHistory: Array<{
+    beneficiaryId: string;
+    newStatus: BeneficiaryStatus;
+    reason: string;
+    effectiveDate: string;
+    changedById: string;
+  }> = [];
   readonly filters: BeneficiaryFilter[] = [];
+  /** One entry per findById, with the transaction it received, if any. */
+  readonly readTransactions: unknown[] = [];
   failNextCreateWith: Error | null = null;
   /** Runs between the read and the status write, to simulate a race. */
   beforeChangeStatus: (() => void) | null = null;
 
   async create(data: NewBeneficiary): Promise<Beneficiary> {
     if (this.failNextCreateWith) throw this.failNextCreateWith;
+
     const now = new Date();
-    const created = {
-      ...data,
+    const created: Beneficiary = {
       id: randomUUID(),
+      iesId: data.iesId,
+      fullName: data.fullName,
+      documentNumber: data.documentNumber,
+      email: data.email,
+      phone: data.phone,
+      originSchool: data.originSchool,
+      programId: data.programId,
+      currentSemester: data.currentSemester,
+      admissionDate: data.admissionDate,
+      cohortYear: data.cohortYear,
+      status: data.status,
       createdAt: now,
       updatedAt: now,
     };
     this.rows.set(created.id, created);
+    this.registrationHistory.push({
+      beneficiaryId: created.id,
+      newStatus: created.status,
+      reason: 'Initial registration',
+      effectiveDate: created.admissionDate,
+      changedById: data.changedById,
+    });
     return created;
   }
 
-  async findById(id: string): Promise<Beneficiary | null> {
+  async findById(id: string, tx?: unknown): Promise<Beneficiary | null> {
+    this.readTransactions.push(tx);
     return this.rows.get(id) ?? null;
   }
 
@@ -55,9 +86,13 @@ export class FakeBeneficiaryDao extends BeneficiaryDao {
     { page, limit }: PaginationQueryDto,
   ): Promise<BeneficiaryRows> {
     this.filters.push(filter);
-    const matches = [...this.rows.values()].filter(
-      (row) => filter.iesId === undefined || row.iesId === filter.iesId,
-    );
+    const matches = [...this.rows.values()]
+      .filter((row) => matchesFilter(row, filter))
+      .sort((a, b) =>
+        a.fullName === b.fullName
+          ? a.id.localeCompare(b.id)
+          : a.fullName.localeCompare(b.fullName),
+      );
     return {
       data: matches.slice((page - 1) * limit, page * limit),
       total: matches.length,
@@ -100,11 +135,36 @@ export class FakeIesDirectory extends IesDirectory {
 
 export class FakeProgramDirectory extends ProgramDirectory {
   readonly programs = new Map<string, ProgramReference>([
-    ['program-a', { id: 'program-a', iesId: 'ies-a' }],
-    ['program-b', { id: 'program-b', iesId: 'ies-b' }],
+    ['program-a', reference('program-a', 'ies-a')],
+    ['program-b', reference('program-b', 'ies-b')],
   ]);
 
   async findById(programId: string): Promise<ProgramReference | null> {
     return this.programs.get(programId) ?? null;
   }
+}
+
+/** Default reference of a synthetic program: active, ten semesters. */
+export function reference(
+  id: string,
+  iesId: string,
+  overrides: Partial<ProgramReference> = {},
+): ProgramReference {
+  return { id, iesId, active: true, durationSemesters: 10, ...overrides };
+}
+
+function matchesFilter(row: Beneficiary, filter: BeneficiaryFilter): boolean {
+  if (filter.iesId !== undefined && row.iesId !== filter.iesId) return false;
+  if (filter.programId !== undefined && row.programId !== filter.programId) {
+    return false;
+  }
+  if (filter.status !== undefined && row.status !== filter.status) return false;
+  if (filter.cohortYear !== undefined && row.cohortYear !== filter.cohortYear) {
+    return false;
+  }
+  if (filter.search === undefined) return true;
+  const search = filter.search.toLowerCase();
+  return [row.fullName, row.documentNumber, row.email].some((value) =>
+    value.toLowerCase().includes(search),
+  );
 }

@@ -1,6 +1,5 @@
 // HU-21 rules that only a real Postgres can show: row locks, the unique email
 // and LIKE patterns. The in-memory adapter of the e2e tests has none of them.
-import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import pg from 'pg';
 import {
@@ -15,6 +14,7 @@ import type { IesService } from '../src/modules/ies/ies.service.js';
 import { BetterAuthUsersDao } from '../src/modules/users/dao/better-auth-users.dao.js';
 import { UsersService } from '../src/modules/users/users.service.js';
 import { adminUser } from './support/users.js';
+import { runPrismaCli } from './support/prisma-cli.js';
 
 /** Enough to hit the race every time without the lock. */
 const ROUNDS = 10;
@@ -40,7 +40,7 @@ describe('Users on Postgres (integration)', () => {
       )
       .start();
     const databaseUrl = `postgres://postgres:${password}@${database.getHost()}:${database.getMappedPort(5432)}/postgres`;
-    execFileSync('npx', ['prisma', 'migrate', 'deploy'], {
+    runPrismaCli(['migrate', 'deploy'], {
       env: { ...process.env, DATABASE_URL: databaseUrl },
     });
 
