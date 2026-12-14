@@ -4,11 +4,11 @@ import {
   type OnModuleDestroy,
   type OnModuleInit,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../generated/prisma/client.js';
+import { DatabasePool } from './database-pool.js';
 
-/** Prisma 7 client on the PostgreSQL driver adapter. */
+/** Prisma 7 client of the public schema, on the shared connection pool. */
 @Injectable()
 export class PrismaService
   extends PrismaClient
@@ -16,12 +16,8 @@ export class PrismaService
 {
   private readonly logger = new Logger(PrismaService.name);
 
-  constructor(config: ConfigService) {
-    super({
-      adapter: new PrismaPg({
-        connectionString: config.getOrThrow<string>('DATABASE_URL'),
-      }),
-    });
+  constructor(pool: DatabasePool) {
+    super({ adapter: new PrismaPg(pool) });
   }
 
   async onModuleInit(): Promise<void> {

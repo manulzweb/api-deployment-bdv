@@ -35,8 +35,8 @@
     "test:integration": "vitest run --config vitest.config.integration.ts",
     "openapi:generate": "node dist/generate-openapi.js",
     "openapi:lint": "spectral lint docs/openapi.json --fail-severity warn",
-    "prisma:generate": "prisma generate",
-    "postinstall": "prisma generate",
+    "prisma:generate": "prisma generate && prisma generate --config prisma.tenant.config.ts",
+    "postinstall": "npm run prisma:generate",
     "prebuild": "npm run prisma:generate",
     "prestart:dev": "npm run prisma:generate"
   },

@@ -19,3 +19,11 @@
   - Expuestos `npm run seed` y `npm run db:migrate:tenants` en `package.json` y actualizado `scripts/migrate-tenants.ts` para ejecutar el CLI de Prisma directamente con Node en cualquier sistema operativo.
   - Añadida la suite de integración `test/database-schema.integration-spec.ts` (Testcontainers + PostgreSQL 16).
   - Actualizadas `specs/database.md` y `specs/seeders.md`.
+- **Un esquema por IES (ADR-004):**
+  - Añadido: la API puede llegar al esquema de cada IES. `TenantPrismaService` da el cliente de Prisma de una IES (o de la IES de un beneficiario, por `public.beneficiary_index`) y el puerto `TenantTransactionRunner` abre una transacción en ese esquema. Ningún módulo los usa todavía: beneficiarios sigue respondiendo `501` hasta que llegue su DAO Prisma.
+  - Añadido: `npm run prisma:generate` y `postinstall` generan también el cliente de las IES (`src/generated/prisma-tenant`).
+  - Añadido: etapa `migrate` del `Dockerfile`, un job que migra `public` y luego cada IES, sin seeds y con usuario sin privilegios. La etapa `runtime` no cambia.
+  - Cambiado: el cliente de `public` y los de las IES comparten una sola pool de conexiones, que se cierra al apagar la API. better-auth conserva la suya.
+  - Cambiado: `.env.example` sube `NODE_HEAP_MB` de 384 a 512 (`nest start --watch` también compila el cliente de las IES y con 384 MB se queda sin memoria) y `APP_MEM_LIMIT` de 512M a 1G, para que el heap no ocupe todo el contenedor. Copia los valores a tu `.env`.
+  - Corregido: `scripts/migrate-tenants.ts` fallaba (`2BP01`) con una migración de IES que borra o cambia una columna leída por una vista `public.v_*`. Ahora, solo si hay migraciones pendientes, borra antes las vistas `public.v_*` que leen tablas de una IES (ninguna otra) y las regenera al final, aunque falle una IES. Si la regeneración también falla, el error que se informa es el de la migración.
+  - Documentación: ADR-004 y las secciones afectadas de `architecture.md`, `database.md`, `security.md` y `testing.md`.

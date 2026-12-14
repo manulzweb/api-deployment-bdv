@@ -28,6 +28,7 @@ Mecanismos:
 - `@Public()`: sin autenticación; debe declararse explícitamente.
 - Una ruta sin declaración responde `403` (denegado por defecto).
 - `ScopeService`: un registro fuera del alcance responde `404`; los listados se filtran con `filterFor`.
+- El esquema de Postgres de una IES sale de la base, nunca de la petición (`docs/adr/ADR-004-one-schema-per-ies.md`, punto 2).
 
 La matriz rol → permisos está en `src/common/enums/index.ts` y sigue la sección 11 del diseño funcional.
 

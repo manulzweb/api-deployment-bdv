@@ -7,6 +7,7 @@
 - Esquemas:
   - `prisma/schema.prisma` (`public`): tablas compartidas entre todas las IES (autenticación, bitácora, IES, programas, periodos, modelos de calificación, reglas, catálogos e índice de beneficiarios).
   - `prisma/tenant/schema.prisma` (`ies_<code>`): tablas operativas por IES (beneficiarios, seguimiento, notas, entrevistas, autorreportes, planes de condonación, evidencias, riesgo, alertas y tareas).
+  - La decisión de un esquema por IES y sus reglas están en `docs/adr/ADR-004-one-schema-per-ies.md`. La API llega al esquema de una IES con `TenantPrismaService` y `TenantTransactionRunner` (`src/database/`); todos los clientes comparten una sola pool de conexiones.
 - Migraciones:
   - Compartidas: `prisma/migrations/` (`npm run db:migrate`).
   - Por IES: `prisma/tenant/migrations/` (`npm run db:migrate:tenants`, usando `scripts/migrate-tenants.ts`).
@@ -102,3 +103,9 @@ Campos de `docs/hu-06-registro-administracion-beneficiarios.md`: `full_name`, `d
 | --------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | `20261212190000_init`                   | Tablas de beneficiarios, seguimiento, planes de condonación, evidencias, riesgo, alertas, tareas |
 | `20261214152714_fix_tenant_constraints` | Índices de `beneficiaries`, `condonation_plans` y `evidences` y checks de integridad en tenant   |
+
+### Cómo se aplican
+
+- `public` primero (`npm run db:migrate`) y después cada IES (`node scripts/migrate-tenants.ts`). Una IES con `schema_name` nulo no recibe esquema.
+- `migrate-tenants.ts` solo migra los esquemas con migraciones pendientes. Si hay alguna, antes borra las vistas `public.v_*` que leen tablas de una IES: Postgres no deja borrar ni cambiar el tipo de una columna que lee una vista, así que con las vistas en pie esa migración fallaría. Al final regenera las vistas, aunque falle una IES; si regenerarlas también falla, lo registra y el error que termina el script es el de la migración. Mientras migra una IES, los reportes consolidados no tienen vistas.
+- En producción, los dos pasos los corre una sola vez por despliegue la imagen de la etapa `migrate` del `Dockerfile` (`docker build --target migrate`), antes de arrancar la API nueva. La imagen `runtime` no trae la CLI de Prisma ni las migraciones.

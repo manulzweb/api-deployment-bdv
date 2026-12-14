@@ -14,6 +14,20 @@ FROM deps AS build
 COPY . .
 RUN npm run build
 
+# One-off migration job: the public schema, then the schema of every IES.
+# Prisma CLI and migrations only: no application code and no seeds.
+FROM deps AS migrate
+# deps skipped install scripts; fetch the Prisma engines now, while root may
+# still write to node_modules.
+RUN npm rebuild @prisma/engines prisma
+COPY prisma.config.ts prisma.tenant.config.ts ./
+COPY prisma/schema.prisma ./prisma/
+COPY prisma/migrations ./prisma/migrations
+COPY prisma/tenant ./prisma/tenant
+COPY scripts/migrate-tenants.ts ./scripts/
+USER node
+CMD ["sh", "-c", "npx --no-install prisma migrate deploy && node scripts/migrate-tenants.ts"]
+
 # Production image: runtime dependencies only, unprivileged user.
 FROM node:22-alpine AS runtime
 WORKDIR /app
