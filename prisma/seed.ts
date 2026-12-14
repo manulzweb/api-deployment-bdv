@@ -377,7 +377,9 @@ try {
     seedShared(client, passwordHash),
   );
   // Creates or migrates the schema of each test IES.
-  execFileSync('node', ['scripts/migrate-tenants.ts'], { stdio: 'inherit' });
+  execFileSync(process.execPath, ['scripts/migrate-tenants.ts'], {
+    stdio: 'inherit',
+  });
   await inTransaction(client, () => seedStudents(client, passwordHash, shared));
   console.log('Seed completed.');
 } finally {

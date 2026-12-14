@@ -22,6 +22,8 @@
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
     "db:migrate": "prisma migrate deploy",
     "db:migrate:dev": "prisma migrate dev",
+    "db:migrate:tenants": "node scripts/migrate-tenants.ts",
+    "seed": "prisma db seed",
     "prepare": "husky",
     "format:check": "prettier --check .",
     "lint:eslint": "eslint . --max-warnings=0",

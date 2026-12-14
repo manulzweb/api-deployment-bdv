@@ -11,9 +11,13 @@
  */
 import 'dotenv/config';
 import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import pg from 'pg';
 
 const SCHEMA_NAME = /^ies_[a-z0-9_]{2,40}$/;
+const prismaCli = createRequire(import.meta.url).resolve(
+  'prisma/build/index.js',
+);
 
 const databaseUrl = process.env['DATABASE_URL'];
 if (!databaseUrl) {
@@ -38,15 +42,8 @@ try {
   for (const { schema_name: schema } of rows) {
     console.log(`Migrating ${schema}...`);
     execFileSync(
-      'npx',
-      [
-        '--no-install',
-        'prisma',
-        'migrate',
-        'deploy',
-        '--config',
-        'prisma.tenant.config.ts',
-      ],
+      process.execPath,
+      [prismaCli, 'migrate', 'deploy', '--config', 'prisma.tenant.config.ts'],
       { stdio: 'inherit', env: { ...process.env, TENANT_SCHEMA: schema } },
     );
   }
