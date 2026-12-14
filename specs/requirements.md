@@ -57,7 +57,7 @@ Fuente: `docs/diseno-funcional-v1.0.md`. Estado: ✅ hecho, 🟡 parcial, ⬜ pe
 ## 6. Pendientes del MVP (sección 14)
 
 - ⬜ Programas académicos.
-- ⬜ Configurador de modelos de calificación (M1-M4), versionado y herencia.
+- 🟡 Configurador de modelos de calificación (M1-M4): plantillas, borradores, publicación y asignación a IES (HU-03); persistencia en Prisma, versionado y herencia pendientes.
 - ⬜ Ficha de seguimiento y cálculo de notas.
 - ⬜ Promoción de semestre.
 - ⬜ Autorreportes por ventana.

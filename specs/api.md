@@ -116,7 +116,43 @@ Estados: `DRAFT`, `ACTIVE`, `INACTIVE`. Pasar a `ACTIVE` exige un modelo de cali
 
 Reglas: `startDate < gradeDeadline <= endDate`; cada ventana empieza antes de terminar y cabe en el periodo.
 
-## 6. Beneficiarios
+## 6. Modelos de calificación
+
+| Método | Ruta                                    | Permiso                              | Descripción                                             |
+| ------ | --------------------------------------- | ------------------------------------ | ------------------------------------------------------- |
+| GET    | `/grading-models/templates`             | `grading-model:configure`            | Plantillas M1–M4 y promedio                             |
+| POST   | `/grading-models`                       | `grading-model:configure` (ADMIN)    | Crea el modelo con su versión 1 en `DRAFT`              |
+| GET    | `/grading-models`                       | autenticado                          | Filtros `modelType`, `search`; resumen de versiones     |
+| GET    | `/grading-models/:id`                   | autenticado                          | Detalle con el resumen de versiones                     |
+| GET    | `/grading-model-versions/:id`           | autenticado                          | Versión completa: escala, reglas, componentes           |
+| PATCH  | `/grading-model-versions/:id`           | `grading-model:configure` (ADMIN)    | Reemplaza el contenido de un `DRAFT`; `409` si no lo es |
+| POST   | `/grading-model-versions/:id/publish`   | `grading-model:configure` (ADMIN)    | `DRAFT` → `PUBLISHED`; `400` con los problemas          |
+| POST   | `/ies/:iesId/grading-model-assignments` | `grading-model:configure` + alcance  | Pone una versión publicada en vigor desde un periodo    |
+| GET    | `/ies/:iesId/grading-model-assignments` | autenticado; `404` fuera del alcance | Asignaciones de la IES, la más reciente primero         |
+
+```json
+{
+  "code": "CUTOFFS_3_WEIGHTED",
+  "name": "3 weighted cutoffs",
+  "modelType": "CUTOFFS",
+  "scaleMin": 0,
+  "scaleMax": 5,
+  "decimals": 1,
+  "passingGrade": 3,
+  "riskThreshold": 3.3,
+  "periodicity": "SEMIANNUAL",
+  "cutoffConfig": { "gradeType": "WEIGHTED", "missingCutoffPolicy": "EXCLUDE" },
+  "components": [
+    { "name": "First cutoff", "weightPct": 30 },
+    { "name": "Second cutoff", "weightPct": 30 },
+    { "name": "Final cutoff", "weightPct": 40 }
+  ]
+}
+```
+
+Asignación: `{ "versionId": "…", "fromPeriodId": "…", "programId": null, "reason": null }`.
+
+## 7. Beneficiarios
 
 | Método | Ruta                        | Permiso           | Descripción                 |
 | ------ | --------------------------- | ----------------- | --------------------------- |
@@ -128,7 +164,7 @@ Reglas: `startDate < gradeDeadline <= endDate`; cada ventana empieza antes de te
 
 Hoy validan la entrada y responden `501`: la persistencia está pendiente (ver `docs/hu-06-registro-administracion-beneficiarios.md`).
 
-## 7. Bitácora
+## 8. Bitácora
 
 | Método | Ruta                        | Permiso          | Descripción                                                 |
 | ------ | --------------------------- | ---------------- | ----------------------------------------------------------- |

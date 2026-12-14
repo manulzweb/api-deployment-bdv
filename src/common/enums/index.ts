@@ -108,3 +108,80 @@ export enum BeneficiaryStatus {
   GRADUATED = 'GRADUATED',
   CONDONED = 'CONDONED',
 }
+
+/** How a grading model reports grades (HU-03): by cutoffs or with a single grade. */
+export enum GradingModelType {
+  SINGLE_GRADE = 'SINGLE_GRADE',
+  CUTOFFS = 'CUTOFFS',
+}
+
+/** Lifecycle of a grading model version: a PUBLISHED version is frozen. */
+export enum GradingModelVersionStatus {
+  DRAFT = 'DRAFT',
+  PUBLISHED = 'PUBLISHED',
+  ARCHIVED = 'ARCHIVED',
+}
+
+/** SINGLE_GRADE: the grade the IES reports, or the average of several grades. */
+export enum SingleGradeMode {
+  DIRECT = 'DIRECT',
+  AVERAGE = 'AVERAGE',
+}
+
+export enum AverageType {
+  SIMPLE = 'SIMPLE',
+  WEIGHTED = 'WEIGHTED',
+}
+
+/** CUTOFFS: how the IES reports each cutoff (M1, M2 and M3 of the functional design). */
+export enum CutoffGradeType {
+  WEIGHTED = 'WEIGHTED',
+  CUMULATIVE = 'CUMULATIVE',
+  PROGRESS = 'PROGRESS',
+}
+
+/** What happens with a cutoff that has no grade. */
+export enum MissingCutoffPolicy {
+  EXCLUDE = 'EXCLUDE',
+  ZERO = 'ZERO',
+}
+
+export enum Periodicity {
+  SEMIANNUAL = 'SEMIANNUAL',
+  QUARTERLY = 'QUARTERLY',
+  FOUR_MONTH = 'FOUR_MONTH',
+  ANNUAL = 'ANNUAL',
+}
+
+export enum EnglishMode {
+  NOT_APPLICABLE = 'NOT_APPLICABLE',
+  CURRICULAR = 'CURRICULAR',
+  EXTRACURRICULAR = 'EXTRACURRICULAR',
+}
+
+/** Dimension of the risk semaphore that a risk rule feeds. */
+export enum RiskDimension {
+  ACADEMIC = 'ACADEMIC',
+  WELLBEING = 'WELLBEING',
+  LIFE_PROJECT = 'LIFE_PROJECT',
+  CONDONATION = 'CONDONATION',
+  OVERALL = 'OVERALL',
+}
+
+export enum RiskLevel {
+  NO_DATA = 'NO_DATA',
+  MINIMAL = 'MINIMAL',
+  LOW = 'LOW',
+  MODERATE = 'MODERATE',
+  HIGH = 'HIGH',
+}
+
+/** Comparison of a promotion or risk rule. */
+export enum RuleOperator {
+  LT = '<',
+  LTE = '<=',
+  GT = '>',
+  GTE = '>=',
+  EQ = '=',
+  NEQ = '!=',
+}

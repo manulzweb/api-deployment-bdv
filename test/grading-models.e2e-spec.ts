@@ -1,0 +1,158 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Role } from '../src/common/enums/index.js';
+import { GradingModelsModule } from '../src/modules/grading-models/grading-models.module.js';
+import { TestApi, type ApiSession } from './support/test-api.js';
+
+interface Template {
+  key: string;
+  body: Record<string, unknown> & { components: object[] };
+}
+
+describe('Grading models (e2e)', () => {
+  let api: TestApi;
+  let admin: ApiSession;
+  let templates: Template[];
+
+  const bodyOf = (key: string, code: string) => {
+    const template = templates.find((item) => item.key === key);
+    if (!template) throw new Error(`Template ${key} is missing.`);
+    return { ...structuredClone(template.body), code };
+  };
+  const createIes = async (taxId: string): Promise<string> => {
+    const response = await admin
+      .post('/ies', { name: 'University', taxId })
+      .expect(201);
+    return (response.body as { id: string }).id;
+  };
+  const createPeriod = async (code: string): Promise<string> => {
+    const response = await admin
+      .post('/academic-periods', {
+        code,
+        startDate: '2027-01-15',
+        endDate: '2027-06-30',
+        gradeDeadline: '2027-06-15',
+      })
+      .expect(201);
+    return (response.body as { id: string }).id;
+  };
+  const createVersion = async (key: string, code: string): Promise<string> => {
+    const response = await admin
+      .post('/grading-models', bodyOf(key, code))
+      .expect(201);
+    return (response.body as { id: string }).id;
+  };
+
+  beforeAll(async () => {
+    api = await TestApi.start([GradingModelsModule]);
+    admin = await api.signInAs(Role.ADMIN);
+    const response = await admin.get('/grading-models/templates').expect(200);
+    templates = response.body as Template[];
+  });
+
+  afterAll(() => api?.close());
+
+  it('rejects requests without a token', async () => {
+    await api.anonymous().get('/grading-models').expect(401);
+  });
+
+  it('offers the M1–M4 templates and the average', () => {
+    expect(templates.map(({ key }) => key)).toEqual([
+      'M1',
+      'M2',
+      'M3',
+      'M4',
+      'AVERAGE',
+    ]);
+  });
+
+  it('takes a model from DRAFT to an IES in force, which becomes ACTIVE', async () => {
+    const iesId = await createIes('900100200');
+    const periodId = await createPeriod('2027-01');
+    await admin.patch(`/ies/${iesId}`, { status: 'ACTIVE' }).expect(409);
+
+    const versionId = await createVersion('M1', 'e2e_m1');
+    const draft = await admin
+      .get(`/grading-model-versions/${versionId}`)
+      .expect(200);
+    expect(draft.body).toMatchObject({
+      status: 'DRAFT',
+      version: 1,
+      model: { code: 'E2E_M1', modelType: 'CUTOFFS' },
+    });
+
+    const published = await admin
+      .post(`/grading-model-versions/${versionId}/publish`)
+      .expect(200);
+    expect(published.body).toMatchObject({ status: 'PUBLISHED' });
+    await admin
+      .patch(`/grading-model-versions/${versionId}`, bodyOf('M1', 'X'))
+      .expect(400);
+    const header = new Set(['code', 'name', 'modelType']);
+    const content = Object.fromEntries(
+      Object.entries(bodyOf('M1', 'X')).filter(([key]) => !header.has(key)),
+    );
+    await admin
+      .patch(`/grading-model-versions/${versionId}`, content)
+      .expect(409);
+
+    await admin
+      .post(`/ies/${iesId}/grading-model-assignments`, {
+        versionId,
+        fromPeriodId: periodId,
+      })
+      .expect(201);
+    const ies = await admin.get(`/ies/${iesId}`).expect(200);
+    expect(ies.body).toMatchObject({ status: 'ACTIVE' });
+
+    const list = await admin
+      .get(`/ies/${iesId}/grading-model-assignments`)
+      .expect(200);
+    expect(list.body).toEqual([
+      expect.objectContaining({
+        versionId,
+        fromPeriodId: periodId,
+        toPeriodId: null,
+      }),
+    ]);
+  });
+
+  it('answers 400 when the weights do not add up to 100 at publication', async () => {
+    const body = bodyOf('M1', 'e2e_bad_weights');
+    body.components = [
+      { name: 'First', weightPct: 50 },
+      { name: 'Second', weightPct: 20 },
+    ];
+    const response = await admin.post('/grading-models', body).expect(201);
+    const id = (response.body as { id: string }).id;
+
+    const publish = await admin
+      .post(`/grading-model-versions/${id}/publish`)
+      .expect(400);
+    expect(JSON.stringify(publish.body)).toContain('must add up to 100');
+  });
+
+  it('answers 400 for unknown fields and 409 for a duplicate code', async () => {
+    await admin
+      .post('/grading-models', { ...bodyOf('M4', 'e2e_extra'), color: 'red' })
+      .expect(400);
+    await createVersion('M4', 'e2e_dup');
+    await admin.post('/grading-models', bodyOf('M4', 'E2E_DUP')).expect(409);
+  });
+
+  it('keeps operators out of the catalog and out of other IES', async () => {
+    const own = await createIes('900100300');
+    const other = await createIes('900100400');
+    const operator = await api.signInAs(Role.IES_OPERATOR, own);
+
+    await operator.get('/grading-models').expect(200);
+    await operator.post('/grading-models', bodyOf('M4', 'e2e_op')).expect(403);
+    await operator.get(`/ies/${own}/grading-model-assignments`).expect(200);
+    await operator.get(`/ies/${other}/grading-model-assignments`).expect(404);
+    await operator
+      .post(`/ies/${own}/grading-model-assignments`, {
+        versionId: 'any',
+        fromPeriodId: 'any',
+      })
+      .expect(403);
+  });
+});

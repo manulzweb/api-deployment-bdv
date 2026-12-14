@@ -21,6 +21,7 @@ src/
     ├── mail/               envío de correo (infraestructura)
     ├── ies/                instituciones de educación superior
     ├── academic-periods/   periodos académicos y plazos por IES
+    ├── grading-models/     modelos de calificación, versiones y su vigencia por IES
     └── beneficiaries/      beneficiarios
 prisma/      esquema y migraciones
 scripts/     check-structure.sh
