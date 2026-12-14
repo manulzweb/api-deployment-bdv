@@ -1,12 +1,19 @@
 import { PeriodStatus } from '../../../common/enums/index.js';
 import type { AuthUser } from '../../../common/decorators/index.js';
-import { ConflictException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+} from '@nestjs/common';
 import {
   AuditLogger,
   type AuditedAction,
 } from '../../../common/ports/audit-logger.js';
 import { EventPublisher } from '../../../common/ports/event-publisher.js';
-import { TransactionRunner } from '../../../common/ports/transaction-runner.js';
+import {
+  TransactionRunner,
+  type Transaction,
+} from '../../../common/ports/transaction-runner.js';
 import {
   ACADEMIC_PERIOD_OPENED_EVENT,
   PERIOD_AUDIT_ENTITY,
@@ -17,12 +24,14 @@ import type { ClosePeriodDto } from '../dto/close-period.dto.js';
 import type { ReopenPeriodDto } from '../dto/reopen-period.dto.js';
 import { AcademicPeriodDao } from '../dao/academic-period.dao.js';
 import { AcademicPeriodsService } from './academic-periods.service.js';
+import { assertCoherentCalendar } from '../rules/period-calendar.js';
 
 interface Transition {
   from: PeriodStatus;
   to: PeriodStatus;
   action: AuditedAction;
   reason?: string | null;
+  changes?: Partial<AcademicPeriod>;
 }
 
 /** Status changes: SCHEDULED → OPEN → CLOSED → OPEN. */
@@ -69,21 +78,41 @@ export class PeriodLifecycleService {
 
   reopen(
     id: string,
-    { reason }: ReopenPeriodDto,
+    { reason, gradeDeadline, endDate }: ReopenPeriodDto,
     user: AuthUser,
   ): Promise<AcademicPeriod> {
-    return this.transition(id, user, {
-      from: PeriodStatus.CLOSED,
-      to: PeriodStatus.OPEN,
-      action: 'PERIOD_REOPEN',
-      reason: reason,
+    return this.transactions.run(async (tx) => {
+      const current = await this.periods.findOne(id, tx);
+      if (current.status !== PeriodStatus.CLOSED) {
+        throw new ConflictException(
+          `The period must be ${PeriodStatus.CLOSED} to become ${PeriodStatus.OPEN} (current status: ${current.status}).`,
+        );
+      }
+      if (gradeDeadline <= new Date()) {
+        throw new BadRequestException('gradeDeadline must be in the future.');
+      }
+      const changes = { gradeDeadline, endDate: endDate ?? current.endDate };
+      assertCoherentCalendar({ ...current, ...changes });
+      return this.saveTransition(
+        id,
+        user,
+        current,
+        {
+          from: PeriodStatus.CLOSED,
+          to: PeriodStatus.OPEN,
+          action: 'PERIOD_REOPEN',
+          reason: reason,
+          changes,
+        },
+        tx,
+      );
     });
   }
 
   private transition(
     id: string,
     user: AuthUser,
-    { from, to, action, reason }: Transition,
+    { from, to, action, reason, changes }: Transition,
   ): Promise<AcademicPeriod> {
     return this.transactions.run(async (tx) => {
       const current = await this.periods.findOne(id, tx);
@@ -93,20 +122,40 @@ export class PeriodLifecycleService {
         );
       }
 
-      const updated = await this.periodDao.update(id, { status: to }, tx);
-      await this.audit.record(
-        {
-          userId: user.id,
-          action,
-          entity: PERIOD_AUDIT_ENTITY,
-          entityId: id,
-          oldValue: current,
-          newValue: updated,
-          reason,
-        },
+      return this.saveTransition(
+        id,
+        user,
+        current,
+        { from, to, action, reason, changes },
         tx,
       );
-      return updated;
     });
+  }
+
+  private async saveTransition(
+    id: string,
+    user: AuthUser,
+    current: AcademicPeriod,
+    { to, action, reason, changes }: Transition,
+    tx: Transaction,
+  ): Promise<AcademicPeriod> {
+    const updated = await this.periodDao.update(
+      id,
+      { ...changes, status: to },
+      tx,
+    );
+    await this.audit.record(
+      {
+        userId: user.id,
+        action,
+        entity: PERIOD_AUDIT_ENTITY,
+        entityId: id,
+        oldValue: current,
+        newValue: updated,
+        reason,
+      },
+      tx,
+    );
+    return updated;
   }
 }

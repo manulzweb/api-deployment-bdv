@@ -15,6 +15,7 @@ docker-compose.yml
 .agents
 .aws
 .codex
+.claude/**
 .tmp
 src/generated
 *.tsbuildinfo

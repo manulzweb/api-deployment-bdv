@@ -13,17 +13,23 @@ import {
   ApiBearerAuth,
   ApiOperation,
   ApiBadRequestResponse,
+  ApiConflictResponse,
   ApiCreatedResponse,
+  ApiNotFoundResponse,
   ApiOkResponse,
-  ApiResponse,
   ApiParam,
   ApiQuery,
 } from '@nestjs/swagger';
 import { COHORT_YEAR_RANGE } from './schemas/cohort-year.schema.js';
 
 import { Permission } from '../../common/enums/index.js';
-import { RequirePermission } from '../../common/decorators/index.js';
+import {
+  CurrentUser,
+  RequirePermission,
+  type AuthUser,
+} from '../../common/decorators/index.js';
 import { BeneficiariesService } from './beneficiaries.service.js';
+import { BeneficiaryMapper } from './mapper/beneficiary.mapper.js';
 
 import { createBeneficiarySchema } from './schemas/create-beneficiary.schema.js';
 import { updateBeneficiarySchema } from './schemas/update-beneficiary.schema.js';
@@ -33,16 +39,15 @@ import { beneficiaryResponseSchema } from './schemas/beneficiary-response.schema
 import { beneficiaryListResponseSchema } from './schemas/beneficiary-list-response.schema.js';
 import { updateBeneficiaryStatusSchema } from './schemas/update-beneficiary-status.schema.js';
 
-import {
-  beneficiaryValidationErrorSchema,
-  beneficiaryNotImplementedErrorSchema,
-} from './schemas/beneficiary-error.schema.js';
+import { beneficiaryValidationErrorSchema } from './schemas/beneficiary-error.schema.js';
 
 import type { CreateBeneficiaryDto } from './dto/create-beneficiary.dto.js';
 import type { UpdateBeneficiaryDto } from './dto/update-beneficiary.dto.js';
 import type { BeneficiaryIdDto } from './dto/beneficiary-id.dto.js';
 import type { BeneficiaryQueryDto } from './dto/beneficiary-query.dto.js';
 import type { UpdateBeneficiaryStatusDto } from './dto/update-beneficiary-status.dto.js';
+import type { BeneficiaryResponseDto } from './dto/beneficiary-response.dto.js';
+import type { BeneficiaryListResponseDto } from './dto/beneficiary-list-response.dto.js';
 
 @ApiTags('Beneficiaries')
 @ApiBearerAuth()
@@ -52,10 +57,9 @@ import type { UpdateBeneficiaryStatusDto } from './dto/update-beneficiary-status
   description: 'Invalid beneficiary data.',
   standardSchema: beneficiaryValidationErrorSchema,
 })
-@ApiResponse({
-  status: 501,
-  description: 'Beneficiary persistence is not implemented yet.',
-  standardSchema: beneficiaryNotImplementedErrorSchema,
+@ApiNotFoundResponse({
+  description:
+    'The beneficiary, IES or program does not exist or is outside the user scope.',
 })
 export class BeneficiariesController {
   constructor(private readonly beneficiariesService: BeneficiariesService) {}
@@ -63,25 +67,30 @@ export class BeneficiariesController {
   @Post()
   @ApiOperation({
     summary: 'Register a beneficiary',
-    description:
-      'Validates beneficiary data. Persistence is pending implementation.',
+    description: 'Registers an ACTIVE beneficiary in its IES.',
   })
   @ApiCreatedResponse({
-    description: 'Planned beneficiary registration response.',
+    description: 'The registered beneficiary.',
     standardSchema: beneficiaryResponseSchema,
   })
-  create(
+  @ApiConflictResponse({
+    description: 'The document number is already registered in any IES.',
+  })
+  async create(
     @Body({ schema: createBeneficiarySchema })
     dto: CreateBeneficiaryDto,
-  ) {
-    return this.beneficiariesService.create(dto);
+    @CurrentUser() user: AuthUser,
+  ): Promise<BeneficiaryResponseDto> {
+    return BeneficiaryMapper.toResponse(
+      await this.beneficiariesService.create(dto, user),
+    );
   }
 
   @Get()
   @ApiOperation({
     summary: 'List beneficiaries',
     description:
-      'Validates filtering and pagination parameters. Persistence is pending.',
+      "Lists the beneficiaries of the user's scope, one page at a time.",
   })
   @ApiQuery({
     name: 'search',
@@ -133,80 +142,98 @@ export class BeneficiariesController {
     },
   })
   @ApiOkResponse({
-    description: 'Planned paginated beneficiary response.',
+    description: 'Paginated beneficiary response.',
     standardSchema: beneficiaryListResponseSchema,
   })
-  findAll(
+  async findAll(
     @Query({ schema: beneficiaryQuerySchema })
     query: BeneficiaryQueryDto,
-  ) {
-    return this.beneficiariesService.findAll(query);
+    @CurrentUser() user: AuthUser,
+  ): Promise<BeneficiaryListResponseDto> {
+    return BeneficiaryMapper.toListResponse(
+      await this.beneficiariesService.findAll(query, user),
+    );
   }
 
   @Get(':id')
   @ApiOperation({
     summary: 'Get a beneficiary by ID',
-    description: 'Persistence is pending implementation.',
+    description: "Returns a beneficiary of the user's scope by id.",
   })
   @ApiParam({
     name: 'id',
     type: String,
   })
   @ApiOkResponse({
-    description: 'Planned beneficiary detail response.',
+    description: 'The beneficiary detail.',
     standardSchema: beneficiaryResponseSchema,
   })
-  findOne(
+  async findOne(
     @Param('id', { schema: beneficiaryIdSchema })
     id: BeneficiaryIdDto,
-  ) {
-    return this.beneficiariesService.findOne(id);
+    @CurrentUser() user: AuthUser,
+  ): Promise<BeneficiaryResponseDto> {
+    return BeneficiaryMapper.toResponse(
+      await this.beneficiariesService.findOne(id, user),
+    );
   }
 
   @Patch(':id')
   @ApiOperation({
     summary: 'Update a beneficiary',
-    description:
-      'At least one editable field must be provided. Persistence is pending.',
+    description: 'At least one editable field must be provided.',
   })
   @ApiParam({
     name: 'id',
     type: String,
   })
   @ApiOkResponse({
-    description: 'Planned beneficiary update response.',
+    description: 'The updated beneficiary.',
     standardSchema: beneficiaryResponseSchema,
   })
-  update(
+  async update(
     @Param('id', { schema: beneficiaryIdSchema })
     id: BeneficiaryIdDto,
 
     @Body({ schema: updateBeneficiarySchema })
     dto: UpdateBeneficiaryDto,
-  ) {
-    return this.beneficiariesService.update(id, dto);
+
+    @CurrentUser() user: AuthUser,
+  ): Promise<BeneficiaryResponseDto> {
+    return BeneficiaryMapper.toResponse(
+      await this.beneficiariesService.update(id, dto, user),
+    );
   }
 
   @Patch(':id/status')
   @ApiOperation({
     summary: 'Update beneficiary status',
-    description: 'Validates status change data. Persistence is pending.',
+    description:
+      'Applies an allowed status transition and records its history.',
   })
   @ApiParam({
     name: 'id',
     type: String,
   })
   @ApiOkResponse({
-    description: 'Planned beneficiary status response.',
+    description: 'The beneficiary with its new status.',
     standardSchema: beneficiaryResponseSchema,
   })
-  updateStatus(
+  @ApiConflictResponse({
+    description:
+      'The status transition is not allowed (functional design, section 5.1).',
+  })
+  async updateStatus(
     @Param('id', { schema: beneficiaryIdSchema })
     id: BeneficiaryIdDto,
 
     @Body({ schema: updateBeneficiaryStatusSchema })
     dto: UpdateBeneficiaryStatusDto,
-  ) {
-    return this.beneficiariesService.updateStatus(id, dto);
+
+    @CurrentUser() user: AuthUser,
+  ): Promise<BeneficiaryResponseDto> {
+    return BeneficiaryMapper.toResponse(
+      await this.beneficiariesService.updateStatus(id, dto, user),
+    );
   }
 }

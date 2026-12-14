@@ -11,7 +11,7 @@
 ## Pasos
 
 1. Esquemas Zod con normalización del NIT.
-2. DAO en memoria con búsqueda por NIT.
+2. DAO Prisma con búsqueda por NIT; en memoria solo para las pruebas (`test/support`).
 3. Servicio con alcance, unicidad y regla de activación.
 4. Manejador de `grading-model.published`.
 5. Controlador documentado.

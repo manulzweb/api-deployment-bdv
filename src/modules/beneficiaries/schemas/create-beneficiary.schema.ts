@@ -1,12 +1,15 @@
 import { z } from 'zod';
 import { cohortYearSchema } from './cohort-year.schema.js';
 
+/** Length of the `email` column of the tenant `beneficiaries` table. */
+const MAX_EMAIL_LENGTH = 254;
+
 export const createBeneficiarySchema = z.strictObject({
   fullName: z.string().trim().min(1).max(150),
 
   documentNumber: z.string().trim().min(1).max(30),
 
-  email: z.email(),
+  email: z.email().max(MAX_EMAIL_LENGTH),
 
   phone: z.string().regex(/^\+?[0-9]{7,15}$/),
 

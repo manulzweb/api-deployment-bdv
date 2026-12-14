@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
+import { emailOfLength } from '../../../../test/fixtures/beneficiaries.js';
 import { updateBeneficiarySchema } from './update-beneficiary.schema.js';
 
 describe('UpdateBeneficiarySchema', () => {
@@ -22,6 +23,15 @@ describe('UpdateBeneficiarySchema', () => {
 
   it('should reject an empty object', () => {
     expect(updateBeneficiarySchema.safeParse({}).success).toBe(false);
+  });
+
+  it('should accept an email of 254 characters and reject one of 255', () => {
+    expect(
+      updateBeneficiarySchema.safeParse({ email: emailOfLength(254) }).success,
+    ).toBe(true);
+    expect(
+      updateBeneficiarySchema.safeParse({ email: emailOfLength(255) }).success,
+    ).toBe(false);
   });
 
   it('should reject an invalid email', () => {

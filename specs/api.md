@@ -85,19 +85,43 @@ La respuesta de `forgot-password` es la misma exista o no el correo.
 
 Estados: `DRAFT`, `ACTIVE`, `INACTIVE`. Pasar a `ACTIVE` exige un modelo de calificación publicado (`409`).
 
-## 5. Periodos académicos
+## 5. Programas académicos
 
-| Método | Ruta                                                     | Permiso                                             | Descripción                             |
-| ------ | -------------------------------------------------------- | --------------------------------------------------- | --------------------------------------- |
-| POST   | `/academic-periods`                                      | `ies:configure`                                     | Crea el periodo en `SCHEDULED`          |
-| GET    | `/academic-periods`                                      | autenticado                                         | Filtros `status`, `search` (código)     |
-| GET    | `/academic-periods/:id`                                  | autenticado                                         | Detalle                                 |
-| PATCH  | `/academic-periods/:id`                                  | `ies:configure`                                     | Edita; no acepta `status`               |
-| POST   | `/academic-periods/:id/open`                             | `ies:configure`                                     | `SCHEDULED` → `OPEN`                    |
-| POST   | `/academic-periods/:id/close`                            | `period-closure:approve`                            | `OPEN` → `CLOSED` para todas las IES    |
-| POST   | `/academic-periods/:id/reopen`                           | `period:reopen`                                     | `CLOSED` → `OPEN`; `reason` obligatorio |
-| POST   | `/academic-periods/:periodId/ies/:iesId/extend-deadline` | `ies:configure`                                     | Amplía el plazo de una IES              |
-| POST   | `/academic-periods/:periodId/ies/:iesId/close`           | `period-closure:approve` o `period-closure:request` | Cierra el periodo para una IES          |
+| Método | Ruta                   | Permiso         | Descripción                                                                   |
+| ------ | ---------------------- | --------------- | ----------------------------------------------------------------------------- |
+| GET    | `/programs`            | autenticado     | Lista paginada; filtros `iesId`, `schedule`, `active`, `search`               |
+| GET    | `/programs/kpis`       | autenticado     | Totales: `total`, `active`, `inactive`, `linkedBeneficiaries`; filtro `iesId` |
+| GET    | `/programs/:id`        | autenticado     | Detalle con la IES y `beneficiaryCount`; `404` fuera del alcance              |
+| POST   | `/programs`            | `ies:configure` | Crea el programa activo                                                       |
+| PATCH  | `/programs/:id`        | `ies:configure` | Edita nombre, duración o jornada; `reason` en la bitácora                     |
+| PATCH  | `/programs/:id/status` | `ies:configure` | Activa o desactiva (`{ "active": false, "reason": "..." }`)                   |
+
+```json
+{
+  "iesId": "b2ee7544-b70e-4858-8dd7-9b66ec8ba4e3",
+  "name": "Ingeniería de Sistemas",
+  "durationSemesters": 10,
+  "schedule": "DAY"
+}
+```
+
+Jornadas: `DAY`, `NIGHT`, `MIXED`, `VIRTUAL`. No hay `DELETE`: un programa se desactiva.
+
+## 6. Periodos académicos
+
+| Método | Ruta                                                     | Permiso                  | Descripción                                                                           |
+| ------ | -------------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------- |
+| POST   | `/academic-periods`                                      | `ies:configure`          | Crea el periodo en `SCHEDULED`                                                        |
+| GET    | `/academic-periods`                                      | autenticado              | Filtros `status`, `search` (código)                                                   |
+| GET    | `/academic-periods/:id`                                  | autenticado              | Detalle                                                                               |
+| PATCH  | `/academic-periods/:id`                                  | `ies:configure`          | Edita; no acepta `status`                                                             |
+| POST   | `/academic-periods/:id/open`                             | `ies:configure`          | `SCHEDULED` → `OPEN`                                                                  |
+| POST   | `/academic-periods/:id/close`                            | `period-closure:approve` | `OPEN` → `CLOSED` para todas las IES                                                  |
+| POST   | `/academic-periods/:id/reopen`                           | `period:reopen`          | `CLOSED` → `OPEN`; `reason` y `gradeDeadline` futuro obligatorios, `endDate` opcional |
+| POST   | `/academic-periods/:periodId/ies/:iesId/extend-deadline` | `ies:configure`          | Amplía el plazo de una IES                                                            |
+| POST   | `/academic-periods/:periodId/ies/:iesId/request-closure` | `period-closure:request` | El operador solicita el cierre de su IES                                              |
+| POST   | `/academic-periods/:periodId/ies/:iesId/close`           | `period-closure:approve` | Aprueba la solicitud y cierra la IES                                                  |
+| POST   | `/academic-periods/:periodId/ies/:iesId/reject-closure`  | `period-closure:approve` | Rechaza la solicitud; `reason` obligatorio                                            |
 
 ```json
 {
@@ -116,7 +140,7 @@ Estados: `DRAFT`, `ACTIVE`, `INACTIVE`. Pasar a `ACTIVE` exige un modelo de cali
 
 Reglas: `startDate < gradeDeadline <= endDate`; cada ventana empieza antes de terminar y cabe en el periodo.
 
-## 6. Beneficiarios
+## 7. Beneficiarios
 
 | Método | Ruta                        | Permiso           | Descripción                 |
 | ------ | --------------------------- | ----------------- | --------------------------- |
@@ -126,9 +150,9 @@ Reglas: `startDate < gradeDeadline <= endDate`; cada ventana empieza antes de te
 | PATCH  | `/beneficiaries/:id`        | `students:manage` | Edición parcial             |
 | PATCH  | `/beneficiaries/:id/status` | `students:manage` | Cambio de estado con motivo |
 
-Hoy validan la entrada y responden `501`: la persistencia está pendiente (ver `docs/hu-06-registro-administracion-beneficiarios.md`).
+`POST /beneficiaries/import` (`students:manage`): carga masiva por XLSX, campo `file`; responde `200` con el informe por fila. Detalle en `docs/hu-06-registro-administracion-beneficiarios.md`.
 
-## 7. Bitácora
+## 8. Bitácora
 
 | Método | Ruta                        | Permiso          | Descripción                                                 |
 | ------ | --------------------------- | ---------------- | ----------------------------------------------------------- |

@@ -33,6 +33,9 @@ export const periodIesConfigResponseSchema = z.strictObject({
   closed: z.boolean(),
   closedAt: z.iso.datetime().nullable(),
   closingReason: z.string().nullable(),
+  closureRequestedAt: z.iso.datetime().nullable(),
+  closureRequestedById: z.string().nullable(),
+  closureRequestReason: z.string().nullable(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });

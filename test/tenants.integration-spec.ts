@@ -23,6 +23,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TenantTransactionRunner } from '../src/common/ports/tenant-transaction-runner.js';
 import type { Transaction } from '../src/common/ports/transaction-runner.js';
 import { PrismaModule } from '../src/database/prisma.module.js';
+import { runPrismaCli } from './support/prisma-cli.js';
 import {
   IesSchemaNotFoundError,
   TenantPrismaService,
@@ -47,7 +48,8 @@ function run(args: string[], cwd = ROOT): string {
     cwd,
     encoding: 'utf8',
     stdio: 'pipe',
-    env: { ...process.env, DATABASE_URL: databaseUrl },
+    // The update check leaves a detached process that locks cwd on Windows.
+    env: { ...process.env, DATABASE_URL: databaseUrl, CHECKPOINT_DISABLE: '1' },
   });
 }
 
@@ -102,7 +104,10 @@ beforeAll(async () => {
   databaseUrl = `postgres://postgres:${password}@${container.getHost()}:${container.getMappedPort(5432)}/postgres`;
   db = new pg.Pool({ connectionString: databaseUrl });
 
-  run(['npx', '--no-install', 'prisma', 'migrate', 'deploy']);
+  runPrismaCli(['migrate', 'deploy'], {
+    cwd: ROOT,
+    env: { ...process.env, DATABASE_URL: databaseUrl },
+  });
   await db.query(
     `INSERT INTO public.ies (id, name, tax_id, schema_name, updated_at) VALUES
        ($1, 'North', '900000001', 'ies_test_north', now()),
@@ -264,7 +269,9 @@ describe('scripts/migrate-tenants.ts', () => {
     symlinkSync(join(ROOT, 'node_modules'), join(project, 'node_modules'));
   });
 
-  afterAll(() => rmSync(project, { recursive: true, force: true }));
+  afterAll(() =>
+    rmSync(project, { recursive: true, force: true, maxRetries: 20 }),
+  );
 
   function addTenantMigration(name: string, sql: string): void {
     const dir = join(project, 'prisma/tenant/migrations', name);

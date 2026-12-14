@@ -1,0 +1,54 @@
+import type { BaseEntity } from '../../common/entities/base.entity.js';
+import type { BeneficiaryStatus } from '../../common/enums/index.js';
+import type { ImportRejectionDto } from './dto/beneficiary-import-response.dto.js';
+
+/**
+ * Calendar day without time or time zone, as `YYYY-MM-DD`. It mirrors a
+ * PostgreSQL `DATE` column, so it is kept as text end to end: converting it
+ * to a `Date` could move it to the previous day in Colombia (UTC-5).
+ */
+type CalendarDate = string;
+
+/**
+ * Scholarship holder. The tenant table has no `ies_id` (the IES schema says
+ * which IES the row belongs to), so `iesId` is resolved by the DAO from
+ * trusted data (the beneficiary index), never taken from the client.
+ */
+export interface Beneficiary extends BaseEntity {
+  iesId: string;
+  fullName: string;
+  documentNumber: string;
+  email: string;
+  phone: string;
+  originSchool: string;
+  programId: string;
+  currentSemester: number;
+  admissionDate: CalendarDate;
+  cohortYear: number;
+  status: BeneficiaryStatus;
+}
+
+/** One row of the status history, written together with the new status. */
+export interface BeneficiaryStatusChange {
+  previousStatus: BeneficiaryStatus;
+  newStatus: BeneficiaryStatus;
+  reason: string;
+  effectiveDate: CalendarDate;
+  changedById: string;
+}
+
+/** An uploaded workbook, without any HTTP or Express type. */
+export interface ImportFile {
+  content: Uint8Array;
+  /** Name given by the client: only its extension is checked. */
+  fileName: string;
+}
+
+/** Outcome of a bulk import: rows actually registered and rows rejected. */
+export interface BeneficiaryImport {
+  totalRows: number;
+  /** Rows that passed the template checks, registered or not. */
+  validRows: number;
+  imported: Array<{ row: number; beneficiary: Beneficiary }>;
+  rejected: ImportRejectionDto[];
+}

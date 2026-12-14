@@ -1,0 +1,147 @@
+import { InMemoryStore } from '../../src/common/utils/in-memory-store.js';
+import { Global, Module } from '@nestjs/common';
+import {
+  AuditLogger,
+  type AuditEntry,
+} from '../../src/common/ports/audit-logger.js';
+import {
+  TransactionRunner,
+  type Transaction,
+} from '../../src/common/ports/transaction-runner.js';
+import type { Ies } from '../../src/modules/ies/ies.types.js';
+import {
+  IesDao,
+  type IesFilter,
+  type NewIes,
+} from '../../src/modules/ies/dao/ies.dao.js';
+import type {
+  AcademicPeriod,
+  PeriodIesConfig,
+} from '../../src/modules/academic-periods/academic-periods.types.js';
+import type { PeriodQueryDto } from '../../src/modules/academic-periods/dto/period-query.dto.js';
+import {
+  AcademicPeriodDao,
+  type NewPeriod,
+} from '../../src/modules/academic-periods/dao/academic-period.dao.js';
+import {
+  PeriodIesConfigDao,
+  type PeriodIesChanges,
+  type PeriodIesKey,
+} from '../../src/modules/academic-periods/dao/period-ies-config.dao.js';
+
+export class InMemoryIesDao extends IesDao {
+  private readonly store = new InMemoryStore<Ies>();
+  async create(data: NewIes): Promise<Ies> {
+    return this.store.insert(data);
+  }
+  async findById(id: string): Promise<Ies | null> {
+    return this.store.find((row) => row.id === id);
+  }
+  async findByNit(taxId: string): Promise<Ies | null> {
+    return this.store.find(
+      (row) => row.taxId.toLowerCase() === taxId.toLowerCase(),
+    );
+  }
+  async findAll({ id, status, search }: IesFilter): Promise<Ies[]> {
+    const text = search?.toLowerCase() ?? '';
+    return this.store
+      .filter(
+        (row) =>
+          (id === undefined || row.id === id) &&
+          (status === undefined || row.status === status) &&
+          [row.name, row.taxId].some((value) =>
+            value.toLowerCase().includes(text),
+          ),
+      )
+      .sort((left, right) => left.name.localeCompare(right.name));
+  }
+  async update(id: string, changes: Partial<NewIes>): Promise<Ies> {
+    return this.store.update(id, changes);
+  }
+}
+
+export class InMemoryAcademicPeriodDao extends AcademicPeriodDao {
+  private readonly store = new InMemoryStore<AcademicPeriod>();
+  async create(data: NewPeriod): Promise<AcademicPeriod> {
+    return this.store.insert(data);
+  }
+  async findById(id: string): Promise<AcademicPeriod | null> {
+    return this.store.find((row) => row.id === id);
+  }
+  async findByCode(code: string): Promise<AcademicPeriod | null> {
+    return this.store.find(
+      (row) => row.code.toLowerCase() === code.toLowerCase(),
+    );
+  }
+  async findAll({ status, search }: PeriodQueryDto): Promise<AcademicPeriod[]> {
+    const text = search?.toLowerCase() ?? '';
+    return this.store
+      .filter(
+        (row) =>
+          (status === undefined || row.status === status) &&
+          row.code.toLowerCase().includes(text),
+      )
+      .sort(
+        (left, right) => right.startDate.getTime() - left.startDate.getTime(),
+      );
+  }
+  async update(
+    id: string,
+    changes: Partial<NewPeriod>,
+  ): Promise<AcademicPeriod> {
+    return this.store.update(id, changes);
+  }
+}
+
+const CONFIG_DEFAULTS = {
+  extendedDeadline: null,
+  extensionReason: null,
+  closed: false,
+  closedAt: null,
+  closingReason: null,
+  closureRequestedAt: null,
+  closureRequestedById: null,
+  closureRequestReason: null,
+};
+
+export class InMemoryPeriodIesConfigDao extends PeriodIesConfigDao {
+  private readonly store = new InMemoryStore<PeriodIesConfig>();
+  async find({
+    periodId,
+    iesId,
+  }: PeriodIesKey): Promise<PeriodIesConfig | null> {
+    return this.store.find(
+      (row) => row.periodId === periodId && row.iesId === iesId,
+    );
+  }
+  async upsert(
+    key: PeriodIesKey,
+    changes: PeriodIesChanges,
+  ): Promise<PeriodIesConfig> {
+    const existing = await this.find(key);
+    if (existing) return this.store.update(existing.id, changes);
+    return this.store.insert({ ...CONFIG_DEFAULTS, ...changes, ...key });
+  }
+}
+
+export class InMemoryTransactionRunner extends TransactionRunner {
+  run<T>(work: (tx: Transaction) => Promise<T>): Promise<T> {
+    return work(undefined);
+  }
+}
+
+export class NoopAuditLogger extends AuditLogger {
+  record(_entry: AuditEntry, _tx: Transaction): Promise<void> {
+    return Promise.resolve();
+  }
+}
+
+@Global()
+@Module({
+  providers: [
+    { provide: TransactionRunner, useClass: InMemoryTransactionRunner },
+    { provide: AuditLogger, useClass: NoopAuditLogger },
+  ],
+  exports: [TransactionRunner, AuditLogger],
+})
+export class InMemoryAuditTransactionModule {}

@@ -46,3 +46,24 @@
 - Datos ficticios para desarrollo: `prisma/seeds/01-public.sql`, `prisma/seed.ts` y `prisma/seeds/02-tenant.sql` cargan IES, usuarios y 300 beneficiarios simulados por IES con su seguimiento. Solo insertan lo que falta y solo con `NODE_ENV` `development` o `test`.
 - `docker compose up` aplica las migraciones pendientes (`public` y esquemas de IES) y después los seeds. Sin `SEED_PASSWORD`, o con menos de 8 caracteres, no crea usuarios y la API arranca igual.
 - `prisma/seed.ts` ya no sobrescribe filas existentes. `.omc/` se ignora en git (excepto `.omc/skills/`) y en la imagen de Docker.
+- HU-02: módulo de programas académicos en `src/modules/programs` sobre la tabla `programs` (sin migración nueva). Rutas `/api/v1/programs` con listado paginado, totales (`/kpis`), detalle, alta, edición y activación o desactivación (`/:id/status`). No hay borrado: un programa se desactiva.
+- El listado, el detalle y los totales cuentan los beneficiarios de cada programa en el esquema de su IES.
+- La bitácora se escribe en la misma transacción que el cambio: `AuditLogWriter.record` acepta la transacción y `PrismaTransactionRunner` la abre. `AuditService` usa el cliente de esa transacción.
+- `src/database`: `PrismaTransactionRunner`, `transactionClient` y `conflictOnDuplicate` (índice único → `409`), iguales a los de la rama `feature/prisma-persistence-ies-periods`.
+- `check-structure.sh` permite que los DAO importen `src/database/prisma.service.js`.
+- Enum `ProgramSchedule` en `common/enums` y etiqueta `Programs` en Swagger.
+- Decisiones 21 a 23 en `specs/decisions/spec-discrepancies.md`.
+- **HU-01 y HU-05, persistencia:** las IES, los periodos y sus ajustes por IES se guardan en PostgreSQL (`PrismaIesDao`, `PrismaAcademicPeriodDao`, `PrismaPeriodIesConfigDao`). Antes se perdían al reiniciar la API. Los DAO en memoria pasan a `test/support`. El contrato de la API no cambia.
+  - Al crear una IES se genera el nombre de su esquema (`ies.schema_name`). El esquema se crea con `npm run db:migrate:tenants`.
+- **HU-24:** `PrismaAuditLogger` reemplaza a `NoopAuditLogger`: crear, editar y cambiar de estado IES, periodos y programas queda en `audit_logs`, en la misma transacción que el cambio. El rol se lee de la base de datos.
+- Pruebas de integración con PostgreSQL: `test/ies-periods.integration-spec.ts`.
+- **HU-05, cierre por IES (cambia la API):** el operador ya no cierra su IES: solicita el cierre con `POST …/ies/:iesId/request-closure` y el ADMIN la aprueba con `…/close` o la rechaza con `…/reject-closure` y un motivo. La respuesta añade `closureRequestedAt`, `closureRequestedById` y `closureRequestReason`. Migración `20261215100000_period_closure_request`.
+- **HU-05, reapertura (cambia la API):** `POST …/:id/reopen` exige `gradeDeadline` futuro además del motivo, y acepta `endDate`. Antes el periodo se reabría con el plazo vencido y no se podían cargar notas.
+- Pruebas: las de integración funcionan en Windows (`test/support/prisma-cli.ts`) y Vitest y Docker ignoran `.claude/`.
+- **HU-05, avisos de plazos:** al abrir un periodo, cada operador activo recibe un correo con las ventanas de los cortes y la fecha límite de notas, en hora de Colombia (módulo `notifications`). El envío va en segundo plano: un fallo se registra y no impide abrir. Las alertas en el tablero siguen pendientes.
+- `InProcessEventPublisher` reemplaza a `NoopEventPublisher`: los módulos se suscriben con el puerto `EventSubscriber`.
+- **HU-06, persistencia:** las rutas de beneficiarios guardan en el esquema de su IES (`PrismaBeneficiaryDao`) y dejan de responder `501`. El alta escribe la primera fila del historial de estados y cada cambio queda en la bitácora del estudiante, en la misma transacción.
+  - El programa debe estar activo (`409`) y el semestre no puede superar su duración (`400`). Una IES sin esquema responde `409`.
+- **HU-06, carga masiva:** publicada `POST /beneficiaries/import`. Cada fila se guarda o se rechaza por separado y la respuesta detalla los rechazos.
+- **HU-21:** pruebas con operadores reales: cada uno solo llega a su IES, al reasignarlo su mismo token pasa a la IES nueva, y al desactivarlo deja de servir. Lo que hizo antes sigue en la bitácora con su IES de entonces.
+- **HU-06, cuenta del estudiante:** registrar un beneficiario crea su cuenta `STUDENT` en la misma transacción y le envía el enlace para elegir contraseña. Un correo ya usado por otra cuenta responde `409`, o rechaza la fila con `EMAIL_IN_USE` en la carga masiva. Editar el nombre o el correo actualiza la cuenta. Los beneficiarios anteriores a este cambio no tienen cuenta.

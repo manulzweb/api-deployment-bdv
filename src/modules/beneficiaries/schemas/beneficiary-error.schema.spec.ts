@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 
 import {
   beneficiaryValidationErrorSchema,
-  beneficiaryNotImplementedErrorSchema,
+  httpErrorSchema,
 } from './beneficiary-error.schema.js';
 
 describe('BeneficiaryValidationErrorSchema', () => {
@@ -55,34 +55,24 @@ describe('BeneficiaryValidationErrorSchema', () => {
   });
 });
 
-describe('BeneficiaryNotImplementedErrorSchema', () => {
-  const validError = {
-    message: 'Beneficiary persistence is not implemented yet.',
-    error: 'Not Implemented',
-    statusCode: 501,
-  };
-
-  it('should accept a valid not implemented error', () => {
-    const result = beneficiaryNotImplementedErrorSchema.safeParse(validError);
-
-    expect(result.success).toBe(true);
+describe('HttpErrorSchema', () => {
+  it('should accept a standard NestJS HTTP error', () => {
+    expect(
+      httpErrorSchema.safeParse({
+        message: 'The request failed.',
+        error: 'Conflict',
+        statusCode: 409,
+      }).success,
+    ).toBe(true);
   });
 
-  it('should reject an incorrect status code', () => {
-    const result = beneficiaryNotImplementedErrorSchema.safeParse({
-      ...validError,
-      statusCode: 400,
-    });
-
-    expect(result.success).toBe(false);
-  });
-
-  it('should reject an invalid message type', () => {
-    const result = beneficiaryNotImplementedErrorSchema.safeParse({
-      ...validError,
-      message: ['Not implemented'],
-    });
-
-    expect(result.success).toBe(false);
+  it('should reject a non-numeric status code', () => {
+    expect(
+      httpErrorSchema.safeParse({
+        message: 'The request failed.',
+        error: 'Conflict',
+        statusCode: '409',
+      }).success,
+    ).toBe(false);
   });
 });

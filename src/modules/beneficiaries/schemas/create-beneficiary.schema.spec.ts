@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { createBeneficiarySchema } from './create-beneficiary.schema.js';
+import { emailOfLength } from '../../../../test/fixtures/beneficiaries.js';
 
 describe('CreateBeneficiarySchema', () => {
   const validBeneficiary = {
@@ -19,6 +20,22 @@ describe('CreateBeneficiarySchema', () => {
     const result = createBeneficiarySchema.safeParse(validBeneficiary);
 
     expect(result.success).toBe(true);
+  });
+
+  it('should accept an email of 254 characters and reject one of 255', () => {
+    expect(emailOfLength(254)).toHaveLength(254);
+    expect(
+      createBeneficiarySchema.safeParse({
+        ...validBeneficiary,
+        email: emailOfLength(254),
+      }).success,
+    ).toBe(true);
+    expect(
+      createBeneficiarySchema.safeParse({
+        ...validBeneficiary,
+        email: emailOfLength(255),
+      }).success,
+    ).toBe(false);
   });
 
   it('should reject an invalid email', () => {

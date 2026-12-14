@@ -41,6 +41,9 @@ export const PeriodMapper = {
       closed: config.closed,
       closedAt: config.closedAt?.toISOString() ?? null,
       closingReason: config.closingReason,
+      closureRequestedAt: config.closureRequestedAt?.toISOString() ?? null,
+      closureRequestedById: config.closureRequestedById,
+      closureRequestReason: config.closureRequestReason,
       createdAt: config.createdAt.toISOString(),
       updatedAt: config.updatedAt.toISOString(),
     };

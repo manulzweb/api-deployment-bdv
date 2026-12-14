@@ -1,0 +1,128 @@
+import { Injectable } from '@nestjs/common';
+import { PeriodStatus } from '../../../common/enums/index.js';
+import type { Transaction } from '../../../common/ports/transaction-runner.js';
+import { PrismaService } from '../../../database/prisma.service.js';
+import { transactionClient } from '../../../database/transaction-client.js';
+import { conflictOnDuplicate } from '../../../database/unique-conflict.js';
+import type { Prisma } from '../../../generated/prisma/client.js';
+import type { AcademicPeriod, DateWindow } from '../academic-periods.types.js';
+import type { PeriodQueryDto } from '../dto/period-query.dto.js';
+import { AcademicPeriodDao, type NewPeriod } from './academic-period.dao.js';
+import { dateWindowsSchema } from './stored-date-windows.schema.js';
+
+const duplicateCode = (code?: string) =>
+  `An academic period with code "${code}" already exists.`;
+
+/** Academic periods stored in PostgreSQL. */
+@Injectable()
+export class PrismaAcademicPeriodDao extends AcademicPeriodDao {
+  constructor(private readonly prisma: PrismaService) {
+    super();
+  }
+
+  async create(data: NewPeriod, tx?: Transaction): Promise<AcademicPeriod> {
+    const row = await conflictOnDuplicate(
+      transactionClient(this.prisma, tx).academicPeriod.create({
+        data: toCreateColumns(data),
+      }),
+      duplicateCode(data.code),
+    );
+    return toPeriod(row);
+  }
+
+  async findById(id: string, tx?: Transaction): Promise<AcademicPeriod | null> {
+    const row = await transactionClient(
+      this.prisma,
+      tx,
+    ).academicPeriod.findUnique({ where: { id } });
+    return row ? toPeriod(row) : null;
+  }
+
+  async findByCode(
+    code: string,
+    tx?: Transaction,
+  ): Promise<AcademicPeriod | null> {
+    const row = await transactionClient(
+      this.prisma,
+      tx,
+    ).academicPeriod.findFirst({
+      where: { code: { equals: code, mode: 'insensitive' } },
+    });
+    return row ? toPeriod(row) : null;
+  }
+
+  async findAll({ status, search }: PeriodQueryDto): Promise<AcademicPeriod[]> {
+    const rows = await this.prisma.academicPeriod.findMany({
+      where: {
+        status,
+        ...(search && { code: { contains: search, mode: 'insensitive' } }),
+      },
+      orderBy: { startDate: 'desc' },
+    });
+    return rows.map(toPeriod);
+  }
+
+  async update(
+    id: string,
+    changes: Partial<NewPeriod>,
+    tx?: Transaction,
+  ): Promise<AcademicPeriod> {
+    const row = await conflictOnDuplicate(
+      transactionClient(this.prisma, tx).academicPeriod.update({
+        where: { id },
+        data: toColumns(changes),
+      }),
+      duplicateCode(changes.code),
+    );
+    return toPeriod(row);
+  }
+}
+
+function toColumns(data: Partial<NewPeriod>): Prisma.AcademicPeriodUpdateInput {
+  const { gradeCutoffWindows, selfReportWindows, ...rest } = data;
+  return {
+    ...rest,
+    ...(gradeCutoffWindows !== undefined && {
+      gradeCutoffWindows: toStoredWindows(gradeCutoffWindows),
+    }),
+    ...(selfReportWindows !== undefined && {
+      selfReportWindows: toStoredWindows(selfReportWindows),
+    }),
+  };
+}
+
+function toCreateColumns(
+  data: NewPeriod,
+): Prisma.AcademicPeriodUncheckedCreateInput {
+  return {
+    ...data,
+    gradeCutoffWindows: toStoredWindows(data.gradeCutoffWindows),
+    selfReportWindows: toStoredWindows(data.selfReportWindows),
+  };
+}
+
+function toStoredWindows(windows: DateWindow[]): Prisma.InputJsonArray {
+  return windows.map(({ startDate, endDate, ...metadata }) => ({
+    ...metadata,
+    startDate: startDate.toISOString(),
+    endDate: endDate.toISOString(),
+  }));
+}
+
+/** Maps and validates the JSON date windows returned by Prisma. */
+export function toPeriod(
+  row: Prisma.AcademicPeriodGetPayload<object>,
+): AcademicPeriod {
+  return {
+    id: row.id,
+    code: row.code,
+    startDate: row.startDate,
+    endDate: row.endDate,
+    gradeDeadline: row.gradeDeadline,
+    gradeCutoffWindows: dateWindowsSchema.parse(row.gradeCutoffWindows),
+    selfReportWindows: dateWindowsSchema.parse(row.selfReportWindows),
+    status: PeriodStatus[row.status],
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}

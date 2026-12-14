@@ -21,6 +21,7 @@ import type {
   PeriodIesConfig,
 } from '../academic-periods.types.js';
 import type { ClosePeriodDto } from '../dto/close-period.dto.js';
+import type { RejectClosureDto } from '../dto/reject-closure.dto.js';
 import type { ExtendDeadlineDto } from '../dto/extend-deadline.dto.js';
 import { AcademicPeriodDao } from '../dao/academic-period.dao.js';
 import {
@@ -82,8 +83,8 @@ export class PeriodIesService {
     });
   }
 
-  /** Closes the period for one IES, which must be within the user's scope. */
-  async close(
+  /** Requests closure for the IES associated with the operator. */
+  async requestClosure(
     key: PeriodIesKey,
     { reason }: ClosePeriodDto,
     user: AuthUser,
@@ -94,19 +95,77 @@ export class PeriodIesService {
       const { period, config } = await this.load(key, tx);
       if (period.status !== PeriodStatus.OPEN) {
         throw new ConflictException(
-          `Only an OPEN period can be closed for an IES (current status: ${period.status}).`,
+          `Only an OPEN period can receive a closure request (current status: ${period.status}).`,
         );
       }
       assertNotClosedForIes(config);
+      assertNoPendingClosureRequest(config);
+
+      return this.save(
+        key,
+        {
+          closureRequestedAt: new Date(),
+          closureRequestedById: user.id,
+          closureRequestReason: reason ?? null,
+        },
+        { user, previous: config, action: 'STATUS_CHANGE', reason: reason },
+        tx,
+      );
+    });
+  }
+
+  /** Approves a pending closure request. */
+  async approveClosure(
+    key: PeriodIesKey,
+    { reason }: ClosePeriodDto,
+    user: AuthUser,
+  ): Promise<PeriodIesConfig> {
+    return this.transactions.run(async (tx) => {
+      const { period, config } = await this.load(key, tx);
+      if (period.status !== PeriodStatus.OPEN) {
+        throw new ConflictException(
+          'Only an OPEN period can be closed for an IES.',
+        );
+      }
+      assertNotClosedForIes(config);
+      assertPendingClosureRequest(config);
 
       return this.save(
         key,
         {
           closed: true,
           closedAt: new Date(),
-          closingReason: reason ?? null,
+          closingReason: reason ?? config.closureRequestReason,
         },
-        { user, previous: config, action: 'STATUS_CHANGE', reason: reason },
+        {
+          user,
+          previous: config,
+          action: 'STATUS_CHANGE',
+          reason: reason ?? config.closureRequestReason,
+        },
+        tx,
+      );
+    });
+  }
+
+  /** Rejects a pending closure request and records the rejection reason. */
+  async rejectClosure(
+    key: PeriodIesKey,
+    { reason }: RejectClosureDto,
+    user: AuthUser,
+  ): Promise<PeriodIesConfig> {
+    return this.transactions.run(async (tx) => {
+      const { config } = await this.load(key, tx);
+      assertNotClosedForIes(config);
+      assertPendingClosureRequest(config);
+      return this.save(
+        key,
+        {
+          closureRequestedAt: null,
+          closureRequestedById: null,
+          closureRequestReason: null,
+        },
+        { user, previous: config, action: 'STATUS_CHANGE', reason },
         tx,
       );
     });
@@ -167,5 +226,23 @@ export class PeriodIesService {
 function assertNotClosedForIes(config: PeriodIesConfig | null): void {
   if (config?.closed) {
     throw new ConflictException('The IES has already closed this period.');
+  }
+}
+
+function assertNoPendingClosureRequest(config: PeriodIesConfig | null): void {
+  if (config?.closureRequestedAt) {
+    throw new ConflictException(
+      'A closure request is already pending for the IES.',
+    );
+  }
+}
+
+function assertPendingClosureRequest(
+  config: PeriodIesConfig | null,
+): asserts config is PeriodIesConfig {
+  if (!config?.closureRequestedAt || !config.closureRequestedById) {
+    throw new ConflictException(
+      'There is no pending closure request for the IES.',
+    );
   }
 }
