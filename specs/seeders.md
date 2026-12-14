@@ -1,6 +1,6 @@
 # Especificación del seed de Beca de tu Vida
 
-Estado: ⬜ pendiente.
+Estado: ✅ implementado (`prisma/seed.ts`, ejecutar con `SEED_PASSWORD=... npm run seed`).
 
 ## 1. Ejecución
 
