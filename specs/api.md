@@ -85,7 +85,29 @@ La respuesta de `forgot-password` es la misma exista o no el correo.
 
 Estados: `DRAFT`, `ACTIVE`, `INACTIVE`. Pasar a `ACTIVE` exige un modelo de calificación publicado (`409`).
 
-## 5. Periodos académicos
+## 5. Programas académicos
+
+| Método | Ruta                   | Permiso         | Descripción                                                                   |
+| ------ | ---------------------- | --------------- | ----------------------------------------------------------------------------- |
+| GET    | `/programs`            | autenticado     | Lista paginada; filtros `iesId`, `schedule`, `active`, `search`               |
+| GET    | `/programs/kpis`       | autenticado     | Totales: `total`, `active`, `inactive`, `linkedBeneficiaries`; filtro `iesId` |
+| GET    | `/programs/:id`        | autenticado     | Detalle con la IES y `beneficiaryCount`; `404` fuera del alcance              |
+| POST   | `/programs`            | `ies:configure` | Crea el programa activo                                                       |
+| PATCH  | `/programs/:id`        | `ies:configure` | Edita nombre, duración o jornada; `reason` en la bitácora                     |
+| PATCH  | `/programs/:id/status` | `ies:configure` | Activa o desactiva (`{ "active": false, "reason": "..." }`)                   |
+
+```json
+{
+  "iesId": "b2ee7544-b70e-4858-8dd7-9b66ec8ba4e3",
+  "name": "Ingeniería de Sistemas",
+  "durationSemesters": 10,
+  "schedule": "DAY"
+}
+```
+
+Jornadas: `DAY`, `NIGHT`, `MIXED`, `VIRTUAL`. No hay `DELETE`: un programa se desactiva.
+
+## 6. Periodos académicos
 
 | Método | Ruta                                                     | Permiso                                             | Descripción                             |
 | ------ | -------------------------------------------------------- | --------------------------------------------------- | --------------------------------------- |
@@ -116,7 +138,7 @@ Estados: `DRAFT`, `ACTIVE`, `INACTIVE`. Pasar a `ACTIVE` exige un modelo de cali
 
 Reglas: `startDate < gradeDeadline <= endDate`; cada ventana empieza antes de terminar y cabe en el periodo.
 
-## 6. Beneficiarios
+## 7. Beneficiarios
 
 | Método | Ruta                        | Permiso           | Descripción                 |
 | ------ | --------------------------- | ----------------- | --------------------------- |
@@ -128,7 +150,7 @@ Reglas: `startDate < gradeDeadline <= endDate`; cada ventana empieza antes de te
 
 Hoy validan la entrada y responden `501`: la persistencia está pendiente (ver `docs/hu-06-registro-administracion-beneficiarios.md`).
 
-## 7. Bitácora
+## 8. Bitácora
 
 | Método | Ruta                        | Permiso          | Descripción                                                 |
 | ------ | --------------------------- | ---------------- | ----------------------------------------------------------- |

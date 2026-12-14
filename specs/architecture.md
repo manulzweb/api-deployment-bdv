@@ -20,6 +20,7 @@ src/
     ├── audit/              bitácora de auditoría
     ├── mail/               envío de correo (infraestructura)
     ├── ies/                instituciones de educación superior
+    ├── programs/           programas académicos de cada IES
     ├── academic-periods/   periodos académicos y plazos por IES
     └── beneficiaries/      beneficiarios
 prisma/      esquema y migraciones
