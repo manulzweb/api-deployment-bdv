@@ -1,7 +1,7 @@
 import { betterAuth, type BetterAuthOptions } from 'better-auth';
 import { jwt, openAPI } from 'better-auth/plugins';
 import pg from 'pg';
-import { Role } from '../../../common/enums/index.js';
+import { Role, UserStatus } from '../../../common/enums/index.js';
 import type { AuthConfig } from './auth.config.js';
 import { PasswordResetHooks, toResetUser } from './password-reset-hooks.js';
 import { RESET_LINK_TTL_MINUTES } from '../../../config/password-reset.js';
@@ -60,6 +60,13 @@ export function createBetterAuth(
           type: 'string',
           required: true,
           defaultValue: Role.STUDENT,
+          input: false,
+        },
+        // Only the user management module (HU-21) changes it, server side.
+        status: {
+          type: 'string',
+          required: true,
+          defaultValue: UserStatus.ACTIVE,
           input: false,
         },
         iesId: { type: 'string', required: false, input: false },

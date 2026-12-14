@@ -74,9 +74,13 @@ export class TestApi {
   }
 
   /** Creates a user with `role` and signs it in through the public routes. */
-  async signInAs(role: Role, iesId?: string): Promise<ApiSession> {
+  async signInAs(
+    role: Role,
+    iesId?: string,
+    studentId?: string,
+  ): Promise<ApiSession> {
     const email = `${randomBytes(6).toString('hex')}@example.com`;
-    await this.createUser(email, role, iesId);
+    await this.createUser(email, role, iesId, PASSWORD, studentId);
     return this.signIn(email);
   }
 
@@ -86,10 +90,11 @@ export class TestApi {
     role: Role,
     iesId?: string,
     password = PASSWORD,
+    studentId?: string,
   ): Promise<void> {
     const context = await this.auth.$context;
     const user = await context.internalAdapter.createUser(
-      { email, name: role, role, iesId },
+      { email, name: role, role, iesId, studentId },
       { method: 'admin' },
     );
     await context.internalAdapter.linkAccount({

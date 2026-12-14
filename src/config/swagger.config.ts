@@ -17,6 +17,7 @@ export function createOpenApiDocument(app: INestApplication): OpenAPIObject {
     .addTag('Academic Periods', 'Academic periods and their deadlines per IES')
     .addTag('Audit', 'Audit log')
     .addTag('Health', 'Liveness check')
+    .addTag('Users', 'User accounts, roles and access (administrators only)')
     .addBearerAuth()
     .build();
   return SwaggerModule.createDocument(app, config);

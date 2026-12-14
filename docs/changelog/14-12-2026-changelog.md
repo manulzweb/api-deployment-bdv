@@ -27,3 +27,12 @@
   - Cambiado: `.env.example` sube `NODE_HEAP_MB` de 384 a 512 (`nest start --watch` también compila el cliente de las IES y con 384 MB se queda sin memoria) y `APP_MEM_LIMIT` de 512M a 1G, para que el heap no ocupe todo el contenedor. Copia los valores a tu `.env`.
   - Corregido: `scripts/migrate-tenants.ts` fallaba (`2BP01`) con una migración de IES que borra o cambia una columna leída por una vista `public.v_*`. Ahora, solo si hay migraciones pendientes, borra antes las vistas `public.v_*` que leen tablas de una IES (ninguna otra) y las regenera al final, aunque falle una IES. Si la regeneración también falla, el error que se informa es el de la migración.
   - Documentación: ADR-004 y las secciones afectadas de `architecture.md`, `database.md`, `security.md` y `testing.md`.
+- HU-21, administración de usuarios y permisos (`src/modules/users/`): alta, listado, edición, desactivación y reactivación de cuentas. Rutas `POST/GET /users`, `GET/PATCH /users/:id`, `POST /users/:id/deactivate` y `POST /users/:id/activate`.
+- Permiso nuevo `users:manage`, solo para `ADMIN`. Supervisor, operador y estudiante reciben `403`.
+- Estado de la cuenta (`UserStatus`: `ACTIVE`, `INACTIVE`). Un usuario desactivado recibe `401` con el JWT que ya tenía, y se cierran sus sesiones. Un estado ausente o desconocido se trata como desactivado.
+- El alta crea la cuenta sin contraseña y envía el enlace de un solo uso de la recuperación de contraseña (HU-24); nadie maneja contraseñas en claro.
+- Reglas: un operador exige una IES existente y no inactiva, y los roles de Secretaría no llevan IES; el correo no se repite (409); nadie cambia su propio rol ni se desactiva; siempre queda un administrador activo; las cuentas de estudiante no se editan desde aquí (HU-06).
+- Migración `20261214120000_user_status_and_constraints`: columna `status` y restricciones de rol y de coherencia entre rol y alcance. Se crean `NOT VALID`, así que no revisan las filas existentes.
+- `@Auditable` en las rutas de escritura; la edición y los cambios de estado exigen un motivo de al menos 5 caracteres.
+- Pruebas unitarias (servicio, reglas, esquemas, mapper, matriz de permisos) y e2e de acceso por rol, alta con enlace, duplicados, desactivación y autoprotección.
+- Auditoría previa: `docs/audits/14-12-2026-hu-21-usuarios-permisos-audit.md`.

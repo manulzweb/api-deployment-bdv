@@ -61,6 +61,8 @@ model User {
   updatedAt     DateTime          @default(now()) @updatedAt
   /// Role: ADMIN, SUPERVISOR, IES_OPERATOR or STUDENT (see src/common/enums/index.ts).
   role          String            @default("STUDENT")
+  /// ACTIVE or INACTIVE (see UserStatus). An INACTIVE account cannot sign in.
+  status        String            @default("ACTIVE")
   /// IES of an IES_OPERATOR (or of a STUDENT).
   iesId         String?
   /// Student record, for the STUDENT role.

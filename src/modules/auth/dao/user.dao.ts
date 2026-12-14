@@ -9,6 +9,7 @@ interface UserRow {
   email: string;
   name: string;
   role?: unknown;
+  status?: unknown;
   iesId?: string | null;
   studentId?: string | null;
 }
@@ -34,6 +35,7 @@ export class UserDao {
       email: row.email,
       name: row.name,
       role: typeof row.role === 'string' ? row.role : '',
+      status: typeof row.status === 'string' ? row.status : '',
       iesId: row.iesId ?? null,
       studentId: row.studentId ?? null,
     };

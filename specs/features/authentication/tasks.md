@@ -15,5 +15,5 @@
 - [x] AUTH-T013: Probar permisos, alcance y denegación por defecto.
 - [x] AUTH-T014: Probar cambio de rol y logout.
 - [x] AUTH-T015: Pasar roles y campos a inglés con migración (`english_roles`).
-- [ ] AUTH-T016: Módulo de gestión de usuarios (alta por ADMIN).
+- [x] AUTH-T016: Módulo de gestión de usuarios (alta por ADMIN).
 - [ ] AUTH-T017: Seed de usuarios iniciales.
