@@ -110,6 +110,55 @@ describe('Users on Postgres (integration)', () => {
     });
   });
 
+  it('keeps earlier audit ownership when an operator changes IES', async () => {
+    const activeIes = { status: 'ACTIVE' };
+    const iesService = {
+      findOne: () => Promise.resolve(activeIes),
+    } as unknown as IesService;
+    const scopedService = new UsersService(dao, iesService, {
+      send: () => Promise.resolve(),
+    });
+    const firstIes = 'audit-ies-first';
+    const secondIes = 'audit-ies-second';
+    await pool.query(
+      `INSERT INTO public.ies (id, name, tax_id, updated_at) VALUES
+         ($1, 'Audit IES First', '920000001-1', now()),
+         ($2, 'Audit IES Second', '920000002-2', now())`,
+      [firstIes, secondIes],
+    );
+    const operator = await scopedService.create(
+      {
+        email: 'audit.operator@example.com',
+        name: 'Audit Operator',
+        role: Role.IES_OPERATOR,
+        iesId: firstIes,
+      },
+      adminUser,
+    );
+    const auditId = randomBytes(16).toString('hex');
+
+    await pool.query(
+      `INSERT INTO public.audit_logs
+        (id, user_id, user_role, ies_id, action, entity, entity_id)
+       VALUES ($1, $2, $3, $4, 'UPDATE', 'User', $5)`,
+      [auditId, operator.id, Role.IES_OPERATOR, firstIes, operator.id],
+    );
+
+    await scopedService.update(
+      operator.id,
+      { iesId: secondIes, reason: 'Reassigned to another IES' },
+      adminUser,
+    );
+
+    const { rows } = await pool.query<{
+      user_id: string;
+      ies_id: string;
+    }>('SELECT user_id, ies_id FROM public.audit_logs WHERE id = $1', [
+      auditId,
+    ]);
+    expect(rows).toEqual([{ user_id: operator.id, ies_id: firstIes }]);
+  });
+
   it('answers 409 to all but one of the requests for the same email', async () => {
     const results = await Promise.allSettled(
       Array.from({ length: 5 }, () => createAdmin('same@example.com')),

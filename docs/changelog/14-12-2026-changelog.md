@@ -65,3 +65,4 @@
 - **HU-06, persistencia:** las rutas de beneficiarios guardan en el esquema de su IES (`PrismaBeneficiaryDao`) y dejan de responder `501`. El alta escribe la primera fila del historial de estados y cada cambio queda en la bitácora del estudiante, en la misma transacción.
   - El programa debe estar activo (`409`) y el semestre no puede superar su duración (`400`). Una IES sin esquema responde `409`.
 - **HU-06, carga masiva:** publicada `POST /beneficiaries/import`. Cada fila se guarda o se rechaza por separado y la respuesta detalla los rechazos.
+- **HU-21:** pruebas con operadores reales: cada uno solo llega a su IES, al reasignarlo su mismo token pasa a la IES nueva, y al desactivarlo deja de servir. Lo que hizo antes sigue en la bitácora con su IES de entonces.
