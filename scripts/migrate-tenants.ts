@@ -49,12 +49,23 @@ try {
     rows.map((row) => row.schema_name),
   );
   if (pending.length > 0) await dropViewsOverTenantTables(pool);
-  await runThenRefreshViews(pool, () => pending.forEach(migrateSchema));
+  await runThenRefreshViews(pool, () => migrateEvery(pending));
   console.log(
     `${rows.length} IES schema(s) up to date; ${pending.length} migrated.`,
   );
 } finally {
   await pool.end();
+}
+
+/**
+ * Tries every schema before failing: the views union the columns of all of them,
+ * so one that fails must not leave the next ones without the new columns.
+ */
+function migrateEvery(schemas: string[]): void {
+  const failures = schemas
+    .map((schema) => errorOf(() => migrateSchema(schema)))
+    .filter((error) => error !== undefined);
+  if (failures.length > 0) throw failures[0];
 }
 
 function migrateSchema(schema: string): void {

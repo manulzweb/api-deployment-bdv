@@ -127,7 +127,8 @@ it('enforces database constraints, triggers, seed idempotency and consolidated v
 
     // Published grading model versions can only be archived; archived versions are immutable.
     const versionRow = await pool.query<{ id: string }>(
-      `SELECT id FROM grading_model_versions WHERE status = 'PUBLISHED' LIMIT 1`,
+      // The one the seed assigns to the active IES: records may only use that one.
+      `SELECT version_id AS id FROM ies_grading_models LIMIT 1`,
     );
     const versionId = versionRow.rows[0]?.id;
     expect(versionId).toBeDefined();
@@ -163,7 +164,8 @@ it('enforces database constraints, triggers, seed idempotency and consolidated v
       `SELECT id FROM academic_periods WHERE code = '2026-2'`,
     );
     const activeProgram = await pool.query<{ id: string }>(
-      `SELECT id FROM programs LIMIT 1`,
+      `SELECT p.id FROM programs p JOIN ies i ON i.id = p.ies_id
+       WHERE i.schema_name = 'ies_demo_active' LIMIT 1`,
     );
     const periodId = activePeriod.rows[0]?.id;
     const programId = activeProgram.rows[0]?.id;
