@@ -52,19 +52,21 @@ model AuditLog {
 }
 
 model User {
-  id            String    @id
+  id            String            @id
   name          String
-  email         String    @unique
-  emailVerified Boolean   @default(false)
+  email         String            @unique
+  emailVerified Boolean           @default(false)
   image         String?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @default(now()) @updatedAt
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @default(now()) @updatedAt
   /// Role: ADMIN, SUPERVISOR, IES_OPERATOR or STUDENT (see src/common/enums/index.ts).
-  role          String    @default("STUDENT")
+  role          String            @default("STUDENT")
   /// IES of an IES_OPERATOR (or of a STUDENT).
   iesId         String?
   /// Student record, for the STUDENT role.
-  studentId     String?
+  studentId     String?           @unique
+  ies           Ies?              @relation(fields: [iesId], references: [id], onDelete: Restrict)
+  beneficiary   BeneficiaryIndex? @relation(fields: [studentId], references: [beneficiaryId], onDelete: Restrict)
   sessions      Session[]
   accounts      Account[]
 
@@ -72,6 +74,7 @@ model User {
   publishedGradingModels     GradingModelVersion[] @relation("GradingModelPublishedBy")
   registeredIesGradingModels IesGradingModel[]     @relation("IesGradingModelRegisteredBy")
 
+  @@index([iesId])
   @@map("user")
 }
 
@@ -190,6 +193,7 @@ model Ies {
   createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
+  users              User[]
   programs           Program[]
   periodConfigs      PeriodIesConfig[]
   gradingModels      IesGradingModel[]
@@ -450,6 +454,8 @@ model IesGradingModel {
   // program_id cannot be repeated.
   @@unique([iesId, programId, fromPeriodId])
   @@index([versionId])
+  @@index([fromPeriodId])
+  @@index([toPeriodId])
   @@map("ies_grading_models")
 }
 
@@ -484,6 +490,7 @@ model PromotionRule {
 
   version GradingModelVersion? @relation(fields: [versionId], references: [id], onDelete: SetNull)
 
+  @@index([versionId])
   @@map("promotion_rules")
 }
 
@@ -502,6 +509,7 @@ model RiskRule {
 
   version GradingModelVersion? @relation(fields: [versionId], references: [id], onDelete: SetNull)
 
+  @@index([versionId])
   @@map("risk_rules")
 }
 
@@ -543,7 +551,8 @@ model BeneficiaryIndex {
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  ies Ies @relation(fields: [iesId], references: [id], onDelete: Restrict)
+  ies  Ies   @relation(fields: [iesId], references: [id], onDelete: Restrict)
+  user User?
 
   @@index([iesId])
   @@map("beneficiary_index")
