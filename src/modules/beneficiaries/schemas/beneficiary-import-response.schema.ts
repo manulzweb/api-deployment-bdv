@@ -10,6 +10,7 @@ export const importRejectionReasonSchema = z.enum([
   'INVALID_ROW',
   'DUPLICATE_IN_FILE',
   'ALREADY_REGISTERED',
+  'EMAIL_IN_USE',
   'NOT_FOUND',
 ]);
 

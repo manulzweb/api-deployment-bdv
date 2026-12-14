@@ -7,6 +7,7 @@ import type { AuthUser } from '../../common/decorators/index.js';
 import { BeneficiariesService } from './beneficiaries.service.js';
 import {
   DuplicateDocumentNumberException,
+  EmailInUseException,
   IesNotReadyException,
   InactiveProgramException,
   SemesterOutOfRangeException,
@@ -28,7 +29,7 @@ import { readFirstWorksheet } from './import/xlsx-reader.js';
 import { importRejectionReasonSchema } from './schemas/beneficiary-import-response.schema.js';
 
 const XLSX_EXTENSION = /\.xlsx$/i;
-const { ALREADY_REGISTERED, INVALID_ROW, NOT_FOUND } =
+const { ALREADY_REGISTERED, EMAIL_IN_USE, INVALID_ROW, NOT_FOUND } =
   importRejectionReasonSchema.enum;
 
 /**
@@ -103,6 +104,13 @@ function parseWorkbook({ content, fileName }: ImportFile): ImportValidation {
  * place in the program is INVALID_ROW.
  */
 function toRejection(row: number, error: unknown): ImportRejectionDto | null {
+  if (error instanceof EmailInUseException) {
+    return {
+      row,
+      reason: EMAIL_IN_USE,
+      errors: [{ field: 'email', message: error.message }],
+    };
+  }
   if (error instanceof DuplicateDocumentNumberException) {
     return {
       row,

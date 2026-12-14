@@ -8,6 +8,7 @@ import type { Page } from '../../common/dto/page.js';
 import { BeneficiaryStatus } from '../../common/enums/index.js';
 import { AuditLogger } from '../../common/ports/audit-logger.js';
 import { TenantTransactionRunner } from '../../common/ports/tenant-transaction-runner.js';
+import { AccountInvitation } from '../users/account-invitation.js';
 import type { Transaction } from '../../common/ports/transaction-runner.js';
 import { toPage } from '../../common/utils/to-page.js';
 import { IesSchemaNotFoundError } from '../../database/tenant-prisma.service.js';
@@ -29,6 +30,7 @@ import type { UpdateBeneficiaryStatusDto } from './dto/update-beneficiary-status
 import type { UpdateBeneficiaryDto } from './dto/update-beneficiary.dto.js';
 import {
   DuplicateDocumentNumberException,
+  EmailInUseException,
   IesNotReadyException,
   InactiveProgramException,
   SemesterOutOfRangeException,
@@ -36,6 +38,10 @@ import {
 import { IesDirectory } from './ies-directory.js';
 import { ProgramDirectory } from './program-directory.js';
 import { isAllowedStatusTransition } from './rules/status-transitions.js';
+import {
+  StudentAccountDao,
+  StudentEmailUniqueViolationError,
+} from './dao/student-account.dao.js';
 
 const AUDIT_ENTITY = 'beneficiary';
 
@@ -56,6 +62,8 @@ export class BeneficiariesService {
     private readonly scope: ScopeService,
     private readonly iesDirectory: IesDirectory,
     private readonly programs: ProgramDirectory,
+    private readonly studentAccounts: StudentAccountDao,
+    private readonly invitation: AccountInvitation,
   ) {}
 
   /** Registers an ACTIVE beneficiary in an IES within the user's scope. */
@@ -66,9 +74,11 @@ export class BeneficiariesService {
     await this.scope.assertIesAccess(user, dto.iesId);
     await this.assertEnrollmentTarget(dto);
     await this.assertDocumentNumberIsAvailable(dto.documentNumber);
+    await this.assertEmailIsAvailable(dto.email);
 
-    return this.runInIes(dto.iesId, async (tx) => {
+    const result = await this.runInIes(dto.iesId, async (tx) => {
       const created = await this.insert(dto, user.id, tx);
+      const account = await this.createStudentAccount(created, tx);
       await this.audit.record(
         {
           userId: user.id,
@@ -81,8 +91,12 @@ export class BeneficiariesService {
         },
         tx,
       );
-      return created;
+      return { beneficiary: created, account };
     });
+    // Not awaited: it never throws, and a slow mail server must not delay the
+    // registration nor multiply its delay by each row of a bulk import.
+    void this.invitation.send(result.account);
+    return result.beneficiary;
   }
 
   /** Lists the beneficiaries of the user's scope; client filters only narrow it. */
@@ -111,9 +125,13 @@ export class BeneficiariesService {
     user: AuthUser,
   ): Promise<Beneficiary> {
     const current = await this.getAccessible(id, user);
+    if (dto.email && !isSameEmail(dto.email, current.email)) {
+      await this.assertEmailIsAvailable(dto.email);
+    }
     return this.runInIes(current.iesId, async (tx) => {
       const stored = await this.getAccessible(id, user, tx);
       const updated = await this.saveUpdate(id, dto, tx);
+      await this.syncStudentAccount(id, dto, tx);
 
       await this.audit.record(
         {
@@ -290,6 +308,47 @@ export class BeneficiariesService {
     }
   }
 
+  private async assertEmailIsAvailable(email: string): Promise<void> {
+    if (await this.studentAccounts.isEmailInUse(email))
+      throw new EmailInUseException();
+  }
+
+  /** Keeps the name and the sign-in email of the account equal to the record. */
+  private async syncStudentAccount(
+    beneficiaryId: string,
+    { email, fullName }: UpdateBeneficiaryDto,
+    tx: Transaction,
+  ): Promise<void> {
+    if (email === undefined && fullName === undefined) return;
+    try {
+      await this.studentAccounts.update(
+        { beneficiaryId, email, name: fullName },
+        tx,
+      );
+    } catch (error) {
+      throw toEmailConflict(error);
+    }
+  }
+
+  private async createStudentAccount(
+    beneficiary: Beneficiary,
+    tx: Transaction,
+  ) {
+    try {
+      return await this.studentAccounts.create(
+        {
+          beneficiaryId: beneficiary.id,
+          email: beneficiary.email,
+          name: beneficiary.fullName,
+          iesId: beneficiary.iesId,
+        },
+        tx,
+      );
+    } catch (error) {
+      throw toEmailConflict(error);
+    }
+  }
+
   /** The unique index still decides when two registrations race. */
   private async insert(
     dto: CreateBeneficiaryDto,
@@ -351,4 +410,15 @@ function pickChangedFields(
     (key): key is keyof UpdateBeneficiaryDto => key in beneficiary,
   );
   return Object.fromEntries(fields.map((key) => [key, beneficiary[key]]));
+}
+
+function isSameEmail(a: string, b: string): boolean {
+  return a.toLowerCase() === b.toLowerCase();
+}
+
+/** Another request may take the email between the check and the write. */
+function toEmailConflict(error: unknown): unknown {
+  return error instanceof StudentEmailUniqueViolationError
+    ? new EmailInUseException()
+    : error;
 }

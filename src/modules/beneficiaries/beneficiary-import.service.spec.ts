@@ -31,6 +31,9 @@ import {
 import { IesDirectory } from './ies-directory.js';
 import { IMPORT_COLUMNS, type ImportColumn } from './import/import-template.js';
 import { ProgramDirectory } from './program-directory.js';
+import { AccountInvitation } from '../users/account-invitation.js';
+import { StudentAccountDao } from './dao/student-account.dao.js';
+import { InMemoryStudentAccountDao } from '../../../test/support/student-account-fakes.js';
 
 /** Synthetic row in template order; no real person is described here. */
 const row = (
@@ -40,7 +43,7 @@ const row = (
   const values: Record<ImportColumn, CellInput> = {
     fullName: 'Test Student',
     documentNumber,
-    email: 'student@example.com',
+    email: `${documentNumber}@example.com`,
     phone: '3001234567',
     originSchool: 'Test School',
     iesId: 'ies-a',
@@ -79,6 +82,14 @@ describe('BeneficiaryImportService', () => {
         { provide: AuditLogger, useValue: audit },
         { provide: IesDirectory, useValue: new FakeIesDirectory() },
         { provide: ProgramDirectory, useValue: programs },
+        {
+          provide: StudentAccountDao,
+          useValue: new InMemoryStudentAccountDao(),
+        },
+        {
+          provide: AccountInvitation,
+          useValue: { send: async () => undefined },
+        },
       ],
     }).compile();
     return moduleRef.get(BeneficiaryImportService);
@@ -104,6 +115,21 @@ describe('BeneficiaryImportService', () => {
     expect(audit.entries.map(({ action }) => action)).toEqual([
       'CREATE',
       'CREATE',
+    ]);
+  });
+
+  it('keeps the first row when two imported rows share an email', async () => {
+    const result = await importService.importWorkbook(
+      workbook(
+        row('9100000001', { email: 'shared@example.com' }),
+        row('9100000002', { email: 'SHARED@example.com' }),
+      ),
+      adminUser,
+    );
+
+    expect(result.imported).toHaveLength(1);
+    expect(result.rejected).toMatchObject([
+      { row: 3, reason: 'EMAIL_IN_USE', errors: [{ field: 'email' }] },
     ]);
   });
 

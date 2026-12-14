@@ -48,7 +48,7 @@ Fuente: `docs/diseno-funcional-v1.0.md`. Estado: ✅ hecho, 🟡 parcial, ⬜ pe
 
 ## 5. Beneficiarios (HU-06)
 
-- ✅ BEN-001: Alta individual. Faltan la cuenta del estudiante y el riesgo inicial.
+- ✅ BEN-001: Alta individual, con la cuenta del estudiante y su invitación.
 - ✅ BEN-002: Listado paginado con filtros.
 - ✅ BEN-003: Edición parcial.
 - ✅ BEN-004: Cambio de estado con motivo y fecha efectiva.

@@ -16,5 +16,6 @@ import { UsersService } from './users.service.js';
     { provide: UsersDao, useClass: BetterAuthUsersDao },
     { provide: AccountInvitation, useClass: PasswordLinkInvitation },
   ],
+  exports: [AccountInvitation],
 })
 export class UsersModule {}

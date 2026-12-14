@@ -26,6 +26,9 @@ import {
 } from '../src/modules/beneficiaries/dao/beneficiary.dao.js';
 import { BeneficiariesService } from '../src/modules/beneficiaries/beneficiaries.service.js';
 import { PrismaBeneficiaryDao } from '../src/modules/beneficiaries/dao/prisma-beneficiary.dao.js';
+import { StudentEmailUniqueViolationError } from '../src/modules/beneficiaries/dao/student-account.dao.js';
+import { PrismaStudentAccountDao } from '../src/modules/beneficiaries/dao/prisma-student-account.dao.js';
+import type { AccountInvitation } from '../src/modules/users/account-invitation.js';
 import { ScopeService } from '../src/modules/auth/index.js';
 import {
   FakeProgramDirectory,
@@ -54,6 +57,8 @@ let prisma: PrismaService;
 let tenants: TenantPrismaService;
 let transactions: TenantTransactionRunner;
 let dao: PrismaBeneficiaryDao;
+let studentAccounts: PrismaStudentAccountDao;
+const invitations: Array<{ id: string; email: string; name: string }> = [];
 
 function run(args: string[]): void {
   execFileSync(process.execPath, args, {
@@ -141,6 +146,7 @@ describe('PrismaBeneficiaryDao (integration)', () => {
     tenants = app.get(TenantPrismaService);
     transactions = app.get(TenantTransactionRunner);
     dao = new PrismaBeneficiaryDao(prisma, tenants);
+    studentAccounts = new PrismaStudentAccountDao(prisma);
   }, 300_000);
 
   afterAll(async () => {
@@ -296,6 +302,17 @@ describe('PrismaBeneficiaryDao (integration)', () => {
         app.get(ScopeService),
         { exists: () => Promise.resolve(true) },
         programs,
+        studentAccounts,
+        {
+          send: async (account) => {
+            invitations.push(account);
+            const { rows } = await db.query<{ found: boolean }>(
+              'SELECT EXISTS (SELECT 1 FROM public."user" WHERE id = $1) AS found',
+              [account.id],
+            );
+            expect(rows[0]?.found).toBe(true);
+          },
+        } satisfies AccountInvitation,
       );
     }
 
@@ -326,6 +343,82 @@ describe('PrismaBeneficiaryDao (integration)', () => {
       ]);
     });
 
+    it('creates a scoped student account, invites after commit, and updates its email', async () => {
+      const service = buildService();
+      const data = registration('5200000010');
+      data.email = '5200000010@example.com';
+      const beneficiary = await service.create(data, admin);
+      const account = await db.query<{
+        role: string;
+        iesId: string;
+        studentId: string;
+        emailVerified: boolean;
+      }>(
+        'SELECT role, "iesId", "studentId", "emailVerified" FROM public."user" WHERE "studentId" = $1',
+        [beneficiary.id],
+      );
+      expect(account.rows[0]).toEqual({
+        role: 'STUDENT',
+        iesId: IES_A,
+        studentId: beneficiary.id,
+        emailVerified: false,
+      });
+      expect(invitations.at(-1)).toMatchObject({
+        email: beneficiary.email.toLowerCase(),
+      });
+
+      await service.update(
+        beneficiary.id,
+        { email: 'updated-student@example.com' },
+        admin,
+      );
+      await expect(
+        db.query(
+          'SELECT 1 FROM public."user" WHERE "studentId" = $1 AND email = $2',
+          [beneficiary.id, 'updated-student@example.com'],
+        ),
+      ).resolves.toMatchObject({ rowCount: 1 });
+    });
+
+    it('rejects an email already in use without storing the beneficiary', async () => {
+      const service = buildService();
+      await service.create(registration('5200000011'), admin);
+      const duplicate = registration('5200000012');
+      duplicate.email = '5200000011@example.com';
+      await expect(service.create(duplicate, admin)).rejects.toThrow(
+        'already registered',
+      );
+      await expect(dao.isDocumentNumberRegistered('5200000012')).resolves.toBe(
+        false,
+      );
+    });
+
+    it('reports an email taken by a concurrent registration', async () => {
+      await buildService().create(registration('5200000013'), admin);
+
+      // Straight to the DAO: the unique index decides, not the prior check.
+      await expect(
+        transactions.run(IES_A, async (tx) => {
+          const row = await dao.create(
+            newBeneficiary('5200000014', IES_A, PROGRAM_A),
+            tx,
+          );
+          return studentAccounts.create(
+            {
+              beneficiaryId: row.id,
+              email: '5200000013@EXAMPLE.com',
+              name: row.fullName,
+              iesId: IES_A,
+            },
+            tx,
+          );
+        }),
+      ).rejects.toBeInstanceOf(StudentEmailUniqueViolationError);
+      await expect(dao.isDocumentNumberRegistered('5200000014')).resolves.toBe(
+        false,
+      );
+    });
+
     it('registers nothing when the audit entry cannot be written', async () => {
       await db.query(
         `ALTER TABLE public.audit_logs ADD CONSTRAINT test_reject CHECK (entity <> 'beneficiary') NOT VALID`,
@@ -343,6 +436,11 @@ describe('PrismaBeneficiaryDao (integration)', () => {
       await expect(dao.isDocumentNumberRegistered('5200000002')).resolves.toBe(
         false,
       );
+      await expect(
+        db.query('SELECT 1 FROM public."user" WHERE email = $1', [
+          '5200000002@example.com',
+        ]),
+      ).resolves.toMatchObject({ rowCount: 0 });
     });
   });
 });

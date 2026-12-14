@@ -11,6 +11,13 @@ export class DuplicateDocumentNumberException extends ConflictException {
   }
 }
 
+/** 409 when an email is already attached to an account. */
+export class EmailInUseException extends ConflictException {
+  constructor() {
+    super('An account with this email is already registered.');
+  }
+}
+
 /** 409 for a program that exists but cannot accept a new beneficiary. */
 export class InactiveProgramException extends ConflictException {
   constructor(programId: string) {

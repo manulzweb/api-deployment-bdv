@@ -6,6 +6,7 @@
 - Carga masiva por XLSX: `POST /api/v1/beneficiaries/import`, campo `file`, máximo 2 MiB y 1000 filas, primera hoja, cabeceras en la fila 1; en documentos repetidos gana la primera fila válida. Cada fila se registra con las reglas del alta individual.
 - Listado con búsqueda, filtros (`iesId`, `programId`, `status`, `cohortYear`) y paginación.
 - El programa debe estar activo y el semestre no puede superar su duración.
+- El alta crea la cuenta del estudiante (`STUDENT`, sin contraseña) en la misma transacción y después le envía la invitación para elegirla. El correo no puede estar en uso por otra cuenta: `409`, o fila rechazada con `EMAIL_IN_USE` en la carga masiva. Al editar el nombre o el correo, la cuenta también cambia.
 - Edición parcial de nombre, correo, teléfono, colegio y fecha de ingreso.
 - Cambio de estado con `status`, `reason` y `effectiveDate`.
 - Estados: `ACTIVE`, `DEFERRED`, `SUSPENDED`, `BENEFIT_LOST`, `WITHDRAWN`, `GRADUATED`, `CONDONED`. Todo beneficiario nuevo empieza en `ACTIVE`.

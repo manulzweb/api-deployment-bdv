@@ -26,6 +26,9 @@ import {
   IesServiceDirectory,
 } from '../src/modules/beneficiaries/ies-directory.js';
 import { ProgramDirectory } from '../src/modules/beneficiaries/program-directory.js';
+import { AccountInvitation } from '../src/modules/users/account-invitation.js';
+import { StudentAccountDao } from '../src/modules/beneficiaries/dao/student-account.dao.js';
+import { InMemoryStudentAccountDao } from './support/student-account-fakes.js';
 import { IesModule } from '../src/modules/ies/ies.module.js';
 import { beneficiaryValidationErrorSchema } from '../src/modules/beneficiaries/schemas/beneficiary-error.schema.js';
 import {
@@ -44,6 +47,11 @@ const dao = new InMemoryBeneficiaryDao();
 const programs = new FakeProgramDirectory();
 const transactions = new FakeTenantTransactionRunner();
 const audit = new RecordingAuditLogger();
+const studentAccounts = new InMemoryStudentAccountDao();
+const invitation = {
+  send: async (_account: { id: string; email: string; name: string }) =>
+    undefined,
+};
 
 /**
  * The same routes as BeneficiariesModule, with the DAO and the tenant runner
@@ -59,6 +67,8 @@ const audit = new RecordingAuditLogger();
     { provide: TenantTransactionRunner, useValue: transactions },
     { provide: IesDirectory, useClass: IesServiceDirectory },
     { provide: ProgramDirectory, useValue: programs },
+    { provide: StudentAccountDao, useValue: studentAccounts },
+    { provide: AccountInvitation, useValue: invitation },
   ],
 })
 class InMemoryBeneficiariesModule {}
@@ -128,7 +138,12 @@ describe('Beneficiaries (e2e)', () => {
   ): Promise<string> {
     const response = await session
       .post('/beneficiaries')
-      .send({ ...validBeneficiary, documentNumber, ...overrides })
+      .send({
+        ...validBeneficiary,
+        email: `${documentNumber}@example.com`,
+        documentNumber,
+        ...overrides,
+      })
       .expect(201);
     return (response.body as { id: string }).id;
   }
@@ -244,6 +259,7 @@ describe('Beneficiaries (e2e)', () => {
       .send({
         ...validBeneficiary,
         documentNumber: '1000000009',
+        email: '1000000009@example.com',
         fullName: '  Test Student  ',
       })
       .expect(201);
@@ -369,6 +385,26 @@ describe('Beneficiaries (e2e)', () => {
     );
   });
 
+  it('should reject a duplicate account email and update the student account', async () => {
+    const firstId = await register(admin, '1000000051', {
+      email: 'shared@example.com',
+    });
+    const secondId = await register(admin, '1000000052', {
+      email: 'second@example.com',
+    });
+    await admin
+      .patch(`/beneficiaries/${secondId}`)
+      .send({ email: 'shared@example.com' })
+      .expect(409);
+    await admin
+      .patch(`/beneficiaries/${firstId}`)
+      .send({ email: 'changed@example.com' })
+      .expect(200);
+    expect(studentAccounts.rows.get(firstId)?.email).toBe(
+      'changed@example.com',
+    );
+  });
+
   it('should reject empty and restricted beneficiary updates', async () => {
     const id = await register(admin, '1000000006');
 
@@ -431,6 +467,7 @@ describe('Beneficiaries (e2e)', () => {
       const values = {
         ...validBeneficiary,
         documentNumber,
+        email: `${documentNumber}@example.com`,
         iesId,
         programId,
         currentSemester,

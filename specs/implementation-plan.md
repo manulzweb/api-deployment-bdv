@@ -23,7 +23,7 @@ Sigue la secuencia de la sección 14.5 del diseño funcional.
 ## Fase 4: Estudiantes 🟡
 
 - Contratos y validación de beneficiarios.
-- Persistencia por IES y carga masiva hechas. Pendiente: cuenta del estudiante, riesgo inicial y efectos de los cambios de estado.
+- Persistencia por IES y carga masiva hechas. Pendiente: riesgo inicial y efectos de los cambios de estado.
 
 ## Fase 5: Modelo de calificación ⬜
 

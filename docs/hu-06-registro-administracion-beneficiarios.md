@@ -107,7 +107,7 @@ Provisional: `BENEFIT_LOST` no tiene reversión hasta que se decida a qué estad
     ]
   }
   ```
-  `row` es el número de fila que muestra Excel. `validRows` cuenta las filas que pasaron la validación del libro; `importedRows`, las que realmente se guardaron. Siempre se cumple `totalRows = importedRows + rejectedRows`. Motivos posibles: `INVALID_ROW`, `DUPLICATE_IN_FILE`, `ALREADY_REGISTERED` y `NOT_FOUND` (IES o programa inexistente, o fuera del alcance). Los mensajes no repiten datos personales.
+  `row` es el número de fila que muestra Excel. `validRows` cuenta las filas que pasaron la validación del libro; `importedRows`, las que realmente se guardaron. Siempre se cumple `totalRows = importedRows + rejectedRows`. Motivos posibles: `INVALID_ROW`, `DUPLICATE_IN_FILE`, `ALREADY_REGISTERED`, `EMAIL_IN_USE` (el correo ya tiene una cuenta) y `NOT_FOUND` (IES o programa inexistente, o fuera del alcance). Los mensajes no repiten datos personales.
 - **Errores (cuerpos verificados en e2e):**
 
   | Código | Cuándo                                                                                             | Cuerpo                                                                                     |
@@ -167,7 +167,7 @@ Proyecto completo: 411 pruebas unitarias y 48 e2e, todas en verde. `npm run test
 
 ## 8. Pendiente
 
-- Cuenta del estudiante, modelo de calificación, riesgo inicial y efectos en fichas.
+- Modelo de calificación, riesgo inicial y efectos en fichas.
 - Decisiones de estados (reversión de `BENEFIT_LOST`) y respuesta de la carga masiva ante un fallo de infraestructura.
 
 ## 9. Historial

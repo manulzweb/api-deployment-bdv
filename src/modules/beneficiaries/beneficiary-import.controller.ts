@@ -68,7 +68,7 @@ export class BeneficiaryImportController {
   @ApiOperation({
     summary: 'Import beneficiaries from an XLSX workbook',
     description:
-      'Reads the first worksheet of an XLSX file (at most 2 MiB and 1000 data rows; row 1 holds the template headers). Each valid row is registered with the same rules as a single registration; the report separates the rows validated from the rows actually imported. Business rejections are reported per row; infrastructure failures stop the import, and rows registered before them stay registered.',
+      'Reads the first worksheet of an XLSX file (at most 2 MiB and 1000 data rows; row 1 holds the template headers). Each valid row is registered with the same rules as a single registration; the report separates the rows validated from the rows actually imported. Rejection reasons include EMAIL_IN_USE when an account already uses the email. Business rejections are reported per row; infrastructure failures stop the import, and rows registered before them stay registered.',
   })
   @ApiConsumes('multipart/form-data')
   @ApiBody({

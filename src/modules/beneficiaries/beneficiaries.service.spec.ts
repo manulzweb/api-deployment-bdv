@@ -32,6 +32,12 @@ import {
 } from './dao/beneficiary.dao.js';
 import { IesDirectory } from './ies-directory.js';
 import { ProgramDirectory } from './program-directory.js';
+import { AccountInvitation } from '../users/account-invitation.js';
+import {
+  StudentAccountDao,
+  StudentEmailUniqueViolationError,
+  type StudentAccount,
+} from './dao/student-account.dao.js';
 
 const pagination = { page: 1, limit: 20 };
 
@@ -40,6 +46,10 @@ describe('BeneficiariesService', () => {
   let transactions: FakeTenantTransactionRunner;
   let audit: RecordingAuditLogger;
   let service: BeneficiariesService;
+  let studentAccounts: FakeStudentAccountDao;
+  const invitation = {
+    send: vi.fn(async (_account: StudentAccount) => undefined),
+  };
 
   const store = (overrides: Partial<Beneficiary> = {}) => {
     const beneficiary = buildBeneficiary(overrides);
@@ -65,6 +75,8 @@ describe('BeneficiariesService', () => {
           provide: ProgramDirectory,
           useValue: overrides.programs ?? new FakeProgramDirectory(),
         },
+        { provide: StudentAccountDao, useValue: studentAccounts },
+        { provide: AccountInvitation, useValue: invitation },
       ],
     }).compile();
     return moduleRef.get(BeneficiariesService);
@@ -74,6 +86,8 @@ describe('BeneficiariesService', () => {
     dao = new InMemoryBeneficiaryDao();
     transactions = new FakeTenantTransactionRunner();
     audit = new RecordingAuditLogger();
+    studentAccounts = new FakeStudentAccountDao();
+    invitation.send.mockClear();
     service = await build({});
   });
 
@@ -103,6 +117,14 @@ describe('BeneficiariesService', () => {
         },
       ]);
       expect(audit.transactions).toEqual([transactions.tx]);
+      expect(studentAccounts.rows.get(created.id)).toMatchObject({
+        email: created.email.toLowerCase(),
+        name: created.fullName,
+        iesId: created.iesId,
+      });
+      expect(invitation.send).toHaveBeenCalledWith(
+        expect.objectContaining({ email: created.email.toLowerCase() }),
+      );
       expect(dao.registrationHistory).toEqual([
         {
           beneficiaryId: created.id,
@@ -112,6 +134,19 @@ describe('BeneficiariesService', () => {
           changedById: adminUser.id,
         },
       ]);
+    });
+
+    it('rejects an email already used by another student', async () => {
+      await service.create(buildCreateBeneficiaryDto(), adminUser);
+      const second = buildCreateBeneficiaryDto({
+        documentNumber: '1000000002',
+      });
+      await expect(service.create(second, adminUser)).rejects.toThrow(
+        'already registered',
+      );
+      expect(dao.rows.size).toBe(1);
+      expect(studentAccounts.rows.size).toBe(1);
+      expect(invitation.send).toHaveBeenCalledTimes(1);
     });
 
     it('keeps personal data out of the registration audit entry', async () => {
@@ -255,6 +290,8 @@ describe('BeneficiariesService', () => {
           { provide: AuditLogger, useValue: audit },
           { provide: IesDirectory, useValue: ies },
           { provide: ProgramDirectory, useValue: programs },
+          { provide: StudentAccountDao, useValue: studentAccounts },
+          { provide: AccountInvitation, useValue: invitation },
         ],
       }).compile();
 
@@ -490,3 +527,57 @@ describe('BeneficiariesService', () => {
     expect(page.data.map(({ id }) => id)).toEqual([created.id]);
   });
 });
+
+class FakeStudentAccountDao extends StudentAccountDao {
+  readonly rows = new Map<
+    string,
+    StudentAccount & { beneficiaryId: string; iesId: string }
+  >();
+  async create(data: {
+    beneficiaryId: string;
+    email: string;
+    name: string;
+    iesId: string;
+  }): Promise<StudentAccount> {
+    if (await this.isEmailInUse(data.email))
+      throw new StudentEmailUniqueViolationError();
+    const row = {
+      id: `user-${data.beneficiaryId}`,
+      email: data.email.toLowerCase(),
+      name: data.name,
+      beneficiaryId: data.beneficiaryId,
+      iesId: data.iesId,
+    };
+    this.rows.set(data.beneficiaryId, row);
+    return row;
+  }
+  async update(data: {
+    beneficiaryId: string;
+    email?: string;
+    name?: string;
+  }): Promise<StudentAccount | null> {
+    const row = this.rows.get(data.beneficiaryId);
+    if (!row) return null;
+    if (
+      data.email &&
+      [...this.rows.values()].some(
+        (item) =>
+          item.beneficiaryId !== data.beneficiaryId &&
+          item.email.toLowerCase() === data.email?.toLowerCase(),
+      )
+    )
+      throw new StudentEmailUniqueViolationError();
+    const updated = {
+      ...row,
+      ...(data.email !== undefined && { email: data.email.toLowerCase() }),
+      ...(data.name !== undefined && { name: data.name }),
+    };
+    this.rows.set(data.beneficiaryId, updated);
+    return updated;
+  }
+  async isEmailInUse(email: string): Promise<boolean> {
+    return [...this.rows.values()].some(
+      ({ email: stored }) => stored.toLowerCase() === email.toLowerCase(),
+    );
+  }
+}
