@@ -15,10 +15,6 @@ export function createOpenApiDocument(app: INestApplication): OpenAPIObject {
     .addTag('Beneficiaries', 'Beneficiary registration and management')
     .addTag('IES', 'Higher education institutions')
     .addTag('Academic Periods', 'Academic periods and their deadlines per IES')
-    .addTag(
-      'Grading Models',
-      'Grading models, their versions and the IES using them',
-    )
     .addTag('Audit', 'Audit log')
     .addBearerAuth()
     .build();
