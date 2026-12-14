@@ -87,6 +87,14 @@ export enum IesStatus {
   INACTIVE = 'INACTIVE',
 }
 
+/** Schedule (jornada) of an academic program (HU-02). */
+export enum ProgramSchedule {
+  DAY = 'DAY',
+  NIGHT = 'NIGHT',
+  MIXED = 'MIXED',
+  VIRTUAL = 'VIRTUAL',
+}
+
 /** Lifecycle of an academic period (HU-05). */
 export enum PeriodStatus {
   SCHEDULED = 'SCHEDULED',

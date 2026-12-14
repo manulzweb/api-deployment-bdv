@@ -14,6 +14,7 @@ import configuration from './config/configuration.js';
 import { IesModule } from './modules/ies/ies.module.js';
 import { MailModule } from './modules/mail/mail.module.js';
 import { PasswordRecoveryModule } from './modules/password-recovery/password-recovery.module.js';
+import { ProgramsModule } from './modules/programs/programs.module.js';
 import { PrismaModule } from './database/prisma.module.js';
 
 @Module({
@@ -32,6 +33,7 @@ import { PrismaModule } from './database/prisma.module.js';
     BeneficiariesModule,
     IesModule,
     AcademicPeriodsModule,
+    ProgramsModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
