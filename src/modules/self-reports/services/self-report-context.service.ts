@@ -1,0 +1,87 @@
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import type { AuthUser } from '../../../common/decorators/index.js';
+import { PeriodStatus } from '../../../common/enums/index.js';
+import { AcademicPeriodsService } from '../../academic-periods/services/academic-periods.service.js';
+import { SelfReportBeneficiaryLookup } from '../beneficiary-lookup.js';
+import { SelfReportFormDao } from '../dao/self-report-form.dao.js';
+import { selectApplicableForm } from '../rules/form-selection.js';
+import { findOpenWindow } from '../rules/self-report-window.js';
+import {
+  studentIdentityOf,
+  type StudentIdentity,
+} from '../rules/student-identity.js';
+import type {
+  OpenSelfReportWindow,
+  SelfReportBeneficiary,
+  SelfReportForm,
+} from '../self-reports.types.js';
+
+/** Who is answering, which window is open and which form applies. */
+@Injectable()
+export class SelfReportContextService {
+  private readonly logger = new Logger(SelfReportContextService.name);
+
+  constructor(
+    private readonly periods: AcademicPeriodsService,
+    private readonly forms: SelfReportFormDao,
+    private readonly beneficiaries: SelfReportBeneficiaryLookup,
+  ) {}
+
+  /** The beneficiary and IES of a STUDENT account, read from the database at login. */
+  studentOf(user: AuthUser): StudentIdentity {
+    if (user.scope.type !== 'STUDENT') {
+      throw new ForbiddenException('Only students answer self-reports.');
+    }
+    return studentIdentityOf(user.scope);
+  }
+
+  /**
+   * The window open at `now`. Only OPEN periods count (provisional: a
+   * SCHEDULED or CLOSED period takes no submissions until it is decided).
+   */
+  async openWindow(now: Date): Promise<OpenSelfReportWindow | null> {
+    const periods = await this.periods.findAll({ status: PeriodStatus.OPEN });
+    return findOpenWindow(periods, now);
+  }
+
+  /** Like {@link openWindow}, but answers 409 outside every window. */
+  async requireOpenWindow(now: Date): Promise<OpenSelfReportWindow> {
+    const window = await this.openWindow(now);
+    if (!window) {
+      throw new ConflictException('No self-report window is open now.');
+    }
+    return window;
+  }
+
+  async applicableForm(): Promise<SelfReportForm> {
+    return selectApplicableForm(await this.forms.findActive());
+  }
+
+  async beneficiaryOf(
+    student: StudentIdentity,
+  ): Promise<SelfReportBeneficiary> {
+    const beneficiary = await this.beneficiaries.find(
+      student.iesId,
+      student.beneficiaryId,
+    );
+    if (!beneficiary) {
+      throw new NotFoundException('The student record does not exist.');
+    }
+    if (
+      beneficiary.id !== student.beneficiaryId ||
+      beneficiary.iesId !== student.iesId
+    ) {
+      // Fail closed: a lookup that answers with another record is a defect.
+      // No ids are logged: they identify a student.
+      this.logger.error('The beneficiary lookup returned another record.');
+      throw new NotFoundException('The student record does not exist.');
+    }
+    return beneficiary;
+  }
+}
