@@ -1,6 +1,35 @@
 {
   "openapi": "3.0.0",
   "paths": {
+    "/health": {
+      "get": {
+        "description": "Public liveness check. It does not query the database.",
+        "operationId": "HealthController_check",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The API is running.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": ["ok"]
+                    }
+                  },
+                  "required": ["status"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "summary": "Check that the API is running",
+        "tags": ["Health"]
+      }
+    },
     "/api/v1/audit": {
       "get": {
         "description": "Audit records within the scope of the user.",
@@ -4177,6 +4206,10 @@
     {
       "name": "Audit",
       "description": "Audit log"
+    },
+    {
+      "name": "Health",
+      "description": "Liveness check"
     }
   ],
   "servers": [

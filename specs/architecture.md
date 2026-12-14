@@ -17,6 +17,7 @@ src/
 └── modules/
     ├── auth/               autenticación y autorización
     ├── password-recovery/  recuperación de contraseña
+    ├── health/             GET /health público, sin consultar la base
     ├── audit/              bitácora de auditoría
     ├── mail/               envío de correo (infraestructura)
     ├── ies/                instituciones de educación superior
