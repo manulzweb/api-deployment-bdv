@@ -15,6 +15,7 @@ export interface UserRecord {
   email: string;
   name: string;
   role: string;
+  status: string;
   iesId: string | null;
   studentId: string | null;
 }

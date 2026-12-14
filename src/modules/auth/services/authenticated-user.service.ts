@@ -1,6 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { AuthenticationError } from '@nestjs/authentication';
-import { PERMISSIONS_BY_ROLE, Role } from '../../../common/enums/index.js';
+import {
+  PERMISSIONS_BY_ROLE,
+  Role,
+  UserStatus,
+} from '../../../common/enums/index.js';
 import type {
   AccessScope,
   AuthUser,
@@ -20,7 +24,7 @@ import {
  *
  *   Layer 3: the session exists, has not expired and belongs to that user.
  *            (After a logout the session no longer exists.)
- *   Layer 4: the user exists and has a valid role.
+ *   Layer 4: the user exists, is ACTIVE and has a valid role.
  *
  * It then builds the AuthUser with the role and permissions READ FROM THE
  * DATABASE, or returns null and the guard answers 401.
@@ -48,6 +52,10 @@ export class AuthenticatedUserService {
     // ---- Layer 4: user ----
     const record = await this.users.findById(userId);
     if (!record) {
+      return null;
+    }
+    // Fails closed: a missing or unknown status counts as deactivated.
+    if (record.status !== UserStatus.ACTIVE) {
       return null;
     }
     const validated = userRecordSchema.safeParse(record);

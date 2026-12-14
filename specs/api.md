@@ -3,7 +3,7 @@
 ## 1. General
 
 - Ruta base: `/api/v1` (versionado por URI; `v1` por defecto).
-- Excepción: las rutas de sesión y recuperación (`/auth/*`) no llevan prefijo ni versión.
+- Excepciones: las rutas de sesión y recuperación (`/auth/*`) y `/health` no llevan prefijo ni versión.
 - better-auth expone sus rutas propias en `/api/auth/*` (login, token, jwks).
 - Tipo de contenido: `application/json`.
 - Autenticación: `Authorization: Bearer <jwt>`.
@@ -136,3 +136,11 @@ Hoy validan la entrada y responden `501`: la persistencia está pendiente (ver `
 | GET    | `/audit/student/:studentId` | `audit-log:view` | Historial de un estudiante, del más reciente al más antiguo |
 
 Filtros: `userId`, `iesId`, `action`, `entity`, `entityId`, `studentId`, `dateFrom`, `dateTo` (`dateFrom <= dateTo`).
+
+## 9. Estado del servicio
+
+| Método | Ruta      | Acceso  | Descripción                                           |
+| ------ | --------- | ------- | ----------------------------------------------------- |
+| GET    | `/health` | Pública | `200` con `{ "status": "ok" }` si el proceso responde |
+
+No consulta PostgreSQL ni Redis, para que una caída de la base no haga reiniciar una API sana. Para comprobar la base, usa `pg_isready`, como el healthcheck de `db` en `docker-compose.yml`.

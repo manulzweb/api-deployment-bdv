@@ -1,0 +1,19 @@
+# ADR-004: Un esquema de Postgres por IES
+
+- **Estado:** Aceptada
+- **Fecha:** 2026-12-14
+- **Contexto:** Cada IES guarda los datos de sus becarios (beneficiarios, seguimiento, autorreportes, planes, alertas). La base ya separa esos datos en un esquema por IES (`public.ies.schema_name`, `prisma/tenant/`, el trigger de `public.beneficiary_index` y las vistas `public.v_*`), pero la API no podía llegar a esos esquemas: los DAO de HU-06 y HU-14 esperaban un cliente de Prisma por IES y transacciones en el esquema de una IES.
+- **Decisión:**
+  1. Los datos de cada IES viven en su propio esquema de Postgres; `public` guarda lo compartido (usuarios, IES, programas, periodos, modelos de calificación, bitácora).
+  2. El esquema sale siempre de la base: de `public.ies` por el id de una IES del alcance del usuario, o de `public.beneficiary_index` por el id de un beneficiario. Nunca de la petición. _Por qué:_ el nombre del esquema entra en el SQL que genera Prisma; si lo eligiera el cliente, bastaría cambiarlo para leer otra IES, y el alcance que comprueba `ScopeService` no serviría de nada.
+  3. La API guarda `schema_name`; el esquema lo crea el job de migración (etapa `migrate` del `Dockerfile`). _Por qué:_ así el rol de base de datos de la API puede quedarse sin permisos DDL (`CREATE SCHEMA`, `ALTER TABLE`). Mientras el job no corre, la API trata la IES como si no tuviera esquema.
+  4. Un cambio en una IES y su fila de `audit_logs` van en la misma transacción de esa IES. El cliente de la IES no tiene modelo `AuditLog`, así que el adaptador de `AuditLogger` escribe con SQL parametrizado (`tx.$executeRaw` con plantilla) sobre `public.audit_logs`, en el mismo `tx` que recibe. _Por qué:_ una transacción de Postgres abarca todos los esquemas de la base; escribir la bitácora con el cliente de `public` abriría otra conexión y otra transacción, y un fallo dejaría el cambio sin bitácora o la bitácora sin el cambio. Los valores van como parámetros porque incluyen texto del usuario (motivo, valores anteriores y nuevos).
+  5. Los reportes que cruzan IES leen las vistas `public.v_*`, no cada esquema por separado. _Por qué:_ una sola consulta con `ies_id` cubre todas las IES, y una IES nueva aparece en cuanto el job la migra.
+  6. Todo el SQL escrito a mano califica las tablas con su esquema y nunca cambia `search_path` de la sesión. _Por qué:_ el cliente de `public` y los de todas las IES comparten una sola pool de conexiones; un `search_path` de sesión se quedaría en la conexión y lo heredaría la siguiente consulta, quizá de otra IES.
+- **Alternativa descartada:** un solo esquema con `ies_id` en cada tabla y row-level security. Tiene ventajas reales: las migraciones se aplican una vez y los reportes entre IES son consultas normales. Se descarta porque el aislamiento dependería de fijar en cada transacción una variable de sesión que lean las políticas; con una pool compartida, una consulta que la olvide o la herede de otra petición ve los datos de todas las IES sin que nada falle. Con un esquema por IES, una consulta mal dirigida no encuentra filas de otra IES, y una IES se puede respaldar, restaurar o retirar sola.
+- **Consecuencias:**
+  - El job aplica las migraciones de IES una vez por esquema: su duración crece con el número de IES.
+  - Si el job tiene migraciones de IES pendientes, borra las vistas `public.v_*` mientras migra (ver `specs/database.md`, sección 4), así que los reportes consolidados fallan durante ese despliegue. Sin migraciones pendientes, las vistas no se tocan.
+  - La unicidad del número de documento entre IES depende de `public.beneficiary_index`, no de un índice de tabla.
+  - La API mantiene en memoria un cliente de Prisma por esquema, acotado por el número de IES.
+  - Hasta que el despliegue separe los roles, la API y el job usan la misma `DATABASE_URL`; el punto 3 permite separarlos, pero no lo impone.

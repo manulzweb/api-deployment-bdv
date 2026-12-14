@@ -11,19 +11,20 @@ src/
 ├── main.ts, app.module.ts, app.setup.ts
 ├── common/        piezas compartidas, agrupadas por tipo (ver sección 3)
 ├── config/        configuración: variables, Swagger y límite de peticiones
-├── database/      PrismaService y PrismaModule
-├── generated/     cliente de Prisma (generado, fuera de git)
+├── database/      PrismaModule: pool compartida, cliente de public, clientes por IES y sus transacciones
+├── generated/     clientes de Prisma de public y de una IES (generados, fuera de git)
 ├── images/        recursos estáticos (logo del correo)
 └── modules/
     ├── auth/               autenticación y autorización
     ├── password-recovery/  recuperación de contraseña
+    ├── health/             GET /health público, sin consultar la base
     ├── audit/              bitácora de auditoría
     ├── mail/               envío de correo (infraestructura)
     ├── ies/                instituciones de educación superior
     ├── academic-periods/   periodos académicos y plazos por IES
     └── beneficiaries/      beneficiarios
 prisma/      esquema y migraciones
-scripts/     check-structure.sh
+scripts/     check-structure.sh y migraciones de los esquemas de IES
 specs/       esta especificación
 test/        pruebas e2e e integración
 ```
@@ -41,7 +42,7 @@ common/
 ├── enums/             Role, Permission, PERMISSIONS_BY_ROLE y estados de IES, periodo y beneficiario (index.ts)
 ├── guards/            AccessPolicy, que ejecuta el guard global de @nestjs/authorization
 ├── interceptors/      AuditInterceptor (global)
-├── ports/             clases abstractas TransactionRunner, AuditLogger, AuditLogWriter, EventPublisher y sus adaptadores provisionales
+├── ports/             clases abstractas TransactionRunner, TenantTransactionRunner, AuditLogger, AuditLogWriter, EventPublisher y sus adaptadores provisionales
 ├── schemas/           esquemas Zod de texto, fecha y paginación
 └── utils/             funciones puras: toPage, lectura de la petición auditada, saneamiento, InMemoryStore, describeError
 ```
@@ -83,7 +84,7 @@ Un módulo grande puede agrupar servicios en `services/` y reglas puras en `rule
 
 - Implementa las reglas de negocio.
 - Comprueba el alcance del usuario con `ScopeService`.
-- Coordina transacciones con `TransactionRunner`.
+- Coordina transacciones con `TransactionRunner` (`public`) o `TenantTransactionRunner` (el esquema de una IES, ADR-004).
 - Registra auditoría con `AuditLogger` y publica eventos con `EventPublisher`.
 - Lanza las excepciones HTTP de NestJS adecuadas.
 
@@ -91,6 +92,7 @@ Un módulo grande puede agrupar servicios en `services/` y reglas puras en `rule
 
 - Clase abstracta usada como token de inyección.
 - Implementación en memoria mientras no exista la tabla; después, con Prisma.
+- Los DAO de datos de una IES toman su cliente de `TenantPrismaService` (ADR-004).
 - Sin reglas de negocio.
 
 ### Mapper

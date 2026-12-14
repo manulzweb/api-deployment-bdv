@@ -87,6 +87,7 @@ describe('AccessPolicy', () => {
         Permission.STUDENTS_MANAGE,
         Permission.TRACKING_RECORD_REVIEW,
         Permission.AUDIT_LOG_VIEW,
+        Permission.USERS_MANAGE,
       ]) {
         expect(policy.has(supervisor, permission)).toBe(false);
       }
@@ -106,6 +107,15 @@ describe('AccessPolicy', () => {
           delegatesGradingModel: true,
         }),
       ).toBe(false);
+    });
+  });
+
+  describe('user management (HU-21)', () => {
+    it('only the Admin holds users:manage', () => {
+      const holders = Object.values(Role).filter((role) =>
+        PERMISSIONS_BY_ROLE[role].includes(Permission.USERS_MANAGE),
+      );
+      expect(holders).toEqual([Role.ADMIN]);
     });
   });
 });

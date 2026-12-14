@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { MailerService } from '@nestjs-modules/mailer';
 import { fileURLToPath } from 'node:url';
-import { RESET_LINK_TTL_MINUTES } from '../../config/password-reset.js';
+import {
+  INVITATION_LINK_TTL_HOURS,
+  RESET_LINK_TTL_MINUTES,
+} from '../../config/password-reset.js';
 
 /**
  * Logo embedded inline (CID) so mail clients show it without loading remote
@@ -13,6 +16,17 @@ const LOGO_ALCALDIA_PATH = fileURLToPath(
 );
 const LOGO_ALCALDIA_CID = 'logo-alcaldia';
 
+/** Fixed texts of an email that carries a password link. */
+interface LinkEmailContent {
+  subject: string;
+  reason: string;
+  /** What the link is for, e.g. "choose a new password". */
+  goal: string;
+  validity: string;
+  button: string;
+  ignore: string;
+}
+
 @Injectable()
 export class MailService {
   constructor(private readonly mailerService: MailerService) {}
@@ -22,20 +36,57 @@ export class MailService {
     name: string,
     resetUrl: string,
   ): Promise<void> {
+    await this.sendLinkEmail(email, name, resetUrl, {
+      subject: 'Password recovery - Beca de tu Vida',
+      reason:
+        'We received a request to reset your password on the Beca de tu Vida platform.',
+      goal: 'choose a new password',
+      validity: `${RESET_LINK_TTL_MINUTES} minutes`,
+      button: 'Reset password',
+      ignore:
+        'If you did not ask for this change, ignore this message. Your current password stays valid.',
+    });
+  }
+
+  /** Invites a new account (HU-21) to choose its first password. */
+  async sendAccountInvitationEmail(
+    email: string,
+    name: string,
+    setupUrl: string,
+  ): Promise<void> {
+    await this.sendLinkEmail(email, name, setupUrl, {
+      subject: 'Your account - Beca de tu Vida',
+      reason:
+        'An administrator created an account for you on the Beca de tu Vida platform.',
+      goal: 'choose your password',
+      validity: `${INVITATION_LINK_TTL_HOURS} hours`,
+      button: 'Choose password',
+      ignore:
+        'If you did not expect this account, ignore this message and tell the program administrator.',
+    });
+  }
+
+  /** Email with a single-use link to choose a password. */
+  private async sendLinkEmail(
+    email: string,
+    name: string,
+    url: string,
+    content: LinkEmailContent,
+  ): Promise<void> {
     const safeName = this.escapeHtml(name);
-    const safeResetUrl = encodeURI(resetUrl);
+    const safeUrl = encodeURI(url);
 
     await this.mailerService.sendMail({
       to: email,
-      subject: 'Password recovery - Beca de tu Vida',
+      subject: content.subject,
       text: [
         `Hello, ${name}.`,
         '',
-        'We received a request to reset your password on the Beca de tu Vida platform.',
-        `To choose a new password, open this link (it expires in ${RESET_LINK_TTL_MINUTES} minutes and works only once):`,
-        safeResetUrl,
+        content.reason,
+        `To ${content.goal}, open this link (it expires in ${content.validity} and works only once):`,
+        safeUrl,
         '',
-        'If you did not ask for this change, ignore this message. Your current password stays valid.',
+        content.ignore,
       ].join('\n'),
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #1f2937;">
@@ -45,18 +96,18 @@ export class MailService {
             </div>
             <h2 style="margin-top: 0; color: #0f4c81;">Beca de tu Vida</h2>
             <p>Hello, <strong>${safeName}</strong>.</p>
-            <p>We received a request to reset your password on the <strong>Beca de tu Vida</strong> platform.</p>
-            <p>Click the button below to choose a new password. For your security, this link expires in <strong>${RESET_LINK_TTL_MINUTES} minutes</strong> and works only once.</p>
+            <p>${content.reason}</p>
+            <p>Click the button below to ${content.goal}. For your security, this link expires in <strong>${content.validity}</strong> and works only once.</p>
             <p style="margin: 28px 0;">
-              <a href="${safeResetUrl}" style="display:inline-block;padding:12px 20px;background:#0f4c81;color:#ffffff;text-decoration:none;border-radius:6px;font-weight:600;">
-                Reset password
+              <a href="${safeUrl}" style="display:inline-block;padding:12px 20px;background:#0f4c81;color:#ffffff;text-decoration:none;border-radius:6px;font-weight:600;">
+                ${content.button}
               </a>
             </p>
             <p style="font-size: 13px; color: #4b5563;">If the button does not work, copy and paste this link into your browser:</p>
-            <p style="font-size: 13px; word-break: break-all; color: #0f4c81;">${safeResetUrl}</p>
+            <p style="font-size: 13px; word-break: break-all; color: #0f4c81;">${safeUrl}</p>
             <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 20px 0;" />
             <p style="margin-bottom: 0; font-size: 12px; color: #6b7280;">
-              If you did not ask for this change, ignore this message. Your current password stays valid.
+              ${content.ignore}
             </p>
           </div>
         </div>
