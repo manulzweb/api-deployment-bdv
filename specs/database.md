@@ -3,11 +3,17 @@
 ## 1. Base de datos
 
 - Motor: PostgreSQL.
-- ORM: Prisma 7 con `@prisma/adapter-pg`; el cliente se genera en `src/generated/prisma`.
-- Esquema: `prisma/schema.prisma`.
-- Cambios de esquema: migraciones en `prisma/migrations/`.
-- Conexión: `DATABASE_URL` (ver `prisma.config.ts`).
-- Datos iniciales: seed (pendiente, ver `seeders.md`).
+- ORM: Prisma 7 con `@prisma/adapter-pg`; el cliente compartido se genera en `src/generated/prisma` y el cliente de esquema por IES en `src/generated/prisma-tenant`.
+- Esquemas:
+  - `prisma/schema.prisma` (`public`): tablas compartidas entre todas las IES (autenticación, bitácora, IES, programas, periodos, modelos de calificación, reglas, catálogos e índice de beneficiarios).
+  - `prisma/tenant/schema.prisma` (`ies_<code>`): tablas operativas por IES (beneficiarios, seguimiento, notas, entrevistas, autorreportes, planes de condonación, evidencias, riesgo, alertas y tareas).
+  - La decisión de un esquema por IES y sus reglas están en `docs/adr/ADR-004-one-schema-per-ies.md`. La API llega al esquema de una IES con `TenantPrismaService` y `TenantTransactionRunner` (`src/database/`); todos los clientes comparten una sola pool de conexiones.
+- Migraciones:
+  - Compartidas: `prisma/migrations/` (`npm run db:migrate`).
+  - Por IES: `prisma/tenant/migrations/` (`npm run db:migrate:tenants`, usando `scripts/migrate-tenants.ts`).
+- Vistas consolidadas: `public.v_<table>` (18 vistas creadas por `public.bdv_refresh_consolidated_views()`) para consultas globales de Secretaría (`ADMIN`, `SUPERVISOR`).
+- Conexión: `DATABASE_URL` (ver `prisma.config.ts` y `prisma.tenant.config.ts`).
+- Datos iniciales: `npm run seed` (`SEED_PASSWORD=...`, ver `seeders.md`).
 
 ## 2. Tablas existentes
 
@@ -18,8 +24,8 @@ Son de better-auth: sus nombres de tabla y columna deben coincidir con los que e
 Campos propios en `user`:
 
 - `role`: TEXT, no nulo, por defecto `'STUDENT'`. Valores: `ADMIN`, `SUPERVISOR`, `IES_OPERATOR`, `STUDENT`.
-- `iesId`: TEXT, nulo. IES del operador (o del estudiante).
-- `studentId`: TEXT, nulo. Registro del estudiante, para el rol `STUDENT`.
+- `iesId`: TEXT, nulo, con FK a `ies(id)` (`ON DELETE RESTRICT`). IES del operador (o del estudiante).
+- `studentId`: TEXT, único y nulo, con FK a `beneficiary_index(beneficiary_id)` (`ON DELETE RESTRICT`). Registro del estudiante, para el rol `STUDENT`.
 
 ### audit_logs
 
@@ -38,25 +44,26 @@ Campos propios en `user`:
 
 Un trigger rechaza `UPDATE`, `DELETE` y `TRUNCATE`.
 
-## 3. Tablas pendientes
+## 3. Estado de tablas y persistencia en runtime
 
-Hoy estos módulos guardan en memoria (`InMemoryStore`) detrás de un DAO abstracto. Al crear cada tabla solo cambia la implementación del DAO.
+Las tablas en `public` y por esquema IES (`ies_<code>`) ya existen en las migraciones. En runtime, la autenticación y la bitácora usan Prisma, mientras los módulos de IES, periodos y beneficiarios mantienen todavía sus DAO en memoria (`InMemory*Dao`) detrás de clases abstractas hasta completar sus historias.
 
 ### ies
 
 - `id`: UUID, clave primaria.
 - `name`: VARCHAR(200), no nulo.
-- `tax_id`: VARCHAR(30), único sin distinguir mayúsculas, no nulo.
+- `tax_id`: VARCHAR(30), único sin distinguir mayúsculas (`ies_tax_id_lower_key`), no nulo.
+- `schema_name`: VARCHAR(63), único y nulo hasta crear el esquema (`^ies_[a-z0-9_]{2,40}$`).
 - `contact_info`: JSONB, nulo.
 - `status`: `DRAFT` | `ACTIVE` | `INACTIVE`, no nulo.
-- `delegates_grading_model`: BOOLEAN, no nulo (pendiente: hoy no existe en el tipo `Ies`; lo usa `AccessPolicy.canConfigureGradingModel`).
+- `delegates_grading_model`: BOOLEAN, no nulo (`false` por defecto).
 - `created_at`, `updated_at`: TIMESTAMPTZ.
 
 ### academic_periods
 
 - `id`: UUID, clave primaria.
 - `code`: VARCHAR(30), único, no nulo.
-- `start_date`, `end_date`, `grade_deadline`: TIMESTAMPTZ, no nulos.
+- `start_date`, `end_date`, `grade_deadline`: TIMESTAMPTZ, no nulos (`start_date < grade_deadline <= end_date`).
 - `grade_cutoff_windows`, `self_report_windows`: JSONB.
 - `status`: `SCHEDULED` | `OPEN` | `CLOSED`, no nulo.
 - `created_at`, `updated_at`: TIMESTAMPTZ.
@@ -70,16 +77,44 @@ Hoy estos módulos guardan en memoria (`InMemoryStore`) detrás de un DAO abstra
 - `closed`: BOOLEAN, no nulo.
 - `closed_at`: TIMESTAMPTZ, nulo.
 - `closing_reason`: TEXT, nulo.
-- Clave primaria: `(period_id, ies_id)`.
+- Clave única: `(period_id, ies_id)`.
 
-### beneficiaries
+### beneficiaries (en cada esquema `ies_<code>`) y `public.beneficiary_index`
 
-Campos de `docs/hu-06-registro-administracion-beneficiarios.md`: `full_name`, `document_number` (único), `email`, `phone`, `origin_school`, `ies_id`, `program_id`, `current_semester`, `admission_date`, `cohort_year`, `status`.
+Campos de `docs/hu-06-registro-administracion-beneficiarios.md`: `full_name`, `document_number` (único global vía `public.beneficiary_index` sincronizado por el trigger `trg_beneficiaries_sync_index`), `email`, `phone`, `origin_school`, `program_id`, `current_semester`, `admission_date`, `cohort_year`, `status`.
 
-## 4. Migraciones
+## 4. Reglas de calificación
 
-| Migración                      | Contenido                                                                                  |
-| ------------------------------ | ------------------------------------------------------------------------------------------ |
-| `20261210000000_auth`          | Tablas de better-auth                                                                      |
-| `20261210162233_audit_logs`    | Enum `AuditAction`, tabla `audit_logs` y trigger de solo inserción                         |
-| `20261211120000_english_roles` | `estudianteId` → `studentId`; roles `OPERADOR` → `IES_OPERATOR` y `ESTUDIANTE` → `STUDENT` |
+La base de datos hace cumplir el número de cortes de cada IES (de 1 a 6), los pesos, la escala, el bloqueo de lo publicado o enviado y el cierre. La lista completa, comparada con el diseño funcional, está en `docs/reglas-diseno-base-de-datos.md`.
+
+## 5. Migraciones
+
+### Esquema `public` (`prisma/migrations/`)
+
+| Migración                                        | Contenido                                                                                                     |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `20261210000000_auth`                            | Tablas de better-auth                                                                                         |
+| `20261210162233_audit_logs`                      | Enum `AuditAction`, tabla `audit_logs` y trigger de solo inserción                                            |
+| `20261211120000_english_roles`                   | `estudianteId` → `studentId`; roles `OPERADOR` → `IES_OPERATOR` y `ESTUDIANTE` → `STUDENT`                    |
+| `20261211180000_ies_and_academic_periods`        | Tablas `ies`, `academic_periods` y `period_ies_configs`                                                       |
+| `20261212190000_program_data`                    | Tablas de programas, modelos de calificación, reglas, catálogos, `beneficiary_index` y vistas                 |
+| `20261214110000_fix_database_schema`             | FKs e índices de `user`, índices de reglas/asignaciones y checks de plazos, pesos y formularios (`NOT VALID`) |
+| `20261214120000_user_status_and_constraints`     | Estado de la cuenta y checks de rol y alcance (`NOT VALID`)                                                   |
+| `20261214120100_fix_database_triggers_and_views` | Bloqueo de versiones `ARCHIVED`, actualización en sitio de `beneficiary_index` y 18 vistas consolidadas       |
+| `20261214130000_validate_user_constraints`       | Valida los checks de `user` que ninguna fila incumple                                                         |
+| `20261215000000_grading_rules`                   | Reglas de calificación de `public`                                                                            |
+
+### Esquema por IES (`prisma/tenant/migrations/`)
+
+| Migración                                       | Contenido                                                                                        |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `20261212190000_init`                           | Tablas de beneficiarios, seguimiento, planes de condonación, evidencias, riesgo, alertas, tareas |
+| `20261214152714_fix_tenant_constraints`         | Índices de `beneficiaries`, `condonation_plans` y `evidences` y checks de integridad en tenant   |
+| `20261215000000_cutoff_grade_correction_reason` | Columna `cutoff_grades.correction_reason`                                                        |
+| `20261215000100_grading_rules`                  | Reglas de notas, fichas y cierres (checks `NOT VALID`)                                           |
+
+### Cómo se aplican
+
+- `public` primero (`npm run db:migrate`) y después cada IES (`node scripts/migrate-tenants.ts`). Una IES con `schema_name` nulo no recibe esquema.
+- `migrate-tenants.ts` solo migra los esquemas con migraciones pendientes. Si hay alguna, antes borra las vistas `public.v_*` que leen tablas de una IES: Postgres no deja borrar ni cambiar el tipo de una columna que lee una vista, así que con las vistas en pie esa migración fallaría. Si una IES falla, sigue con las demás (las vistas unen las columnas de todas) y termina con el primer error. Al final regenera las vistas; si regenerarlas también falla, lo registra y el error que termina el script es el de la migración. Mientras migra una IES, los reportes consolidados no tienen vistas.
+- En producción, los dos pasos los corre una sola vez por despliegue la imagen de la etapa `migrate` del `Dockerfile` (`docker build --target migrate`), antes de arrancar la API nueva. La imagen `runtime` no trae la CLI de Prisma ni las migraciones.

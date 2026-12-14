@@ -74,9 +74,13 @@ export class TestApi {
   }
 
   /** Creates a user with `role` and signs it in through the public routes. */
-  async signInAs(role: Role, iesId?: string): Promise<ApiSession> {
+  async signInAs(
+    role: Role,
+    iesId?: string,
+    studentId?: string,
+  ): Promise<ApiSession> {
     const email = `${randomBytes(6).toString('hex')}@example.com`;
-    await this.createUser(email, role, iesId);
+    await this.createUser(email, role, iesId, PASSWORD, studentId);
     return this.signIn(email);
   }
 
@@ -86,10 +90,11 @@ export class TestApi {
     role: Role,
     iesId?: string,
     password = PASSWORD,
+    studentId?: string,
   ): Promise<void> {
     const context = await this.auth.$context;
     const user = await context.internalAdapter.createUser(
-      { email, name: role, role, iesId },
+      { email, name: role, role, iesId, studentId },
       { method: 'admin' },
     );
     await context.internalAdapter.linkAccount({
@@ -102,17 +107,20 @@ export class TestApi {
 
   /** Signs in through the public routes and returns a session with its JWT. */
   async signIn(email: string, password = PASSWORD): Promise<ApiSession> {
-    const server = this.app.getHttpServer();
-    const login = await request(server)
-      .post('/auth/login')
-      .set('Origin', BASE_URL)
-      .send({ email, password })
-      .expect(200);
-    const refresh = await request(server)
+    const login = await this.logIn(email, password).expect(200);
+    const refresh = await request(this.app.getHttpServer())
       .post('/auth/refresh')
       .set('Cookie', login.headers['set-cookie'])
       .expect(200);
     return this.createSession((refresh.body as { token: string }).token);
+  }
+
+  /** `POST /auth/login`, unchecked: the response carries the session cookie. */
+  logIn(email: string, password = PASSWORD): request.Test {
+    return request(this.app.getHttpServer())
+      .post('/auth/login')
+      .set('Origin', BASE_URL)
+      .send({ email, password });
   }
 
   /** Sends a request outside the versioned API, such as `/auth/*`. */

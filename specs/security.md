@@ -28,6 +28,7 @@ Mecanismos:
 - `@Public()`: sin autenticación; debe declararse explícitamente.
 - Una ruta sin declaración responde `403` (denegado por defecto).
 - `ScopeService`: un registro fuera del alcance responde `404`; los listados se filtran con `filterFor`.
+- El esquema de Postgres de una IES sale de la base, nunca de la petición (`docs/adr/ADR-004-one-schema-per-ies.md`, punto 2).
 
 La matriz rol → permisos está en `src/common/enums/index.ts` y sigue la sección 11 del diseño funcional.
 
@@ -35,7 +36,8 @@ La matriz rol → permisos está en `src/common/enums/index.ts` y sigue la secci
 
 - No hay registro público (`disableSignUp`).
 - `role`, `iesId` y `studentId` son campos `input: false`: ninguna ruta pública los escribe.
-- Los usuarios se crean por seed o por el futuro módulo de gestión de usuarios.
+- En desarrollo, los usuarios los crea el seed (`seeders.md`), que se niega a correr en producción porque todos comparten una contraseña.
+- En producción los crea un `ADMIN` con `/users` (HU-21). Ningún script crea el primer `ADMIN` (AUTH-T017).
 
 ## 4. Recuperación de contraseña
 
