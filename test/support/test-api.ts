@@ -1,4 +1,4 @@
-import type { Role } from '../../src/common/enums/index.js';
+import { Role } from '../../src/common/enums/index.js';
 import type { ModuleMetadata } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
@@ -80,6 +80,16 @@ export class TestApi {
     return this.signIn(email);
   }
 
+  /** Creates a STUDENT linked to the beneficiary `studentId` and signs it in. */
+  async signInAsStudent(
+    studentId: string,
+    iesId?: string,
+  ): Promise<ApiSession> {
+    const email = `${randomBytes(6).toString('hex')}@example.com`;
+    await this.insertUser(email, Role.STUDENT, { iesId, studentId });
+    return this.signIn(email);
+  }
+
   /** Creates a user that signs in with `password`. */
   async createUser(
     email: string,
@@ -87,9 +97,18 @@ export class TestApi {
     iesId?: string,
     password = PASSWORD,
   ): Promise<void> {
+    await this.insertUser(email, role, { iesId }, password);
+  }
+
+  private async insertUser(
+    email: string,
+    role: Role,
+    links: { iesId?: string; studentId?: string },
+    password = PASSWORD,
+  ): Promise<void> {
     const context = await this.auth.$context;
     const user = await context.internalAdapter.createUser(
-      { email, name: role, role, iesId },
+      { email, name: role, role, ...links },
       { method: 'admin' },
     );
     await context.internalAdapter.linkAccount({
