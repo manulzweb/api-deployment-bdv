@@ -6,7 +6,7 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp, configureSecurity } from '../src/app.setup.js';
 import { mountBetterAuth } from '../src/modules/auth/index.js';
 
-it('rejects access to the current user without authentication', async () => {
+it('serves the session routes under /api/v1 without a CSRF token', async () => {
   const module = await Test.createTestingModule({
     imports: [AppModule],
   }).compile();
@@ -18,7 +18,14 @@ it('rejects access to the current user without authentication', async () => {
     mountBetterAuth(app, { configureCors: false });
     configureApp(app);
     await app.init();
-    await request(app.getHttpServer()).get('/auth/me').expect(401);
+    await request(app.getHttpServer()).get('/api/v1/auth/me').expect(401);
+    // The old unversioned path is gone: every route of the API is under /api/v1.
+    await request(app.getHttpServer()).get('/auth/me').expect(404);
+    // Signing in needs no CSRF token yet: a bad body answers 400, not 403.
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({})
+      .expect(400);
   } finally {
     await app.close();
   }

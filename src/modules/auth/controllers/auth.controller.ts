@@ -7,7 +7,6 @@ import {
   Post,
   Req,
   StandardSchemaValidationPipe,
-  VERSION_NEUTRAL,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
@@ -33,7 +32,7 @@ import { loginSchema, type LoginInput } from '../schemas/login.schema.js';
  * as is (`asResponse: true`), keeping the status and the session cookie.
  */
 @ApiTags('auth')
-@Controller({ path: 'auth', version: VERSION_NEUTRAL })
+@Controller('auth')
 export class AuthController {
   constructor(@Inject(BETTER_AUTH) private readonly auth: BetterAuth) {}
 

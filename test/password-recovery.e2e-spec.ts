@@ -62,12 +62,12 @@ describe('Password recovery (e2e)', () => {
   it('answers the same way whether or not the email exists', async () => {
     const known = await api
       .request()
-      .post('/auth/forgot-password')
+      .post('/api/v1/auth/forgot-password')
       .send({ email: ` ${email.toUpperCase()} ` })
       .expect(200);
     const unknown = await api
       .request()
-      .post('/auth/forgot-password')
+      .post('/api/v1/auth/forgot-password')
       .send({ email: 'nobody@example.com' })
       .expect(200);
 
@@ -78,14 +78,22 @@ describe('Password recovery (e2e)', () => {
   it('changes the password once with the emailed token', async () => {
     await api
       .request()
-      .post('/auth/forgot-password')
+      .post('/api/v1/auth/forgot-password')
       .send({ email })
       .expect(200);
     const token = resetTokenFrom(sentLinks[0]);
     const reset = { token, newPassword };
 
-    await api.request().post('/auth/reset-password').send(reset).expect(200);
-    await api.request().post('/auth/reset-password').send(reset).expect(400);
+    await api
+      .request()
+      .post('/api/v1/auth/reset-password')
+      .send(reset)
+      .expect(200);
+    await api
+      .request()
+      .post('/api/v1/auth/reset-password')
+      .send(reset)
+      .expect(400);
 
     expect(auditedUsers).toHaveLength(1);
     await api.signIn(email, newPassword);
@@ -94,17 +102,17 @@ describe('Password recovery (e2e)', () => {
   it('rejects invalid data', async () => {
     await api
       .request()
-      .post('/auth/forgot-password')
+      .post('/api/v1/auth/forgot-password')
       .send({ email: 'not-an-email' })
       .expect(400);
     await api
       .request()
-      .post('/auth/reset-password')
+      .post('/api/v1/auth/reset-password')
       .send({ token: 'x', newPassword: 'short' })
       .expect(400);
     await api
       .request()
-      .post('/auth/reset-password')
+      .post('/api/v1/auth/reset-password')
       .send({ token: 'unknown', newPassword })
       .expect(400);
   });

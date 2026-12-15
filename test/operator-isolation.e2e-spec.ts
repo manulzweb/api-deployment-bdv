@@ -88,7 +88,7 @@ describe('Operator isolation (e2e)', () => {
       ?.split('?')[0];
     await api
       .request()
-      .post('/auth/reset-password')
+      .post('/api/v1/auth/reset-password')
       .send({ token: invitationToken, newPassword: OPERATOR_PASSWORD })
       .expect(200);
     const operator = await api.signIn(
