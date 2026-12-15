@@ -26,11 +26,11 @@ it('serves the API from the production image', async () => {
       SMTP_HOST: 'smtp.example.invalid',
     })
     .withExposedPorts(3002)
-    .withWaitStrategy(Wait.forHttp('/auth/me', 3002).forStatusCode(401))
+    .withWaitStrategy(Wait.forHttp('/api/v1/auth/me', 3002).forStatusCode(401))
     .start();
 
   const baseUrl = `http://${app.getHost()}:${app.getMappedPort(3002)}`;
-  expect((await fetch(`${baseUrl}/auth/me`)).status).toBe(401);
+  expect((await fetch(`${baseUrl}/api/v1/auth/me`)).status).toBe(401);
   // Swagger must stay disabled in production.
   expect((await fetch(`${baseUrl}/api/docs`)).status).toBe(404);
 });
