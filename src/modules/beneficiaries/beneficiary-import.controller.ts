@@ -28,7 +28,10 @@ import {
 } from '../../common/decorators/index.js';
 import { Permission } from '../../common/enums/index.js';
 import { BeneficiaryImportService } from './beneficiary-import.service.js';
-import type { BeneficiaryImportResponseDto } from './dto/beneficiary-import-response.dto.js';
+import type {
+  BeneficiaryImportResponseDto,
+  BeneficiaryImportValidationDto,
+} from './dto/beneficiary-import-response.dto.js';
 import { IMPORT_LIMITS } from './import/import-template.js';
 import { BeneficiaryMapper } from './mapper/beneficiary.mapper.js';
 import {
@@ -39,7 +42,6 @@ import {
 import {
   beneficiaryImportResponseSchema,
   beneficiaryImportValidationSchema,
-  type BeneficiaryImportValidationDto,
 } from './schemas/beneficiary-import-response.schema.js';
 
 /** The part of a multer upload the import needs (memory storage). */
@@ -70,23 +72,41 @@ export class BeneficiaryImportController {
     }),
   )
   @ApiOperation({
-    summary: 'Validate an XLSX workbook without importing it',
+    summary: 'Review an XLSX workbook without importing it',
     description:
-      'Checks workbook rows against the registration rules and reports errors without creating beneficiaries or accounts.',
+      'Checks every row of the workbook with the same template and registration rules as the import, and reports the rows it would reject. Nothing is stored: no beneficiaries, accounts or audit entries. The data can change before the import, so the import checks every row again.',
   })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
     schema: {
       type: 'object',
       required: [IMPORT_FILE_FIELD],
-      properties: { file: { type: 'string', format: 'binary' } },
+      properties: {
+        [IMPORT_FILE_FIELD]: { type: 'string', format: 'binary' },
+      },
     },
   })
   @ApiOkResponse({
-    description: 'Rows ready to import and validation errors.',
+    description: 'Review: rows that would be imported and rejected rows.',
     standardSchema: beneficiaryImportValidationSchema,
   })
-  @ApiBadRequestResponse({ description: 'Missing or invalid XLSX workbook.' })
+  @ApiBadRequestResponse({
+    description:
+      'Missing file, not an .xlsx workbook, or a workbook that breaks the template or its limits. `message` is a single string.',
+    standardSchema: httpErrorSchema,
+  })
+  @ApiUnauthorizedResponse({
+    description: 'Missing or invalid session.',
+    standardSchema: unauthorizedErrorSchema,
+  })
+  @ApiForbiddenResponse({
+    description: 'The role lacks students:manage.',
+    standardSchema: forbiddenErrorSchema,
+  })
+  @ApiPayloadTooLargeResponse({
+    description: 'The file exceeds 2 MiB.',
+    standardSchema: httpErrorSchema,
+  })
   async validateWorkbook(
     @UploadedFile() file: UploadedWorkbook | undefined,
     @CurrentUser() user: AuthUser,
@@ -96,10 +116,11 @@ export class BeneficiaryImportController {
         `An XLSX file is required in the "${IMPORT_FILE_FIELD}" field.`,
       );
     }
-    return this.beneficiaryImportService.validateWorkbook(
+    const review = await this.beneficiaryImportService.validateWorkbook(
       { content: file.buffer, fileName: file.originalname },
       user,
     );
+    return BeneficiaryMapper.toImportReviewResponse(review);
   }
 
   @Post('import')

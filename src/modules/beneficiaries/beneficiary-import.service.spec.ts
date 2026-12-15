@@ -116,8 +116,6 @@ describe('BeneficiaryImportService', () => {
 
     expect(result).toMatchObject({
       totalRows: 4,
-      validRows: 1,
-      rejectedRows: 3,
       rejected: [
         { row: 3, reason: 'DUPLICATE_IN_FILE', errors: [{ field: 'email' }] },
         { row: 4, reason: 'ALREADY_REGISTERED' },
@@ -145,7 +143,7 @@ describe('BeneficiaryImportService', () => {
     ]);
   });
 
-  it('keeps the first row when two imported rows share an email', async () => {
+  it('rejects a later row that repeats an email of the workbook', async () => {
     const result = await importService.importWorkbook(
       workbook(
         row('9100000001', { email: 'shared@example.com' }),
@@ -156,7 +154,7 @@ describe('BeneficiaryImportService', () => {
 
     expect(result.imported).toHaveLength(1);
     expect(result.rejected).toMatchObject([
-      { row: 3, reason: 'EMAIL_IN_USE', errors: [{ field: 'email' }] },
+      { row: 3, reason: 'DUPLICATE_IN_FILE', errors: [{ field: 'email' }] },
     ]);
   });
 

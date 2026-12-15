@@ -41,6 +41,10 @@ export const beneficiaryImportResponseSchema = z.strictObject({
   ),
 });
 
+/**
+ * Review of a workbook before importing it. `validRows` would be registered
+ * if the workbook were imported now; nothing is stored.
+ */
 export const beneficiaryImportValidationSchema =
   beneficiaryImportResponseSchema.pick({
     totalRows: true,
@@ -48,7 +52,3 @@ export const beneficiaryImportValidationSchema =
     rejectedRows: true,
     rejected: true,
   });
-
-export type BeneficiaryImportValidationDto = z.infer<
-  typeof beneficiaryImportValidationSchema
->;

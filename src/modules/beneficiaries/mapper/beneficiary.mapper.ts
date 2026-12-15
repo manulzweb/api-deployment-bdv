@@ -1,6 +1,13 @@
 import type { Page } from '../../../common/dto/page.js';
-import type { Beneficiary, BeneficiaryImport } from '../beneficiaries.types.js';
-import type { BeneficiaryImportResponseDto } from '../dto/beneficiary-import-response.dto.js';
+import type {
+  Beneficiary,
+  BeneficiaryImport,
+  BeneficiaryImportReview,
+} from '../beneficiaries.types.js';
+import type {
+  BeneficiaryImportResponseDto,
+  BeneficiaryImportValidationDto,
+} from '../dto/beneficiary-import-response.dto.js';
 import type { BeneficiaryListResponseDto } from '../dto/beneficiary-list-response.dto.js';
 import type { BeneficiaryResponseDto } from '../dto/beneficiary-response.dto.js';
 
@@ -55,6 +62,18 @@ export const BeneficiaryMapper = {
         id: beneficiary.id,
       })),
       rejected: result.rejected,
+    };
+  },
+
+  /** Every row the review does not reject would be registered. */
+  toImportReviewResponse(
+    review: BeneficiaryImportReview,
+  ): BeneficiaryImportValidationDto {
+    return {
+      totalRows: review.totalRows,
+      validRows: review.totalRows - review.rejected.length,
+      rejectedRows: review.rejected.length,
+      rejected: review.rejected,
     };
   },
 };

@@ -17,10 +17,12 @@ import { readFirstWorksheet } from './xlsx-reader.js';
 const row = (
   overrides: Partial<Record<ImportColumn, CellInput>> = {},
 ): CellInput[] => {
+  const documentNumber = overrides.documentNumber ?? '1000000001';
   const values: Record<ImportColumn, CellInput> = {
     fullName: 'Test Student',
-    documentNumber: '1000000001',
-    email: 'student@example.com',
+    documentNumber,
+    // One email per document, so only the tests about emails repeat one.
+    email: `student-${String(documentNumber)}@example.com`,
     phone: '3001234567',
     originSchool: 'Test School',
     iesId: 'ies-a',
@@ -62,7 +64,7 @@ describe('validateWorksheet', () => {
         data: {
           fullName: 'Test Student',
           documentNumber: '1000000001',
-          email: 'student@example.com',
+          email: 'student-1000000001@example.com',
           phone: '3001234567',
           originSchool: 'Test School',
           iesId: 'ies-a',
@@ -147,6 +149,28 @@ describe('validateWorksheet', () => {
         ],
       },
       expect.objectContaining({ row: 4 }),
+    ]);
+  });
+
+  it('rejects later rows that repeat an email, ignoring case', () => {
+    const result = validate([
+      header,
+      row({ documentNumber: '1', email: 'shared@example.com' }),
+      row({ documentNumber: '2', email: 'SHARED@example.com' }),
+    ]);
+
+    expect(result.validRows.map(({ row: number }) => number)).toEqual([2]);
+    expect(result.rejectedRows).toEqual([
+      {
+        row: 3,
+        reason: 'DUPLICATE_IN_FILE',
+        errors: [
+          {
+            field: 'email',
+            message: 'The email is repeated: row 2 already uses it.',
+          },
+        ],
+      },
     ]);
   });
 

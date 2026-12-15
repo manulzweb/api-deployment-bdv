@@ -4,7 +4,7 @@
 
 - Alta individual con nombre, documento, correo (máximo 254 caracteres), teléfono, colegio de origen, IES, programa, semestre, fecha de ingreso y cohorte.
 - Validación previa por XLSX en `POST /api/v1/beneficiaries/import/validate`, con campo `file`. Devuelve filas válidas y errores sin guardar registros. La importación vuelve a validar los datos al confirmar.
-- Carga masiva por XLSX: `POST /api/v1/beneficiaries/import`, campo `file`, máximo 2 MiB y 1000 filas, primera hoja, cabeceras en la fila 1; en documentos repetidos gana la primera fila válida. Cada fila se registra con las reglas del alta individual.
+- Carga masiva por XLSX: `POST /api/v1/beneficiaries/import`, campo `file`, máximo 2 MiB y 1000 filas, primera hoja, cabeceras en la fila 1; en documentos o correos repetidos (sin distinguir mayúsculas) gana la primera fila válida y las demás se rechazan con `DUPLICATE_IN_FILE`. Cada fila se registra con las reglas del alta individual.
 - Listado con búsqueda, filtros (`iesId`, `programId`, `status`, `cohortYear`) y paginación.
 - El programa debe estar activo y el semestre no puede superar su duración.
 - El alta crea la cuenta del estudiante (`STUDENT`, sin contraseña) en la misma transacción y después le envía la invitación para elegirla. El correo no puede estar en uso por otra cuenta: `409`, o fila rechazada con `EMAIL_IN_USE` en la carga masiva. Al editar el nombre o el correo, la cuenta también cambia.

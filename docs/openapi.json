@@ -1734,6 +1734,7 @@
     },
     "/api/v1/beneficiaries/import/validate": {
       "post": {
+        "description": "Checks every row of the workbook with the same template and registration rules as the import, and reports the rows it would reject. Nothing is stored: no beneficiaries, accounts or audit entries. The data can change before the import, so the import checks every row again.",
         "operationId": "BeneficiaryImportController_validateWorkbook_v1",
         "parameters": [],
         "requestBody": {
@@ -1755,7 +1756,7 @@
         },
         "responses": {
           "200": {
-            "description": "Rows ready to import and validation errors.",
+            "description": "Review: rows that would be imported and rejected rows.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1832,7 +1833,99 @@
             }
           },
           "400": {
-            "description": "Missing or invalid XLSX workbook."
+            "description": "Missing file, not an .xlsx workbook, or a workbook that breaks the template or its limits. `message` is a single string.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": ["message", "error", "statusCode"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "number",
+                      "enum": [401]
+                    },
+                    "errorCode": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["message", "statusCode", "errorCode"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The role lacks students:manage.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "number",
+                      "enum": [403]
+                    }
+                  },
+                  "required": ["message", "statusCode"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The file exceeds 2 MiB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "statusCode": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": ["message", "error", "statusCode"],
+                  "additionalProperties": false
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1840,8 +1933,7 @@
             "bearer": []
           }
         ],
-        "description": "Checks workbook rows against the registration rules and reports errors without creating beneficiaries or accounts.",
-        "summary": "Validate an XLSX workbook without importing it",
+        "summary": "Review an XLSX workbook without importing it",
         "tags": ["Beneficiaries"]
       }
     },

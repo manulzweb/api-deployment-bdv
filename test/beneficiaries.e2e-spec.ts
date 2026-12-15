@@ -16,7 +16,10 @@ import {
 } from '../src/modules/beneficiaries/schemas/beneficiary-error.schema.js';
 import { beneficiaryListResponseSchema } from '../src/modules/beneficiaries/schemas/beneficiary-list-response.schema.js';
 import { beneficiaryResponseSchema } from '../src/modules/beneficiaries/schemas/beneficiary-response.schema.js';
-import { beneficiaryImportResponseSchema } from '../src/modules/beneficiaries/schemas/beneficiary-import-response.schema.js';
+import {
+  beneficiaryImportResponseSchema,
+  beneficiaryImportValidationSchema,
+} from '../src/modules/beneficiaries/schemas/beneficiary-import-response.schema.js';
 import {
   IMPORT_COLUMNS,
   IMPORT_LIMITS,
@@ -599,6 +602,68 @@ describe('Beneficiaries (e2e)', () => {
       ).toMatchObject({
         importedRows: 0,
         rejected: [{ row: 2, reason: 'INVALID_ROW' }],
+      });
+    });
+
+    describe('POST /beneficiaries/import/validate', () => {
+      const review = (session: ApiSession, file: Buffer, name = 'list.xlsx') =>
+        session
+          .post('/beneficiaries/import/validate')
+          .attach('file', file, name);
+
+      it('should require a role that manages students', async () => {
+        const file = workbook(workbookRow('1'));
+        const anonymous = await review(api.anonymous(), file).expect(401);
+        const supervisor = await review(
+          await api.signInAs(Role.SUPERVISOR),
+          file,
+        ).expect(403);
+
+        expect(unauthorizedErrorSchema.safeParse(anonymous.body).success).toBe(
+          true,
+        );
+        expect(forbiddenErrorSchema.safeParse(supervisor.body).success).toBe(
+          true,
+        );
+      });
+
+      it('should return 400 without a file or with a file that is not XLSX', async () => {
+        const missing = await admin
+          .post('/beneficiaries/import/validate')
+          .expect(400);
+        const notZip = await review(admin, Buffer.from('not a zip')).expect(
+          400,
+        );
+
+        expectError(missing.body, 400);
+        expectError(notZip.body, 400);
+      });
+
+      it('should report the rows the import would reject without storing any', async () => {
+        await register(admin, '3000000001');
+        const stored = dao.rows.size;
+
+        const response = await review(
+          admin,
+          workbook(
+            workbookRow('3000000002'),
+            workbookRow('3000000001'),
+            workbookRow('3000000002'),
+          ),
+        ).expect(200);
+
+        expect(
+          beneficiaryImportValidationSchema.parse(response.body),
+        ).toStrictEqual({
+          totalRows: 3,
+          validRows: 1,
+          rejectedRows: 2,
+          rejected: [
+            expect.objectContaining({ row: 3, reason: 'ALREADY_REGISTERED' }),
+            expect.objectContaining({ row: 4, reason: 'DUPLICATE_IN_FILE' }),
+          ],
+        });
+        expect(dao.rows.size).toBe(stored);
       });
     });
   });
