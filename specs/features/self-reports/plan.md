@@ -4,20 +4,22 @@
 
 - `SelfReportsController` (rutas propuestas, sin registrar en el módulo).
 - `SelfReportContextService`: identidad del estudiante, ventana abierta, formulario aplicable y beneficiario.
-- `SelfReportsService`: disponibilidad, formulario y envío (transacción, bitácora y evento).
+- `SelfReportsService`: disponibilidad, formulario y envío (transacción por IES, bitácora y evento).
 - `SelfReportQueryService`: lista y detalle con `ScopeService`.
-- Reglas puras: `self-report-window.ts`, `form-selection.ts`, `self-report-answers.ts`, `self-report-eligibility.ts`.
-- DAO abstractos `SelfReportDao` y `SelfReportFormDao`; puertos `SelfReportBeneficiaryLookup` y `SelfReportTrendCalculator`. Todos enlazados hoy a adaptadores pendientes que responden `501`.
+- Reglas puras: `self-report-window.ts`, `form-selection.ts`, `self-report-answers.ts`, `self-report-eligibility.ts`, `student-identity.ts`, `answer-visibility.ts`.
+- DAO: `PrismaSelfReportFormDao` (`public.self_report_forms`) y `PrismaSelfReportDao` (`self_reports` de cada IES y vistas `public.v_self_reports` y `public.v_beneficiaries`).
+- Puertos: `SelfReportBeneficiaryLookup` → `BeneficiariesServiceLookup` (HU-06) y `SelfReportTrendCalculator` → `PendingSelfReportTrendCalculator` (`501`).
 - `SelfReportMapper`.
 
 ## Pasos
 
 1. Tipos, esquemas Zod y mapper. ✅
-2. Reglas de ventana, formulario, respuestas y elegibilidad. ✅ (elegibilidad y selección de formulario provisionales)
+2. Reglas de ventana, formulario, respuestas y elegibilidad. ✅ (elegibilidad, ventanas y selección de formulario provisionales)
 3. Servicios con dobles de prueba. ✅
 4. Controlador propuesto y e2e con autenticación real. ✅
-5. DAO Prisma de formularios: escrito y probado contra PostgreSQL, fuera del árbol hasta que `check-structure` permita `PrismaService` en los DAO (rama `feature/prisma-persistence-ies-periods`).
-6. DAO Prisma de `self_reports` por IES y consulta global (pendiente: cliente de tenant).
-7. Búsqueda del beneficiario (pendiente: HU-06).
-8. Fórmula de tendencia y comparación con la ventana anterior (pendiente: decisión funcional).
-9. Aprobación de rutas, registro del módulo y OpenAPI.
+5. DAO Prisma de formularios. ✅ (probado contra PostgreSQL)
+6. DAO Prisma de `self_reports` por IES y consulta global. ✅ (probado contra PostgreSQL)
+7. Búsqueda del beneficiario con el servicio público de HU-06. ✅ (exporta `BeneficiariesService`, cambio aprobado)
+8. Transacción por IES y bitácora persistente. ✅
+9. Fórmula de tendencia y comparación con la ventana anterior. ⛔ Bloqueado: decisión del Product Owner.
+10. Aprobación del contrato y de los nombres de ruta, registro del módulo y OpenAPI. ⛔ Bloqueado: aprobación del equipo.
