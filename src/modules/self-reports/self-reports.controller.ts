@@ -4,13 +4,11 @@ import {
   ApiBearerAuth,
   ApiConflictResponse,
   ApiCreatedResponse,
-  ApiForbiddenResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiResponse,
   ApiTags,
-  ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import {
   CurrentUser,
@@ -28,14 +26,6 @@ import type {
 import type { SelfReportQueryDto } from './dto/self-report-query.dto.js';
 import type { SubmitSelfReportDto } from './dto/submit-self-report.dto.js';
 import { SelfReportMapper } from './mapper/self-report.mapper.js';
-import {
-  conflictErrorSchema,
-  forbiddenErrorSchema,
-  notFoundErrorSchema,
-  notImplementedErrorSchema,
-  unauthorizedErrorSchema,
-  validationErrorSchema,
-} from './schemas/self-report-error.schema.js';
 import { selfReportQuerySchema } from './schemas/self-report-query.schema.js';
 import {
   selfReportAvailabilityResponseSchema,
@@ -49,24 +39,12 @@ import { SelfReportsService } from './services/self-reports.service.js';
 
 /**
  * PROPOSED routes of HU-14, not approved yet: SelfReportsModule does not
- * register this controller, so the application does not serve them.
+ * register this controller, so the application does not serve them. The 401,
+ * the 403 and the `ApiError` body of every 4xx come from openapi-errors.ts and
+ * @RequirePermission, as for every other route.
  */
 @ApiTags('Self-reports')
 @ApiBearerAuth()
-@ApiUnauthorizedResponse({
-  description: 'Missing or invalid token.',
-  standardSchema: unauthorizedErrorSchema,
-})
-@ApiForbiddenResponse({
-  description: 'The role lacks the permission.',
-  standardSchema: forbiddenErrorSchema,
-})
-@ApiResponse({
-  status: 501,
-  description:
-    'Self-report persistence, the beneficiary lookup or the trend formula is not available yet.',
-  standardSchema: notImplementedErrorSchema,
-})
 @Controller('self-reports')
 export class SelfReportsController {
   constructor(
@@ -87,7 +65,6 @@ export class SelfReportsController {
   })
   @ApiConflictResponse({
     description: 'The calendar opens several windows or an unnamed one.',
-    standardSchema: conflictErrorSchema,
   })
   async availability(
     @CurrentUser() user: AuthUser,
@@ -110,7 +87,6 @@ export class SelfReportsController {
   })
   @ApiConflictResponse({
     description: 'No window is open, or no single active form exists.',
-    standardSchema: conflictErrorSchema,
   })
   async form(
     @CurrentUser() user: AuthUser,
@@ -132,16 +108,18 @@ export class SelfReportsController {
   })
   @ApiBadRequestResponse({
     description: 'Invalid body or answers that do not fit the form.',
-    standardSchema: validationErrorSchema,
   })
   @ApiNotFoundResponse({
     description: 'The student record does not exist.',
-    standardSchema: notFoundErrorSchema,
   })
   @ApiConflictResponse({
     description:
       'Window closed, form changed, status not eligible or already submitted.',
-    standardSchema: conflictErrorSchema,
+  })
+  @ApiResponse({
+    status: 501,
+    description:
+      'The trend formula is not defined yet, so no submission can be stored.',
   })
   async submit(
     @Body({ schema: submitSelfReportSchema }) dto: SubmitSelfReportDto,
@@ -165,7 +143,6 @@ export class SelfReportsController {
   })
   @ApiBadRequestResponse({
     description: 'Invalid filters.',
-    standardSchema: validationErrorSchema,
   })
   async findAll(
     @Query({ schema: selfReportQuerySchema }) query: SelfReportQueryDto,
@@ -189,7 +166,6 @@ export class SelfReportsController {
   })
   @ApiNotFoundResponse({
     description: 'Not found or outside the scope.',
-    standardSchema: notFoundErrorSchema,
   })
   async findOne(
     @Param('id', { schema: identifierSchema }) id: string,

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { pageResponseSchema } from '../../../common/schemas/page.schema.js';
 import { SELF_REPORT_TRENDS } from '../self-reports.types.js';
 import {
   answerValueSchema,
@@ -46,17 +47,10 @@ export const selfReportSummaryResponseSchema = z.strictObject({
   submittedAt: z.iso.datetime(),
 });
 
-export const selfReportPageResponseSchema = z.strictObject({
-  data: z.array(selfReportSummaryResponseSchema),
-  meta: z.strictObject({
-    page: z.number().int(),
-    limit: z.number().int(),
-    total: z.number().int(),
-    totalPages: z.number().int(),
-    hasNext: z.boolean(),
-    hasPrev: z.boolean(),
-  }),
-});
+/** The shared page format of every list (`{ data, meta }`). */
+export const selfReportPageResponseSchema = pageResponseSchema(
+  selfReportSummaryResponseSchema,
+);
 
 /** What the student sees before answering (F8.1, F8.2). */
 export const selfReportAvailabilityResponseSchema = z.strictObject({

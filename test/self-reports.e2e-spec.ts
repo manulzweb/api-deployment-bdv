@@ -16,7 +16,7 @@ import {
   notImplementedErrorSchema,
   unauthorizedErrorSchema,
   validationErrorSchema,
-} from '../src/modules/self-reports/schemas/self-report-error.schema.js';
+} from './support/self-report-error-bodies.js';
 import {
   selfReportAvailabilityResponseSchema,
   selfReportFormResponseSchema,

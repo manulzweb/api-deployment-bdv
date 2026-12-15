@@ -1,7 +1,8 @@
 import { z } from 'zod';
 
 /**
- * Error bodies as the API really sends them (checked by the e2e tests):
+ * Exact error bodies the self-report routes send, so e2e notices any extra
+ * field (Swagger documents them all as the shared `ApiError`):
  * - 400 from the validation pipe or the answer rules: `message` is a list.
  * - 401 from the authentication guard and 403 from the authorization guard.
  * - 404, 409 and 501 from the NestJS HTTP exceptions.
