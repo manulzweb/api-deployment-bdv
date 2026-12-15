@@ -15,6 +15,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  git-validation:
+    name: Branch and description
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Validate branch and PR description
+        env:
+          HEAD: ${{ github.head_ref }}
+          BASE: ${{ github.base_ref }}
+          BODY: ${{ github.event.pull_request.body }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$BASE" in
+            develop) [[ "$HEAD" =~ ^(feat|feature|fix|refactor|docs|test|chore|ci|hotfix)/[a-z0-9]+(-[a-z0-9]+)*$ ]] ;;
+            main) [[ "$HEAD" =~ ^(develop|release/[0-9]+\.[0-9]+\.[0-9]+|hotfix/[a-z0-9]+(-[a-z0-9]+)*)$ ]] ;;
+            *) exit 1 ;;
+          esac
+          [[ -n "${BODY//[[:space:]]/}" ]]
   commitlint:
     name: Conventional Commits
     runs-on: ubuntu-latest
