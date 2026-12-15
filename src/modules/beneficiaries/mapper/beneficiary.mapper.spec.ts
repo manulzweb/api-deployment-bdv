@@ -69,7 +69,14 @@ describe('BeneficiaryMapper', () => {
 
     expect(response).toEqual({
       data: [],
-      pagination: { page: 1, limit: 20, total: 0, totalPages: 0 },
+      meta: {
+        page: 1,
+        limit: 20,
+        total: 0,
+        totalPages: 0,
+        hasNext: false,
+        hasPrev: false,
+      },
     });
     expect(beneficiaryListResponseSchema.safeParse(response).success).toBe(
       true,
@@ -89,11 +96,13 @@ describe('BeneficiaryMapper', () => {
       'beneficiary-1',
       'beneficiary-2',
     ]);
-    expect(response.pagination).toEqual({
+    expect(response.meta).toEqual({
       page: 2,
       limit: 2,
       total: 5,
       totalPages: 3,
+      hasNext: true,
+      hasPrev: true,
     });
     expect(beneficiaryListResponseSchema.safeParse(response).success).toBe(
       true,

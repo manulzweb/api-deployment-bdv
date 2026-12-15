@@ -1,4 +1,6 @@
 import { Injectable } from '@nestjs/common';
+import type { PageRows } from '../../../common/dto/page.js';
+import type { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
 import { PeriodStatus } from '../../../common/enums/index.js';
 import type { Transaction } from '../../../common/ports/transaction-runner.js';
 import { PrismaService } from '../../../database/prisma.service.js';
@@ -6,8 +8,11 @@ import { transactionClient } from '../../../database/transaction-client.js';
 import { conflictOnDuplicate } from '../../../database/unique-conflict.js';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import type { AcademicPeriod, DateWindow } from '../academic-periods.types.js';
-import type { PeriodQueryDto } from '../dto/period-query.dto.js';
-import { AcademicPeriodDao, type NewPeriod } from './academic-period.dao.js';
+import {
+  AcademicPeriodDao,
+  type NewPeriod,
+  type PeriodFilter,
+} from './academic-period.dao.js';
 import { dateWindowsSchema } from './stored-date-windows.schema.js';
 
 const duplicateCode = (code?: string) =>
@@ -51,15 +56,24 @@ export class PrismaAcademicPeriodDao extends AcademicPeriodDao {
     return row ? toPeriod(row) : null;
   }
 
-  async findAll({ status, search }: PeriodQueryDto): Promise<AcademicPeriod[]> {
-    const rows = await this.prisma.academicPeriod.findMany({
-      where: {
-        status,
-        ...(search && { code: { contains: search, mode: 'insensitive' } }),
-      },
-      orderBy: { startDate: 'desc' },
-    });
-    return rows.map(toPeriod);
+  async findAll(
+    { status, search }: PeriodFilter,
+    { page, limit }: PaginationQueryDto,
+  ): Promise<PageRows<AcademicPeriod>> {
+    const where: Prisma.AcademicPeriodWhereInput = {
+      status,
+      ...(search && { code: { contains: search, mode: 'insensitive' } }),
+    };
+    const [rows, total] = await Promise.all([
+      this.prisma.academicPeriod.findMany({
+        where,
+        orderBy: [{ startDate: 'desc' }, { id: 'asc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.academicPeriod.count({ where }),
+    ]);
+    return { data: rows.map(toPeriod), total };
   }
 
   async update(

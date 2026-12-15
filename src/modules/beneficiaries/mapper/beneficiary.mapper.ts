@@ -41,12 +41,7 @@ export const BeneficiaryMapper = {
       data: data.map((beneficiary) =>
         BeneficiaryMapper.toResponse(beneficiary),
       ),
-      pagination: {
-        page: meta.page,
-        limit: meta.limit,
-        total: meta.total,
-        totalPages: meta.totalPages,
-      },
+      meta,
     };
   },
 

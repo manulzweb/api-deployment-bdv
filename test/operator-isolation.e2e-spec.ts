@@ -133,7 +133,10 @@ describe('Operator isolation (e2e)', () => {
     await operator.get(`/ies/${iesA}`).expect(404);
 
     await admin
-      .post(`/users/${operatorId}/deactivate`, { reason: 'Contract ended' })
+      .patch(`/users/${operatorId}/status`, {
+        status: 'INACTIVE',
+        reason: 'Contract ended',
+      })
       .expect(200);
     await operator.get(`/ies/${iesB}`).expect(401);
   });

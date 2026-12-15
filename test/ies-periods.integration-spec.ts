@@ -204,7 +204,9 @@ describe('IES and academic periods on Postgres', () => {
   });
 
   it('stores a closure request with its requester and rejects half of one', async () => {
-    const [period] = await periodDao.findAll({});
+    const {
+      data: [period],
+    } = await periodDao.findAll({}, { page: 1, limit: 1 });
     const ies = await iesDao.create({
       name: 'Closure Institution',
       taxId: randomUUID().slice(0, 18),

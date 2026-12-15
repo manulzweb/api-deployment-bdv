@@ -257,6 +257,17 @@ describe('UsersService', () => {
       ).resolves.toMatchObject({ status: UserStatus.ACTIVE });
     });
 
+    it('changes the status in both directions through changeStatus', async () => {
+      const operator = await createOperator();
+
+      await expect(
+        service.changeStatus(operator.id, UserStatus.INACTIVE, adminUser),
+      ).resolves.toMatchObject({ status: UserStatus.INACTIVE });
+      await expect(
+        service.changeStatus(operator.id, UserStatus.ACTIVE, adminUser),
+      ).resolves.toMatchObject({ status: UserStatus.ACTIVE });
+    });
+
     it('does not reactivate an operator of an inactive IES', async () => {
       const operator = await createOperator();
       await service.deactivate(operator.id, adminUser);

@@ -45,18 +45,6 @@ export class AuditService implements AuditLogWriter {
     );
   }
 
-  /** Chronological history of a student, within the user's scope. */
-  findStudentHistory(
-    studentId: string,
-    pagination: PaginationQueryDto,
-    user: AuthUser,
-  ): Promise<AuditLogPage> {
-    return this.paginate(
-      { studentId, iesId: restrictToScope(user) },
-      pagination,
-    );
-  }
-
   private async paginate(
     where: Prisma.AuditLogWhereInput,
     { page, limit }: PaginationQueryDto,

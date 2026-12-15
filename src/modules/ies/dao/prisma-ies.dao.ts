@@ -1,4 +1,6 @@
 import { Injectable } from '@nestjs/common';
+import type { PageRows } from '../../../common/dto/page.js';
+import type { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
 import { randomBytes } from 'node:crypto';
 import { IesStatus } from '../../../common/enums/index.js';
 import type { Transaction } from '../../../common/ports/transaction-runner.js';
@@ -52,21 +54,30 @@ export class PrismaIesDao extends IesDao {
     return row ? toIes(row) : null;
   }
 
-  async findAll({ id, status, search }: IesFilter): Promise<Ies[]> {
-    const rows = await this.prisma.ies.findMany({
-      where: {
-        id,
-        status,
-        ...(search && {
-          OR: [
-            { name: { contains: search, mode: 'insensitive' } },
-            { taxId: { contains: search, mode: 'insensitive' } },
-          ],
-        }),
-      },
-      orderBy: { name: 'asc' },
-    });
-    return rows.map(toIes);
+  async findAll(
+    { id, status, search }: IesFilter,
+    { page, limit }: PaginationQueryDto,
+  ): Promise<PageRows<Ies>> {
+    const where: Prisma.IesWhereInput = {
+      id,
+      status,
+      ...(search && {
+        OR: [
+          { name: { contains: search, mode: 'insensitive' } },
+          { taxId: { contains: search, mode: 'insensitive' } },
+        ],
+      }),
+    };
+    const [rows, total] = await Promise.all([
+      this.prisma.ies.findMany({
+        where,
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.ies.count({ where }),
+    ]);
+    return { data: rows.map(toIes), total };
   }
 
   async update(

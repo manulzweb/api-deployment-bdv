@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { pageResponseSchema } from '../../../common/schemas/page.schema.js';
 import { Role, UserStatus } from '../../../common/enums/index.js';
 
 export const userResponseSchema = z.strictObject({
@@ -13,14 +14,4 @@ export const userResponseSchema = z.strictObject({
   updatedAt: z.iso.datetime(),
 });
 
-export const userPageResponseSchema = z.strictObject({
-  data: z.array(userResponseSchema),
-  meta: z.strictObject({
-    page: z.number().int(),
-    limit: z.number().int(),
-    total: z.number().int(),
-    totalPages: z.number().int(),
-    hasNext: z.boolean(),
-    hasPrev: z.boolean(),
-  }),
-});
+export const userPageResponseSchema = pageResponseSchema(userResponseSchema);

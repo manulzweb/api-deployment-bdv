@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { pageResponseSchema } from '../../../common/schemas/page.schema.js';
 import { ProgramSchedule } from '../../../common/enums/index.js';
 
 export const programScheduleSchema = z.enum(ProgramSchedule);
@@ -16,17 +17,7 @@ export const programResponseSchema = z.strictObject({
   updatedAt: z.iso.datetime(),
 });
 
-export const programPageSchema = z.strictObject({
-  data: z.array(programResponseSchema),
-  meta: z.strictObject({
-    page: z.number().int(),
-    limit: z.number().int(),
-    total: z.number().int(),
-    totalPages: z.number().int(),
-    hasNext: z.boolean(),
-    hasPrev: z.boolean(),
-  }),
-});
+export const programPageSchema = pageResponseSchema(programResponseSchema);
 
 export const programKpisSchema = z.strictObject({
   total: z.number().int(),

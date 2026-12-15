@@ -9,7 +9,7 @@ Todas las rutas exigen sesión (`401` sin token).
 | Método y ruta                       | Permiso                 | Comportamiento                                                                                                                                 |
 | ----------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /api/v1/programs`              | cualquier usuario       | Paginado. Filtros `iesId`, `schedule`, `active` (`true`/`false`) y `search` (nombre). Incluye la IES y `beneficiaryCount`.                     |
-| `GET /api/v1/programs/kpis`         | cualquier usuario       | `total`, `active`, `inactive` y `linkedBeneficiaries`. Filtro `iesId`.                                                                         |
+| `GET /api/v1/program-stats`         | cualquier usuario       | `total`, `active`, `inactive` y `linkedBeneficiaries`. Filtro `iesId`.                                                                         |
 | `GET /api/v1/programs/:id`          | cualquier usuario       | `404` si no existe o es de otra IES.                                                                                                           |
 | `POST /api/v1/programs`             | `ies:configure` (ADMIN) | Crea el programa activo. `404` si la IES no existe; `409` si la IES ya tiene un programa con ese nombre (sin distinguir mayúsculas) y jornada. |
 | `PATCH /api/v1/programs/:id`        | `ies:configure` (ADMIN) | Cambia nombre, duración o jornada; `reason` queda en la bitácora. La IES no se puede cambiar.                                                  |

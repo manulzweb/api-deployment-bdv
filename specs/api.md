@@ -9,6 +9,7 @@
 - Autenticación: `Authorization: Bearer <jwt>`.
 - Documentación: Swagger en `/api/docs`; contrato en `docs/openapi.json`, que CI regenera y compara.
 - Paginación: parámetros `page` (por defecto 1) y `limit` (por defecto 20, máximo 100).
+- Toda lista responde `{ data, meta }`, con `meta` = `{ page, limit, total, totalPages, hasNext, hasPrev }` (`pageResponseSchema` de `common/schemas/page.schema.ts`). También `/ies` y `/academic-periods`, que antes devolvían un arreglo.
 - Campos desconocidos en el cuerpo: `400`.
 
 ### Códigos HTTP
@@ -90,7 +91,7 @@ Estados: `DRAFT`, `ACTIVE`, `INACTIVE`. Pasar a `ACTIVE` exige un modelo de cali
 | Método | Ruta                   | Permiso         | Descripción                                                                   |
 | ------ | ---------------------- | --------------- | ----------------------------------------------------------------------------- |
 | GET    | `/programs`            | autenticado     | Lista paginada; filtros `iesId`, `schedule`, `active`, `search`               |
-| GET    | `/programs/kpis`       | autenticado     | Totales: `total`, `active`, `inactive`, `linkedBeneficiaries`; filtro `iesId` |
+| GET    | `/program-stats`       | autenticado     | Totales: `total`, `active`, `inactive`, `linkedBeneficiaries`; filtro `iesId` |
 | GET    | `/programs/:id`        | autenticado     | Detalle con la IES y `beneficiaryCount`; `404` fuera del alcance              |
 | POST   | `/programs`            | `ies:configure` | Crea el programa activo                                                       |
 | PATCH  | `/programs/:id`        | `ies:configure` | Edita nombre, duración o jornada; `reason` en la bitácora                     |
@@ -154,10 +155,9 @@ Reglas: `startDate < gradeDeadline <= endDate`; cada ventana empieza antes de te
 
 ## 8. Bitácora
 
-| Método | Ruta                        | Permiso          | Descripción                                                 |
-| ------ | --------------------------- | ---------------- | ----------------------------------------------------------- |
-| GET    | `/audit`                    | `audit-log:view` | Registros paginados dentro del alcance                      |
-| GET    | `/audit/student/:studentId` | `audit-log:view` | Historial de un estudiante, del más reciente al más antiguo |
+| Método | Ruta             | Permiso          | Descripción                                                                            |
+| ------ | ---------------- | ---------------- | -------------------------------------------------------------------------------------- |
+| GET    | `/audit-entries` | `audit-log:view` | Registros paginados dentro del alcance; el historial de un estudiante es `?studentId=` |
 
 Filtros: `userId`, `iesId`, `action`, `entity`, `entityId`, `studentId`, `dateFrom`, `dateTo` (`dateFrom <= dateTo`).
 

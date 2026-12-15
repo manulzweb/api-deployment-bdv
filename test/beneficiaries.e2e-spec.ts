@@ -300,7 +300,7 @@ describe('Beneficiaries (e2e)', () => {
       .expect(200);
 
     const page = beneficiaryListResponseSchema.parse(response.body);
-    expect(page.pagination.total).toBeGreaterThan(0);
+    expect(page.meta.total).toBeGreaterThan(0);
   });
 
   it('should reject invalid pagination', async () => {
@@ -328,7 +328,14 @@ describe('Beneficiaries (e2e)', () => {
 
     expect(beneficiaryListResponseSchema.parse(response.body)).toEqual({
       data: [],
-      pagination: { page: 1, limit: 20, total: 0, totalPages: 0 },
+      meta: {
+        page: 1,
+        limit: 20,
+        total: 0,
+        totalPages: 0,
+        hasNext: false,
+        hasPrev: false,
+      },
     });
   });
 

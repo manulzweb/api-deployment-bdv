@@ -1,4 +1,6 @@
 import { PeriodStatus } from '../../../common/enums/index.js';
+import type { Page } from '../../../common/dto/page.js';
+import { toPage } from '../../../common/utils/to-page.js';
 import {
   ConflictException,
   Injectable,
@@ -60,8 +62,16 @@ export class AcademicPeriodsService {
     });
   }
 
-  findAll(query: PeriodQueryDto): Promise<AcademicPeriod[]> {
-    return this.periodDao.findAll(query);
+  async findAll({
+    page,
+    limit,
+    ...filter
+  }: PeriodQueryDto): Promise<Page<AcademicPeriod>> {
+    const { data, total } = await this.periodDao.findAll(filter, {
+      page,
+      limit,
+    });
+    return toPage(data, total, { page, limit });
   }
 
   async findOne(id: string, tx?: Transaction): Promise<AcademicPeriod> {

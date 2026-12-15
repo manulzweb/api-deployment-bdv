@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { pageResponseSchema } from '../../../common/schemas/page.schema.js';
 import { IesStatus } from '../../../common/enums/index.js';
 import { createIesSchema } from './create-ies.schema.js';
 
@@ -12,4 +13,4 @@ export const iesResponseSchema = createIesSchema.extend({
   updatedAt: z.iso.datetime(),
 });
 
-export const iesListResponseSchema = z.array(iesResponseSchema);
+export const iesListResponseSchema = pageResponseSchema(iesResponseSchema);

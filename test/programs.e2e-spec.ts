@@ -62,7 +62,7 @@ describe('Programs (e2e)', () => {
 
   it('rejects requests without a token', async () => {
     await api.anonymous().get('/programs').expect(401);
-    await api.anonymous().get('/programs/kpis').expect(401);
+    await api.anonymous().get('/program-stats').expect(401);
   });
 
   it('supports the lifecycle for an administrator', async () => {
@@ -98,8 +98,8 @@ describe('Programs (e2e)', () => {
     ]);
   });
 
-  it('answers the totals on /kpis instead of reading it as an id', async () => {
-    const response = await admin.get('/programs/kpis').expect(200);
+  it('answers the totals on /program-stats', async () => {
+    const response = await admin.get('/program-stats').expect(200);
 
     expect(response.body).toMatchObject({
       total: expect.any(Number),

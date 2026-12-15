@@ -272,7 +272,10 @@ describe('Users (e2e)', () => {
       const id = await idByEmail(email);
 
       await admin
-        .post(`/users/${id}/deactivate`, { reason: 'Left the program' })
+        .patch(`/users/${id}/status`, {
+          status: 'INACTIVE',
+          reason: 'Left the program',
+        })
         .expect(200);
       await target.get('/users').expect(401); // the same token stops working
       // The better-auth session is gone too: no session, no new JWT.
@@ -302,11 +305,14 @@ describe('Users (e2e)', () => {
         .send({ email, password: 'ClaveSegura123' }) // gitleaks:allow -- Test login fixture.
         .expect(401);
       await admin
-        .post(`/users/${id}/deactivate`, { reason: 'Again please' })
+        .patch(`/users/${id}/status`, {
+          status: 'INACTIVE',
+          reason: 'Again please',
+        })
         .expect(409);
 
       await admin
-        .post(`/users/${id}/activate`, { reason: 'Came back' })
+        .patch(`/users/${id}/status`, { status: 'ACTIVE', reason: 'Came back' })
         .expect(200);
       await (await api.signIn(email)).get('/users').expect(403);
     });
@@ -318,7 +324,10 @@ describe('Users (e2e)', () => {
       const id = await idByEmail(email);
 
       await self
-        .post(`/users/${id}/deactivate`, { reason: 'Testing myself' })
+        .patch(`/users/${id}/status`, {
+          status: 'INACTIVE',
+          reason: 'Testing myself',
+        })
         .expect(409);
       await self
         .patch(`/users/${id}`, {

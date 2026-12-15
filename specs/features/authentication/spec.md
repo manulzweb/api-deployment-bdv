@@ -11,7 +11,7 @@
 - Decoradores: `@RequirePermission()`, `@Can.Anyone()`, `@Public()` y `@CurrentUser()`.
 - `ScopeService` limita los registros a la IES del operador o al propio estudiante.
 - No hay registro público ni forma de cambiar el propio rol.
-- Solo `ADMIN` (permiso `users:manage`) crea, edita, desactiva y reactiva cuentas con `/users` (HU-21).
+- Solo `ADMIN` (permiso `users:manage`) crea y edita cuentas con `/users`, y las desactiva o reactiva con `PATCH /users/:id/status` (HU-21).
 - Un usuario `INACTIVE` no accede aunque conserve un JWT vigente (`401`).
 - Un usuario `INACTIVE` no inicia sesión ni por `/auth/login` ni por `/api/auth/*` (`401`, código `ACCOUNT_INACTIVE`): un hook `databaseHooks.session.create.before` rechaza cualquier sesión nueva. Al desactivarlo se borran sus sesiones abiertas.
 

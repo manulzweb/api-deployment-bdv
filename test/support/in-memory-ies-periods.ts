@@ -1,4 +1,6 @@
 import { InMemoryStore } from '../../src/common/utils/in-memory-store.js';
+import type { PageRows } from '../../src/common/dto/page.js';
+import type { PaginationQueryDto } from '../../src/common/dto/pagination-query.dto.js';
 import { Global, Module } from '@nestjs/common';
 import {
   AuditLogger,
@@ -18,10 +20,10 @@ import type {
   AcademicPeriod,
   PeriodIesConfig,
 } from '../../src/modules/academic-periods/academic-periods.types.js';
-import type { PeriodQueryDto } from '../../src/modules/academic-periods/dto/period-query.dto.js';
 import {
   AcademicPeriodDao,
   type NewPeriod,
+  type PeriodFilter,
 } from '../../src/modules/academic-periods/dao/academic-period.dao.js';
 import {
   PeriodIesConfigDao,
@@ -42,9 +44,12 @@ export class InMemoryIesDao extends IesDao {
       (row) => row.taxId.toLowerCase() === taxId.toLowerCase(),
     );
   }
-  async findAll({ id, status, search }: IesFilter): Promise<Ies[]> {
+  async findAll(
+    { id, status, search }: IesFilter,
+    pagination: PaginationQueryDto,
+  ): Promise<PageRows<Ies>> {
     const text = search?.toLowerCase() ?? '';
-    return this.store
+    const matches = this.store
       .filter(
         (row) =>
           (id === undefined || row.id === id) &&
@@ -54,6 +59,7 @@ export class InMemoryIesDao extends IesDao {
           ),
       )
       .sort((left, right) => left.name.localeCompare(right.name));
+    return pageOf(matches, pagination);
   }
   async update(id: string, changes: Partial<NewIes>): Promise<Ies> {
     return this.store.update(id, changes);
@@ -73,9 +79,12 @@ export class InMemoryAcademicPeriodDao extends AcademicPeriodDao {
       (row) => row.code.toLowerCase() === code.toLowerCase(),
     );
   }
-  async findAll({ status, search }: PeriodQueryDto): Promise<AcademicPeriod[]> {
+  async findAll(
+    { status, search }: PeriodFilter,
+    pagination: PaginationQueryDto,
+  ): Promise<PageRows<AcademicPeriod>> {
     const text = search?.toLowerCase() ?? '';
-    return this.store
+    const matches = this.store
       .filter(
         (row) =>
           (status === undefined || row.status === status) &&
@@ -84,6 +93,7 @@ export class InMemoryAcademicPeriodDao extends AcademicPeriodDao {
       .sort(
         (left, right) => right.startDate.getTime() - left.startDate.getTime(),
       );
+    return pageOf(matches, pagination);
   }
   async update(
     id: string,
@@ -145,3 +155,11 @@ export class NoopAuditLogger extends AuditLogger {
   exports: [TransactionRunner, AuditLogger],
 })
 export class InMemoryAuditTransactionModule {}
+
+function pageOf<T>(
+  rows: T[],
+  { page, limit }: PaginationQueryDto,
+): PageRows<T> {
+  const start = (page - 1) * limit;
+  return { data: rows.slice(start, start + limit), total: rows.length };
+}

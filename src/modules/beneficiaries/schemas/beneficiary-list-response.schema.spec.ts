@@ -5,11 +5,13 @@ import { beneficiaryListResponseSchema } from './beneficiary-list-response.schem
 describe('BeneficiaryListResponseSchema', () => {
   const validResponse = {
     data: [],
-    pagination: {
+    meta: {
       page: 1,
       limit: 20,
       total: 0,
       totalPages: 0,
+      hasNext: false,
+      hasPrev: false,
     },
   };
 
@@ -19,7 +21,7 @@ describe('BeneficiaryListResponseSchema', () => {
     );
   });
 
-  it('should reject missing pagination', () => {
+  it('should reject a missing meta', () => {
     expect(
       beneficiaryListResponseSchema.safeParse({
         data: [],
@@ -31,8 +33,8 @@ describe('BeneficiaryListResponseSchema', () => {
     expect(
       beneficiaryListResponseSchema.safeParse({
         ...validResponse,
-        pagination: {
-          ...validResponse.pagination,
+        meta: {
+          ...validResponse.meta,
           total: -1,
         },
       }).success,

@@ -31,6 +31,7 @@ import { identifierSchema } from '../../common/schemas/text.schema.js';
 import type { ClosePeriodDto } from './dto/close-period.dto.js';
 import type {
   PeriodIesConfigResponseDto,
+  PeriodListResponseDto,
   PeriodResponseDto,
 } from './dto/period-response.dto.js';
 import type { CreatePeriodDto } from './dto/create-period.dto.js';
@@ -99,9 +100,8 @@ export class AcademicPeriodsController {
   })
   async findAll(
     @Query({ schema: periodQuerySchema }) query: PeriodQueryDto,
-  ): Promise<PeriodResponseDto[]> {
-    const list = await this.periods.findAll(query);
-    return list.map((period) => PeriodMapper.toResponse(period));
+  ): Promise<PeriodListResponseDto> {
+    return PeriodMapper.toPageResponse(await this.periods.findAll(query));
   }
 
   @Get(':id')

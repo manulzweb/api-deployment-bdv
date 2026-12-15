@@ -4,6 +4,7 @@ import { PrismaProgramDao } from './dao/prisma-program.dao.js';
 import { ProgramBeneficiaryDao } from './dao/program-beneficiary.dao.js';
 import { ProgramDao } from './dao/program.dao.js';
 import { ProgramsController } from './programs.controller.js';
+import { ProgramStatsController } from './program-stats.controller.js';
 import { ProgramsService } from './programs.service.js';
 
 /**
@@ -12,7 +13,7 @@ import { ProgramsService } from './programs.service.js';
  * comes from the global AuditModule.
  */
 @Module({
-  controllers: [ProgramsController],
+  controllers: [ProgramsController, ProgramStatsController],
   providers: [
     ProgramsService,
     { provide: ProgramDao, useClass: PrismaProgramDao },

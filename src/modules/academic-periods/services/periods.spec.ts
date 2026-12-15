@@ -144,13 +144,26 @@ describe('Academic period services', () => {
         adminUser,
       );
 
-      await expect(periods.findAll({})).resolves.toEqual([second, first]);
-      await expect(periods.findAll({ search: '-01' })).resolves.toEqual([
-        first,
-      ]);
+      const list = (query = {}) =>
+        periods.findAll({ page: 1, limit: 20, ...query });
+
+      await expect(list()).resolves.toMatchObject({
+        data: [second, first],
+        meta: { total: 2, totalPages: 1 },
+      });
+      await expect(list({ search: '-01' })).resolves.toMatchObject({
+        data: [first],
+      });
+      await expect(list({ status: PeriodStatus.OPEN })).resolves.toMatchObject({
+        data: [],
+        meta: { total: 0 },
+      });
       await expect(
-        periods.findAll({ status: PeriodStatus.OPEN }),
-      ).resolves.toEqual([]);
+        periods.findAll({ page: 2, limit: 1 }),
+      ).resolves.toMatchObject({
+        data: [first],
+        meta: { page: 2, total: 2, hasPrev: true, hasNext: false },
+      });
     });
 
     it('answers 404 when the period does not exist', async () => {

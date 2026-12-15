@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { pageResponseSchema } from '../../../common/schemas/page.schema.js';
 import { PeriodStatus } from '../../../common/enums/index.js';
 import { periodCodeSchema, windowLabelSchema } from './create-period.schema.js';
 
@@ -22,7 +23,8 @@ export const periodResponseSchema = z.strictObject({
   updatedAt: z.iso.datetime(),
 });
 
-export const periodListResponseSchema = z.array(periodResponseSchema);
+export const periodListResponseSchema =
+  pageResponseSchema(periodResponseSchema);
 
 export const periodIesConfigResponseSchema = z.strictObject({
   id: z.string(),

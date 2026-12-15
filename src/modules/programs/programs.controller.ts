@@ -27,12 +27,8 @@ import {
 import { Permission } from '../../common/enums/index.js';
 import { identifierSchema } from '../../common/schemas/text.schema.js';
 import type { CreateProgramDto } from './dto/create-program.dto.js';
+import type { ProgramQueryDto } from './dto/program-query.dto.js';
 import type {
-  ProgramKpisQueryDto,
-  ProgramQueryDto,
-} from './dto/program-query.dto.js';
-import type {
-  ProgramKpisDto,
   ProgramPageDto,
   ProgramResponseDto,
 } from './dto/program-response.dto.js';
@@ -41,12 +37,8 @@ import type { UpdateProgramDto } from './dto/update-program.dto.js';
 import { ProgramMapper } from './mapper/program.mapper.js';
 import { ProgramsService } from './programs.service.js';
 import { createProgramSchema } from './schemas/create-program.schema.js';
+import { programQuerySchema } from './schemas/program-query.schema.js';
 import {
-  programKpisQuerySchema,
-  programQuerySchema,
-} from './schemas/program-query.schema.js';
-import {
-  programKpisSchema,
   programPageSchema,
   programResponseSchema,
 } from './schemas/program-response.schema.js';
@@ -78,25 +70,6 @@ export class ProgramsController {
     return ProgramMapper.toPage(
       await this.programsService.findAll(query, user),
     );
-  }
-
-  // Declared before `:id` so "kpis" is not read as an id.
-  @Get('kpis')
-  @Can.Anyone()
-  @ApiOperation({
-    summary: 'Program totals',
-    description:
-      'Total, active and inactive programs and their beneficiaries, within the scope of the user.',
-  })
-  @ApiOkResponse({
-    description: 'Totals for the summary cards.',
-    standardSchema: programKpisSchema,
-  })
-  getKpis(
-    @Query({ schema: programKpisQuerySchema }) query: ProgramKpisQueryDto,
-    @CurrentUser() user: AuthUser,
-  ): Promise<ProgramKpisDto> {
-    return this.programsService.getKpis(query, user);
   }
 
   @Get(':id')

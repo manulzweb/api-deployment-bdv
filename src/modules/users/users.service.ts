@@ -66,6 +66,16 @@ export class UsersService {
     );
   }
 
+  /** Moves the account to `status`, with the rules of each direction. */
+  changeStatus(id: string, status: UserStatus, actor: AuthUser): Promise<User> {
+    switch (status) {
+      case UserStatus.ACTIVE:
+        return this.activate(id, actor);
+      case UserStatus.INACTIVE:
+        return this.deactivate(id, actor);
+    }
+  }
+
   /** Blocks the account and closes its open sessions. */
   deactivate(id: string, actor: AuthUser): Promise<User> {
     return this.users.withAdminsLocked(async (tx) => {

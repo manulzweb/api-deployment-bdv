@@ -15,6 +15,8 @@ import { IesService } from './ies.service.js';
 import { IesDao } from './dao/ies.dao.js';
 import { InMemoryIesDao } from '../../../test/support/in-memory-ies-periods.js';
 
+const PAGE = { page: 1, limit: 20 };
+
 describe('IesService', () => {
   const gradingModels = { hasPublishedModel: vi.fn() };
   const scope = { assertIesAccess: vi.fn() };
@@ -79,12 +81,13 @@ describe('IesService', () => {
     const own = await createIes('Alfa', '1');
     await createIes('Beta', '2');
 
-    const listed = await service.findAll({}, operatorOf(own.id));
+    const listed = await service.findAll(PAGE, operatorOf(own.id));
 
-    expect(listed.map(({ id }) => id)).toEqual([own.id]);
+    expect(listed.data.map(({ id }) => id)).toEqual([own.id]);
+    expect(listed.meta.total).toBe(1);
     await expect(
-      service.findAll({ search: 'beta' }, operatorOf(own.id)),
-    ).resolves.toEqual([]);
+      service.findAll({ ...PAGE, search: 'beta' }, operatorOf(own.id)),
+    ).resolves.toMatchObject({ data: [], meta: { total: 0 } });
   });
 
   it('checks the scope before returning a detail', async () => {
@@ -100,14 +103,14 @@ describe('IesService', () => {
     const ies = await createIes('University Corporation', '444-4');
 
     await expect(
-      service.findAll({ search: 'corporation' }, adminUser),
-    ).resolves.toEqual([ies]);
+      service.findAll({ ...PAGE, search: 'corporation' }, adminUser),
+    ).resolves.toMatchObject({ data: [ies] });
     await expect(
-      service.findAll({ search: '444' }, adminUser),
-    ).resolves.toEqual([ies]);
+      service.findAll({ ...PAGE, search: '444' }, adminUser),
+    ).resolves.toMatchObject({ data: [ies] });
     await expect(
-      service.findAll({ status: IesStatus.ACTIVE }, adminUser),
-    ).resolves.toEqual([]);
+      service.findAll({ ...PAGE, status: IesStatus.ACTIVE }, adminUser),
+    ).resolves.toMatchObject({ data: [] });
   });
 
   it('keeps the omitted fields and clears the contact data sent as null', async () => {
