@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { AuthUser } from '../../src/common/decorators/index.js';
 import { SelfReportBeneficiaryLookup } from '../../src/modules/self-reports/beneficiary-lookup.js';
 import { SelfReportFormDao } from '../../src/modules/self-reports/dao/self-report-form.dao.js';
 import {
@@ -138,14 +139,14 @@ export class FakeSelfReportFormDao extends SelfReportFormDao {
 export class FakeSelfReportBeneficiaryLookup extends SelfReportBeneficiaryLookup {
   readonly beneficiaries: SelfReportBeneficiary[] = [];
 
+  /** Like HU-06, it finds the record by id wherever its IES is. */
   async find(
-    iesId: string,
+    _user: AuthUser,
     beneficiaryId: string,
   ): Promise<SelfReportBeneficiary | null> {
     return (
       this.beneficiaries.find(
-        (beneficiary) =>
-          beneficiary.iesId === iesId && beneficiary.id === beneficiaryId,
+        (beneficiary) => beneficiary.id === beneficiaryId,
       ) ?? null
     );
   }

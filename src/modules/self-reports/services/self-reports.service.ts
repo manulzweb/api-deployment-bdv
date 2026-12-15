@@ -56,7 +56,7 @@ export class SelfReportsService {
       return { status: 'NO_OPEN_WINDOW', window: null, submission: null };
     }
 
-    const beneficiary = await this.context.beneficiaryOf(student);
+    const beneficiary = await this.context.beneficiaryOf(user, student);
     const submission = await readStoredReport(
       this.reports.findByWindow(keyOf(student, window)),
     );
@@ -79,7 +79,7 @@ export class SelfReportsService {
   ): Promise<{ form: SelfReportForm; window: OpenSelfReportWindow }> {
     const student = this.context.studentOf(user);
     const window = await this.context.requireOpenWindow(now);
-    await this.assertMayAnswer(keyOf(student, window));
+    await this.assertMayAnswer(user, keyOf(student, window));
     return { form: await this.context.applicableForm(), window };
   }
 
@@ -98,7 +98,7 @@ export class SelfReportsService {
     assertAnsweredCurrentForm(form, dto.formId);
     assertValidAnswers(form.questions, dto.answers);
     const key = keyOf(student, window);
-    await this.assertMayAnswer(key);
+    await this.assertMayAnswer(user, key);
 
     const trend = this.trends.calculate(form, dto.answers);
     const data = {
@@ -125,8 +125,11 @@ export class SelfReportsService {
   }
 
   /** 404 without a student record; 409 when ineligible or already submitted. */
-  private async assertMayAnswer(key: SelfReportWindowKey): Promise<void> {
-    const beneficiary = await this.context.beneficiaryOf(key);
+  private async assertMayAnswer(
+    user: AuthUser,
+    key: SelfReportWindowKey,
+  ): Promise<void> {
+    const beneficiary = await this.context.beneficiaryOf(user, key);
     if (!isEligibleToSubmit(beneficiary.status)) {
       throw new ConflictException(
         'The beneficiary status does not allow submitting self-reports.',

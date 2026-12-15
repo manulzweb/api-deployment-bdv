@@ -28,7 +28,10 @@ import { SelfReportsModule } from '../src/modules/self-reports/self-reports.modu
 import { SelfReportContextService } from '../src/modules/self-reports/services/self-report-context.service.js';
 import { SelfReportQueryService } from '../src/modules/self-reports/services/self-report-query.service.js';
 import { SelfReportsService } from '../src/modules/self-reports/services/self-reports.service.js';
-import { SelfReportTrendCalculator } from '../src/modules/self-reports/trend-calculator.js';
+import {
+  PendingSelfReportTrendCalculator,
+  SelfReportTrendCalculator,
+} from '../src/modules/self-reports/trend-calculator.js';
 import { syntheticAnswers, syntheticForm } from './fixtures/self-reports.js';
 import {
   FakeSelfReportBeneficiaryLookup,
@@ -86,35 +89,59 @@ function singleFormDao(): FakeSelfReportFormDao {
   return forms;
 }
 
+/**
+ * TEST DOUBLES for what needs PostgreSQL (forms, reports and the HU-06
+ * lookup): e2e proves the HTTP contract, test/self-reports.integration-spec.ts
+ * proves the persistence. The trend calculator is passed in, so a block can
+ * use the adapter bound in production.
+ */
+function doublesFor(trends: SelfReportTrendCalculator) {
+  const doubles = {
+    reports: new FakeSelfReportDao(),
+    forms: singleFormDao(),
+    beneficiaries: new FakeSelfReportBeneficiaryLookup(),
+  };
+
+  @Module({
+    imports: [CommonModule, AcademicPeriodsModule],
+    controllers: [SelfReportsController],
+    providers: [
+      SelfReportContextService,
+      SelfReportsService,
+      SelfReportQueryService,
+      { provide: SelfReportDao, useValue: doubles.reports },
+      { provide: SelfReportFormDao, useValue: doubles.forms },
+      { provide: SelfReportBeneficiaryLookup, useValue: doubles.beneficiaries },
+      { provide: SelfReportTrendCalculator, useValue: trends },
+    ],
+  })
+  class ProposedRoutesModule {}
+
+  return {
+    ...doubles,
+    start: () =>
+      TestApi.start([InMemoryTenantTransactionsModule, ProposedRoutesModule]),
+  };
+}
+
 const matches = (
   schema: { safeParse(value: unknown): { success: boolean } },
   value: unknown,
 ) => expect(schema.safeParse(value).success).toBe(true);
 
-describe('Self-reports (e2e): production wiring with the pending adapters', () => {
-  /** The proposed routes, mounted only for this test. */
-  @Module({
-    imports: [SelfReportsModule],
-    controllers: [SelfReportsController],
-  })
-  class ProposedRoutesModule {}
-
+describe('Self-reports (e2e): routes, with the trend formula still pending', () => {
+  const doubles = doublesFor(new PendingSelfReportTrendCalculator());
   let api: TestApi;
   let admin: ApiSession;
   let student: ApiSession;
 
   beforeAll(async () => {
-    // e2e runs without PostgreSQL: the Prisma DAOs are covered by
-    // test/self-reports.integration-spec.ts.
-    api = await TestApi.start(
-      [InMemoryTenantTransactionsModule, ProposedRoutesModule],
-      (builder) =>
-        builder
-          .overrideProvider(SelfReportFormDao)
-          .useValue(singleFormDao())
-          .overrideProvider(SelfReportDao)
-          .useValue(new FakeSelfReportDao()),
-    );
+    doubles.beneficiaries.beneficiaries.push({
+      id: 'b1',
+      iesId: 'ies-a',
+      status: BeneficiaryStatus.ACTIVE,
+    });
+    api = await doubles.start();
     admin = await api.signInAs(Role.ADMIN);
     student = await api.signInAsStudent('b1', 'ies-a');
   });
@@ -195,17 +222,18 @@ describe('Self-reports (e2e): production wiring with the pending adapters', () =
     await student.post('/self-reports', { ...body, answers: [] }).expect(400);
   });
 
-  it('answers 501 where the student flow reaches a pending adapter', async () => {
+  it('serves availability and form, but answers 501 on submit while the trend is undefined', async () => {
     await openPeriodWithCurrentWindow(admin, 'SR-E2E-1');
 
-    for (const response of [
-      await student.get('/self-reports/availability'),
-      await student.get('/self-reports/form'),
-      await student.post('/self-reports', body),
-    ]) {
-      expect(response.status).toBe(501);
-      matches(notImplementedErrorSchema, response.body);
-    }
+    const availability = await student
+      .get('/self-reports/availability')
+      .expect(200);
+    expect(availability.body).toMatchObject({ status: 'AVAILABLE' });
+    await student.get('/self-reports/form').expect(200);
+
+    const submit = await student.post('/self-reports', body).expect(501);
+    matches(notImplementedErrorSchema, submit.body);
+    expect(doubles.reports.reports).toEqual([]);
   });
 
   it('serves the queries, which depend on no pending adapter', async () => {
@@ -231,27 +259,8 @@ describe('Self-reports (e2e): production wiring with the pending adapters', () =
 });
 
 describe('Self-reports (e2e): proposed contract over test doubles', () => {
-  // TEST DOUBLES: they stand in for the missing persistence, beneficiary
-  // lookup and trend formula. They prove the HTTP contract, not PostgreSQL.
-  const reports = new FakeSelfReportDao();
-  const forms = new FakeSelfReportFormDao();
-  const beneficiaries = new FakeSelfReportBeneficiaryLookup();
   const trends = new FakeSelfReportTrendCalculator();
-
-  @Module({
-    imports: [CommonModule, AcademicPeriodsModule],
-    controllers: [SelfReportsController],
-    providers: [
-      SelfReportContextService,
-      SelfReportsService,
-      SelfReportQueryService,
-      { provide: SelfReportDao, useValue: reports },
-      { provide: SelfReportFormDao, useValue: forms },
-      { provide: SelfReportBeneficiaryLookup, useValue: beneficiaries },
-      { provide: SelfReportTrendCalculator, useValue: trends },
-    ],
-  })
-  class DoublesModule {}
+  const { reports, beneficiaries, start } = doublesFor(trends);
 
   let api: TestApi;
   let admin: ApiSession;
@@ -259,7 +268,6 @@ describe('Self-reports (e2e): proposed contract over test doubles', () => {
   let reportId: string;
 
   beforeAll(async () => {
-    forms.forms = [syntheticForm()];
     beneficiaries.beneficiaries.push(
       { id: 'b1', iesId: 'ies-a', status: BeneficiaryStatus.ACTIVE },
       { id: 'b2', iesId: 'ies-b', status: BeneficiaryStatus.ACTIVE },
@@ -277,10 +285,7 @@ describe('Self-reports (e2e): proposed contract over test doubles', () => {
     });
     trends.trend = 'ON_ALERT';
 
-    api = await TestApi.start([
-      InMemoryTenantTransactionsModule,
-      DoublesModule,
-    ]);
+    api = await start();
     admin = await api.signInAs(Role.ADMIN);
     student = await api.signInAsStudent('b1', 'ies-a');
     await openPeriodWithCurrentWindow(admin, 'SR-E2E-2');

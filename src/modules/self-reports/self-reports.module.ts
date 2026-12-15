@@ -1,8 +1,9 @@
 import { Module } from '@nestjs/common';
 import { CommonModule } from '../../common/common.module.js';
 import { AcademicPeriodsModule } from '../academic-periods/academic-periods.module.js';
+import { BeneficiariesModule } from '../beneficiaries/beneficiaries.module.js';
 import {
-  PendingSelfReportBeneficiaryLookup,
+  BeneficiariesServiceLookup,
   SelfReportBeneficiaryLookup,
 } from './beneficiary-lookup.js';
 import { PrismaSelfReportDao } from './dao/prisma-self-report.dao.js';
@@ -22,10 +23,12 @@ import {
  *
  * SelfReportsController is NOT in `controllers` on purpose: its routes are a
  * proposal until they are approved, and AppModule does not import this
- * module yet. The pending adapters answer 501 until their owners deliver.
+ * module yet. Forms and reports persist in PostgreSQL and the beneficiary is
+ * read through HU-06; the trend calculator answers 501 until its formula is
+ * approved, so a submission cannot be stored yet.
  */
 @Module({
-  imports: [CommonModule, AcademicPeriodsModule],
+  imports: [CommonModule, AcademicPeriodsModule, BeneficiariesModule],
   providers: [
     SelfReportContextService,
     SelfReportsService,
@@ -34,7 +37,7 @@ import {
     { provide: SelfReportDao, useClass: PrismaSelfReportDao },
     {
       provide: SelfReportBeneficiaryLookup,
-      useClass: PendingSelfReportBeneficiaryLookup,
+      useClass: BeneficiariesServiceLookup,
     },
     {
       provide: SelfReportTrendCalculator,

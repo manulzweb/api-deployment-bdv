@@ -24,7 +24,6 @@ import {
 import { toPage } from '../../../common/utils/to-page.js';
 import type { AcademicPeriod } from '../../academic-periods/academic-periods.types.js';
 import { FakeSelfReportBeneficiaryLookup } from '../../../../test/support/self-report-fakes.js';
-import { PendingSelfReportBeneficiaryLookup } from '../beneficiary-lookup.js';
 import { InvalidSelfReportFormError } from '../dao/self-report-form.dao.js';
 import { PendingSelfReportTrendCalculator } from '../trend-calculator.js';
 import { SELF_REPORT_SUBMITTED_EVENT } from '../self-reports.types.js';
@@ -257,12 +256,12 @@ describe('SelfReportsService', () => {
       ).rejects.toThrow('connection lost');
     });
 
-    it('answers 501 while the beneficiary lookup is missing', async () => {
-      await setUp({ beneficiaries: new PendingSelfReportBeneficiaryLookup() });
+    it('serves the form although the trend formula is still missing', async () => {
+      await setUp({ trends: new PendingSelfReportTrendCalculator() });
 
       await expect(
         ctx.selfReports.currentForm(student, MARCH_NOW),
-      ).rejects.toThrow(NotImplementedException);
+      ).resolves.toMatchObject({ form: { id: 'form-v1' } });
     });
   });
 
@@ -533,27 +532,12 @@ describe('SelfReportsService', () => {
       expect(ctx.events.events).toEqual([]);
     });
 
-    it('answers 501 when the beneficiary lookup is missing', async () => {
-      await setUp({ beneficiaries: new PendingSelfReportBeneficiaryLookup() });
+    it('still answers the availability while the trend formula is missing', async () => {
+      await setUp({ trends: new PendingSelfReportTrendCalculator() });
 
       await expect(
         ctx.selfReports.availability(student, MARCH_NOW),
-      ).rejects.toThrow(NotImplementedException);
-      await expect(
-        ctx.selfReports.submit(student, body, MARCH_NOW),
-      ).rejects.toThrow(NotImplementedException);
-    });
-
-    it('still reports a closed window without any pending adapter', async () => {
-      await setUp({
-        beneficiaries: new PendingSelfReportBeneficiaryLookup(),
-      });
-
-      await expect(
-        ctx.selfReports.availability(student, OUTSIDE_NOW),
-      ).resolves.toMatchObject({
-        status: 'NO_OPEN_WINDOW',
-      });
+      ).resolves.toMatchObject({ status: 'AVAILABLE' });
     });
   });
 });

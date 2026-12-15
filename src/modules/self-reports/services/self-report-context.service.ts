@@ -101,11 +101,16 @@ export class SelfReportContextService {
     }
   }
 
+  /**
+   * The beneficiary behind the session: 404 when it is missing, and also
+   * when the lookup answers with a record that is not the student's own.
+   */
   async beneficiaryOf(
+    user: AuthUser,
     student: StudentIdentity,
   ): Promise<SelfReportBeneficiary> {
     const beneficiary = await this.beneficiaries.find(
-      student.iesId,
+      user,
       student.beneficiaryId,
     );
     if (!beneficiary) {
