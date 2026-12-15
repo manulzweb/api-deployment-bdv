@@ -6,7 +6,7 @@ import {
   SelfReportBeneficiaryLookup,
 } from './beneficiary-lookup.js';
 import { PendingSelfReportDao } from './dao/pending-self-report.dao.js';
-import { PendingSelfReportFormDao } from './dao/pending-self-report-form.dao.js';
+import { PrismaSelfReportFormDao } from './dao/prisma-self-report-form.dao.js';
 import { SelfReportFormDao } from './dao/self-report-form.dao.js';
 import { SelfReportDao } from './dao/self-report.dao.js';
 import { SelfReportContextService } from './services/self-report-context.service.js';
@@ -30,7 +30,7 @@ import {
     SelfReportContextService,
     SelfReportsService,
     SelfReportQueryService,
-    { provide: SelfReportFormDao, useClass: PendingSelfReportFormDao },
+    { provide: SelfReportFormDao, useClass: PrismaSelfReportFormDao },
     { provide: SelfReportDao, useClass: PendingSelfReportDao },
     {
       provide: SelfReportBeneficiaryLookup,

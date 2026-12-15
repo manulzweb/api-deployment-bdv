@@ -25,6 +25,7 @@ import type { AcademicPeriod } from '../../academic-periods/academic-periods.typ
 import { FakeSelfReportBeneficiaryLookup } from '../../../../test/support/self-report-fakes.js';
 import { PendingSelfReportBeneficiaryLookup } from '../beneficiary-lookup.js';
 import { PendingSelfReportDao } from '../dao/pending-self-report.dao.js';
+import { InvalidSelfReportFormError } from '../dao/self-report-form.dao.js';
 import { PendingSelfReportTrendCalculator } from '../trend-calculator.js';
 import { SELF_REPORT_SUBMITTED_EVENT } from '../self-reports.types.js';
 
@@ -236,6 +237,24 @@ describe('SelfReportsService', () => {
       await expect(
         ctx.selfReports.currentForm(student, MARCH_NOW),
       ).rejects.toThrow(ConflictException);
+    });
+
+    it('answers 409, without the stored questions, when the active form is malformed', async () => {
+      ctx.forms.failWith = new InvalidSelfReportFormError('form-v1');
+
+      const failure = ctx.selfReports.currentForm(student, MARCH_NOW);
+      await expect(failure).rejects.toThrow(ConflictException);
+      await expect(failure).rejects.toThrow(
+        'The active self-report form is not valid.',
+      );
+    });
+
+    it('does not turn other form failures into 409', async () => {
+      ctx.forms.failWith = new Error('connection lost');
+
+      await expect(
+        ctx.selfReports.currentForm(student, MARCH_NOW),
+      ).rejects.toThrow('connection lost');
     });
 
     it('answers 501 while the beneficiary lookup is missing', async () => {

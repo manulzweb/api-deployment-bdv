@@ -10,7 +10,10 @@ import { PeriodStatus } from '../../../common/enums/index.js';
 import type { AcademicPeriod } from '../../academic-periods/academic-periods.types.js';
 import { AcademicPeriodsService } from '../../academic-periods/services/academic-periods.service.js';
 import { SelfReportBeneficiaryLookup } from '../beneficiary-lookup.js';
-import { SelfReportFormDao } from '../dao/self-report-form.dao.js';
+import {
+  InvalidSelfReportFormError,
+  SelfReportFormDao,
+} from '../dao/self-report-form.dao.js';
 import { selectApplicableForm } from '../rules/form-selection.js';
 import { findOpenWindow } from '../rules/self-report-window.js';
 import {
@@ -79,8 +82,23 @@ export class SelfReportContextService {
     return window;
   }
 
+  /**
+   * The single active form version. A malformed stored version answers 409,
+   * like a missing or duplicated one: the administrator must fix the forms.
+   */
   async applicableForm(): Promise<SelfReportForm> {
-    return selectApplicableForm(await this.forms.findActive());
+    return selectApplicableForm(await this.activeForms());
+  }
+
+  private async activeForms(): Promise<SelfReportForm[]> {
+    try {
+      return await this.forms.findActive();
+    } catch (error) {
+      if (!(error instanceof InvalidSelfReportFormError)) throw error;
+      // The form id is configuration, not personal data; the questions are not logged.
+      this.logger.error(error.message);
+      throw new ConflictException('The active self-report form is not valid.');
+    }
   }
 
   async beneficiaryOf(

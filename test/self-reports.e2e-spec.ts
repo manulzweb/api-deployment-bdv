@@ -64,6 +64,13 @@ async function openPeriodWithCurrentWindow(
   return id;
 }
 
+/** Form DAO double with the synthetic form as the only active version. */
+function singleFormDao(): FakeSelfReportFormDao {
+  const forms = new FakeSelfReportFormDao();
+  forms.forms = [syntheticForm()];
+  return forms;
+}
+
 const matches = (
   schema: { safeParse(value: unknown): { success: boolean } },
   value: unknown,
@@ -82,7 +89,11 @@ describe('Self-reports (e2e): production wiring with the pending adapters', () =
   let student: ApiSession;
 
   beforeAll(async () => {
-    api = await TestApi.start([ProposedRoutesModule]);
+    // e2e runs without PostgreSQL: the Prisma DAOs are covered by
+    // test/self-reports.integration-spec.ts.
+    api = await TestApi.start([ProposedRoutesModule], (builder) =>
+      builder.overrideProvider(SelfReportFormDao).useValue(singleFormDao()),
+    );
     admin = await api.signInAs(Role.ADMIN);
     student = await api.signInAsStudent('b1', 'ies-a');
   });

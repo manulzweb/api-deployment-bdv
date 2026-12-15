@@ -110,8 +110,11 @@ function matchesFilters(
 
 export class FakeSelfReportFormDao extends SelfReportFormDao {
   forms: SelfReportForm[] = [];
+  /** Makes `findActive` fail, as a malformed stored version would. */
+  failWith: Error | null = null;
 
   async findActive(): Promise<SelfReportForm[]> {
+    if (this.failWith) throw this.failWith;
     return this.forms
       .filter((form) => form.active)
       .sort((a, b) => a.version - b.version);

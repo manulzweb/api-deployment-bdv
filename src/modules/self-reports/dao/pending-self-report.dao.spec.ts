@@ -2,7 +2,6 @@ import { NotImplementedException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import { PendingSelfReportBeneficiaryLookup } from '../beneficiary-lookup.js';
 import { PendingSelfReportTrendCalculator } from '../trend-calculator.js';
-import { PendingSelfReportFormDao } from './pending-self-report-form.dao.js';
 import { PendingSelfReportDao } from './pending-self-report.dao.js';
 
 describe('pending adapters', () => {
@@ -19,12 +18,6 @@ describe('pending adapters', () => {
       await expect(call()).rejects.toThrow(NotImplementedException);
     },
   );
-
-  it('the form DAO answers 501', async () => {
-    await expect(new PendingSelfReportFormDao().findActive()).rejects.toThrow(
-      NotImplementedException,
-    );
-  });
 
   it('the beneficiary lookup answers 501', async () => {
     await expect(
