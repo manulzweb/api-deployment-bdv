@@ -53,7 +53,45 @@ ies/
 - **Mapper:** funciones puras en un objeto (`IesMapper.toResponse`) que convierten la entidad en el DTO de respuesta (fechas en ISO 8601, solo campos públicos). No importa Nest, servicios, DAO ni `src/database`.
 - **Schemas y DTO:** solo Zod (`z.strictObject` para la entrada). Los DTO son `z.infer<typeof schema>`. Prohibidos `class-validator` y `class-transformer`. Los esquemas no importan Nest, servicios ni DAO.
 
-## 5. Buenas prácticas de código
+## 5. Endpoints (REST nivel 2)
+
+Usamos los niveles 0, 1 y 2 de REST (recursos, verbos HTTP y códigos de estado). No usamos HATEOAS.
+
+### Rutas
+
+- Todo cuelga de `/api/v1`. Solo `/health` queda fuera.
+- La ruta nombra un recurso: sustantivo en plural y en kebab-case (`/academic-periods`, `/audit-entries`). Nada de verbos en la ruta.
+- Un subrecurso cuelga de su dueño: `/academic-periods/:periodId/ies/:iesId`.
+- Los filtros van en la query, no en la ruta: `/audit-entries?studentId=…`, no `/audit/student/:id`.
+- Nunca pongas un nombre fijo donde va un id (`/programs/kpis` se lee como un id): crea un recurso propio (`/program-stats`).
+
+### Verbos y códigos
+
+| Acción               | Verbo y ruta                                                       | Responde                                                          |
+| -------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| Listar               | `GET /recursos`                                                    | `200` con `{ data, meta }`                                        |
+| Leer uno             | `GET /recursos/:id`                                                | `200`                                                             |
+| Crear                | `POST /recursos`                                                   | `201` y cabecera `Location` (la pone `LocationHeaderInterceptor`) |
+| Editar               | `PATCH /recursos/:id` (parcial)                                    | `200`                                                             |
+| Cambiar estado libre | `PATCH /recursos/:id/status` con `{ status, reason }`              | `200`                                                             |
+| Flujo con reglas     | `POST /recursos/:id/<acción>` (`open`, `close`, `request-closure`) | `200`                                                             |
+| Sin cuerpo           | —                                                                  | `204` (por ejemplo, `logout`)                                     |
+
+- No usamos `DELETE`: una baja es un cambio de estado y la bitácora conserva el registro.
+- Errores: `400` validación, `401` sin sesión, `403` sin permiso, `404` no existe o está fuera del alcance (nunca `403` en ese caso), `409` conflicto de estado o duplicado, `413` archivo grande.
+
+### Listas
+
+- Toda lista se pagina con `page` y `limit` (máximo 100) y responde `{ data, meta }`.
+- Esquema: `pageResponseSchema(item)` de `common/schemas/page.schema.ts`. El DAO devuelve `{ data, total }` y el servicio arma la página con `toPage`.
+
+### Swagger
+
+- Cada ruta lleva `@ApiOperation` y la respuesta de éxito con `standardSchema`.
+- No documentes a mano el `401`, el `403` ni el cuerpo de error: el `401` y el esquema `ApiError` de los `4xx` los añade `config/openapi-errors.ts`, y el `403` lo añade `@RequirePermission`.
+- Si cambias una ruta o un esquema, regenera `docs/openapi.json`.
+
+## 6. Buenas prácticas de código
 
 ### Cláusulas de guarda
 
@@ -103,26 +141,26 @@ return buildUser(session); // camino normal
 - JSDoc en inglés para funciones y clases públicas.
 - Los comentarios explican el porqué, no repiten lo que dice el código.
 
-## 6. Seguridad
+## 7. Seguridad
 
 - El rol se lee siempre de la base de datos, nunca del token ni de la petición. El JWT solo lleva el id de sesión.
 - Toda ruta privada exige JWT válido y sesión activa; no hay registro público.
 - CSRF de doble envío (`src/config/csrf.ts`), Helmet, CORS sin comodín y secretos solo por variables de entorno.
 - Nunca subas secretos; gitleaks corre en CI.
 
-## 7. Fechas
+## 8. Fechas
 
 - Zona del programa: Colombia (`America/Bogota`, -05:00, sin horario de verano).
 - Una fecha sin hora (`"2026-12-11"`) es el comienzo del día en Colombia (`dateInputSchema`); para plazos y fechas de fin, el final del día (`endOfDayInputSchema`).
 
-## 8. Pruebas
+## 9. Pruebas
 
 - **Unitarias** (`*.spec.ts` junto al código): servicios, reglas puras, esquemas, mappers y políticas, con DAO en memoria y puertos de prueba.
 - **E2E** (`test/*.e2e-spec.ts`): flujos HTTP con `TestApi`, login y JWT reales.
 - **Integración** (`test/*.integration-spec.ts`): Testcontainers con PostgreSQL y la imagen Docker.
 - Cada regla de negocio nueva o corregida lleva su prueba.
 
-## 9. Antes de hacer commit
+## 10. Antes de hacer commit
 
 Todo esto debe pasar:
 
@@ -144,14 +182,14 @@ Además:
 - Con Docker disponible, `npm run test:integration`.
 - Si cambian rutas o esquemas, regenera `docs/openapi.json` (`npm run build && npm run openapi:generate`) y pasa `npm run openapi:lint`.
 
-## 10. Git
+## 11. Git
 
 - Ramas: `feature/<hu>-<descripcion>`, `fix/…`, `refactor/…`, `ci/…`. Los PR van a `develop`; `main` es la rama de producción (SonarQube Community solo analiza `develop`).
 - Commits en inglés con Conventional Commits y scope en kebab-case, o con el prefijo `[US-123]`: `refactor(api): …`, `fix(periods): …`. Las líneas del cuerpo, de máximo 100 caracteres.
 - Sin atribución a IA: ni `Co-Authored-By` de Claude u otro asistente, ni pies "Generated with…" en commits o PR. Los commits van a nombre de quien los hace.
 - No reescribas historia compartida (`develop`, `main`, ramas de otros) sin acordarlo con el equipo.
 
-## 11. Documentación
+## 12. Documentación
 
 - Cada cambio relevante se anota en `docs/changelog/<dd-mm-aaaa>-changelog.md`.
 - Si cambias una regla o decisión, actualiza el spec correspondiente en `specs/` y, si contradice a fleet-core-api, añade una fila en `specs/decisions/spec-discrepancies.md`.

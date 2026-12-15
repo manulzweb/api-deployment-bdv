@@ -77,7 +77,7 @@ src/modules/users/
 
 Más: `Permission.USERS_MANAGE` solo para `ADMIN`; migración con `user.status` y restricciones (`CHECK` de rol; FK de `iesId`); `AuthenticatedUserService` rechaza usuarios inactivos (401) y las desactivaciones revocan las sesiones; `GET /roles` de solo lectura con la matriz, si el backlog lo pide.
 
-Reglas de negocio a probar (AGENTS.md §8):
+Reglas de negocio a probar (AGENTS.md §9):
 
 1. Solo `ADMIN` crea, edita y desactiva; `SUPERVISOR`, operador y estudiante reciben `403`.
 2. `IES_OPERATOR` sin `iesId`, o con una IES inexistente o `INACTIVE`: `400`.
@@ -107,4 +107,4 @@ Además: regenerar `docs/openapi.json`, anotar el cambio en `docs/changelog/14-1
 5. Servicio, controlador, mapper, `@Auditable`.
 6. Comprobación de usuario inactivo y revocación de sesiones en `AuthenticatedUserService`.
 7. Pruebas unitarias, e2e y de integración; OpenAPI; changelog; specs.
-8. Los diez comandos de la sección 9 de AGENTS.md.
+8. Los diez comandos de la sección 10 de AGENTS.md.
