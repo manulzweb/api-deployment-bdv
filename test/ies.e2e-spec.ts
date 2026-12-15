@@ -9,7 +9,10 @@ describe('IES (e2e)', () => {
 
   const createIes = async (name: string, taxId: string): Promise<string> => {
     const response = await admin.post('/ies', { name, taxId }).expect(201);
-    return (response.body as { id: string }).id;
+    const { id } = response.body as { id: string };
+    // Every creation points at the new resource.
+    expect(response.headers.location).toBe(`/api/v1/ies/${id}`);
+    return id;
   };
 
   beforeAll(async () => {

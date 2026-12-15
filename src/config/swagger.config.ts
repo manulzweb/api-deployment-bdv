@@ -4,6 +4,7 @@ import {
   DocumentBuilder,
   type OpenAPIObject,
 } from '@nestjs/swagger';
+import { documentErrors } from './openapi-errors.js';
 
 export function createOpenApiDocument(app: INestApplication): OpenAPIObject {
   const config = new DocumentBuilder()
@@ -21,7 +22,7 @@ export function createOpenApiDocument(app: INestApplication): OpenAPIObject {
     .addTag('Users', 'User accounts, roles and access (administrators only)')
     .addBearerAuth()
     .build();
-  return SwaggerModule.createDocument(app, config);
+  return documentErrors(SwaggerModule.createDocument(app, config));
 }
 
 export function swaggerConfig(app: INestApplication): void {

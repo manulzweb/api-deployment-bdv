@@ -222,6 +222,16 @@ describe('IES and academic periods on Postgres', () => {
         closureRequestReason: 'Done',
       }),
     ).resolves.toMatchObject({ closureRequestedById: actorId, closed: false });
+    const pending = await configDao.findByPeriod(
+      { periodId: key.periodId, pendingClosure: true },
+      { page: 1, limit: 20 },
+    );
+    expect(pending.data.map(({ iesId }) => iesId)).toContain(ies.id);
+    const settled = await configDao.findByPeriod(
+      { periodId: key.periodId, pendingClosure: false },
+      { page: 1, limit: 20 },
+    );
+    expect(settled.data.map(({ iesId }) => iesId)).not.toContain(ies.id);
     await expect(
       configDao.upsert(key, { closureRequestedAt: null }),
     ).rejects.toThrow('closure_request_pair_check');

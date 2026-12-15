@@ -12,6 +12,7 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import type { Request } from 'express';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
+import { LocationHeaderInterceptor } from './common/interceptors/location-header.interceptor.js';
 import { configureCsrf } from './config/csrf.js';
 
 const MIN_SECRET_LENGTH = 32;
@@ -45,6 +46,9 @@ export function configureApp(app: NestExpressApplication): void {
 
   // Validate every parameter that declares a Zod schema.
   app.useGlobalPipes(new StandardSchemaValidationPipe());
+
+  // Point every creation (201) at the new resource.
+  app.useGlobalInterceptors(new LocationHeaderInterceptor());
 }
 
 /**

@@ -30,12 +30,14 @@ import {
 import { identifierSchema } from '../../common/schemas/text.schema.js';
 import type { ClosePeriodDto } from './dto/close-period.dto.js';
 import type {
+  PeriodIesConfigListResponseDto,
   PeriodIesConfigResponseDto,
   PeriodListResponseDto,
   PeriodResponseDto,
 } from './dto/period-response.dto.js';
 import type { CreatePeriodDto } from './dto/create-period.dto.js';
 import type { ExtendDeadlineDto } from './dto/extend-deadline.dto.js';
+import type { PeriodIesQueryDto } from './dto/period-ies-query.dto.js';
 import type { PeriodQueryDto } from './dto/period-query.dto.js';
 import type { ReopenPeriodDto } from './dto/reopen-period.dto.js';
 import type { RejectClosureDto } from './dto/reject-closure.dto.js';
@@ -43,8 +45,10 @@ import type { UpdatePeriodDto } from './dto/update-period.dto.js';
 import { closePeriodSchema } from './schemas/close-period.schema.js';
 import { createPeriodSchema } from './schemas/create-period.schema.js';
 import { extendDeadlineSchema } from './schemas/extend-deadline.schema.js';
+import { periodIesQuerySchema } from './schemas/period-ies-query.schema.js';
 import { periodQuerySchema } from './schemas/period-query.schema.js';
 import {
+  periodIesConfigListResponseSchema,
   periodIesConfigResponseSchema,
   periodListResponseSchema,
   periodResponseSchema,
@@ -54,6 +58,7 @@ import { reopenPeriodSchema } from './schemas/reopen-period.schema.js';
 import { rejectClosureSchema } from './schemas/reject-closure.schema.js';
 import { updatePeriodSchema } from './schemas/update-period.schema.js';
 import { AcademicPeriodsService } from './services/academic-periods.service.js';
+import { PeriodIesQueryService } from './services/period-ies-query.service.js';
 import { PeriodIesService } from './services/period-ies.service.js';
 import { PeriodLifecycleService } from './services/period-lifecycle.service.js';
 
@@ -67,6 +72,7 @@ export class AcademicPeriodsController {
     private readonly periods: AcademicPeriodsService,
     private readonly lifecycle: PeriodLifecycleService,
     private readonly periodIes: PeriodIesService,
+    private readonly periodIesQuery: PeriodIesQueryService,
   ) {}
 
   @Post()
@@ -119,6 +125,53 @@ export class AcademicPeriodsController {
     @Param('id', { schema: identifierSchema }) id: string,
   ): Promise<PeriodResponseDto> {
     return PeriodMapper.toResponse(await this.periods.findOne(id));
+  }
+
+  @Get(':periodId/ies')
+  @Can.Anyone()
+  @ApiOperation({
+    summary: 'List the per-IES settings of a period',
+    description:
+      'Extensions, closure requests and closures of each IES in the period. An IES_OPERATOR only gets its own IES and a STUDENT an empty page. pendingClosure=true lists the requests an ADMIN has to approve or reject. An IES without settings uses the period defaults and is not listed.',
+  })
+  @ApiOkResponse({
+    description: 'Page of per-IES settings.',
+    standardSchema: periodIesConfigListResponseSchema,
+  })
+  @ApiNotFoundResponse({ description: 'Period not found.' })
+  async findIesConfigs(
+    @Param('periodId', { schema: identifierSchema }) periodId: string,
+    @Query({ schema: periodIesQuerySchema }) query: PeriodIesQueryDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<PeriodIesConfigListResponseDto> {
+    return PeriodMapper.toIesConfigPageResponse(
+      await this.periodIesQuery.findByPeriod(periodId, query, user),
+    );
+  }
+
+  @Get(':periodId/ies/:iesId')
+  @Can.Anyone()
+  @ApiOperation({
+    summary: 'Get the settings of an IES in a period',
+    description:
+      'Extension, closure request and closure of one IES. Outside the scope of the user the answer is 404.',
+  })
+  @ApiOkResponse({
+    description: 'Per-IES settings.',
+    standardSchema: periodIesConfigResponseSchema,
+  })
+  @ApiNotFoundResponse({
+    description:
+      'Period not found, IES outside the scope, or no settings yet (the IES uses the period defaults).',
+  })
+  async findIesConfig(
+    @Param('periodId', { schema: identifierSchema }) periodId: string,
+    @Param('iesId', { schema: identifierSchema }) iesId: string,
+    @CurrentUser() user: AuthUser,
+  ): Promise<PeriodIesConfigResponseDto> {
+    return PeriodMapper.toIesConfigResponse(
+      await this.periodIesQuery.findOne({ periodId, iesId }, user),
+    );
   }
 
   @Patch(':id')

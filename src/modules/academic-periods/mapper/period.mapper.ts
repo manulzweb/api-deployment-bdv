@@ -5,6 +5,7 @@ import type {
 } from '../academic-periods.types.js';
 import type { Page } from '../../../common/dto/page.js';
 import type {
+  PeriodIesConfigListResponseDto,
   PeriodIesConfigResponseDto,
   PeriodListResponseDto,
   PeriodResponseDto,
@@ -54,6 +55,16 @@ export const PeriodMapper = {
   toPageResponse({ data, meta }: Page<AcademicPeriod>): PeriodListResponseDto {
     return {
       data: data.map((period) => PeriodMapper.toResponse(period)),
+      meta,
+    };
+  },
+
+  toIesConfigPageResponse({
+    data,
+    meta,
+  }: Page<PeriodIesConfig>): PeriodIesConfigListResponseDto {
+    return {
+      data: data.map((config) => PeriodMapper.toIesConfigResponse(config)),
       meta,
     };
   },

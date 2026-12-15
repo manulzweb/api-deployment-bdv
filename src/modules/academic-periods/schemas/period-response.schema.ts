@@ -41,3 +41,7 @@ export const periodIesConfigResponseSchema = z.strictObject({
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
+
+export const periodIesConfigListResponseSchema = pageResponseSchema(
+  periodIesConfigResponseSchema,
+);

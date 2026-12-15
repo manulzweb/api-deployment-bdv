@@ -28,6 +28,7 @@ import {
 import {
   PeriodIesConfigDao,
   type PeriodIesChanges,
+  type PeriodIesFilter,
   type PeriodIesKey,
 } from '../../src/modules/academic-periods/dao/period-ies-config.dao.js';
 
@@ -116,6 +117,24 @@ const CONFIG_DEFAULTS = {
 
 export class InMemoryPeriodIesConfigDao extends PeriodIesConfigDao {
   private readonly store = new InMemoryStore<PeriodIesConfig>();
+  async findByPeriod(
+    { periodId, iesId, pendingClosure }: PeriodIesFilter,
+    pagination: PaginationQueryDto,
+  ): Promise<PageRows<PeriodIesConfig>> {
+    const matches = this.store
+      .filter(
+        (row) =>
+          row.periodId === periodId &&
+          (iesId === undefined || row.iesId === iesId) &&
+          (pendingClosure === undefined ||
+            (row.closureRequestedAt !== null && !row.closed) ===
+              pendingClosure),
+      )
+      .sort(
+        (left, right) => left.createdAt.getTime() - right.createdAt.getTime(),
+      );
+    return pageOf(matches, pagination);
+  }
   async find({
     periodId,
     iesId,
