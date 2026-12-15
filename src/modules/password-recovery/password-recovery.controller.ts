@@ -1,11 +1,4 @@
-import {
-  Body,
-  Controller,
-  HttpCode,
-  HttpStatus,
-  Post,
-  VERSION_NEUTRAL,
-} from '@nestjs/common';
+import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiOkResponse,
@@ -30,7 +23,7 @@ import { RESET_LINK_TTL_MINUTES } from '../../config/password-reset.js';
  */
 @ApiTags('auth')
 @ApiBadRequestResponse({ description: 'Invalid input data.' })
-@Controller({ path: 'auth', version: VERSION_NEUTRAL })
+@Controller('auth')
 export class PasswordRecoveryController {
   constructor(private readonly passwordRecovery: PasswordRecoveryService) {}
 

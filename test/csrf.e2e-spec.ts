@@ -36,7 +36,7 @@ describe('CSRF protection', () => {
   afterAll(() => app.close());
 
   const fetchToken = async (agent: ReturnType<typeof request.agent>) => {
-    const response = await agent.get('/api/csrf-token').expect(200);
+    const response = await agent.get('/api/v1/csrf-token').expect(200);
     expect(response.headers['cache-control']).toBe('no-store');
     return (response.body as { csrfToken: string }).csrfToken;
   };

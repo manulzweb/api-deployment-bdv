@@ -3,7 +3,7 @@
 ## 1. General
 
 - Ruta base: `/api/v1` (versionado por URI; `v1` por defecto).
-- Excepciones: las rutas de sesión y recuperación (`/auth/*`) y `/health` no llevan prefijo ni versión.
+- Excepciones: `/health` no lleva prefijo ni versión, y `/api/auth/*` es de better-auth (no la usa el frontend). El token CSRF se pide en `GET /api/v1/csrf-token`.
 - better-auth expone sus rutas propias en `/api/auth/*` (login, token, jwks).
 - Tipo de contenido: `application/json`.
 - Autenticación: `Authorization: Bearer <jwt>`.
@@ -25,12 +25,12 @@
 
 ## 2. Sesión
 
-| Método | Ruta            | Acceso      | Descripción                                     |
-| ------ | --------------- | ----------- | ----------------------------------------------- |
-| POST   | `/auth/login`   | Pública     | Inicia sesión; responde con la cookie de sesión |
-| POST   | `/auth/refresh` | Cookie      | Emite un JWT de 10 minutos                      |
-| POST   | `/auth/logout`  | Cookie      | Cierra la sesión                                |
-| GET    | `/auth/me`      | Autenticado | Usuario actual con rol, alcance y permisos      |
+| Método | Ruta                   | Acceso      | Descripción                                     |
+| ------ | ---------------------- | ----------- | ----------------------------------------------- |
+| POST   | `/api/v1/auth/login`   | Pública     | Inicia sesión; responde con la cookie de sesión |
+| POST   | `/api/v1/auth/refresh` | Cookie      | Emite un JWT de 10 minutos                      |
+| POST   | `/api/v1/auth/logout`  | Cookie      | Cierra la sesión                                |
+| GET    | `/api/v1/auth/me`      | Autenticado | Usuario actual con rol, alcance y permisos      |
 
 ### Login
 
@@ -55,10 +55,10 @@ Un `role` enviado en el cuerpo se ignora.
 
 ## 3. Recuperación de contraseña
 
-| Método | Ruta                    | Acceso  | Descripción                                  |
-| ------ | ----------------------- | ------- | -------------------------------------------- |
-| POST   | `/auth/forgot-password` | Pública | Envía un enlace de un solo uso (15 minutos)  |
-| POST   | `/auth/reset-password`  | Pública | Cambia la contraseña con el token del enlace |
+| Método | Ruta                           | Acceso  | Descripción                                  |
+| ------ | ------------------------------ | ------- | -------------------------------------------- |
+| POST   | `/api/v1/auth/forgot-password` | Pública | Envía un enlace de un solo uso (15 minutos)  |
+| POST   | `/api/v1/auth/reset-password`  | Pública | Cambia la contraseña con el token del enlace |
 
 La respuesta de `forgot-password` es la misma exista o no el correo.
 

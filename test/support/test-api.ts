@@ -136,7 +136,7 @@ export class TestApi {
   async signIn(email: string, password = PASSWORD): Promise<ApiSession> {
     const login = await this.logIn(email, password).expect(200);
     const refresh = await request(this.app.getHttpServer())
-      .post('/auth/refresh')
+      .post('/api/v1/auth/refresh')
       .set('Cookie', login.headers['set-cookie'])
       .expect(200);
     return this.createSession((refresh.body as { token: string }).token);
@@ -145,7 +145,7 @@ export class TestApi {
   /** `POST /auth/login`, unchecked: the response carries the session cookie. */
   logIn(email: string, password = PASSWORD): request.Test {
     return request(this.app.getHttpServer())
-      .post('/auth/login')
+      .post('/api/v1/auth/login')
       .set('Origin', BASE_URL)
       .send({ email, password });
   }
