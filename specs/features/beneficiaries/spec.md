@@ -3,6 +3,7 @@
 ## Requisitos
 
 - Alta individual con nombre, documento, correo (máximo 254 caracteres), teléfono, colegio de origen, IES, programa, semestre, fecha de ingreso y cohorte.
+- Validación previa por XLSX en `POST /api/v1/beneficiaries/import/validate`, con campo `file`. Devuelve filas válidas y errores sin guardar registros. La importación vuelve a validar los datos al confirmar.
 - Carga masiva por XLSX: `POST /api/v1/beneficiaries/import`, campo `file`, máximo 2 MiB y 1000 filas, primera hoja, cabeceras en la fila 1; en documentos repetidos gana la primera fila válida. Cada fila se registra con las reglas del alta individual.
 - Listado con búsqueda, filtros (`iesId`, `programId`, `status`, `cohortYear`) y paginación.
 - El programa debe estar activo y el semestre no puede superar su duración.

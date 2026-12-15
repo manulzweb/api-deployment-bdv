@@ -40,3 +40,15 @@ export const beneficiaryImportResponseSchema = z.strictObject({
     }),
   ),
 });
+
+export const beneficiaryImportValidationSchema =
+  beneficiaryImportResponseSchema.pick({
+    totalRows: true,
+    validRows: true,
+    rejectedRows: true,
+    rejected: true,
+  });
+
+export type BeneficiaryImportValidationDto = z.infer<
+  typeof beneficiaryImportValidationSchema
+>;

@@ -67,6 +67,42 @@ export class BeneficiaryImportService {
     };
   }
 
+  /** Reviews the workbook and current registration rules without writing data. */
+  async validateWorkbook(file: ImportFile, user: AuthUser) {
+    const validation = parseWorkbook(file);
+    const rejected = [...validation.rejectedRows];
+    const emails = new Set<string>();
+
+    for (const { row, data } of validation.validRows) {
+      const email = data.email.toLowerCase();
+      if (emails.has(email)) {
+        rejected.push({
+          row,
+          reason: 'DUPLICATE_IN_FILE',
+          errors: [
+            { field: 'email', message: 'Email is repeated in this workbook.' },
+          ],
+        });
+        continue;
+      }
+      try {
+        await this.beneficiaries.validateRegistration(data, user);
+        emails.add(email);
+      } catch (error) {
+        const rejection = toRejection(row, error);
+        if (!rejection) throw error;
+        rejected.push(rejection);
+      }
+    }
+
+    return {
+      totalRows: validation.totalRows,
+      validRows: validation.totalRows - rejected.length,
+      rejectedRows: rejected.length,
+      rejected: rejected.sort((a, b) => a.row - b.row),
+    };
+  }
+
   private async register(
     row: number,
     data: CreateBeneficiaryDto,

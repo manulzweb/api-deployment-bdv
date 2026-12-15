@@ -1732,6 +1732,119 @@
         "tags": ["Beneficiaries"]
       }
     },
+    "/api/v1/beneficiaries/import/validate": {
+      "post": {
+        "operationId": "BeneficiaryImportController_validateWorkbook_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["file"],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Rows ready to import and validation errors.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "totalRows": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "validRows": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "rejectedRows": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "rejected": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "row": {
+                            "type": "integer",
+                            "minimum": 2,
+                            "maximum": 9007199254740991
+                          },
+                          "reason": {
+                            "type": "string",
+                            "enum": [
+                              "INVALID_ROW",
+                              "DUPLICATE_IN_FILE",
+                              "ALREADY_REGISTERED",
+                              "EMAIL_IN_USE",
+                              "NOT_FOUND"
+                            ]
+                          },
+                          "errors": {
+                            "minItems": 1,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "field": {
+                                  "nullable": true,
+                                  "type": "string"
+                                },
+                                "message": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": ["field", "message"],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": ["row", "reason", "errors"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "totalRows",
+                    "validRows",
+                    "rejectedRows",
+                    "rejected"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing or invalid XLSX workbook."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "Checks workbook rows against the registration rules and reports errors without creating beneficiaries or accounts.",
+        "summary": "Validate an XLSX workbook without importing it",
+        "tags": ["Beneficiaries"]
+      }
+    },
     "/api/v1/beneficiaries/import": {
       "post": {
         "description": "Reads the first worksheet of an XLSX file (at most 2 MiB and 1000 data rows; row 1 holds the template headers). Each valid row is registered with the same rules as a single registration; the report separates the rows validated from the rows actually imported. Rejection reasons include EMAIL_IN_USE when an account already uses the email. Business rejections are reported per row; infrastructure failures stop the import, and rows registered before them stay registered.",

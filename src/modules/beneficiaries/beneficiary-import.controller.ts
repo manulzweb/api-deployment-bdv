@@ -36,7 +36,11 @@ import {
   httpErrorSchema,
   unauthorizedErrorSchema,
 } from './schemas/beneficiary-error.schema.js';
-import { beneficiaryImportResponseSchema } from './schemas/beneficiary-import-response.schema.js';
+import {
+  beneficiaryImportResponseSchema,
+  beneficiaryImportValidationSchema,
+  type BeneficiaryImportValidationDto,
+} from './schemas/beneficiary-import-response.schema.js';
 
 /** The part of a multer upload the import needs (memory storage). */
 interface UploadedWorkbook {
@@ -56,6 +60,47 @@ export class BeneficiaryImportController {
   constructor(
     private readonly beneficiaryImportService: BeneficiaryImportService,
   ) {}
+
+  /** Checks the workbook without storing any beneficiaries. */
+  @Post('import/validate')
+  @HttpCode(HttpStatus.OK)
+  @UseInterceptors(
+    FileInterceptor(IMPORT_FILE_FIELD, {
+      limits: { fileSize: IMPORT_LIMITS.maxFileBytes, files: 1, fields: 0 },
+    }),
+  )
+  @ApiOperation({
+    summary: 'Validate an XLSX workbook without importing it',
+    description:
+      'Checks workbook rows against the registration rules and reports errors without creating beneficiaries or accounts.',
+  })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: [IMPORT_FILE_FIELD],
+      properties: { file: { type: 'string', format: 'binary' } },
+    },
+  })
+  @ApiOkResponse({
+    description: 'Rows ready to import and validation errors.',
+    standardSchema: beneficiaryImportValidationSchema,
+  })
+  @ApiBadRequestResponse({ description: 'Missing or invalid XLSX workbook.' })
+  async validateWorkbook(
+    @UploadedFile() file: UploadedWorkbook | undefined,
+    @CurrentUser() user: AuthUser,
+  ): Promise<BeneficiaryImportValidationDto> {
+    if (!file) {
+      throw new BadRequestException(
+        `An XLSX file is required in the "${IMPORT_FILE_FIELD}" field.`,
+      );
+    }
+    return this.beneficiaryImportService.validateWorkbook(
+      { content: file.buffer, fileName: file.originalname },
+      user,
+    );
+  }
 
   @Post('import')
   @HttpCode(HttpStatus.OK)

@@ -101,6 +101,33 @@ describe('BeneficiaryImportService', () => {
     importService = await build(new FakeProgramDirectory());
   });
 
+  it('reviews existing and in-file conflicts without creating records or audit entries', async () => {
+    dao.rows.set('stored', buildBeneficiary({ documentNumber: '3' }));
+
+    const result = await importService.validateWorkbook(
+      workbook(
+        row('1', { email: 'shared@example.com' }),
+        row('2', { email: 'SHARED@example.com' }),
+        row('3'),
+        row('4', { programId: 'program-missing' }),
+      ),
+      adminUser,
+    );
+
+    expect(result).toMatchObject({
+      totalRows: 4,
+      validRows: 1,
+      rejectedRows: 3,
+      rejected: [
+        { row: 3, reason: 'DUPLICATE_IN_FILE', errors: [{ field: 'email' }] },
+        { row: 4, reason: 'ALREADY_REGISTERED' },
+        { row: 5, reason: 'NOT_FOUND' },
+      ],
+    });
+    expect([...dao.rows.keys()]).toEqual(['stored']);
+    expect(audit.entries).toEqual([]);
+  });
+
   it('registers every valid row through the single registration rules', async () => {
     const result = await importService.importWorkbook(
       workbook(row('1'), row('2')),

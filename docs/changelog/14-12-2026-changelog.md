@@ -67,3 +67,5 @@
 - **HU-06, carga masiva:** publicada `POST /beneficiaries/import`. Cada fila se guarda o se rechaza por separado y la respuesta detalla los rechazos.
 - **HU-21:** pruebas con operadores reales: cada uno solo llega a su IES, al reasignarlo su mismo token pasa a la IES nueva, y al desactivarlo deja de servir. Lo que hizo antes sigue en la bitácora con su IES de entonces.
 - **HU-06, cuenta del estudiante:** registrar un beneficiario crea su cuenta `STUDENT` en la misma transacción y le envía el enlace para elegir contraseña. Un correo ya usado por otra cuenta responde `409`, o rechaza la fila con `EMAIL_IN_USE` en la carga masiva. Editar el nombre o el correo actualiza la cuenta. Los beneficiarios anteriores a este cambio no tienen cuenta.
+
+- HU-006 agrega la validación previa de Excel con errores por fila y sin registrar beneficiarios. La confirmación vuelve a aplicar las reglas de alta al importar.
