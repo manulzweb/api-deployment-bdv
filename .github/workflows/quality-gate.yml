@@ -84,7 +84,8 @@ jobs:
       - run: git ls-files --error-unmatch docs/openapi.json
   quality-gate:
     name: Quality Gate
-    if: ${{ always() }}
+    # A cancelled run has been replaced by a newer one, which reports the result.
+    if: ${{ !cancelled() }}
     needs: [git-validation, code-quality, tests, contract-build]
     runs-on: ubuntu-latest
     steps:
