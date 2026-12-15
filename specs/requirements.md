@@ -65,7 +65,7 @@ Fuente: `docs/diseno-funcional-v1.0.md`. Estado: ✅ hecho, 🟡 parcial, ⬜ pe
 
 ## 7. Pendientes del MVP (sección 14)
 
-- ⬜ Configurador de modelos de calificación (M1-M4), versionado y herencia.
+- 🟡 Configurador de modelos de calificación (M1-M4) en PostgreSQL: plantillas, borradores, publicación y asignación a IES (HU-03). Versionado y herencia pendientes (BDV-004).
 - ⬜ Ficha de seguimiento y cálculo de notas.
 - ⬜ Promoción de semestre.
 - ⬜ Autorreportes por ventana.
