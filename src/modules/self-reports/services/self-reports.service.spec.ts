@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  InternalServerErrorException,
   NotFoundException,
   NotImplementedException,
 } from '@nestjs/common';
@@ -24,7 +25,6 @@ import { toPage } from '../../../common/utils/to-page.js';
 import type { AcademicPeriod } from '../../academic-periods/academic-periods.types.js';
 import { FakeSelfReportBeneficiaryLookup } from '../../../../test/support/self-report-fakes.js';
 import { PendingSelfReportBeneficiaryLookup } from '../beneficiary-lookup.js';
-import { PendingSelfReportDao } from '../dao/pending-self-report.dao.js';
 import { InvalidSelfReportFormError } from '../dao/self-report-form.dao.js';
 import { PendingSelfReportTrendCalculator } from '../trend-calculator.js';
 import { SELF_REPORT_SUBMITTED_EVENT } from '../self-reports.types.js';
@@ -289,6 +289,30 @@ describe('SelfReportsService', () => {
     );
   });
 
+  describe('stored answers in an unknown format', () => {
+    const storeUnreadable = async () => {
+      const report = await ctx.selfReports.submit(student, body, MARCH_NOW);
+      ctx.reports.unreadableIds.add(report.id);
+    };
+
+    it('answers a generic 500 on availability', async () => {
+      await storeUnreadable();
+
+      await expect(
+        ctx.selfReports.availability(student, MARCH_NOW),
+      ).rejects.toThrow(InternalServerErrorException);
+    });
+
+    it('still counts the report, so the window is not answered twice', async () => {
+      await storeUnreadable();
+
+      await expect(
+        ctx.selfReports.submit(student, body, MARCH_NOW),
+      ).rejects.toThrow(ConflictException);
+      expect(ctx.reports.reports).toHaveLength(1);
+    });
+  });
+
   describe('submit', () => {
     it('stores the report with the server identity, window, date and trend', async () => {
       ctx.trends.trend = 'VERY_POSITIVE';
@@ -318,10 +342,27 @@ describe('SelfReportsService', () => {
           entity: 'self_reports',
           entityId: report.id,
           iesId: 'ies-a',
+          studentId: 'b1',
           newValue: { periodId: 'p1', windowName: 'March', formId: 'form-v1' },
         },
       ]);
       expect(ctx.audit.transactions).toEqual([ctx.transactions.tx]);
+    });
+
+    it('opens the transaction in the schema of the student IES', async () => {
+      await ctx.selfReports.submit(student, body, MARCH_NOW);
+
+      expect(ctx.transactions.iesIds).toEqual(['ies-a']);
+    });
+
+    it('neither audits nor publishes when the transaction fails', async () => {
+      ctx.transactions.failWith = new Error('connection lost');
+
+      await expect(
+        ctx.selfReports.submit(student, body, MARCH_NOW),
+      ).rejects.toThrow('connection lost');
+      expect(ctx.audit.entries).toEqual([]);
+      expect(ctx.events.events).toEqual([]);
     });
 
     it('publishes one event with the trend and no answers', async () => {
@@ -503,18 +544,8 @@ describe('SelfReportsService', () => {
       ).rejects.toThrow(NotImplementedException);
     });
 
-    it('answers 501 when persistence is missing', async () => {
-      await setUp({ reports: new PendingSelfReportDao() });
-
-      await expect(
-        ctx.selfReports.submit(student, body, MARCH_NOW),
-      ).rejects.toThrow(NotImplementedException);
-      expect(ctx.events.events).toEqual([]);
-    });
-
     it('still reports a closed window without any pending adapter', async () => {
       await setUp({
-        reports: new PendingSelfReportDao(),
         beneficiaries: new PendingSelfReportBeneficiaryLookup(),
       });
 

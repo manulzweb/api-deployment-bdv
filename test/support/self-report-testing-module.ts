@@ -5,7 +5,7 @@ import type { AuthUser } from '../../src/common/decorators/index.js';
 import { AccessPolicy } from '../../src/common/guards/access.policy.js';
 import { AuditLogger } from '../../src/common/ports/audit-logger.js';
 import { EventPublisher } from '../../src/common/ports/event-publisher.js';
-import { TransactionRunner } from '../../src/common/ports/transaction-runner.js';
+import { TenantTransactionRunner } from '../../src/common/ports/tenant-transaction-runner.js';
 import type { Page } from '../../src/common/dto/page.js';
 import { toPage } from '../../src/common/utils/to-page.js';
 import type { AcademicPeriod } from '../../src/modules/academic-periods/academic-periods.types.js';
@@ -19,7 +19,7 @@ import { SelfReportQueryService } from '../../src/modules/self-reports/services/
 import { SelfReportsService } from '../../src/modules/self-reports/services/self-reports.service.js';
 import { SelfReportTrendCalculator } from '../../src/modules/self-reports/trend-calculator.js';
 import {
-  FakeTransactionRunner,
+  FakeTenantTransactionRunner,
   RecordingAuditLogger,
   RecordingEventPublisher,
 } from './recording-ports.js';
@@ -63,7 +63,7 @@ export async function buildSelfReportServices(
     reports: new FakeSelfReportDao(),
     beneficiaries: new FakeSelfReportBeneficiaryLookup(),
     trends: new FakeSelfReportTrendCalculator(),
-    transactions: new FakeTransactionRunner(),
+    transactions: new FakeTenantTransactionRunner(),
     audit: new RecordingAuditLogger(),
     events: new RecordingEventPublisher(),
   };
@@ -88,7 +88,7 @@ export async function buildSelfReportServices(
         provide: SelfReportTrendCalculator,
         useValue: overrides.trends ?? doubles.trends,
       },
-      { provide: TransactionRunner, useValue: doubles.transactions },
+      { provide: TenantTransactionRunner, useValue: doubles.transactions },
       { provide: AuditLogger, useValue: doubles.audit },
       { provide: EventPublisher, useValue: doubles.events },
     ],

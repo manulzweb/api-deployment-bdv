@@ -14,6 +14,7 @@ import type {
   SelfReportSummary,
   SelfReportView,
 } from '../self-reports.types.js';
+import { readStoredReport } from './stored-report.js';
 
 /** Queries of section F8.5, always inside the user's scope. */
 @Injectable()
@@ -45,7 +46,7 @@ export class SelfReportQueryService {
    * from everybody but that student (see `withVisibleAnswers`).
    */
   async findOne(id: string, user: AuthUser): Promise<SelfReportView> {
-    const report = await this.reports.findById(id);
+    const report = await readStoredReport(this.reports.findById(id));
     if (!report) {
       throw new NotFoundException();
     }

@@ -4,6 +4,7 @@ import { SelfReportFormDao } from '../../src/modules/self-reports/dao/self-repor
 import {
   DuplicateSelfReportError,
   SelfReportDao,
+  UnreadableSelfReportError,
   type SelfReportFilters,
   type SelfReportWindowKey,
 } from '../../src/modules/self-reports/dao/self-report.dao.js';
@@ -42,9 +43,13 @@ export class FakeSelfReportDao extends SelfReportDao {
   failNextCreateWith: Error | null = null;
   /** Runs before `create` checks the key, to simulate a concurrent insert. */
   beforeCreate: (() => void) | null = null;
+  /** Reports whose stored answers the real DAO could not read. */
+  readonly unreadableIds = new Set<string>();
 
   async findByWindow(key: SelfReportWindowKey): Promise<SelfReport | null> {
-    return this.reports.find((report) => sameKey(report, key)) ?? null;
+    return this.readable(
+      this.reports.find((report) => sameKey(report, key)) ?? null,
+    );
   }
 
   async create(data: NewSelfReport): Promise<SelfReport> {
@@ -61,7 +66,16 @@ export class FakeSelfReportDao extends SelfReportDao {
   }
 
   async findById(id: string): Promise<SelfReport | null> {
-    return this.reports.find((report) => report.id === id) ?? null;
+    return this.readable(
+      this.reports.find((report) => report.id === id) ?? null,
+    );
+  }
+
+  private readable(report: SelfReport | null): SelfReport | null {
+    if (report && this.unreadableIds.has(report.id)) {
+      throw new UnreadableSelfReportError(report.id);
+    }
+    return report;
   }
 
   async findAll(

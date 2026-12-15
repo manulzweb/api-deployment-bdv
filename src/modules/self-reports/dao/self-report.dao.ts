@@ -29,6 +29,19 @@ export interface SelfReportFilters {
 export class DuplicateSelfReportError extends Error {
   constructor() {
     super('The self-report of this window already exists.');
+    this.name = DuplicateSelfReportError.name;
+  }
+}
+
+/**
+ * Raised when stored answers do not follow the answers format (for example a
+ * row written by a seed with another format). It names only the report id:
+ * the answers are well-being data and are never copied into errors or logs.
+ */
+export class UnreadableSelfReportError extends Error {
+  constructor(readonly selfReportId: string) {
+    super(`Self-report "${selfReportId}" has answers in an unknown format.`);
+    this.name = UnreadableSelfReportError.name;
   }
 }
 
@@ -46,7 +59,10 @@ export abstract class SelfReportDao {
    */
   abstract create(data: NewSelfReport, tx?: Transaction): Promise<SelfReport>;
 
-  /** Looks the id up across every IES. */
+  /**
+   * Looks the id up across every IES. Throws {@link UnreadableSelfReportError}
+   * when its stored answers cannot be read.
+   */
   abstract findById(id: string): Promise<SelfReport | null>;
 
   /**

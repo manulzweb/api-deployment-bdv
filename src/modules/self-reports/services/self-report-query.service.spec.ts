@@ -1,4 +1,8 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  InternalServerErrorException,
+  NotFoundException,
+} from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   studentUser,
@@ -162,6 +166,16 @@ describe('SelfReportQueryService', () => {
   });
 
   describe('findOne', () => {
+    it('answers a generic 500 when the stored answers cannot be read', async () => {
+      ctx.reports.unreadableIds.add('r1');
+
+      const failure = ctx.queries.findOne('r1', adminUser);
+      await expect(failure).rejects.toThrow(InternalServerErrorException);
+      await expect(failure).rejects.toThrow(
+        'The stored self-report could not be read.',
+      );
+    });
+
     it('returns the report inside the scope', async () => {
       await expect(ctx.queries.findOne('r1', adminUser)).resolves.toMatchObject(
         { id: 'r1' },

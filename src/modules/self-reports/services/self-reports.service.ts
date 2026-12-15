@@ -2,13 +2,12 @@ import { ConflictException, Injectable } from '@nestjs/common';
 import type { AuthUser } from '../../../common/decorators/index.js';
 import { AuditLogger } from '../../../common/ports/audit-logger.js';
 import { EventPublisher } from '../../../common/ports/event-publisher.js';
-import {
-  TransactionRunner,
-  type Transaction,
-} from '../../../common/ports/transaction-runner.js';
+import { TenantTransactionRunner } from '../../../common/ports/tenant-transaction-runner.js';
+import type { Transaction } from '../../../common/ports/transaction-runner.js';
 import {
   DuplicateSelfReportError,
   SelfReportDao,
+  UnreadableSelfReportError,
   type SelfReportWindowKey,
 } from '../dao/self-report.dao.js';
 import type { SubmitSelfReportDto } from '../dto/submit-self-report.dto.js';
@@ -28,6 +27,7 @@ import {
 import { SelfReportTrendCalculator } from '../trend-calculator.js';
 import type { StudentIdentity } from '../rules/student-identity.js';
 import { SelfReportContextService } from './self-report-context.service.js';
+import { readStoredReport } from './stored-report.js';
 
 /** The student's side of the self-reports: availability, form and submission. */
 @Injectable()
@@ -36,7 +36,7 @@ export class SelfReportsService {
     private readonly context: SelfReportContextService,
     private readonly reports: SelfReportDao,
     private readonly trends: SelfReportTrendCalculator,
-    private readonly transactions: TransactionRunner,
+    private readonly transactions: TenantTransactionRunner,
     private readonly audit: AuditLogger,
     private readonly events: EventPublisher,
   ) {}
@@ -57,7 +57,9 @@ export class SelfReportsService {
     }
 
     const beneficiary = await this.context.beneficiaryOf(student);
-    const submission = await this.reports.findByWindow(keyOf(student, window));
+    const submission = await readStoredReport(
+      this.reports.findByWindow(keyOf(student, window)),
+    );
     if (submission) {
       return { status: 'ALREADY_SUBMITTED', window, submission };
     }
@@ -107,13 +109,14 @@ export class SelfReportsService {
       submittedAt: now,
     };
 
-    const report = await this.transactions.run((tx) =>
+    // The report and its audit row commit together in the schema of the IES.
+    const report = await this.transactions.run(key.iesId, (tx) =>
       this.store(data, user, tx),
     );
-    // Published after the commit; the delivery policy (retries, outbox,
-    // duplicate alerts) is pending. A failure here reaches the client although
-    // the report is stored, so it is never swallowed. Today EventPublisher is
-    // NoopEventPublisher: no alert is delivered.
+    // Published after the commit, never inside the transaction. The bus is
+    // InProcessEventPublisher: in memory, no retries, no outbox. It logs and
+    // swallows a failing handler, so a stored report is never answered as an
+    // error; an event lost on a failure or a restart is not recovered.
     await this.events.publish(
       SELF_REPORT_SUBMITTED_EVENT,
       toEvent(report, data),
@@ -129,8 +132,18 @@ export class SelfReportsService {
         'The beneficiary status does not allow submitting self-reports.',
       );
     }
-    if (await this.reports.findByWindow(key)) {
+    if (await this.hasReport(key)) {
       throw alreadySubmitted();
+    }
+  }
+
+  /** A stored report counts even when its answers cannot be read. */
+  private async hasReport(key: SelfReportWindowKey): Promise<boolean> {
+    try {
+      return (await this.reports.findByWindow(key)) !== null;
+    } catch (error) {
+      if (error instanceof UnreadableSelfReportError) return true;
+      throw error;
     }
   }
 
@@ -151,6 +164,7 @@ export class SelfReportsService {
         entity: SELF_REPORT_AUDIT_ENTITY,
         entityId: report.id,
         iesId: report.iesId,
+        studentId: report.beneficiaryId,
         newValue: {
           periodId: report.periodId,
           windowName: report.windowName,

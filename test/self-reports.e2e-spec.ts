@@ -1,9 +1,10 @@
-import { Module } from '@nestjs/common';
+import { Global, Module } from '@nestjs/common';
 import { MODULE_METADATA } from '@nestjs/common/constants.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { CommonModule } from '../src/common/common.module.js';
 import { BeneficiaryStatus, Role } from '../src/common/enums/index.js';
+import { TenantTransactionRunner } from '../src/common/ports/tenant-transaction-runner.js';
 import { AcademicPeriodsModule } from '../src/modules/academic-periods/academic-periods.module.js';
 import { SelfReportBeneficiaryLookup } from '../src/modules/self-reports/beneficiary-lookup.js';
 import { SelfReportFormDao } from '../src/modules/self-reports/dao/self-report-form.dao.js';
@@ -35,7 +36,21 @@ import {
   FakeSelfReportFormDao,
   FakeSelfReportTrendCalculator,
 } from './support/self-report-fakes.js';
+import { FakeTenantTransactionRunner } from './support/recording-ports.js';
 import { TestApi, type ApiSession } from './support/test-api.js';
+
+/**
+ * e2e runs without PostgreSQL, so nothing provides the tenant runner that
+ * PrismaModule gives the application.
+ */
+@Global()
+@Module({
+  providers: [
+    { provide: TenantTransactionRunner, useClass: FakeTenantTransactionRunner },
+  ],
+  exports: [TenantTransactionRunner],
+})
+class InMemoryTenantTransactionsModule {}
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const fromNow = (days: number) =>
@@ -91,8 +106,14 @@ describe('Self-reports (e2e): production wiring with the pending adapters', () =
   beforeAll(async () => {
     // e2e runs without PostgreSQL: the Prisma DAOs are covered by
     // test/self-reports.integration-spec.ts.
-    api = await TestApi.start([ProposedRoutesModule], (builder) =>
-      builder.overrideProvider(SelfReportFormDao).useValue(singleFormDao()),
+    api = await TestApi.start(
+      [InMemoryTenantTransactionsModule, ProposedRoutesModule],
+      (builder) =>
+        builder
+          .overrideProvider(SelfReportFormDao)
+          .useValue(singleFormDao())
+          .overrideProvider(SelfReportDao)
+          .useValue(new FakeSelfReportDao()),
     );
     admin = await api.signInAs(Role.ADMIN);
     student = await api.signInAsStudent('b1', 'ies-a');
@@ -174,19 +195,24 @@ describe('Self-reports (e2e): production wiring with the pending adapters', () =
     await student.post('/self-reports', { ...body, answers: [] }).expect(400);
   });
 
-  it('answers 501 in the open window, where persistence is missing', async () => {
+  it('answers 501 where the student flow reaches a pending adapter', async () => {
     await openPeriodWithCurrentWindow(admin, 'SR-E2E-1');
 
     for (const response of [
       await student.get('/self-reports/availability'),
       await student.get('/self-reports/form'),
       await student.post('/self-reports', body),
-      await admin.get('/self-reports'),
-      await admin.get('/self-reports/r1'),
     ]) {
       expect(response.status).toBe(501);
       matches(notImplementedErrorSchema, response.body);
     }
+  });
+
+  it('serves the queries, which depend on no pending adapter', async () => {
+    const page = await admin.get('/self-reports').expect(200);
+    matches(selfReportPageResponseSchema, page.body);
+    const missing = await admin.get('/self-reports/r1').expect(404);
+    matches(notFoundErrorSchema, missing.body);
   });
 
   it('answers 409 to a student account without an institution', async () => {
@@ -251,7 +277,10 @@ describe('Self-reports (e2e): proposed contract over test doubles', () => {
     });
     trends.trend = 'ON_ALERT';
 
-    api = await TestApi.start([DoublesModule]);
+    api = await TestApi.start([
+      InMemoryTenantTransactionsModule,
+      DoublesModule,
+    ]);
     admin = await api.signInAs(Role.ADMIN);
     student = await api.signInAsStudent('b1', 'ies-a');
     await openPeriodWithCurrentWindow(admin, 'SR-E2E-2');
