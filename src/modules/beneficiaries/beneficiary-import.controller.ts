@@ -28,7 +28,10 @@ import {
 } from '../../common/decorators/index.js';
 import { Permission } from '../../common/enums/index.js';
 import { BeneficiaryImportService } from './beneficiary-import.service.js';
-import type { BeneficiaryImportResponseDto } from './dto/beneficiary-import-response.dto.js';
+import type {
+  BeneficiaryImportResponseDto,
+  BeneficiaryImportValidationDto,
+} from './dto/beneficiary-import-response.dto.js';
 import { IMPORT_LIMITS } from './import/import-template.js';
 import { BeneficiaryMapper } from './mapper/beneficiary.mapper.js';
 import {
@@ -36,7 +39,10 @@ import {
   httpErrorSchema,
   unauthorizedErrorSchema,
 } from './schemas/beneficiary-error.schema.js';
-import { beneficiaryImportResponseSchema } from './schemas/beneficiary-import-response.schema.js';
+import {
+  beneficiaryImportResponseSchema,
+  beneficiaryImportValidationSchema,
+} from './schemas/beneficiary-import-response.schema.js';
 
 /** The part of a multer upload the import needs (memory storage). */
 interface UploadedWorkbook {
@@ -56,6 +62,66 @@ export class BeneficiaryImportController {
   constructor(
     private readonly beneficiaryImportService: BeneficiaryImportService,
   ) {}
+
+  /** Checks the workbook without storing any beneficiaries. */
+  @Post('import/validate')
+  @HttpCode(HttpStatus.OK)
+  @UseInterceptors(
+    FileInterceptor(IMPORT_FILE_FIELD, {
+      limits: { fileSize: IMPORT_LIMITS.maxFileBytes, files: 1, fields: 0 },
+    }),
+  )
+  @ApiOperation({
+    summary: 'Review an XLSX workbook without importing it',
+    description:
+      'Checks every row of the workbook with the same template and registration rules as the import, and reports the rows it would reject. Nothing is stored: no beneficiaries, accounts or audit entries. The data can change before the import, so the import checks every row again.',
+  })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: [IMPORT_FILE_FIELD],
+      properties: {
+        [IMPORT_FILE_FIELD]: { type: 'string', format: 'binary' },
+      },
+    },
+  })
+  @ApiOkResponse({
+    description: 'Review: rows that would be imported and rejected rows.',
+    standardSchema: beneficiaryImportValidationSchema,
+  })
+  @ApiBadRequestResponse({
+    description:
+      'Missing file, not an .xlsx workbook, or a workbook that breaks the template or its limits. `message` is a single string.',
+    standardSchema: httpErrorSchema,
+  })
+  @ApiUnauthorizedResponse({
+    description: 'Missing or invalid session.',
+    standardSchema: unauthorizedErrorSchema,
+  })
+  @ApiForbiddenResponse({
+    description: 'The role lacks students:manage.',
+    standardSchema: forbiddenErrorSchema,
+  })
+  @ApiPayloadTooLargeResponse({
+    description: 'The file exceeds 2 MiB.',
+    standardSchema: httpErrorSchema,
+  })
+  async validateWorkbook(
+    @UploadedFile() file: UploadedWorkbook | undefined,
+    @CurrentUser() user: AuthUser,
+  ): Promise<BeneficiaryImportValidationDto> {
+    if (!file) {
+      throw new BadRequestException(
+        `An XLSX file is required in the "${IMPORT_FILE_FIELD}" field.`,
+      );
+    }
+    const review = await this.beneficiaryImportService.validateWorkbook(
+      { content: file.buffer, fileName: file.originalname },
+      user,
+    );
+    return BeneficiaryMapper.toImportReviewResponse(review);
+  }
 
   @Post('import')
   @HttpCode(HttpStatus.OK)

@@ -50,8 +50,9 @@ type Normalized = { value: unknown } | { error: string };
 
 /**
  * Checks every data row of the worksheet: headers, cell types, the
- * registration schema and repeated document numbers. The first valid row of
- * a document number is kept; later ones are rejected.
+ * registration schema and repeated document numbers or emails. The first
+ * valid row of a document number or an email is kept; later ones are
+ * rejected, so the review and the import report the same rows.
  */
 export function validateWorksheet({
   rows,
@@ -70,7 +71,7 @@ export function validateWorksheet({
   const columns = readHeaders(header);
   const validRows: ValidRow[] = [];
   const rejectedRows: ImportRejectionDto[] = [];
-  const firstRowByDocument = new Map<string, number>();
+  const firstRows: FirstRows = { byDocument: new Map(), byEmail: new Map() };
 
   for (const row of dataRows) {
     const result = validateRow(row, columns, date1904);
@@ -83,16 +84,16 @@ export function validateWorksheet({
       continue;
     }
 
-    const firstRow = firstRowByDocument.get(result.data.documentNumber);
-    if (firstRow !== undefined) {
+    const repeated = findRepeatedValue(result.data, firstRows);
+    if (repeated) {
       rejectedRows.push({
         row: row.rowNumber,
         reason: DUPLICATE_IN_FILE,
-        errors: [duplicateOf(firstRow)],
+        errors: [repeated],
       });
       continue;
     }
-    firstRowByDocument.set(result.data.documentNumber, row.rowNumber);
+    rememberRow(result.data, row.rowNumber, firstRows);
     validRows.push({ row: row.rowNumber, data: result.data });
   }
 
@@ -219,11 +220,45 @@ function fromSerial(serial: number, date1904: boolean): Normalized {
   };
 }
 
-function duplicateOf(firstRow: number): RowError {
-  return {
-    field: 'documentNumber',
-    message: `The document number is repeated: row ${firstRow} already uses it.`,
-  };
+/** Worksheet row of the first valid row of each document number and email. */
+interface FirstRows {
+  byDocument: Map<string, number>;
+  byEmail: Map<string, number>;
+}
+
+/** Emails are compared without case, like the account check of a registration. */
+function emailKey(email: string): string {
+  return email.toLowerCase();
+}
+
+function findRepeatedValue(
+  data: CreateBeneficiaryDto,
+  { byDocument, byEmail }: FirstRows,
+): RowError | null {
+  const documentRow = byDocument.get(data.documentNumber);
+  if (documentRow !== undefined) {
+    return {
+      field: 'documentNumber',
+      message: `The document number is repeated: row ${documentRow} already uses it.`,
+    };
+  }
+  const emailRow = byEmail.get(emailKey(data.email));
+  if (emailRow !== undefined) {
+    return {
+      field: 'email',
+      message: `The email is repeated: row ${emailRow} already uses it.`,
+    };
+  }
+  return null;
+}
+
+function rememberRow(
+  data: CreateBeneficiaryDto,
+  rowNumber: number,
+  { byDocument, byEmail }: FirstRows,
+): void {
+  byDocument.set(data.documentNumber, rowNumber);
+  byEmail.set(emailKey(data.email), rowNumber);
 }
 
 function isImportColumn(name: string): name is ImportColumn {

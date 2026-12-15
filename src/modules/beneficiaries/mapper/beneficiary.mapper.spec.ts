@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { BeneficiaryStatus } from '../../../common/enums/index.js';
 import { toPage } from '../../../common/utils/to-page.js';
 import { buildBeneficiary } from '../../../../test/fixtures/beneficiaries.js';
-import { beneficiaryImportResponseSchema } from '../schemas/beneficiary-import-response.schema.js';
+import {
+  beneficiaryImportResponseSchema,
+  beneficiaryImportValidationSchema,
+} from '../schemas/beneficiary-import-response.schema.js';
 import { beneficiaryListResponseSchema } from '../schemas/beneficiary-list-response.schema.js';
 import { beneficiaryResponseSchema } from '../schemas/beneficiary-response.schema.js';
 import { BeneficiaryMapper } from './beneficiary.mapper.js';
@@ -125,6 +128,28 @@ describe('BeneficiaryMapper', () => {
     });
     expect(JSON.stringify(response)).not.toContain('1000000001');
     expect(beneficiaryImportResponseSchema.safeParse(response).success).toBe(
+      true,
+    );
+  });
+
+  it('counts the rows of a review from its rejected rows', () => {
+    const response = BeneficiaryMapper.toImportReviewResponse({
+      totalRows: 3,
+      rejected: [
+        {
+          row: 3,
+          reason: 'DUPLICATE_IN_FILE',
+          errors: [{ field: 'email', message: 'Repeated.' }],
+        },
+      ],
+    });
+
+    expect(response).toMatchObject({
+      totalRows: 3,
+      validRows: 2,
+      rejectedRows: 1,
+    });
+    expect(beneficiaryImportValidationSchema.safeParse(response).success).toBe(
       true,
     );
   });

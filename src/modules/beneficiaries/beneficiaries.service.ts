@@ -71,10 +71,7 @@ export class BeneficiariesService {
     dto: CreateBeneficiaryDto,
     user: AuthUser,
   ): Promise<Beneficiary> {
-    await this.scope.assertIesAccess(user, dto.iesId);
-    await this.assertEnrollmentTarget(dto);
-    await this.assertDocumentNumberIsAvailable(dto.documentNumber);
-    await this.assertEmailIsAvailable(dto.email);
+    await this.validateRegistration(dto, user);
 
     const result = await this.runInIes(dto.iesId, async (tx) => {
       const created = await this.insert(dto, user.id, tx);
@@ -97,6 +94,17 @@ export class BeneficiariesService {
     // registration nor multiply its delay by each row of a bulk import.
     void this.invitation.send(result.account);
     return result.beneficiary;
+  }
+
+  /** Checks registration rules without creating a beneficiary or account. */
+  async validateRegistration(
+    dto: CreateBeneficiaryDto,
+    user: AuthUser,
+  ): Promise<void> {
+    await this.scope.assertIesAccess(user, dto.iesId);
+    await this.assertEnrollmentTarget(dto);
+    await this.assertDocumentNumberIsAvailable(dto.documentNumber);
+    await this.assertEmailIsAvailable(dto.email);
   }
 
   /** Lists the beneficiaries of the user's scope; client filters only narrow it. */

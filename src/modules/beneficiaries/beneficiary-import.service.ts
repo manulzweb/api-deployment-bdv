@@ -15,6 +15,7 @@ import {
 import type {
   Beneficiary,
   BeneficiaryImport,
+  BeneficiaryImportReview,
   ImportFile,
 } from './beneficiaries.types.js';
 import type { ImportRejectionDto } from './dto/beneficiary-import-response.dto.js';
@@ -63,6 +64,30 @@ export class BeneficiaryImportService {
       totalRows: validation.totalRows,
       validRows: validation.validRows.length,
       imported,
+      rejected: rejected.sort((a, b) => a.row - b.row),
+    };
+  }
+
+  /** Reviews the workbook and current registration rules without writing data. */
+  async validateWorkbook(
+    file: ImportFile,
+    user: AuthUser,
+  ): Promise<BeneficiaryImportReview> {
+    const validation = parseWorkbook(file);
+    const rejected = [...validation.rejectedRows];
+
+    for (const { row, data } of validation.validRows) {
+      try {
+        await this.beneficiaries.validateRegistration(data, user);
+      } catch (error) {
+        const rejection = toRejection(row, error);
+        if (!rejection) throw error;
+        rejected.push(rejection);
+      }
+    }
+
+    return {
+      totalRows: validation.totalRows,
       rejected: rejected.sort((a, b) => a.row - b.row),
     };
   }

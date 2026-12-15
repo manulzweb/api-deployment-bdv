@@ -284,12 +284,11 @@ describe('readFirstWorksheet hardening', () => {
   });
 
   describe('workbooks written by openpyxl', () => {
-    it('reads a valid workbook with inline strings and real date cells', () => {
+    it('reads a workbook with inline strings and real date cells', () => {
       const result = validateWorksheet(
         readFirstWorksheet(fixture('valid-openpyxl.xlsx'), IMPORT_LIMITS),
       );
 
-      expect(result.rejectedRows).toEqual([]);
       expect(
         result.validRows.map(({ row, data }) => [
           row,
@@ -299,8 +298,15 @@ describe('readFirstWorksheet hardening', () => {
       ).toEqual([
         [2, '1000000001', '2026-08-01'],
         [3, '000123', '2026-08-01'],
-        [4, '1000000003', '2026-02-01'],
       ]);
+      // Row 4 is valid on its own but repeats the email of row 2.
+      expect(
+        result.rejectedRows.map(({ row, reason, errors }) => [
+          row,
+          reason,
+          errors[0]?.field,
+        ]),
+      ).toEqual([[4, 'DUPLICATE_IN_FILE', 'email']]);
     });
 
     it('keeps the Excel row numbers of a mixed workbook with a blank row', () => {

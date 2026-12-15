@@ -52,3 +52,10 @@ export interface BeneficiaryImport {
   imported: Array<{ row: number; beneficiary: Beneficiary }>;
   rejected: ImportRejectionDto[];
 }
+
+/** Outcome of reviewing a workbook before importing it; nothing is stored. */
+export interface BeneficiaryImportReview {
+  totalRows: number;
+  /** Rows the import would reject today; every other row would be registered. */
+  rejected: ImportRejectionDto[];
+}
