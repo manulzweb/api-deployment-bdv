@@ -11,6 +11,7 @@ import { AuditInterceptor } from './common/interceptors/audit.interceptor.js';
 import { AuthModule } from './modules/auth/index.js';
 import { BeneficiariesModule } from './modules/beneficiaries/beneficiaries.module.js';
 import configuration from './config/configuration.js';
+import { GradingModelsModule } from './modules/grading-models/grading-models.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { IesModule } from './modules/ies/ies.module.js';
 import { MailModule } from './modules/mail/mail.module.js';
@@ -40,6 +41,7 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
     UsersModule,
     ProgramsModule,
     NotificationsModule,
+    GradingModelsModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
