@@ -16,14 +16,14 @@ Sigue la secuencia de la sección 14.5 del diseño funcional.
 
 ## Fase 3: IES y periodos 🟡
 
-- Módulos de IES y periodos con DAO en memoria.
+- Módulos de IES y periodos con DAO Prisma.
 - Pendiente: tablas Prisma y DAO Prisma.
-- Pendiente: conectar `AuditLogger` a la bitácora.
+- `AuditLogger` conectado a la bitácora.
 
 ## Fase 4: Estudiantes 🟡
 
 - Contratos y validación de beneficiarios.
-- Pendiente: persistencia, carga masiva y reglas de estado.
+- Persistencia por IES y carga masiva hechas. Pendiente: riesgo inicial y efectos de los cambios de estado.
 
 ## Fase 5: Modelo de calificación ⬜
 

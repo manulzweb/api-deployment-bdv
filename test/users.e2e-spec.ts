@@ -141,7 +141,7 @@ describe('Users (e2e)', () => {
       expect(token).toBeTruthy();
       await api
         .request()
-        .post('/auth/reset-password')
+        .post('/api/v1/auth/reset-password')
         .send({ token, newPassword: 'FirstPassword#2027' })
         .expect(200);
       const session = await api.signIn(
@@ -162,13 +162,13 @@ describe('Users (e2e)', () => {
       const reset = (token: string) =>
         api
           .request()
-          .post('/auth/reset-password')
+          .post('/api/v1/auth/reset-password')
           .send({ token, newPassword: 'LatePassword#2027' });
       const onTime = await invite('on.time@example.com');
       const late = await invite('too.late@example.com');
       await api
         .request()
-        .post('/auth/forgot-password')
+        .post('/api/v1/auth/forgot-password')
         .send({ email: 'too.late@example.com' })
         .expect(200);
       await vi.waitFor(() => expect(sentLinks).toHaveLength(1));
@@ -272,7 +272,10 @@ describe('Users (e2e)', () => {
       const id = await idByEmail(email);
 
       await admin
-        .post(`/users/${id}/deactivate`, { reason: 'Left the program' })
+        .patch(`/users/${id}/status`, {
+          status: 'INACTIVE',
+          reason: 'Left the program',
+        })
         .expect(200);
       await target.get('/users').expect(401); // the same token stops working
       // The better-auth session is gone too: no session, no new JWT.
@@ -289,7 +292,7 @@ describe('Users (e2e)', () => {
         .expect(401);
       await api
         .request()
-        .post('/auth/refresh')
+        .post('/api/v1/auth/refresh')
         .set('Cookie', cookie)
         .expect(401);
       // And no new session can be opened, through either login route.
@@ -302,11 +305,14 @@ describe('Users (e2e)', () => {
         .send({ email, password: 'ClaveSegura123' }) // gitleaks:allow -- Test login fixture.
         .expect(401);
       await admin
-        .post(`/users/${id}/deactivate`, { reason: 'Again please' })
+        .patch(`/users/${id}/status`, {
+          status: 'INACTIVE',
+          reason: 'Again please',
+        })
         .expect(409);
 
       await admin
-        .post(`/users/${id}/activate`, { reason: 'Came back' })
+        .patch(`/users/${id}/status`, { status: 'ACTIVE', reason: 'Came back' })
         .expect(200);
       await (await api.signIn(email)).get('/users').expect(403);
     });
@@ -318,7 +324,10 @@ describe('Users (e2e)', () => {
       const id = await idByEmail(email);
 
       await self
-        .post(`/users/${id}/deactivate`, { reason: 'Testing myself' })
+        .patch(`/users/${id}/status`, {
+          status: 'INACTIVE',
+          reason: 'Testing myself',
+        })
         .expect(409);
       await self
         .patch(`/users/${id}`, {

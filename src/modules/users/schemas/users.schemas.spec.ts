@@ -48,10 +48,22 @@ describe('user schemas', () => {
     ).toBe(true);
   });
 
-  it('requires a reason to change the status', () => {
+  it('requires a known status and a reason to change the status', () => {
     expect(changeUserStatusSchema.safeParse({}).success).toBe(false);
     expect(
       changeUserStatusSchema.safeParse({ reason: 'Left the IES' }).success,
+    ).toBe(false);
+    expect(
+      changeUserStatusSchema.safeParse({
+        status: 'GONE',
+        reason: 'Left the IES',
+      }).success,
+    ).toBe(false);
+    expect(
+      changeUserStatusSchema.safeParse({
+        status: 'INACTIVE',
+        reason: 'Left the IES',
+      }).success,
     ).toBe(true);
   });
 

@@ -32,6 +32,9 @@ export interface PeriodIesConfig extends BaseEntity {
   closed: boolean;
   closedAt: Date | null;
   closingReason: string | null;
+  closureRequestedAt: Date | null;
+  closureRequestedById: string | null;
+  closureRequestReason: string | null;
 }
 
 export const PERIOD_AUDIT_ENTITY = 'academic_periods';

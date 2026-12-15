@@ -11,12 +11,16 @@ import {
   syntheticAnswers,
   syntheticForm,
 } from '../../../../test/fixtures/self-reports.js';
-import { buildSelfReportServices } from '../../../../test/support/self-report-testing-module.js';
+import {
+  buildSelfReportServices,
+  periodPage,
+} from '../../../../test/support/self-report-testing-module.js';
 import { adminUser } from '../../../../test/support/users.js';
 import {
   BeneficiaryStatus,
   PeriodStatus,
 } from '../../../common/enums/index.js';
+import { toPage } from '../../../common/utils/to-page.js';
 import type { AcademicPeriod } from '../../academic-periods/academic-periods.types.js';
 import { FakeSelfReportBeneficiaryLookup } from '../../../../test/support/self-report-fakes.js';
 import { PendingSelfReportBeneficiaryLookup } from '../beneficiary-lookup.js';
@@ -58,12 +62,14 @@ describe('SelfReportsService', () => {
     overrides?: Parameters<typeof buildSelfReportServices>[0],
   ) => {
     ctx = await buildSelfReportServices(overrides);
-    ctx.periods.findAll.mockResolvedValue([
-      period('p1', [
-        ['March', '03'],
-        ['June', '06'],
+    ctx.periods.findAll.mockResolvedValue(
+      periodPage([
+        period('p1', [
+          ['March', '03'],
+          ['June', '06'],
+        ]),
       ]),
-    ]);
+    );
     ctx.forms.forms = [syntheticForm()];
     ctx.beneficiaries.beneficiaries.push(
       { id: 'b1', iesId: 'ies-a', status: BeneficiaryStatus.ACTIVE },
@@ -110,8 +116,23 @@ describe('SelfReportsService', () => {
     it('reads only OPEN periods', async () => {
       await ctx.selfReports.availability(student, MARCH_NOW);
       expect(ctx.periods.findAll).toHaveBeenCalledWith({
+        page: 1,
+        limit: 100,
         status: PeriodStatus.OPEN,
       });
+    });
+
+    it('reads every page of OPEN periods, so a later page still counts', async () => {
+      const first = period('p1', [['June', '06']]);
+      const second = period('p2', [['March', '03']]);
+      ctx.periods.findAll
+        .mockResolvedValueOnce(toPage([first], 2, { page: 1, limit: 1 }))
+        .mockResolvedValueOnce(toPage([second], 2, { page: 2, limit: 1 }));
+
+      await expect(
+        ctx.selfReports.availability(student, MARCH_NOW),
+      ).resolves.toMatchObject({ window: { periodId: 'p2' } });
+      expect(ctx.periods.findAll).toHaveBeenCalledTimes(2);
     });
 
     it('reports a closed window without looking the beneficiary up', async () => {
@@ -125,7 +146,7 @@ describe('SelfReportsService', () => {
     });
 
     it('reports no window when no period is open', async () => {
-      ctx.periods.findAll.mockResolvedValue([]);
+      ctx.periods.findAll.mockResolvedValue(periodPage([]));
       await expect(
         ctx.selfReports.availability(student, MARCH_NOW),
       ).resolves.toMatchObject({
@@ -370,7 +391,9 @@ describe('SelfReportsService', () => {
         windowName: 'June',
       });
 
-      ctx.periods.findAll.mockResolvedValue([period('p2', [['March', '03']])]);
+      ctx.periods.findAll.mockResolvedValue(
+        periodPage([period('p2', [['March', '03']])]),
+      );
       await expect(
         ctx.selfReports.submit(student, body, MARCH_NOW),
       ).resolves.toMatchObject({

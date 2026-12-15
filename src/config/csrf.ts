@@ -5,7 +5,7 @@ import type { NextFunction, Request, Response } from 'express';
 
 const INVALID_CSRF_TOKEN = 'INVALID_CSRF_TOKEN';
 const INVALID_CSRF_MESSAGE = 'Invalid or missing CSRF token';
-const CSRF_TOKEN_PATH = '/api/csrf-token';
+const CSRF_TOKEN_PATH = '/api/v1/csrf-token';
 
 export interface CsrfSettings {
   /** Requires secure cookies and uses the `__Host-` prefix. */

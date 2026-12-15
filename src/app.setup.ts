@@ -12,11 +12,14 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import type { Request } from 'express';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
+import { LocationHeaderInterceptor } from './common/interceptors/location-header.interceptor.js';
 import { configureCsrf } from './config/csrf.js';
 
 const MIN_SECRET_LENGTH = 32;
+const API_V1 = '/api/v1';
 const ONE_YEAR_IN_SECONDS = 31_536_000;
 
+/** Auth routes of our own API: they create the session, so they need no CSRF token. */
 const authRoutes = [
   { path: 'auth/login', method: RequestMethod.POST },
   { path: 'auth/refresh', method: RequestMethod.POST },
@@ -32,9 +35,10 @@ const authRoutes = [
  * @param app - NestJS application to configure.
  */
 export function configureApp(app: NestExpressApplication): void {
-  // Keep the health check outside the API prefix.
+  // Every route lives under /api/v1 except the health check, which load
+  // balancers and Docker call without knowing the API version.
   app.setGlobalPrefix('api', {
-    exclude: [{ path: 'health', method: RequestMethod.GET }, ...authRoutes],
+    exclude: [{ path: 'health', method: RequestMethod.GET }],
   });
 
   // Version routes in the URL, using v1 by default.
@@ -42,6 +46,9 @@ export function configureApp(app: NestExpressApplication): void {
 
   // Validate every parameter that declares a Zod schema.
   app.useGlobalPipes(new StandardSchemaValidationPipe());
+
+  // Point every creation (201) at the new resource.
+  app.useGlobalInterceptors(new LocationHeaderInterceptor());
 }
 
 /**
@@ -150,10 +157,12 @@ function isHealthCheck(req: Request): boolean {
 
 function isAuthRoute(req: Request): boolean {
   return (
+    // better-auth's own routes (sign-in, token, jwks, links sent by email).
     req.path.startsWith('/api/auth/') ||
     authRoutes.some(
       ({ path, method }) =>
-        req.path === `/${path}` && req.method === RequestMethod[method],
+        req.path === `${API_V1}/${path}` &&
+        req.method === RequestMethod[method],
     )
   );
 }

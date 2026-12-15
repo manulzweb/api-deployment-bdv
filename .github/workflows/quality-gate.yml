@@ -4,7 +4,9 @@ name: CI - PR Quality Gate
 on:
   pull_request:
     branches: [main, develop]
-    types: [opened, synchronize, reopened, edited, ready_for_review]
+    # Not on "edited": a new title or description does not change the code.
+    # commit-validation.yml checks them.
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [develop]
 permissions:
@@ -13,24 +15,6 @@ concurrency:
   group: quality-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 jobs:
-  git-validation:
-    if: ${{ github.event_name == 'pull_request' }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Validate branch and PR description
-        env:
-          HEAD: ${{ github.head_ref }}
-          BASE: ${{ github.base_ref }}
-          BODY: ${{ github.event.pull_request.body }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          case "$BASE" in
-            develop) [[ "$HEAD" =~ ^(feat|feature|fix|refactor|docs|test|chore|ci|hotfix)/[a-z0-9]+(-[a-z0-9]+)*$ ]] ;;
-            main) [[ "$HEAD" =~ ^(develop|release/[0-9]+\.[0-9]+\.[0-9]+|hotfix/[a-z0-9]+(-[a-z0-9]+)*)$ ]] ;;
-            *) exit 1 ;;
-          esac
-          [[ -n "${BODY//[[:space:]]/}" ]]
   code-quality:
     runs-on: ubuntu-latest
     steps:
@@ -84,17 +68,12 @@ jobs:
       - run: git ls-files --error-unmatch docs/openapi.json
   quality-gate:
     name: Quality Gate
-    if: ${{ always() }}
-    needs: [git-validation, code-quality, tests, contract-build]
+    # A cancelled run has been replaced by a newer one, which reports the result.
+    if: ${{ !cancelled() }}
+    needs: [code-quality, tests, contract-build]
     runs-on: ubuntu-latest
     steps:
       - name: Require every job to succeed
         env:
-          EVENT: ${{ github.event_name }}
           RESULTS: ${{ toJSON(needs) }}
-        # A direct push has no PR to validate, so only there git-validation may be skipped.
-        run: |
-          jq -e --arg event "$EVENT" 'to_entries | all(.[];
-            .value.result == "success" or
-            ($event == "push" and .key == "git-validation" and .value.result == "skipped")
-          )' <<< "$RESULTS"
+        run: jq -e 'to_entries | all(.[]; .value.result == "success")' <<< "$RESULTS"

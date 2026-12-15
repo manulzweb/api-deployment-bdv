@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { pageResponseSchema } from '../../../common/schemas/page.schema.js';
 import { AuditAction } from '../../../generated/prisma/enums.js';
 
 export const auditLogResponseSchema = z.strictObject({
@@ -17,14 +18,4 @@ export const auditLogResponseSchema = z.strictObject({
   createdAt: z.iso.datetime(),
 });
 
-export const auditLogPageSchema = z.strictObject({
-  data: z.array(auditLogResponseSchema),
-  meta: z.strictObject({
-    page: z.number().int(),
-    limit: z.number().int(),
-    total: z.number().int(),
-    totalPages: z.number().int(),
-    hasNext: z.boolean(),
-    hasPrev: z.boolean(),
-  }),
-});
+export const auditLogPageSchema = pageResponseSchema(auditLogResponseSchema);

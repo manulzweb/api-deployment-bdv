@@ -7,14 +7,14 @@ import {
 import { IesController } from './ies.controller.js';
 import { IesService } from './ies.service.js';
 import { IesDao } from './dao/ies.dao.js';
-import { InMemoryIesDao } from './dao/in-memory-ies.dao.js';
+import { PrismaIesDao } from './dao/prisma-ies.dao.js';
 
 @Module({
   imports: [CommonModule],
   controllers: [IesController],
   providers: [
     IesService,
-    { provide: IesDao, useClass: InMemoryIesDao },
+    { provide: IesDao, useClass: PrismaIesDao },
     {
       provide: GradingModelAvailability,
       useClass: PendingGradingModelAvailability,

@@ -3,10 +3,11 @@ import { CommonModule } from '../../common/common.module.js';
 import { IesModule } from '../ies/ies.module.js';
 import { AcademicPeriodsController } from './academic-periods.controller.js';
 import { AcademicPeriodDao } from './dao/academic-period.dao.js';
-import { InMemoryAcademicPeriodDao } from './dao/in-memory-academic-period.dao.js';
-import { InMemoryPeriodIesConfigDao } from './dao/in-memory-period-ies-config.dao.js';
+import { PrismaAcademicPeriodDao } from './dao/prisma-academic-period.dao.js';
+import { PrismaPeriodIesConfigDao } from './dao/prisma-period-ies-config.dao.js';
 import { PeriodIesConfigDao } from './dao/period-ies-config.dao.js';
 import { AcademicPeriodsService } from './services/academic-periods.service.js';
+import { PeriodIesQueryService } from './services/period-ies-query.service.js';
 import { PeriodIesService } from './services/period-ies.service.js';
 import { PeriodLifecycleService } from './services/period-lifecycle.service.js';
 
@@ -17,13 +18,14 @@ import { PeriodLifecycleService } from './services/period-lifecycle.service.js';
     AcademicPeriodsService,
     PeriodLifecycleService,
     PeriodIesService,
+    PeriodIesQueryService,
     {
       provide: AcademicPeriodDao,
-      useClass: InMemoryAcademicPeriodDao,
+      useClass: PrismaAcademicPeriodDao,
     },
     {
       provide: PeriodIesConfigDao,
-      useClass: InMemoryPeriodIesConfigDao,
+      useClass: PrismaPeriodIesConfigDao,
     },
   ],
   exports: [AcademicPeriodsService, PeriodIesService],

@@ -1,6 +1,5 @@
 // HU-21 rules that only a real Postgres can show: row locks, the unique email
 // and LIKE patterns. The in-memory adapter of the e2e tests has none of them.
-import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import pg from 'pg';
 import {
@@ -15,6 +14,7 @@ import type { IesService } from '../src/modules/ies/ies.service.js';
 import { BetterAuthUsersDao } from '../src/modules/users/dao/better-auth-users.dao.js';
 import { UsersService } from '../src/modules/users/users.service.js';
 import { adminUser } from './support/users.js';
+import { runPrismaCli } from './support/prisma-cli.js';
 
 /** Enough to hit the race every time without the lock. */
 const ROUNDS = 10;
@@ -40,7 +40,7 @@ describe('Users on Postgres (integration)', () => {
       )
       .start();
     const databaseUrl = `postgres://postgres:${password}@${database.getHost()}:${database.getMappedPort(5432)}/postgres`;
-    execFileSync('npx', ['prisma', 'migrate', 'deploy'], {
+    runPrismaCli(['migrate', 'deploy'], {
       env: { ...process.env, DATABASE_URL: databaseUrl },
     });
 
@@ -108,6 +108,55 @@ describe('Users on Postgres (integration)', () => {
       role: Role.ADMIN,
       status: UserStatus.ACTIVE,
     });
+  });
+
+  it('keeps earlier audit ownership when an operator changes IES', async () => {
+    const activeIes = { status: 'ACTIVE' };
+    const iesService = {
+      findOne: () => Promise.resolve(activeIes),
+    } as unknown as IesService;
+    const scopedService = new UsersService(dao, iesService, {
+      send: () => Promise.resolve(),
+    });
+    const firstIes = 'audit-ies-first';
+    const secondIes = 'audit-ies-second';
+    await pool.query(
+      `INSERT INTO public.ies (id, name, tax_id, updated_at) VALUES
+         ($1, 'Audit IES First', '920000001-1', now()),
+         ($2, 'Audit IES Second', '920000002-2', now())`,
+      [firstIes, secondIes],
+    );
+    const operator = await scopedService.create(
+      {
+        email: 'audit.operator@example.com',
+        name: 'Audit Operator',
+        role: Role.IES_OPERATOR,
+        iesId: firstIes,
+      },
+      adminUser,
+    );
+    const auditId = randomBytes(16).toString('hex');
+
+    await pool.query(
+      `INSERT INTO public.audit_logs
+        (id, user_id, user_role, ies_id, action, entity, entity_id)
+       VALUES ($1, $2, $3, $4, 'UPDATE', 'User', $5)`,
+      [auditId, operator.id, Role.IES_OPERATOR, firstIes, operator.id],
+    );
+
+    await scopedService.update(
+      operator.id,
+      { iesId: secondIes, reason: 'Reassigned to another IES' },
+      adminUser,
+    );
+
+    const { rows } = await pool.query<{
+      user_id: string;
+      ies_id: string;
+    }>('SELECT user_id, ies_id FROM public.audit_logs WHERE id = $1', [
+      auditId,
+    ]);
+    expect(rows).toEqual([{ user_id: operator.id, ies_id: firstIes }]);
   });
 
   it('answers 409 to all but one of the requests for the same email', async () => {

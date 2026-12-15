@@ -18,7 +18,7 @@ Se apoya en la instancia de Better Auth de HU-23: no hay un segundo sistema de t
 ## Bitácora (`src/modules/audit/`)
 
 - Tabla `audit_logs`, solo de inserción: la migración `20261210162233_audit_logs` añade un trigger que rechaza `UPDATE`, `DELETE` y `TRUNCATE`.
-- `GET /api/v1/audit` y `GET /api/v1/audit/student/:studentId` exigen el permiso `audit-log:view` (ADMIN). Un IES_OPERATOR solo vería su IES.
+- `GET /api/v1/audit-entries` (con `?studentId=` para el historial de un estudiante) exige el permiso `audit-log:view` (ADMIN). Un IES_OPERATOR solo vería su IES.
 - Una ruta marcada con `@Auditable({ prismaModel, entity, action })` queda registrada por `AuditInterceptor` cuando termina bien. El valor anterior se lee del modelo Prisma y los datos se limpian de credenciales antes de guardarse (`sanitize-audit-value.ts`).
 
 ## Pendiente

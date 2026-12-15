@@ -1,18 +1,15 @@
 import { Module } from '@nestjs/common';
-import { AuditLogger } from './ports/audit-logger.js';
-import { NoopAuditLogger } from './ports/noop-audit-logger.js';
 import { EventPublisher } from './ports/event-publisher.js';
-import { NoopEventPublisher } from './ports/noop-event-publisher.js';
-import { InMemoryTransactionRunner } from './ports/in-memory-transaction-runner.js';
-import { TransactionRunner } from './ports/transaction-runner.js';
+import { EventSubscriber } from './ports/event-subscriber.js';
+import { InProcessEventPublisher } from './ports/in-process-event-publisher.js';
 
-/** Binds the ports shared by the feature modules to their current adapters. */
+/** Binds the event ports to one shared in-process bus. */
 @Module({
   providers: [
-    { provide: TransactionRunner, useClass: InMemoryTransactionRunner },
-    { provide: AuditLogger, useClass: NoopAuditLogger },
-    { provide: EventPublisher, useClass: NoopEventPublisher },
+    InProcessEventPublisher,
+    { provide: EventPublisher, useExisting: InProcessEventPublisher },
+    { provide: EventSubscriber, useExisting: InProcessEventPublisher },
   ],
-  exports: [TransactionRunner, AuditLogger, EventPublisher],
+  exports: [EventPublisher, EventSubscriber],
 })
 export class CommonModule {}

@@ -9,7 +9,10 @@ describe('IES (e2e)', () => {
 
   const createIes = async (name: string, taxId: string): Promise<string> => {
     const response = await admin.post('/ies', { name, taxId }).expect(201);
-    return (response.body as { id: string }).id;
+    const { id } = response.body as { id: string };
+    // Every creation points at the new resource.
+    expect(response.headers.location).toBe(`/api/v1/ies/${id}`);
+    return id;
   };
 
   beforeAll(async () => {
@@ -50,7 +53,10 @@ describe('IES (e2e)', () => {
     const operator = await api.signInAs(Role.IES_OPERATOR, own);
 
     const list = await operator.get('/ies').expect(200);
-    expect(list.body).toMatchObject([{ id: own }]);
+    expect(list.body).toMatchObject({
+      data: [{ id: own }],
+      meta: { page: 1, total: 1 },
+    });
     await operator.get(`/ies/${own}`).expect(200);
     await operator.get(`/ies/${other}`).expect(404);
     await operator.post('/ies', { name: 'Another', taxId: '9' }).expect(403);

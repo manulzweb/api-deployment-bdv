@@ -1,5 +1,6 @@
 import type { Prisma } from '../../generated/prisma/client.js';
 import type { AuditAction } from '../../generated/prisma/enums.js';
+import type { Transaction } from './transaction-runner.js';
 
 /** One row of the audit log, as the audit interceptor builds it. */
 export interface AuditRecordInput {
@@ -21,5 +22,9 @@ export interface AuditRecordInput {
  * global AuditInterceptor does not depend on any feature module.
  */
 export abstract class AuditLogWriter {
-  abstract record(input: AuditRecordInput): Promise<unknown>;
+  /**
+   * Writes one row. With `tx` it joins that transaction, so the row is undone
+   * together with the change it describes.
+   */
+  abstract record(input: AuditRecordInput, tx?: Transaction): Promise<unknown>;
 }

@@ -10,6 +10,7 @@ export interface AuditEntry {
   entity: string;
   entityId: string;
   iesId?: string;
+  studentId?: string;
   oldValue?: object | null;
   newValue: object;
   reason?: string | null;

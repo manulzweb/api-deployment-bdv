@@ -1,4 +1,6 @@
 import { IesStatus } from '../../common/enums/index.js';
+import type { Page } from '../../common/dto/page.js';
+import { toPage } from '../../common/utils/to-page.js';
 import {
   ConflictException,
   Injectable,
@@ -16,7 +18,7 @@ import type { IesQueryDto } from './dto/ies-query.dto.js';
 import type { UpdateIesDto } from './dto/update-ies.dto.js';
 import { GradingModelAvailability } from './grading-model-availability.js';
 import type { GradingModelPublishedEvent, Ies } from './ies.types.js';
-import { IesDao } from './dao/ies.dao.js';
+import { IesDao, type IesFilter } from './dao/ies.dao.js';
 
 const AUDIT_ENTITY = 'ies';
 
@@ -59,15 +61,15 @@ export class IesService {
   }
 
   /** Lists every IES for global users and only their own for operators. */
-  async findAll(query: IesQueryDto, user: AuthUser): Promise<Ies[]> {
-    switch (user.scope.type) {
-      case 'GLOBAL':
-        return this.iesDao.findAll(query);
-      case 'IES':
-        return this.iesDao.findAll({ ...query, id: user.scope.iesId });
-      case 'STUDENT':
-        return [];
-    }
+  async findAll(
+    { page, limit, ...filter }: IesQueryDto,
+    user: AuthUser,
+  ): Promise<Page<Ies>> {
+    const scoped = scopeFilter(filter, user);
+    if (!scoped) return toPage([], 0, { page, limit });
+
+    const { data, total } = await this.iesDao.findAll(scoped, { page, limit });
+    return toPage(data, total, { page, limit });
   }
 
   /** Answers 404 outside the user's scope, so the record is not revealed. */
@@ -164,5 +166,17 @@ export class IesService {
         'An IES cannot become ACTIVE without a PUBLISHED grading model.',
       );
     }
+  }
+}
+
+/** Global users see every IES, an operator only theirs and a student none. */
+function scopeFilter(filter: IesFilter, user: AuthUser): IesFilter | null {
+  switch (user.scope.type) {
+    case 'GLOBAL':
+      return filter;
+    case 'IES':
+      return { ...filter, id: user.scope.iesId };
+    case 'STUDENT':
+      return null;
   }
 }

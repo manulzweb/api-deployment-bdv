@@ -119,9 +119,12 @@ export class StudentsController {
 
 ## Frontend
 
-1. Login: `POST /api/auth/sign-in/email` con `credentials: 'include'`.
-2. Token: `GET /api/auth/token` (con la cookie del paso 1) devuelve un JWT de 10 minutos.
-3. Cada llamada a la API: header `Authorization: Bearer <token>`. Cuando vence, se pide otro (paso 2).
+Todas las rutas que usa el frontend están bajo `/api/v1`. Las de better-auth (`/api/auth/*`) son internas: no se llaman desde el frontend.
+
+1. Login: `POST /api/v1/auth/login` con `credentials: 'include'`.
+2. Token: `POST /api/v1/auth/refresh` (con la cookie del paso 1) devuelve un JWT de 10 minutos.
+3. CSRF: antes de cada `POST`, `PATCH` o `DELETE` fuera de `/api/v1/auth`, `GET /api/v1/csrf-token` y enviar su valor en la cabecera `X-CSRF-Token`.
+4. Cada llamada a la API: header `Authorization: Bearer <token>`. Cuando vence, se pide otro (paso 2).
 
 ## Pruebas
 

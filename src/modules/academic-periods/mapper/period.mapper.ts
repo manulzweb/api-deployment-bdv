@@ -3,8 +3,11 @@ import type {
   DateWindow,
   PeriodIesConfig,
 } from '../academic-periods.types.js';
+import type { Page } from '../../../common/dto/page.js';
 import type {
+  PeriodIesConfigListResponseDto,
   PeriodIesConfigResponseDto,
+  PeriodListResponseDto,
   PeriodResponseDto,
 } from '../dto/period-response.dto.js';
 
@@ -41,8 +44,28 @@ export const PeriodMapper = {
       closed: config.closed,
       closedAt: config.closedAt?.toISOString() ?? null,
       closingReason: config.closingReason,
+      closureRequestedAt: config.closureRequestedAt?.toISOString() ?? null,
+      closureRequestedById: config.closureRequestedById,
+      closureRequestReason: config.closureRequestReason,
       createdAt: config.createdAt.toISOString(),
       updatedAt: config.updatedAt.toISOString(),
+    };
+  },
+
+  toPageResponse({ data, meta }: Page<AcademicPeriod>): PeriodListResponseDto {
+    return {
+      data: data.map((period) => PeriodMapper.toResponse(period)),
+      meta,
+    };
+  },
+
+  toIesConfigPageResponse({
+    data,
+    meta,
+  }: Page<PeriodIesConfig>): PeriodIesConfigListResponseDto {
+    return {
+      data: data.map((config) => PeriodMapper.toIesConfigResponse(config)),
+      meta,
     };
   },
 };

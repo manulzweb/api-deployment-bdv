@@ -153,11 +153,14 @@ describe('AuthController: /auth/login, /auth/refresh, /auth/me, /auth/logout', (
       .set('Cookie', cookie)
       .expect(200);
 
-    await request(server())
+    const loggedOut = await request(server())
       .post('/auth/logout')
       .set('Origin', BASE)
       .set('Cookie', cookie)
-      .expect(200);
+      .expect(204);
+    expect(loggedOut.text).toBe('');
+    // The cookies that clear the session survive the empty body.
+    expect(loggedOut.headers['set-cookie']).toBeDefined();
 
     await request(server())
       .get('/auth/me')

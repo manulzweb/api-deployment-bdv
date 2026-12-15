@@ -13,9 +13,9 @@
 ## Pasos
 
 1. Esquemas Zod y reglas de calendario puras.
-2. DAO en memoria.
+2. DAO Prisma; en memoria solo para las pruebas.
 3. Servicios separados por responsabilidad.
 4. Eventos y auditoría por puertos de `common/`.
 5. Controlador documentado.
 6. Pruebas unitarias y e2e.
-7. Tablas `academic_periods` y `period_ies_configs` (pendiente).
+7. Tablas `academic_periods` y `period_ies_configs` (hecho).

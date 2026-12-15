@@ -1,4 +1,6 @@
+import { applyDecorators } from '@nestjs/common';
 import { Can } from '@nestjs/authorization';
+import { ApiForbiddenResponse } from '@nestjs/swagger';
 import type { Permission } from '../enums/index.js';
 import { AccessPolicy } from '../guards/access.policy.js';
 
@@ -19,5 +21,10 @@ import { AccessPolicy } from '../guards/access.policy.js';
 export function RequirePermission(
   ...permissions: [Permission, ...Permission[]]
 ) {
-  return Can(AccessPolicy, 'has', () => permissions);
+  return applyDecorators(
+    Can(AccessPolicy, 'has', () => permissions),
+    ApiForbiddenResponse({
+      description: `Requires one of these permissions: ${permissions.join(', ')}.`,
+    }),
+  );
 }

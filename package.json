@@ -57,6 +57,7 @@
     "cookie-parser": "^1.4.7",
     "csrf-csrf": "^4.1.0",
     "express": "^5",
+    "fflate": "0.8.2",
     "helmet": "^9.0.0",
     "multer": "^2.5.0",
     "pg": "^8.23.1",

@@ -2,7 +2,6 @@ import {
   Body,
   Controller,
   Get,
-  HttpCode,
   Param,
   Patch,
   Post,
@@ -146,8 +145,7 @@ export class UsersController {
     );
   }
 
-  @Post(':id/deactivate')
-  @HttpCode(200)
+  @Patch(':id/status')
   @Auditable({
     prismaModel: AUDIT_MODEL,
     entity: AUDIT_ENTITY,
@@ -155,53 +153,29 @@ export class UsersController {
     requiresReason: true,
   })
   @ApiOperation({
-    summary: 'Deactivate a user',
-    description: 'Blocks sign-in and closes every open session.',
+    summary: 'Activate or deactivate a user',
+    description:
+      'INACTIVE blocks sign-in and closes every open session. ACTIVE lets the account sign in again; its IES, if it has one, must be usable. Requires a reason.',
   })
   @ApiOkResponse({
-    description: 'User deactivated.',
-    standardSchema: userResponseSchema,
-  })
-  @ApiNotFoundResponse({ description: 'User not found.' })
-  @ApiConflictResponse({
-    description: 'Own account, last active administrator or already inactive.',
-  })
-  async deactivate(
-    @Param('id', { schema: identifierSchema }) id: string,
-    @Body({ schema: changeUserStatusSchema }) _dto: ChangeUserStatusDto,
-    @CurrentUser() actor: AuthUser,
-  ): Promise<UserResponseDto> {
-    return UsersMapper.toResponse(
-      await this.usersService.deactivate(id, actor),
-    );
-  }
-
-  @Post(':id/activate')
-  @HttpCode(200)
-  @Auditable({
-    prismaModel: AUDIT_MODEL,
-    entity: AUDIT_ENTITY,
-    action: 'STATUS_CHANGE',
-    requiresReason: true,
-  })
-  @ApiOperation({
-    summary: 'Reactivate a user',
-    description: 'Lets the account sign in again. Requires a reason.',
-  })
-  @ApiOkResponse({
-    description: 'User activated.',
+    description: 'User with the new status.',
     standardSchema: userResponseSchema,
   })
   @ApiBadRequestResponse({
     description: 'Invalid input data, or the IES of the user is inactive.',
   })
   @ApiNotFoundResponse({ description: 'User not found.' })
-  @ApiConflictResponse({ description: 'The account is already active.' })
-  async activate(
+  @ApiConflictResponse({
+    description:
+      'The account already has that status, or deactivating it would leave the program without an active administrator or lock out the actor.',
+  })
+  async changeStatus(
     @Param('id', { schema: identifierSchema }) id: string,
-    @Body({ schema: changeUserStatusSchema }) _dto: ChangeUserStatusDto,
+    @Body({ schema: changeUserStatusSchema }) dto: ChangeUserStatusDto,
     @CurrentUser() actor: AuthUser,
   ): Promise<UserResponseDto> {
-    return UsersMapper.toResponse(await this.usersService.activate(id, actor));
+    return UsersMapper.toResponse(
+      await this.usersService.changeStatus(id, dto.status, actor),
+    );
   }
 }

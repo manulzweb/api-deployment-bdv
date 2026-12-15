@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { UserStatus } from '../../../common/enums/index.js';
 import {
   identifierSchema,
   reasonSchema,
@@ -26,6 +27,8 @@ export const updateUserSchema = z
     { message: 'At least one editable field must be provided.' },
   );
 
+/** Body of PATCH /users/:id/status: the new status and why it changes. */
 export const changeUserStatusSchema = z.strictObject({
+  status: z.enum(UserStatus),
   reason: userReasonSchema,
 });

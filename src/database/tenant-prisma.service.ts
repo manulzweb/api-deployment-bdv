@@ -17,7 +17,7 @@ const TENANT_SCHEMA_NAME = /^ies_[a-z0-9_]{2,40}$/;
 export class IesSchemaNotFoundError extends Error {
   constructor(
     readonly iesId: string,
-    problem: 'does not exist' | 'has no schema yet',
+    readonly problem: 'does not exist' | 'has no schema yet',
   ) {
     super(`IES ${iesId} ${problem}.`);
     this.name = IesSchemaNotFoundError.name;

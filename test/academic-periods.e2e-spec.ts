@@ -45,7 +45,11 @@ describe('Academic periods (e2e)', () => {
     await admin.post(`/academic-periods/${id}/close`).expect(200);
     await admin.post(`/academic-periods/${id}/reopen`, {}).expect(400);
     const reopened = await admin
-      .post(`/academic-periods/${id}/reopen`, { reason: 'Correction' })
+      .post(`/academic-periods/${id}/reopen`, {
+        reason: 'Correction',
+        gradeDeadline: '2027-07-15',
+        endDate: '2027-07-31',
+      })
       .expect(200);
     expect(reopened.body).toMatchObject({ id, status: 'OPEN' });
   });
@@ -63,7 +67,7 @@ describe('Academic periods (e2e)', () => {
       .expect(400);
   });
 
-  it('lets an operator close the period only for their own IES', async () => {
+  it('requires an IES operator to request closure and an administrator to approve', async () => {
     const own = await createIes('1');
     const other = await createIes('2');
     const id = await createPeriod('2027-03');
@@ -74,9 +78,93 @@ describe('Academic periods (e2e)', () => {
     await operator.post('/academic-periods', periodBody('2027-04')).expect(403);
     await operator.post(`/academic-periods/${id}/close`).expect(403);
     await operator
-      .post(`/academic-periods/${id}/ies/${other}/close`)
+      .post(`/academic-periods/${id}/ies/${other}/request-closure`)
       .expect(404);
-    await operator.post(`/academic-periods/${id}/ies/${own}/close`).expect(200);
+    await operator
+      .post(`/academic-periods/${id}/ies/${other}/close`)
+      .expect(403);
+    const closurePath = `/academic-periods/${id}/ies/${own}`;
+    await operator.post(`${closurePath}/close`).expect(403);
+    await operator.post(`${closurePath}/request-closure`).expect(200);
+    await operator.post(`${closurePath}/request-closure`).expect(409);
+    await operator
+      .post(`${closurePath}/reject-closure`, { reason: 'No' })
+      .expect(403);
+    await admin.post(`${closurePath}/close`).expect(200);
+    await admin.post(`${closurePath}/request-closure`).expect(403);
+  });
+
+  it('lists the closure requests of a period within the scope of the user', async () => {
+    const own = await createIes('5');
+    const other = await createIes('6');
+    const id = await createPeriod('2027-09');
+    await admin.post(`/academic-periods/${id}/open`).expect(200);
+    const operator = await api.signInAs(Role.IES_OPERATOR, own);
+    const otherOperator = await api.signInAs(Role.IES_OPERATOR, other);
+    const base = `/academic-periods/${id}/ies`;
+
+    await admin.get(`${base}/${own}`).expect(404);
+    await operator.post(`${base}/${own}/request-closure`).expect(200);
+    await admin
+      .post(`${base}/${other}/extend-deadline`, {
+        newDeadline: '2027-06-25',
+        reason: 'Late grades',
+      })
+      .expect(200);
+
+    const pending = await admin.get(`${base}?pendingClosure=true`).expect(200);
+    expect(pending.body).toMatchObject({
+      data: [{ iesId: own, closed: false }],
+      meta: { total: 1 },
+    });
+    const all = await admin.get(base).expect(200);
+    expect(all.body).toMatchObject({ meta: { total: 2 } });
+    const mine = await otherOperator.get(base).expect(200);
+    expect(mine.body).toMatchObject({
+      data: [{ iesId: other }],
+      meta: { total: 1 },
+    });
+
+    await operator.get(`${base}/${own}`).expect(200);
+    await operator.get(`${base}/${other}`).expect(404);
+    await admin.get('/academic-periods/missing/ies').expect(404);
+    await api.anonymous().get(base).expect(401);
+  });
+
+  it('allows rejection followed by a new request', async () => {
+    const iesId = await createIes('4');
+    const id = await createPeriod('2027-06');
+    await admin.post(`/academic-periods/${id}/open`).expect(200);
+    const operator = await api.signInAs(Role.IES_OPERATOR, iesId);
+    const path = `/academic-periods/${id}/ies/${iesId}`;
+
+    await operator
+      .post(`${path}/request-closure`, { reason: 'Complete' })
+      .expect(200);
+    await admin
+      .post(`${path}/reject-closure`, { reason: 'Needs review' })
+      .expect(200);
+    await operator.post(`${path}/request-closure`).expect(200);
+  });
+
+  it('requires a future coherent calendar when reopening', async () => {
+    const id = await createPeriod('2027-07');
+    await admin.post(`/academic-periods/${id}/open`).expect(200);
+    await admin.post(`/academic-periods/${id}/close`).expect(200);
+
+    await admin
+      .post(`/academic-periods/${id}/reopen`, {
+        reason: 'Correction',
+        gradeDeadline: '2020-01-01',
+      })
+      .expect(400);
+    await admin
+      .post(`/academic-periods/${id}/reopen`, {
+        reason: 'Correction',
+        gradeDeadline: '2027-07-15',
+        endDate: '2027-07-01',
+      })
+      .expect(400);
   });
 
   it('extends the deadline of an existing IES', async () => {

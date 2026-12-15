@@ -3,13 +3,17 @@
 ## 1. General
 
 - Ruta base: `/api/v1` (versionado por URI; `v1` por defecto).
-- Excepciones: las rutas de sesión y recuperación (`/auth/*`) y `/health` no llevan prefijo ni versión.
+- Excepciones: `/health` no lleva prefijo ni versión, y `/api/auth/*` es de better-auth (no la usa el frontend). El token CSRF se pide en `GET /api/v1/csrf-token`.
 - better-auth expone sus rutas propias en `/api/auth/*` (login, token, jwks).
 - Tipo de contenido: `application/json`.
 - Autenticación: `Authorization: Bearer <jwt>`.
 - Documentación: Swagger en `/api/docs`; contrato en `docs/openapi.json`, que CI regenera y compara.
 - Paginación: parámetros `page` (por defecto 1) y `limit` (por defecto 20, máximo 100).
+- Toda lista responde `{ data, meta }`, con `meta` = `{ page, limit, total, totalPages, hasNext, hasPrev }` (`pageResponseSchema` de `common/schemas/page.schema.ts`). También `/ies` y `/academic-periods`, que antes devolvían un arreglo.
 - Campos desconocidos en el cuerpo: `400`.
+- Nivel 2 de Richardson (sin HATEOAS): rutas con sustantivos en plural, verbos HTTP con su significado y códigos de estado coherentes. Los cambios de estado libres son `PATCH …/status`; los flujos con reglas de periodos son `POST …/<acción>`.
+- Creación: `201` con la cabecera `Location` apuntando al recurso nuevo (`LocationHeaderInterceptor`).
+- Errores: todo `4xx` responde `ApiError` = `{ statusCode, message, error?, errorCode? }`; `message` es una lista en los errores de validación. Toda ruta privada documenta `401`, y toda ruta con permiso, `403` (lo añade `@RequirePermission`). Fuera del alcance se responde `404`.
 
 ### Códigos HTTP
 
@@ -25,12 +29,12 @@
 
 ## 2. Sesión
 
-| Método | Ruta            | Acceso      | Descripción                                     |
-| ------ | --------------- | ----------- | ----------------------------------------------- |
-| POST   | `/auth/login`   | Pública     | Inicia sesión; responde con la cookie de sesión |
-| POST   | `/auth/refresh` | Cookie      | Emite un JWT de 10 minutos                      |
-| POST   | `/auth/logout`  | Cookie      | Cierra la sesión                                |
-| GET    | `/auth/me`      | Autenticado | Usuario actual con rol, alcance y permisos      |
+| Método | Ruta                   | Acceso      | Descripción                                     |
+| ------ | ---------------------- | ----------- | ----------------------------------------------- |
+| POST   | `/api/v1/auth/login`   | Pública     | Inicia sesión; responde con la cookie de sesión |
+| POST   | `/api/v1/auth/refresh` | Cookie      | Emite un JWT de 10 minutos                      |
+| POST   | `/api/v1/auth/logout`  | Cookie      | Cierra la sesión; responde `204` sin cuerpo     |
+| GET    | `/api/v1/auth/me`      | Autenticado | Usuario actual con rol, alcance y permisos      |
 
 ### Login
 
@@ -55,10 +59,10 @@ Un `role` enviado en el cuerpo se ignora.
 
 ## 3. Recuperación de contraseña
 
-| Método | Ruta                    | Acceso  | Descripción                                  |
-| ------ | ----------------------- | ------- | -------------------------------------------- |
-| POST   | `/auth/forgot-password` | Pública | Envía un enlace de un solo uso (15 minutos)  |
-| POST   | `/auth/reset-password`  | Pública | Cambia la contraseña con el token del enlace |
+| Método | Ruta                           | Acceso  | Descripción                                  |
+| ------ | ------------------------------ | ------- | -------------------------------------------- |
+| POST   | `/api/v1/auth/forgot-password` | Pública | Envía un enlace de un solo uso (15 minutos)  |
+| POST   | `/api/v1/auth/reset-password`  | Pública | Cambia la contraseña con el token del enlace |
 
 La respuesta de `forgot-password` es la misma exista o no el correo.
 
@@ -85,19 +89,45 @@ La respuesta de `forgot-password` es la misma exista o no el correo.
 
 Estados: `DRAFT`, `ACTIVE`, `INACTIVE`. Pasar a `ACTIVE` exige un modelo de calificación publicado (`409`).
 
-## 5. Periodos académicos
+## 5. Programas académicos
 
-| Método | Ruta                                                     | Permiso                                             | Descripción                             |
-| ------ | -------------------------------------------------------- | --------------------------------------------------- | --------------------------------------- |
-| POST   | `/academic-periods`                                      | `ies:configure`                                     | Crea el periodo en `SCHEDULED`          |
-| GET    | `/academic-periods`                                      | autenticado                                         | Filtros `status`, `search` (código)     |
-| GET    | `/academic-periods/:id`                                  | autenticado                                         | Detalle                                 |
-| PATCH  | `/academic-periods/:id`                                  | `ies:configure`                                     | Edita; no acepta `status`               |
-| POST   | `/academic-periods/:id/open`                             | `ies:configure`                                     | `SCHEDULED` → `OPEN`                    |
-| POST   | `/academic-periods/:id/close`                            | `period-closure:approve`                            | `OPEN` → `CLOSED` para todas las IES    |
-| POST   | `/academic-periods/:id/reopen`                           | `period:reopen`                                     | `CLOSED` → `OPEN`; `reason` obligatorio |
-| POST   | `/academic-periods/:periodId/ies/:iesId/extend-deadline` | `ies:configure`                                     | Amplía el plazo de una IES              |
-| POST   | `/academic-periods/:periodId/ies/:iesId/close`           | `period-closure:approve` o `period-closure:request` | Cierra el periodo para una IES          |
+| Método | Ruta                   | Permiso         | Descripción                                                                   |
+| ------ | ---------------------- | --------------- | ----------------------------------------------------------------------------- |
+| GET    | `/programs`            | autenticado     | Lista paginada; filtros `iesId`, `schedule`, `active`, `search`               |
+| GET    | `/program-stats`       | autenticado     | Totales: `total`, `active`, `inactive`, `linkedBeneficiaries`; filtro `iesId` |
+| GET    | `/programs/:id`        | autenticado     | Detalle con la IES y `beneficiaryCount`; `404` fuera del alcance              |
+| POST   | `/programs`            | `ies:configure` | Crea el programa activo                                                       |
+| PATCH  | `/programs/:id`        | `ies:configure` | Edita nombre, duración o jornada; `reason` en la bitácora                     |
+| PATCH  | `/programs/:id/status` | `ies:configure` | Activa o desactiva (`{ "active": false, "reason": "..." }`)                   |
+
+```json
+{
+  "iesId": "b2ee7544-b70e-4858-8dd7-9b66ec8ba4e3",
+  "name": "Ingeniería de Sistemas",
+  "durationSemesters": 10,
+  "schedule": "DAY"
+}
+```
+
+Jornadas: `DAY`, `NIGHT`, `MIXED`, `VIRTUAL`. No hay `DELETE`: un programa se desactiva.
+
+## 6. Periodos académicos
+
+| Método | Ruta                                                     | Permiso                  | Descripción                                                                                                                                               |
+| ------ | -------------------------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/academic-periods`                                      | `ies:configure`          | Crea el periodo en `SCHEDULED`                                                                                                                            |
+| GET    | `/academic-periods`                                      | autenticado              | Filtros `status`, `search` (código)                                                                                                                       |
+| GET    | `/academic-periods/:id`                                  | autenticado              | Detalle                                                                                                                                                   |
+| PATCH  | `/academic-periods/:id`                                  | `ies:configure`          | Edita; no acepta `status`                                                                                                                                 |
+| POST   | `/academic-periods/:id/open`                             | `ies:configure`          | `SCHEDULED` → `OPEN`                                                                                                                                      |
+| POST   | `/academic-periods/:id/close`                            | `period-closure:approve` | `OPEN` → `CLOSED` para todas las IES                                                                                                                      |
+| POST   | `/academic-periods/:id/reopen`                           | `period:reopen`          | `CLOSED` → `OPEN`; `reason` y `gradeDeadline` futuro obligatorios, `endDate` opcional                                                                     |
+| GET    | `/academic-periods/:periodId/ies`                        | autenticado              | Ajustes por IES del periodo (prórroga, solicitud de cierre, cierre); el operador solo ve su IES; `?pendingClosure=true` lista las solicitudes por aprobar |
+| GET    | `/academic-periods/:periodId/ies/:iesId`                 | autenticado              | Ajustes de una IES; `404` fuera del alcance o si aún no tiene ajustes                                                                                     |
+| POST   | `/academic-periods/:periodId/ies/:iesId/extend-deadline` | `ies:configure`          | Amplía el plazo de una IES                                                                                                                                |
+| POST   | `/academic-periods/:periodId/ies/:iesId/request-closure` | `period-closure:request` | El operador solicita el cierre de su IES                                                                                                                  |
+| POST   | `/academic-periods/:periodId/ies/:iesId/close`           | `period-closure:approve` | Aprueba la solicitud y cierra la IES                                                                                                                      |
+| POST   | `/academic-periods/:periodId/ies/:iesId/reject-closure`  | `period-closure:approve` | Rechaza la solicitud; `reason` obligatorio                                                                                                                |
 
 ```json
 {
@@ -116,7 +146,7 @@ Estados: `DRAFT`, `ACTIVE`, `INACTIVE`. Pasar a `ACTIVE` exige un modelo de cali
 
 Reglas: `startDate < gradeDeadline <= endDate`; cada ventana empieza antes de terminar y cabe en el periodo.
 
-## 6. Beneficiarios
+## 7. Beneficiarios
 
 | Método | Ruta                        | Permiso           | Descripción                 |
 | ------ | --------------------------- | ----------------- | --------------------------- |
@@ -126,14 +156,13 @@ Reglas: `startDate < gradeDeadline <= endDate`; cada ventana empieza antes de te
 | PATCH  | `/beneficiaries/:id`        | `students:manage` | Edición parcial             |
 | PATCH  | `/beneficiaries/:id/status` | `students:manage` | Cambio de estado con motivo |
 
-Hoy validan la entrada y responden `501`: la persistencia está pendiente (ver `docs/hu-06-registro-administracion-beneficiarios.md`).
+`POST /beneficiaries/import` (`students:manage`): carga masiva por XLSX, campo `file`; responde `200` con el informe por fila. `POST /beneficiaries/import/validate` (`students:manage`) revisa el mismo archivo con las mismas reglas y responde `200` con las filas que la importación rechazaría, sin guardar nada. Detalle en `docs/hu-06-registro-administracion-beneficiarios.md`.
 
-## 7. Bitácora
+## 8. Bitácora
 
-| Método | Ruta                        | Permiso          | Descripción                                                 |
-| ------ | --------------------------- | ---------------- | ----------------------------------------------------------- |
-| GET    | `/audit`                    | `audit-log:view` | Registros paginados dentro del alcance                      |
-| GET    | `/audit/student/:studentId` | `audit-log:view` | Historial de un estudiante, del más reciente al más antiguo |
+| Método | Ruta             | Permiso          | Descripción                                                                            |
+| ------ | ---------------- | ---------------- | -------------------------------------------------------------------------------------- |
+| GET    | `/audit-entries` | `audit-log:view` | Registros paginados dentro del alcance; el historial de un estudiante es `?studentId=` |
 
 Filtros: `userId`, `iesId`, `action`, `entity`, `entityId`, `studentId`, `dateFrom`, `dateTo` (`dateFrom <= dateTo`).
 

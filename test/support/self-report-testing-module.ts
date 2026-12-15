@@ -6,6 +6,8 @@ import { AccessPolicy } from '../../src/common/guards/access.policy.js';
 import { AuditLogger } from '../../src/common/ports/audit-logger.js';
 import { EventPublisher } from '../../src/common/ports/event-publisher.js';
 import { TransactionRunner } from '../../src/common/ports/transaction-runner.js';
+import type { Page } from '../../src/common/dto/page.js';
+import { toPage } from '../../src/common/utils/to-page.js';
 import type { AcademicPeriod } from '../../src/modules/academic-periods/academic-periods.types.js';
 import { AcademicPeriodsService } from '../../src/modules/academic-periods/services/academic-periods.service.js';
 import { ScopeService } from '../../src/modules/auth/index.js';
@@ -38,6 +40,11 @@ const policyBackedAuthorization = {
   ) => Promise.resolve(new AccessPolicy().canAccessStudent(user, student)),
 };
 
+/** The periods as the single page the periods service would answer. */
+export function periodPage(periods: AcademicPeriod[]): Page<AcademicPeriod> {
+  return toPage(periods, periods.length, { page: 1, limit: 100 });
+}
+
 /** Services of the self-reports over test doubles. Overrides replace a double. */
 export async function buildSelfReportServices(
   overrides: {
@@ -48,7 +55,9 @@ export async function buildSelfReportServices(
 ) {
   const doubles = {
     periods: {
-      findAll: vi.fn<() => Promise<AcademicPeriod[]>>().mockResolvedValue([]),
+      findAll: vi
+        .fn<(query: unknown) => Promise<Page<AcademicPeriod>>>()
+        .mockResolvedValue(periodPage([])),
     },
     forms: new FakeSelfReportFormDao(),
     reports: new FakeSelfReportDao(),

@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import type { AuthUser } from '../../../common/decorators/index.js';
 import { PeriodStatus } from '../../../common/enums/index.js';
+import type { AcademicPeriod } from '../../academic-periods/academic-periods.types.js';
 import { AcademicPeriodsService } from '../../academic-periods/services/academic-periods.service.js';
 import { SelfReportBeneficiaryLookup } from '../beneficiary-lookup.js';
 import { SelfReportFormDao } from '../dao/self-report-form.dao.js';
@@ -21,6 +22,9 @@ import type {
   SelfReportBeneficiary,
   SelfReportForm,
 } from '../self-reports.types.js';
+
+/** Largest page the periods list accepts (`paginationSchema`). */
+const PERIOD_PAGE_SIZE = 100;
 
 /** Who is answering, which window is open and which form applies. */
 @Injectable()
@@ -46,8 +50,24 @@ export class SelfReportContextService {
    * SCHEDULED or CLOSED period takes no submissions until it is decided).
    */
   async openWindow(now: Date): Promise<OpenSelfReportWindow | null> {
-    const periods = await this.periods.findAll({ status: PeriodStatus.OPEN });
-    return findOpenWindow(periods, now);
+    return findOpenWindow(await this.openPeriods(), now);
+  }
+
+  /**
+   * Every OPEN period. The periods service pages its list, and an overlap in
+   * a later page must still be detected, so every page is read.
+   */
+  private async openPeriods(): Promise<AcademicPeriod[]> {
+    const periods: AcademicPeriod[] = [];
+    for (let page = 1; ; page += 1) {
+      const { data, meta } = await this.periods.findAll({
+        page,
+        limit: PERIOD_PAGE_SIZE,
+        status: PeriodStatus.OPEN,
+      });
+      periods.push(...data);
+      if (!meta.hasNext) return periods;
+    }
   }
 
   /** Like {@link openWindow}, but answers 409 outside every window. */

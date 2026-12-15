@@ -30,7 +30,10 @@ import type { CreateIesDto } from './dto/create-ies.dto.js';
 import type { IesQueryDto } from './dto/ies-query.dto.js';
 import type { UpdateIesDto } from './dto/update-ies.dto.js';
 import { IesService } from './ies.service.js';
-import type { IesResponseDto } from './dto/ies-response.dto.js';
+import type {
+  IesListResponseDto,
+  IesResponseDto,
+} from './dto/ies-response.dto.js';
 import { IesMapper } from './mapper/ies.mapper.js';
 import { createIesSchema } from './schemas/create-ies.schema.js';
 import { iesQuerySchema } from './schemas/ies-query.schema.js';
@@ -79,9 +82,8 @@ export class IesController {
   async findAll(
     @Query({ schema: iesQuerySchema }) query: IesQueryDto,
     @CurrentUser() user: AuthUser,
-  ): Promise<IesResponseDto[]> {
-    const list = await this.iesService.findAll(query, user);
-    return list.map((ies) => IesMapper.toResponse(ies));
+  ): Promise<IesListResponseDto> {
+    return IesMapper.toPageResponse(await this.iesService.findAll(query, user));
   }
 
   @Get(':id')

@@ -23,40 +23,48 @@ Fuente: `docs/diseno-funcional-v1.0.md`. Estado: ✅ hecho, 🟡 parcial, ⬜ pe
 - ✅ IES-004: El ADMIN edita datos y estado con motivo.
 - ✅ IES-005: Una IES pasa a `ACTIVE` solo con un modelo de calificación publicado.
 - ✅ IES-006: La publicación del primer modelo activa la IES automáticamente.
-- ⬜ IES-007: Persistencia en PostgreSQL.
+- ✅ IES-007: Persistencia en PostgreSQL.
 
-## 3. Periodos académicos (HU-05)
+## 3. Programas académicos (HU-02)
+
+- ✅ PRG-001: El ADMIN registra programas de una IES con nombre, duración y jornada.
+- ✅ PRG-002: Un programa es único por IES, nombre y jornada.
+- ✅ PRG-003: Los usuarios consultan los programas de su alcance, con filtros y paginación.
+- ✅ PRG-004: El ADMIN edita datos con motivo y activa o desactiva programas; no se borran.
+- ✅ PRG-005: Totales de programas y beneficiarios vinculados.
+- ✅ PRG-006: Persistencia en PostgreSQL, con bitácora en la misma transacción.
+
+## 4. Periodos académicos (HU-05)
 
 - ✅ PER-001: El ADMIN crea periodos con código único, fechas y ventanas.
 - ✅ PER-002: Un periodo nuevo queda en `SCHEDULED`.
 - ✅ PER-003: Transiciones `SCHEDULED → OPEN → CLOSED`, y `CLOSED → OPEN` con motivo.
 - ✅ PER-004: Un periodo cerrado no se edita sin reapertura.
 - ✅ PER-005: El ADMIN amplía el plazo de una IES con motivo.
-- ✅ PER-006: El periodo se cierra para toda la plataforma o por IES.
+- ✅ PER-006: El periodo se cierra para toda la plataforma, o por IES con solicitud del operador y aprobación del ADMIN.
 - ✅ PER-007: Otros módulos consultan si una IES puede cargar notas (`canWriteGrades`).
 - 🟡 PER-008: Abrir el periodo genera las fichas de los estudiantes (hoy solo publica el evento).
-- ⬜ PER-009: Persistencia en PostgreSQL.
+- ✅ PER-009: Persistencia en PostgreSQL.
 
-## 4. Beneficiarios (HU-06)
+## 5. Beneficiarios (HU-06)
 
-- 🟡 BEN-001: Alta individual (validación lista; persistencia pendiente).
-- 🟡 BEN-002: Listado paginado con filtros.
-- 🟡 BEN-003: Edición parcial.
-- 🟡 BEN-004: Cambio de estado con motivo y fecha efectiva.
-- ⬜ BEN-005: Carga masiva.
-- ⬜ BEN-006: Reglas de transición de estado.
+- ✅ BEN-001: Alta individual, con la cuenta del estudiante y su invitación.
+- ✅ BEN-002: Listado paginado con filtros.
+- ✅ BEN-003: Edición parcial.
+- ✅ BEN-004: Cambio de estado con motivo y fecha efectiva.
+- ✅ BEN-005: Carga masiva.
+- 🟡 BEN-006: Reglas de transición de estado.
 
-## 5. Bitácora (HU-24)
+## 6. Bitácora (HU-24)
 
 - ✅ AUD-001: Los cambios sensibles quedan registrados con usuario, rol, IES, motivo e IP.
 - ✅ AUD-002: La bitácora es de solo inserción.
 - ✅ AUD-003: El ADMIN consulta la bitácora con filtros y paginación.
 - ✅ AUD-004: Historial por estudiante.
-- 🟡 AUD-005: IES y periodos registran por el puerto `AuditLogger`, hoy conectado a un `NoopAuditLogger`.
+- ✅ AUD-005: IES y periodos registran por el puerto `AuditLogger` en `audit_logs`, dentro de la misma transacción que el cambio (`PrismaAuditLogger`).
 
-## 6. Pendientes del MVP (sección 14)
+## 7. Pendientes del MVP (sección 14)
 
-- ⬜ Programas académicos.
 - ⬜ Configurador de modelos de calificación (M1-M4), versionado y herencia.
 - ⬜ Ficha de seguimiento y cálculo de notas.
 - ⬜ Promoción de semestre.
@@ -64,7 +72,7 @@ Fuente: `docs/diseno-funcional-v1.0.md`. Estado: ✅ hecho, 🟡 parcial, ⬜ pe
 - ⬜ Plan de condonación y evidencias.
 - ⬜ Semáforo de riesgo, dashboards y reportes.
 
-## 7. No funcionales
+## 8. No funcionales
 
 - ✅ NFR-001: Configuración por variables de entorno.
 - ✅ NFR-002: Migraciones de Prisma.

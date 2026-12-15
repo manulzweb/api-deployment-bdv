@@ -3,15 +3,16 @@ import {
   Controller,
   Get,
   HttpCode,
+  HttpStatus,
   Inject,
   Post,
   Req,
   StandardSchemaValidationPipe,
-  VERSION_NEUTRAL,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
+  ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
@@ -33,7 +34,7 @@ import { loginSchema, type LoginInput } from '../schemas/login.schema.js';
  * as is (`asResponse: true`), keeping the status and the session cookie.
  */
 @ApiTags('auth')
-@Controller({ path: 'auth', version: VERSION_NEUTRAL })
+@Controller('auth')
 export class AuthController {
   constructor(@Inject(BETTER_AUTH) private readonly auth: BetterAuth) {}
 
@@ -79,16 +80,24 @@ export class AuthController {
 
   @Post('logout')
   @Public()
-  @HttpCode(200)
+  @HttpCode(204)
   @ApiOperation({
     summary: 'Sign out of the current session',
-    description: 'Revokes the session of the request cookie.',
+    description:
+      'Revokes the session of the request cookie and clears it. Answers 204 with no body.',
   })
-  @ApiOkResponse({ description: 'Session closed.' })
-  logout(@Req() req: Request): Promise<Response> {
-    return this.auth.api.signOut({
+  @ApiNoContentResponse({ description: 'Session closed.' })
+  async logout(@Req() req: Request): Promise<Response> {
+    const signedOut = await this.auth.api.signOut({
       headers: fromNodeHeaders(req.headers),
       asResponse: true,
+    });
+    if (!signedOut.ok) return signedOut;
+
+    // Same Set-Cookie headers (they clear the session), without the body.
+    return new Response(null, {
+      status: HttpStatus.NO_CONTENT,
+      headers: signedOut.headers,
     });
   }
 
