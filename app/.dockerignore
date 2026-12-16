@@ -1,5 +1,6 @@
 # .dockerignore
 
+# Local and generated files.
 .git
 .gitignore
 node_modules
@@ -8,15 +9,28 @@ dist
 build
 .env
 .env.*
-Dockerfile
-dockerfile
-docker-compose.yml
 *.log
+*.tsbuildinfo
+src/generated
 .agents
 .aws
 .codex
 .claude/**
 .tmp
-src/generated
-*.tsbuildinfo
 .omc
+
+# Development tooling: never part of an image.
+Dockerfile
+dockerfile
+.husky
+test
+**/*.spec.ts
+vitest.config*.ts
+eslint.config.mjs
+.oxlintrc.json
+.prettierrc
+.prettierignore
+.spectral.yaml
+commitlint.config.mjs
+cspell.json
+knip.jsonc
