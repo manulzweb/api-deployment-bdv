@@ -21,6 +21,8 @@ El título del PR sigue el mismo formato. El CI valida ambos.
 
 ## Antes de subir
 
+Desde `app/`:
+
 ```sh
 npm run typecheck
 npm run check:structure

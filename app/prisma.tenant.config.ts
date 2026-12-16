@@ -1,5 +1,8 @@
-import 'dotenv/config';
+import { config } from 'dotenv';
 import { defineConfig } from 'prisma/config';
+
+// docker compose reads .env at the repository root; an app/.env, if any, wins.
+config({ path: ['.env', '../.env'], quiet: true });
 
 /**
  * Prisma settings for the schema of ONE IES (prisma/tenant).

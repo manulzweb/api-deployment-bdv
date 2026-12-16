@@ -26,6 +26,8 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
     ConfigModule.forRoot({
       isGlobal: true,
       load: [configuration],
+      // docker compose reads .env at the repository root; an app/.env, if any, wins.
+      envFilePath: ['.env', '../.env'],
     }),
     ThrottlerModule.forRoot(throttleConfig),
     PrismaModule,

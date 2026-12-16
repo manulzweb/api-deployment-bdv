@@ -1,0 +1,4 @@
+# .husky/pre-commit
+
+# Chunk the file list: Windows rejects long command lines (e.g. after a big move).
+cd app && npx --no-install lint-staged --max-arg-length 4000

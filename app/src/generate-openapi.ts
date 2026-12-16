@@ -14,7 +14,7 @@ const app = await NestFactory.create<NestExpressApplication>(AppModule, {
 try {
   configureApp(app);
   const document = createOpenApiDocument(app);
-  const directory = new URL('../docs/', import.meta.url);
+  const directory = new URL('../../docs/', import.meta.url);
   await mkdir(directory, { recursive: true });
   await writeFile(
     new URL('openapi.json', directory),
