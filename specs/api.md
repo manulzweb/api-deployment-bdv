@@ -146,7 +146,44 @@ Jornadas: `DAY`, `NIGHT`, `MIXED`, `VIRTUAL`. No hay `DELETE`: un programa se de
 
 Reglas: `startDate < gradeDeadline <= endDate`; cada ventana empieza antes de terminar y cabe en el periodo.
 
-## 7. Beneficiarios
+## 7. Modelos de calificación
+
+| Método | Ruta                                        | Permiso                              | Descripción                                                                                            |
+| ------ | ------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| GET    | `/grading-model-templates`                  | `grading-model:configure`            | Plantillas M1–M4 y promedio; cada `body` sirve para `POST /grading-models`                             |
+| POST   | `/grading-models`                           | `grading-model:configure` (ADMIN)    | Crea el modelo con su versión 1 en `DRAFT`; responde el modelo con `versions[0].id`                    |
+| GET    | `/grading-models`                           | autenticado                          | Filtros `modelType`, `search` (código o nombre); cada modelo con el resumen de sus versiones           |
+| GET    | `/grading-models/:id`                       | autenticado                          | Detalle con el resumen de versiones                                                                    |
+| GET    | `/grading-model-versions/:id`               | autenticado                          | Versión completa: escala, configuración, componentes y reglas                                          |
+| PATCH  | `/grading-model-versions/:id`               | `grading-model:configure` (ADMIN)    | Reemplaza el contenido de un `DRAFT`; `409` si no lo es                                                |
+| POST   | `/grading-model-versions/:id/publish`       | `grading-model:configure` (ADMIN)    | `DRAFT` → `PUBLISHED`; `400` con la lista de problemas                                                 |
+| POST   | `/ies/:iesId/grading-model-assignments`     | `grading-model:configure` + alcance  | Pone una versión publicada en vigor desde un periodo; `409` si el periodo o uno posterior está cerrado |
+| GET    | `/ies/:iesId/grading-model-assignments`     | autenticado; `404` fuera del alcance | Asignaciones de la IES, la más reciente primero                                                        |
+| GET    | `/ies/:iesId/grading-model-assignments/:id` | autenticado; `404` fuera del alcance | Detalle de una asignación                                                                              |
+
+```json
+{
+  "code": "CUTOFFS_3_WEIGHTED",
+  "name": "3 weighted cutoffs",
+  "modelType": "CUTOFFS",
+  "scaleMin": 0,
+  "scaleMax": 5,
+  "decimals": 1,
+  "passingGrade": 3,
+  "riskThreshold": 3.3,
+  "periodicity": "SEMIANNUAL",
+  "cutoffConfig": { "gradeType": "WEIGHTED", "missingCutoffPolicy": "EXCLUDE" },
+  "components": [
+    { "name": "First cutoff", "weightPct": 30 },
+    { "name": "Second cutoff", "weightPct": 30 },
+    { "name": "Final cutoff", "weightPct": 40 }
+  ]
+}
+```
+
+Asignación: `{ "versionId": "…", "fromPeriodId": "…", "programId": null, "reason": null }`.
+
+## 8. Beneficiarios
 
 | Método | Ruta                        | Permiso           | Descripción                 |
 | ------ | --------------------------- | ----------------- | --------------------------- |
@@ -158,7 +195,7 @@ Reglas: `startDate < gradeDeadline <= endDate`; cada ventana empieza antes de te
 
 `POST /beneficiaries/import` (`students:manage`): carga masiva por XLSX, campo `file`; responde `200` con el informe por fila. `POST /beneficiaries/import/validate` (`students:manage`) revisa el mismo archivo con las mismas reglas y responde `200` con las filas que la importación rechazaría, sin guardar nada. Detalle en `docs/hu-06-registro-administracion-beneficiarios.md`.
 
-## 8. Bitácora
+## 9. Bitácora
 
 | Método | Ruta             | Permiso          | Descripción                                                                            |
 | ------ | ---------------- | ---------------- | -------------------------------------------------------------------------------------- |
@@ -166,7 +203,7 @@ Reglas: `startDate < gradeDeadline <= endDate`; cada ventana empieza antes de te
 
 Filtros: `userId`, `iesId`, `action`, `entity`, `entityId`, `studentId`, `dateFrom`, `dateTo` (`dateFrom <= dateTo`).
 
-## 9. Estado del servicio
+## 10. Estado del servicio
 
 | Método | Ruta      | Acceso  | Descripción                                           |
 | ------ | --------- | ------- | ----------------------------------------------------- |

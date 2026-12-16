@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { CommonModule } from '../../common/common.module.js';
+import { AssignedGradingModelAvailability } from '../grading-models/grading-model-availability.adapter.js';
 import {
   GradingModelAvailability,
   PendingGradingModelAvailability,
@@ -15,9 +16,13 @@ import { PrismaIesDao } from './dao/prisma-ies.dao.js';
   providers: [
     IesService,
     { provide: IesDao, useClass: PrismaIesDao },
+    // GradingModelsModule (global) provides the real answer; without it,
+    // for instance in tests that load only this module, no IES has a model.
     {
       provide: GradingModelAvailability,
-      useClass: PendingGradingModelAvailability,
+      inject: [{ token: AssignedGradingModelAvailability, optional: true }],
+      useFactory: (assigned?: AssignedGradingModelAvailability) =>
+        assigned ?? new PendingGradingModelAvailability(),
     },
   ],
   exports: [IesService],

@@ -7588,6 +7588,3438 @@
         "summary": "Reject closure for an IES",
         "tags": ["Academic Periods"]
       }
+    },
+    "/api/v1/grading-model-templates": {
+      "get": {
+        "description": "Suggested M1–M4 models and the average; each body is a valid POST /grading-models body.",
+        "operationId": "GradingModelsController_templates_v1",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Templates.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "example": "M1"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "body": {
+                            "type": "object",
+                            "properties": {
+                              "scaleMin": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 999.99,
+                                "example": 0
+                              },
+                              "scaleMax": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 999.99,
+                                "example": 5
+                              },
+                              "decimals": {
+                                "default": 1,
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 2
+                              },
+                              "passingGrade": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 999.99,
+                                "example": 3
+                              },
+                              "riskThreshold": {
+                                "default": null,
+                                "nullable": true,
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 999.99
+                              },
+                              "periodicity": {
+                                "type": "string",
+                                "enum": [
+                                  "SEMIANNUAL",
+                                  "QUARTERLY",
+                                  "FOUR_MONTH",
+                                  "ANNUAL"
+                                ]
+                              },
+                              "tracksAttendance": {
+                                "default": false,
+                                "type": "boolean"
+                              },
+                              "minAttendancePct": {
+                                "default": null,
+                                "nullable": true,
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 100
+                              },
+                              "englishMode": {
+                                "default": "NOT_APPLICABLE",
+                                "type": "string",
+                                "enum": [
+                                  "NOT_APPLICABLE",
+                                  "CURRICULAR",
+                                  "EXTRACURRICULAR"
+                                ]
+                              },
+                              "englishPassingGrade": {
+                                "default": null,
+                                "nullable": true,
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 999.99
+                              },
+                              "tracksMerits": {
+                                "default": false,
+                                "type": "boolean"
+                              },
+                              "tracksFailedSubjects": {
+                                "default": false,
+                                "type": "boolean"
+                              },
+                              "maxFailedSubjects": {
+                                "default": null,
+                                "nullable": true,
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 99
+                              },
+                              "cutoffConfig": {
+                                "default": null,
+                                "nullable": true,
+                                "type": "object",
+                                "properties": {
+                                  "gradeType": {
+                                    "type": "string",
+                                    "enum": [
+                                      "WEIGHTED",
+                                      "CUMULATIVE",
+                                      "PROGRESS"
+                                    ]
+                                  },
+                                  "projectProgress": {
+                                    "default": null,
+                                    "nullable": true,
+                                    "type": "boolean"
+                                  },
+                                  "missingCutoffPolicy": {
+                                    "default": "EXCLUDE",
+                                    "type": "string",
+                                    "enum": ["EXCLUDE", "ZERO"]
+                                  }
+                                },
+                                "required": [
+                                  "gradeType",
+                                  "projectProgress",
+                                  "missingCutoffPolicy"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "singleGradeConfig": {
+                                "default": null,
+                                "nullable": true,
+                                "type": "object",
+                                "properties": {
+                                  "mode": {
+                                    "type": "string",
+                                    "enum": ["DIRECT", "AVERAGE"]
+                                  },
+                                  "averageType": {
+                                    "nullable": true,
+                                    "type": "string",
+                                    "enum": ["SIMPLE", "WEIGHTED"]
+                                  }
+                                },
+                                "required": ["mode"],
+                                "additionalProperties": false
+                              },
+                              "components": {
+                                "minItems": 1,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "name": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100,
+                                      "example": "First cutoff"
+                                    },
+                                    "weightPct": {
+                                      "default": null,
+                                      "nullable": true,
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 100
+                                    },
+                                    "required": {
+                                      "default": true,
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": ["name", "weightPct", "required"],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "promotionRules": {
+                                "default": [],
+                                "maxItems": 20,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "indicator": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100,
+                                      "example": "failedSubjects"
+                                    },
+                                    "operator": {
+                                      "type": "string",
+                                      "enum": ["<", "<=", ">", ">=", "=", "!="]
+                                    },
+                                    "value": {
+                                      "type": "number",
+                                      "minimum": -99999.99,
+                                      "maximum": 99999.99
+                                    },
+                                    "blocking": {
+                                      "default": true,
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "indicator",
+                                    "operator",
+                                    "value",
+                                    "blocking"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "riskRules": {
+                                "default": [],
+                                "maxItems": 50,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "dimension": {
+                                      "type": "string",
+                                      "enum": [
+                                        "ACADEMIC",
+                                        "WELLBEING",
+                                        "LIFE_PROJECT",
+                                        "CONDONATION",
+                                        "OVERALL"
+                                      ]
+                                    },
+                                    "indicator": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100,
+                                      "example": "estimatedGrade"
+                                    },
+                                    "operator": {
+                                      "type": "string",
+                                      "enum": ["<", "<=", ">", ">=", "=", "!="]
+                                    },
+                                    "value": {
+                                      "type": "number",
+                                      "minimum": -99999.99,
+                                      "maximum": 99999.99
+                                    },
+                                    "level": {
+                                      "type": "string",
+                                      "enum": [
+                                        "NO_DATA",
+                                        "MINIMAL",
+                                        "LOW",
+                                        "MODERATE",
+                                        "HIGH"
+                                      ]
+                                    },
+                                    "weight": {
+                                      "default": null,
+                                      "nullable": true,
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 100
+                                    }
+                                  },
+                                  "required": [
+                                    "dimension",
+                                    "indicator",
+                                    "operator",
+                                    "value",
+                                    "level",
+                                    "weight"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "code": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 50,
+                                "pattern": "^[A-Za-z0-9_-]+$",
+                                "example": "CUTOFFS_3_WEIGHTED"
+                              },
+                              "name": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200,
+                                "example": "3 weighted cutoffs"
+                              },
+                              "modelType": {
+                                "type": "string",
+                                "enum": ["SINGLE_GRADE", "CUTOFFS"]
+                              }
+                            },
+                            "required": [
+                              "scaleMin",
+                              "scaleMax",
+                              "decimals",
+                              "passingGrade",
+                              "riskThreshold",
+                              "periodicity",
+                              "tracksAttendance",
+                              "minAttendancePct",
+                              "englishMode",
+                              "englishPassingGrade",
+                              "tracksMerits",
+                              "tracksFailedSubjects",
+                              "maxFailedSubjects",
+                              "cutoffConfig",
+                              "singleGradeConfig",
+                              "components",
+                              "promotionRules",
+                              "riskRules",
+                              "code",
+                              "name",
+                              "modelType"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["key", "title", "description", "body"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "page": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        },
+                        "limit": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        },
+                        "total": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "totalPages": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "hasNext": {
+                          "type": "boolean"
+                        },
+                        "hasPrev": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "page",
+                        "limit",
+                        "total",
+                        "totalPages",
+                        "hasNext",
+                        "hasPrev"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["data", "meta"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires one of these permissions: grading-model:configure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List the grading model templates",
+        "tags": ["Grading Models"]
+      }
+    },
+    "/api/v1/grading-models": {
+      "post": {
+        "description": "Creates the model with its version 1 as a DRAFT. Only an administrator edits the catalog.",
+        "operationId": "GradingModelsController_create_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "scaleMin": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 999.99,
+                    "example": 0
+                  },
+                  "scaleMax": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 999.99,
+                    "example": 5
+                  },
+                  "decimals": {
+                    "default": 1,
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2
+                  },
+                  "passingGrade": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 999.99,
+                    "example": 3
+                  },
+                  "riskThreshold": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 999.99
+                  },
+                  "periodicity": {
+                    "type": "string",
+                    "enum": ["SEMIANNUAL", "QUARTERLY", "FOUR_MONTH", "ANNUAL"]
+                  },
+                  "tracksAttendance": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "minAttendancePct": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "englishMode": {
+                    "default": "NOT_APPLICABLE",
+                    "type": "string",
+                    "enum": ["NOT_APPLICABLE", "CURRICULAR", "EXTRACURRICULAR"]
+                  },
+                  "englishPassingGrade": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 999.99
+                  },
+                  "tracksMerits": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "tracksFailedSubjects": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "maxFailedSubjects": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 99
+                  },
+                  "cutoffConfig": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "object",
+                    "properties": {
+                      "gradeType": {
+                        "type": "string",
+                        "enum": ["WEIGHTED", "CUMULATIVE", "PROGRESS"]
+                      },
+                      "projectProgress": {
+                        "default": null,
+                        "nullable": true,
+                        "type": "boolean"
+                      },
+                      "missingCutoffPolicy": {
+                        "default": "EXCLUDE",
+                        "type": "string",
+                        "enum": ["EXCLUDE", "ZERO"]
+                      }
+                    },
+                    "required": ["gradeType"],
+                    "additionalProperties": false
+                  },
+                  "singleGradeConfig": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "object",
+                    "properties": {
+                      "mode": {
+                        "type": "string",
+                        "enum": ["DIRECT", "AVERAGE"]
+                      },
+                      "averageType": {
+                        "nullable": true,
+                        "type": "string",
+                        "enum": ["SIMPLE", "WEIGHTED"]
+                      }
+                    },
+                    "required": ["mode"],
+                    "additionalProperties": false
+                  },
+                  "components": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100,
+                          "example": "First cutoff"
+                        },
+                        "weightPct": {
+                          "default": null,
+                          "nullable": true,
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 100
+                        },
+                        "required": {
+                          "default": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": ["name"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "promotionRules": {
+                    "default": [],
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "indicator": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100,
+                          "example": "failedSubjects"
+                        },
+                        "operator": {
+                          "type": "string",
+                          "enum": ["<", "<=", ">", ">=", "=", "!="]
+                        },
+                        "value": {
+                          "type": "number",
+                          "minimum": -99999.99,
+                          "maximum": 99999.99
+                        },
+                        "blocking": {
+                          "default": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": ["indicator", "operator", "value"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "riskRules": {
+                    "default": [],
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "dimension": {
+                          "type": "string",
+                          "enum": [
+                            "ACADEMIC",
+                            "WELLBEING",
+                            "LIFE_PROJECT",
+                            "CONDONATION",
+                            "OVERALL"
+                          ]
+                        },
+                        "indicator": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100,
+                          "example": "estimatedGrade"
+                        },
+                        "operator": {
+                          "type": "string",
+                          "enum": ["<", "<=", ">", ">=", "=", "!="]
+                        },
+                        "value": {
+                          "type": "number",
+                          "minimum": -99999.99,
+                          "maximum": 99999.99
+                        },
+                        "level": {
+                          "type": "string",
+                          "enum": [
+                            "NO_DATA",
+                            "MINIMAL",
+                            "LOW",
+                            "MODERATE",
+                            "HIGH"
+                          ]
+                        },
+                        "weight": {
+                          "default": null,
+                          "nullable": true,
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 100
+                        }
+                      },
+                      "required": [
+                        "dimension",
+                        "indicator",
+                        "operator",
+                        "value",
+                        "level"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 50,
+                    "pattern": "^[A-Za-z0-9_-]+$",
+                    "example": "CUTOFFS_3_WEIGHTED"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "example": "3 weighted cutoffs"
+                  },
+                  "modelType": {
+                    "type": "string",
+                    "enum": ["SINGLE_GRADE", "CUTOFFS"]
+                  }
+                },
+                "required": [
+                  "scaleMin",
+                  "scaleMax",
+                  "passingGrade",
+                  "periodicity",
+                  "components",
+                  "code",
+                  "name",
+                  "modelType"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Model created; `versions[0].id` is its DRAFT version, to edit and publish.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 50,
+                      "pattern": "^[A-Za-z0-9_-]+$",
+                      "example": "CUTOFFS_3_WEIGHTED"
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200,
+                      "example": "3 weighted cutoffs"
+                    },
+                    "modelType": {
+                      "type": "string",
+                      "enum": ["SINGLE_GRADE", "CUTOFFS"]
+                    },
+                    "active": {
+                      "type": "boolean"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "versions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "version": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": ["DRAFT", "PUBLISHED", "ARCHIVED"]
+                          },
+                          "publishedAt": {
+                            "nullable": true,
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "version",
+                          "status",
+                          "publishedAt",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "code",
+                    "name",
+                    "modelType",
+                    "active",
+                    "createdAt",
+                    "updatedAt",
+                    "versions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "description": "URL of the new resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires one of these permissions: grading-model:configure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The code already exists.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create a grading model",
+        "tags": ["Grading Models"]
+      },
+      "get": {
+        "description": "Filters by type or by code and name, sorted by code.",
+        "operationId": "GradingModelsController_findAll_v1",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "modelType",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["SINGLE_GRADE", "CUTOFFS"]
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 150
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Models with a summary of their versions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 50,
+                            "pattern": "^[A-Za-z0-9_-]+$",
+                            "example": "CUTOFFS_3_WEIGHTED"
+                          },
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "example": "3 weighted cutoffs"
+                          },
+                          "modelType": {
+                            "type": "string",
+                            "enum": ["SINGLE_GRADE", "CUTOFFS"]
+                          },
+                          "active": {
+                            "type": "boolean"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "versions": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "version": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": ["DRAFT", "PUBLISHED", "ARCHIVED"]
+                                },
+                                "publishedAt": {
+                                  "nullable": true,
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                "createdAt": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "version",
+                                "status",
+                                "publishedAt",
+                                "createdAt"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "code",
+                          "name",
+                          "modelType",
+                          "active",
+                          "createdAt",
+                          "updatedAt",
+                          "versions"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "page": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        },
+                        "limit": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        },
+                        "total": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "totalPages": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "hasNext": {
+                          "type": "boolean"
+                        },
+                        "hasPrev": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "page",
+                        "limit",
+                        "total",
+                        "totalPages",
+                        "hasNext",
+                        "hasPrev"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["data", "meta"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The role lacks the permission.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List grading models",
+        "tags": ["Grading Models"]
+      }
+    },
+    "/api/v1/grading-models/{id}": {
+      "get": {
+        "description": "Returns the model with a summary of its versions.",
+        "operationId": "GradingModelsController_findModel_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Model details.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 50,
+                      "pattern": "^[A-Za-z0-9_-]+$",
+                      "example": "CUTOFFS_3_WEIGHTED"
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200,
+                      "example": "3 weighted cutoffs"
+                    },
+                    "modelType": {
+                      "type": "string",
+                      "enum": ["SINGLE_GRADE", "CUTOFFS"]
+                    },
+                    "active": {
+                      "type": "boolean"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "versions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "version": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": ["DRAFT", "PUBLISHED", "ARCHIVED"]
+                          },
+                          "publishedAt": {
+                            "nullable": true,
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "version",
+                          "status",
+                          "publishedAt",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "code",
+                    "name",
+                    "modelType",
+                    "active",
+                    "createdAt",
+                    "updatedAt",
+                    "versions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The role lacks the permission.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Model not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get a grading model",
+        "tags": ["Grading Models"]
+      }
+    },
+    "/api/v1/grading-model-versions/{id}": {
+      "get": {
+        "description": "Returns the scale, rules, cutoffs or grades and rules of a version.",
+        "operationId": "GradingModelsController_findVersion_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Version details.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "scaleMin": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 999.99,
+                      "example": 0
+                    },
+                    "scaleMax": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 999.99,
+                      "example": 5
+                    },
+                    "decimals": {
+                      "default": 1,
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 2
+                    },
+                    "passingGrade": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 999.99,
+                      "example": 3
+                    },
+                    "riskThreshold": {
+                      "default": null,
+                      "nullable": true,
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 999.99
+                    },
+                    "periodicity": {
+                      "type": "string",
+                      "enum": [
+                        "SEMIANNUAL",
+                        "QUARTERLY",
+                        "FOUR_MONTH",
+                        "ANNUAL"
+                      ]
+                    },
+                    "tracksAttendance": {
+                      "default": false,
+                      "type": "boolean"
+                    },
+                    "minAttendancePct": {
+                      "default": null,
+                      "nullable": true,
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    "englishMode": {
+                      "default": "NOT_APPLICABLE",
+                      "type": "string",
+                      "enum": [
+                        "NOT_APPLICABLE",
+                        "CURRICULAR",
+                        "EXTRACURRICULAR"
+                      ]
+                    },
+                    "englishPassingGrade": {
+                      "default": null,
+                      "nullable": true,
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 999.99
+                    },
+                    "tracksMerits": {
+                      "default": false,
+                      "type": "boolean"
+                    },
+                    "tracksFailedSubjects": {
+                      "default": false,
+                      "type": "boolean"
+                    },
+                    "maxFailedSubjects": {
+                      "default": null,
+                      "nullable": true,
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 99
+                    },
+                    "cutoffConfig": {
+                      "default": null,
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "gradeType": {
+                          "type": "string",
+                          "enum": ["WEIGHTED", "CUMULATIVE", "PROGRESS"]
+                        },
+                        "projectProgress": {
+                          "default": null,
+                          "nullable": true,
+                          "type": "boolean"
+                        },
+                        "missingCutoffPolicy": {
+                          "default": "EXCLUDE",
+                          "type": "string",
+                          "enum": ["EXCLUDE", "ZERO"]
+                        }
+                      },
+                      "required": [
+                        "gradeType",
+                        "projectProgress",
+                        "missingCutoffPolicy"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "singleGradeConfig": {
+                      "default": null,
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "mode": {
+                          "type": "string",
+                          "enum": ["DIRECT", "AVERAGE"]
+                        },
+                        "averageType": {
+                          "nullable": true,
+                          "type": "string",
+                          "enum": ["SIMPLE", "WEIGHTED"]
+                        }
+                      },
+                      "required": ["mode"],
+                      "additionalProperties": false
+                    },
+                    "components": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100,
+                            "example": "First cutoff"
+                          },
+                          "weightPct": {
+                            "default": null,
+                            "nullable": true,
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 100
+                          },
+                          "required": {
+                            "default": true,
+                            "type": "boolean"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "position": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "weightPct",
+                          "required",
+                          "id",
+                          "position"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "promotionRules": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "indicator": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100,
+                            "example": "failedSubjects"
+                          },
+                          "operator": {
+                            "type": "string",
+                            "enum": ["<", "<=", ">", ">=", "=", "!="]
+                          },
+                          "value": {
+                            "type": "number",
+                            "minimum": -99999.99,
+                            "maximum": 99999.99
+                          },
+                          "blocking": {
+                            "default": true,
+                            "type": "boolean"
+                          },
+                          "id": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "indicator",
+                          "operator",
+                          "value",
+                          "blocking",
+                          "id"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "riskRules": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "dimension": {
+                            "type": "string",
+                            "enum": [
+                              "ACADEMIC",
+                              "WELLBEING",
+                              "LIFE_PROJECT",
+                              "CONDONATION",
+                              "OVERALL"
+                            ]
+                          },
+                          "indicator": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100,
+                            "example": "estimatedGrade"
+                          },
+                          "operator": {
+                            "type": "string",
+                            "enum": ["<", "<=", ">", ">=", "=", "!="]
+                          },
+                          "value": {
+                            "type": "number",
+                            "minimum": -99999.99,
+                            "maximum": 99999.99
+                          },
+                          "level": {
+                            "type": "string",
+                            "enum": [
+                              "NO_DATA",
+                              "MINIMAL",
+                              "LOW",
+                              "MODERATE",
+                              "HIGH"
+                            ]
+                          },
+                          "weight": {
+                            "default": null,
+                            "nullable": true,
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 100
+                          },
+                          "id": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "dimension",
+                          "indicator",
+                          "operator",
+                          "value",
+                          "level",
+                          "weight",
+                          "id"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "model": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "code": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 50,
+                          "pattern": "^[A-Za-z0-9_-]+$",
+                          "example": "CUTOFFS_3_WEIGHTED"
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200,
+                          "example": "3 weighted cutoffs"
+                        },
+                        "modelType": {
+                          "type": "string",
+                          "enum": ["SINGLE_GRADE", "CUTOFFS"]
+                        },
+                        "active": {
+                          "type": "boolean"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "code",
+                        "name",
+                        "modelType",
+                        "active",
+                        "createdAt",
+                        "updatedAt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "sourceVersionId": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["DRAFT", "PUBLISHED", "ARCHIVED"]
+                    },
+                    "publishedById": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "publishedAt": {
+                      "nullable": true,
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "scaleMin",
+                    "scaleMax",
+                    "decimals",
+                    "passingGrade",
+                    "riskThreshold",
+                    "periodicity",
+                    "tracksAttendance",
+                    "minAttendancePct",
+                    "englishMode",
+                    "englishPassingGrade",
+                    "tracksMerits",
+                    "tracksFailedSubjects",
+                    "maxFailedSubjects",
+                    "cutoffConfig",
+                    "singleGradeConfig",
+                    "components",
+                    "promotionRules",
+                    "riskRules",
+                    "id",
+                    "model",
+                    "version",
+                    "sourceVersionId",
+                    "status",
+                    "publishedById",
+                    "publishedAt",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The role lacks the permission.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Version not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get a grading model version",
+        "tags": ["Grading Models"]
+      },
+      "patch": {
+        "description": "Replaces the whole content of the version. A PUBLISHED version cannot change.",
+        "operationId": "GradingModelsController_updateDraft_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "scaleMin": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 999.99,
+                    "example": 0
+                  },
+                  "scaleMax": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 999.99,
+                    "example": 5
+                  },
+                  "decimals": {
+                    "default": 1,
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2
+                  },
+                  "passingGrade": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 999.99,
+                    "example": 3
+                  },
+                  "riskThreshold": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 999.99
+                  },
+                  "periodicity": {
+                    "type": "string",
+                    "enum": ["SEMIANNUAL", "QUARTERLY", "FOUR_MONTH", "ANNUAL"]
+                  },
+                  "tracksAttendance": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "minAttendancePct": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "englishMode": {
+                    "default": "NOT_APPLICABLE",
+                    "type": "string",
+                    "enum": ["NOT_APPLICABLE", "CURRICULAR", "EXTRACURRICULAR"]
+                  },
+                  "englishPassingGrade": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 999.99
+                  },
+                  "tracksMerits": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "tracksFailedSubjects": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "maxFailedSubjects": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 99
+                  },
+                  "cutoffConfig": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "object",
+                    "properties": {
+                      "gradeType": {
+                        "type": "string",
+                        "enum": ["WEIGHTED", "CUMULATIVE", "PROGRESS"]
+                      },
+                      "projectProgress": {
+                        "default": null,
+                        "nullable": true,
+                        "type": "boolean"
+                      },
+                      "missingCutoffPolicy": {
+                        "default": "EXCLUDE",
+                        "type": "string",
+                        "enum": ["EXCLUDE", "ZERO"]
+                      }
+                    },
+                    "required": ["gradeType"],
+                    "additionalProperties": false
+                  },
+                  "singleGradeConfig": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "object",
+                    "properties": {
+                      "mode": {
+                        "type": "string",
+                        "enum": ["DIRECT", "AVERAGE"]
+                      },
+                      "averageType": {
+                        "nullable": true,
+                        "type": "string",
+                        "enum": ["SIMPLE", "WEIGHTED"]
+                      }
+                    },
+                    "required": ["mode"],
+                    "additionalProperties": false
+                  },
+                  "components": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100,
+                          "example": "First cutoff"
+                        },
+                        "weightPct": {
+                          "default": null,
+                          "nullable": true,
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 100
+                        },
+                        "required": {
+                          "default": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": ["name"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "promotionRules": {
+                    "default": [],
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "indicator": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100,
+                          "example": "failedSubjects"
+                        },
+                        "operator": {
+                          "type": "string",
+                          "enum": ["<", "<=", ">", ">=", "=", "!="]
+                        },
+                        "value": {
+                          "type": "number",
+                          "minimum": -99999.99,
+                          "maximum": 99999.99
+                        },
+                        "blocking": {
+                          "default": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": ["indicator", "operator", "value"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "riskRules": {
+                    "default": [],
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "dimension": {
+                          "type": "string",
+                          "enum": [
+                            "ACADEMIC",
+                            "WELLBEING",
+                            "LIFE_PROJECT",
+                            "CONDONATION",
+                            "OVERALL"
+                          ]
+                        },
+                        "indicator": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100,
+                          "example": "estimatedGrade"
+                        },
+                        "operator": {
+                          "type": "string",
+                          "enum": ["<", "<=", ">", ">=", "=", "!="]
+                        },
+                        "value": {
+                          "type": "number",
+                          "minimum": -99999.99,
+                          "maximum": 99999.99
+                        },
+                        "level": {
+                          "type": "string",
+                          "enum": [
+                            "NO_DATA",
+                            "MINIMAL",
+                            "LOW",
+                            "MODERATE",
+                            "HIGH"
+                          ]
+                        },
+                        "weight": {
+                          "default": null,
+                          "nullable": true,
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 100
+                        }
+                      },
+                      "required": [
+                        "dimension",
+                        "indicator",
+                        "operator",
+                        "value",
+                        "level"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "scaleMin",
+                  "scaleMax",
+                  "passingGrade",
+                  "periodicity",
+                  "components"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Version updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "scaleMin": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 999.99,
+                      "example": 0
+                    },
+                    "scaleMax": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 999.99,
+                      "example": 5
+                    },
+                    "decimals": {
+                      "default": 1,
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 2
+                    },
+                    "passingGrade": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 999.99,
+                      "example": 3
+                    },
+                    "riskThreshold": {
+                      "default": null,
+                      "nullable": true,
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 999.99
+                    },
+                    "periodicity": {
+                      "type": "string",
+                      "enum": [
+                        "SEMIANNUAL",
+                        "QUARTERLY",
+                        "FOUR_MONTH",
+                        "ANNUAL"
+                      ]
+                    },
+                    "tracksAttendance": {
+                      "default": false,
+                      "type": "boolean"
+                    },
+                    "minAttendancePct": {
+                      "default": null,
+                      "nullable": true,
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    "englishMode": {
+                      "default": "NOT_APPLICABLE",
+                      "type": "string",
+                      "enum": [
+                        "NOT_APPLICABLE",
+                        "CURRICULAR",
+                        "EXTRACURRICULAR"
+                      ]
+                    },
+                    "englishPassingGrade": {
+                      "default": null,
+                      "nullable": true,
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 999.99
+                    },
+                    "tracksMerits": {
+                      "default": false,
+                      "type": "boolean"
+                    },
+                    "tracksFailedSubjects": {
+                      "default": false,
+                      "type": "boolean"
+                    },
+                    "maxFailedSubjects": {
+                      "default": null,
+                      "nullable": true,
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 99
+                    },
+                    "cutoffConfig": {
+                      "default": null,
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "gradeType": {
+                          "type": "string",
+                          "enum": ["WEIGHTED", "CUMULATIVE", "PROGRESS"]
+                        },
+                        "projectProgress": {
+                          "default": null,
+                          "nullable": true,
+                          "type": "boolean"
+                        },
+                        "missingCutoffPolicy": {
+                          "default": "EXCLUDE",
+                          "type": "string",
+                          "enum": ["EXCLUDE", "ZERO"]
+                        }
+                      },
+                      "required": [
+                        "gradeType",
+                        "projectProgress",
+                        "missingCutoffPolicy"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "singleGradeConfig": {
+                      "default": null,
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "mode": {
+                          "type": "string",
+                          "enum": ["DIRECT", "AVERAGE"]
+                        },
+                        "averageType": {
+                          "nullable": true,
+                          "type": "string",
+                          "enum": ["SIMPLE", "WEIGHTED"]
+                        }
+                      },
+                      "required": ["mode"],
+                      "additionalProperties": false
+                    },
+                    "components": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100,
+                            "example": "First cutoff"
+                          },
+                          "weightPct": {
+                            "default": null,
+                            "nullable": true,
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 100
+                          },
+                          "required": {
+                            "default": true,
+                            "type": "boolean"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "position": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "weightPct",
+                          "required",
+                          "id",
+                          "position"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "promotionRules": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "indicator": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100,
+                            "example": "failedSubjects"
+                          },
+                          "operator": {
+                            "type": "string",
+                            "enum": ["<", "<=", ">", ">=", "=", "!="]
+                          },
+                          "value": {
+                            "type": "number",
+                            "minimum": -99999.99,
+                            "maximum": 99999.99
+                          },
+                          "blocking": {
+                            "default": true,
+                            "type": "boolean"
+                          },
+                          "id": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "indicator",
+                          "operator",
+                          "value",
+                          "blocking",
+                          "id"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "riskRules": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "dimension": {
+                            "type": "string",
+                            "enum": [
+                              "ACADEMIC",
+                              "WELLBEING",
+                              "LIFE_PROJECT",
+                              "CONDONATION",
+                              "OVERALL"
+                            ]
+                          },
+                          "indicator": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100,
+                            "example": "estimatedGrade"
+                          },
+                          "operator": {
+                            "type": "string",
+                            "enum": ["<", "<=", ">", ">=", "=", "!="]
+                          },
+                          "value": {
+                            "type": "number",
+                            "minimum": -99999.99,
+                            "maximum": 99999.99
+                          },
+                          "level": {
+                            "type": "string",
+                            "enum": [
+                              "NO_DATA",
+                              "MINIMAL",
+                              "LOW",
+                              "MODERATE",
+                              "HIGH"
+                            ]
+                          },
+                          "weight": {
+                            "default": null,
+                            "nullable": true,
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 100
+                          },
+                          "id": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "dimension",
+                          "indicator",
+                          "operator",
+                          "value",
+                          "level",
+                          "weight",
+                          "id"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "model": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "code": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 50,
+                          "pattern": "^[A-Za-z0-9_-]+$",
+                          "example": "CUTOFFS_3_WEIGHTED"
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200,
+                          "example": "3 weighted cutoffs"
+                        },
+                        "modelType": {
+                          "type": "string",
+                          "enum": ["SINGLE_GRADE", "CUTOFFS"]
+                        },
+                        "active": {
+                          "type": "boolean"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "code",
+                        "name",
+                        "modelType",
+                        "active",
+                        "createdAt",
+                        "updatedAt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "sourceVersionId": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["DRAFT", "PUBLISHED", "ARCHIVED"]
+                    },
+                    "publishedById": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "publishedAt": {
+                      "nullable": true,
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "scaleMin",
+                    "scaleMax",
+                    "decimals",
+                    "passingGrade",
+                    "riskThreshold",
+                    "periodicity",
+                    "tracksAttendance",
+                    "minAttendancePct",
+                    "englishMode",
+                    "englishPassingGrade",
+                    "tracksMerits",
+                    "tracksFailedSubjects",
+                    "maxFailedSubjects",
+                    "cutoffConfig",
+                    "singleGradeConfig",
+                    "components",
+                    "promotionRules",
+                    "riskRules",
+                    "id",
+                    "model",
+                    "version",
+                    "sourceVersionId",
+                    "status",
+                    "publishedById",
+                    "publishedAt",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires one of these permissions: grading-model:configure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Version not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The version is not a DRAFT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Edit a DRAFT version",
+        "tags": ["Grading Models"]
+      }
+    },
+    "/api/v1/grading-model-versions/{id}/publish": {
+      "post": {
+        "description": "Checks the blocking rules (scale, weights that add up to 100…) and freezes the version.",
+        "operationId": "GradingModelsController_publish_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Version published.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "scaleMin": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 999.99,
+                      "example": 0
+                    },
+                    "scaleMax": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 999.99,
+                      "example": 5
+                    },
+                    "decimals": {
+                      "default": 1,
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 2
+                    },
+                    "passingGrade": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 999.99,
+                      "example": 3
+                    },
+                    "riskThreshold": {
+                      "default": null,
+                      "nullable": true,
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 999.99
+                    },
+                    "periodicity": {
+                      "type": "string",
+                      "enum": [
+                        "SEMIANNUAL",
+                        "QUARTERLY",
+                        "FOUR_MONTH",
+                        "ANNUAL"
+                      ]
+                    },
+                    "tracksAttendance": {
+                      "default": false,
+                      "type": "boolean"
+                    },
+                    "minAttendancePct": {
+                      "default": null,
+                      "nullable": true,
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    "englishMode": {
+                      "default": "NOT_APPLICABLE",
+                      "type": "string",
+                      "enum": [
+                        "NOT_APPLICABLE",
+                        "CURRICULAR",
+                        "EXTRACURRICULAR"
+                      ]
+                    },
+                    "englishPassingGrade": {
+                      "default": null,
+                      "nullable": true,
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 999.99
+                    },
+                    "tracksMerits": {
+                      "default": false,
+                      "type": "boolean"
+                    },
+                    "tracksFailedSubjects": {
+                      "default": false,
+                      "type": "boolean"
+                    },
+                    "maxFailedSubjects": {
+                      "default": null,
+                      "nullable": true,
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 99
+                    },
+                    "cutoffConfig": {
+                      "default": null,
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "gradeType": {
+                          "type": "string",
+                          "enum": ["WEIGHTED", "CUMULATIVE", "PROGRESS"]
+                        },
+                        "projectProgress": {
+                          "default": null,
+                          "nullable": true,
+                          "type": "boolean"
+                        },
+                        "missingCutoffPolicy": {
+                          "default": "EXCLUDE",
+                          "type": "string",
+                          "enum": ["EXCLUDE", "ZERO"]
+                        }
+                      },
+                      "required": [
+                        "gradeType",
+                        "projectProgress",
+                        "missingCutoffPolicy"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "singleGradeConfig": {
+                      "default": null,
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "mode": {
+                          "type": "string",
+                          "enum": ["DIRECT", "AVERAGE"]
+                        },
+                        "averageType": {
+                          "nullable": true,
+                          "type": "string",
+                          "enum": ["SIMPLE", "WEIGHTED"]
+                        }
+                      },
+                      "required": ["mode"],
+                      "additionalProperties": false
+                    },
+                    "components": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100,
+                            "example": "First cutoff"
+                          },
+                          "weightPct": {
+                            "default": null,
+                            "nullable": true,
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 100
+                          },
+                          "required": {
+                            "default": true,
+                            "type": "boolean"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "position": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "weightPct",
+                          "required",
+                          "id",
+                          "position"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "promotionRules": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "indicator": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100,
+                            "example": "failedSubjects"
+                          },
+                          "operator": {
+                            "type": "string",
+                            "enum": ["<", "<=", ">", ">=", "=", "!="]
+                          },
+                          "value": {
+                            "type": "number",
+                            "minimum": -99999.99,
+                            "maximum": 99999.99
+                          },
+                          "blocking": {
+                            "default": true,
+                            "type": "boolean"
+                          },
+                          "id": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "indicator",
+                          "operator",
+                          "value",
+                          "blocking",
+                          "id"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "riskRules": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "dimension": {
+                            "type": "string",
+                            "enum": [
+                              "ACADEMIC",
+                              "WELLBEING",
+                              "LIFE_PROJECT",
+                              "CONDONATION",
+                              "OVERALL"
+                            ]
+                          },
+                          "indicator": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100,
+                            "example": "estimatedGrade"
+                          },
+                          "operator": {
+                            "type": "string",
+                            "enum": ["<", "<=", ">", ">=", "=", "!="]
+                          },
+                          "value": {
+                            "type": "number",
+                            "minimum": -99999.99,
+                            "maximum": 99999.99
+                          },
+                          "level": {
+                            "type": "string",
+                            "enum": [
+                              "NO_DATA",
+                              "MINIMAL",
+                              "LOW",
+                              "MODERATE",
+                              "HIGH"
+                            ]
+                          },
+                          "weight": {
+                            "default": null,
+                            "nullable": true,
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 100
+                          },
+                          "id": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "dimension",
+                          "indicator",
+                          "operator",
+                          "value",
+                          "level",
+                          "weight",
+                          "id"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "model": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "code": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 50,
+                          "pattern": "^[A-Za-z0-9_-]+$",
+                          "example": "CUTOFFS_3_WEIGHTED"
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200,
+                          "example": "3 weighted cutoffs"
+                        },
+                        "modelType": {
+                          "type": "string",
+                          "enum": ["SINGLE_GRADE", "CUTOFFS"]
+                        },
+                        "active": {
+                          "type": "boolean"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "code",
+                        "name",
+                        "modelType",
+                        "active",
+                        "createdAt",
+                        "updatedAt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "sourceVersionId": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["DRAFT", "PUBLISHED", "ARCHIVED"]
+                    },
+                    "publishedById": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "publishedAt": {
+                      "nullable": true,
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "scaleMin",
+                    "scaleMax",
+                    "decimals",
+                    "passingGrade",
+                    "riskThreshold",
+                    "periodicity",
+                    "tracksAttendance",
+                    "minAttendancePct",
+                    "englishMode",
+                    "englishPassingGrade",
+                    "tracksMerits",
+                    "tracksFailedSubjects",
+                    "maxFailedSubjects",
+                    "cutoffConfig",
+                    "singleGradeConfig",
+                    "components",
+                    "promotionRules",
+                    "riskRules",
+                    "id",
+                    "model",
+                    "version",
+                    "sourceVersionId",
+                    "status",
+                    "publishedById",
+                    "publishedAt",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires one of these permissions: grading-model:configure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Version not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The version is not a DRAFT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Publish a DRAFT version",
+        "tags": ["Grading Models"]
+      }
+    },
+    "/api/v1/ies/{iesId}/grading-model-assignments": {
+      "post": {
+        "description": "Uses a PUBLISHED version from a period on, for the whole IES or one program, and closes the previous one. The first one activates the IES.",
+        "operationId": "GradingModelAssignmentsController_assign_v1",
+        "parameters": [
+          {
+            "name": "iesId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "versionId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "fromPeriodId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "programId": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "reason": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "required": ["versionId", "fromPeriodId"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Assignment registered.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "iesId": {
+                      "type": "string"
+                    },
+                    "programId": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "versionId": {
+                      "type": "string"
+                    },
+                    "fromPeriodId": {
+                      "type": "string"
+                    },
+                    "toPeriodId": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "reason": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "registeredById": {
+                      "type": "string"
+                    },
+                    "registeredAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "iesId",
+                    "programId",
+                    "versionId",
+                    "fromPeriodId",
+                    "toPeriodId",
+                    "reason",
+                    "registeredById",
+                    "registeredAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "description": "URL of the new resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires one of these permissions: grading-model:configure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "IES, version or period not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The version is not PUBLISHED, the period is CLOSED or does not start after the current assignment.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Put a grading model version in force for an IES",
+        "tags": ["Grading Models"]
+      },
+      "get": {
+        "description": "Newest first. An operator only sees its own IES.",
+        "operationId": "GradingModelAssignmentsController_findAll_v1",
+        "parameters": [
+          {
+            "name": "iesId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Assignments of the IES.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "iesId": {
+                            "type": "string"
+                          },
+                          "programId": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "versionId": {
+                            "type": "string"
+                          },
+                          "fromPeriodId": {
+                            "type": "string"
+                          },
+                          "toPeriodId": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "reason": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "registeredById": {
+                            "type": "string"
+                          },
+                          "registeredAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "iesId",
+                          "programId",
+                          "versionId",
+                          "fromPeriodId",
+                          "toPeriodId",
+                          "reason",
+                          "registeredById",
+                          "registeredAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "page": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        },
+                        "limit": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        },
+                        "total": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "totalPages": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "hasNext": {
+                          "type": "boolean"
+                        },
+                        "hasPrev": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "page",
+                        "limit",
+                        "total",
+                        "totalPages",
+                        "hasNext",
+                        "hasPrev"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["data", "meta"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The role lacks the permission.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "IES not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List the grading model assignments of an IES",
+        "tags": ["Grading Models"]
+      }
+    },
+    "/api/v1/ies/{iesId}/grading-model-assignments/{id}": {
+      "get": {
+        "description": "An operator only sees its own IES.",
+        "operationId": "GradingModelAssignmentsController_findOne_v1",
+        "parameters": [
+          {
+            "name": "iesId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Assignment details.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "iesId": {
+                      "type": "string"
+                    },
+                    "programId": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "versionId": {
+                      "type": "string"
+                    },
+                    "fromPeriodId": {
+                      "type": "string"
+                    },
+                    "toPeriodId": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "reason": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "registeredById": {
+                      "type": "string"
+                    },
+                    "registeredAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "iesId",
+                    "programId",
+                    "versionId",
+                    "fromPeriodId",
+                    "toPeriodId",
+                    "reason",
+                    "registeredById",
+                    "registeredAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The role lacks the permission.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "IES or assignment not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get a grading model assignment of an IES",
+        "tags": ["Grading Models"]
+      }
     }
   },
   "info": {
@@ -7616,6 +11048,10 @@
     {
       "name": "Academic Periods",
       "description": "Academic periods and their deadlines per IES"
+    },
+    {
+      "name": "Grading Models",
+      "description": "Grading models, their versions and the IES using them"
     },
     {
       "name": "Audit",
