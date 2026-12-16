@@ -1,0 +1,458 @@
+import { Global, Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  AcademicStatus,
+  BeneficiaryStatus,
+  CutoffGradeStatus,
+  Role,
+  TrackingRecordStatus,
+} from '../src/common/enums/index.js';
+import { AuditLogger } from '../src/common/ports/audit-logger.js';
+import { TenantTransactionRunner } from '../src/common/ports/tenant-transaction-runner.js';
+import { AcademicTrackingModule } from '../src/modules/academic-tracking/academic-tracking.module.js';
+import { EffectiveGradingModelDao } from '../src/modules/academic-tracking/dao/effective-grading-model.dao.js';
+import { TrackingRecordDao } from '../src/modules/academic-tracking/dao/tracking-record.dao.js';
+import { ClosedPeriodDao } from '../src/modules/grading-models/dao/closed-period.dao.js';
+import { GradingModelAssignmentDao } from '../src/modules/grading-models/dao/grading-model-assignment.dao.js';
+import { GradingModelDao } from '../src/modules/grading-models/dao/grading-model.dao.js';
+import { GradingModelsModule } from '../src/modules/grading-models/grading-models.module.js';
+import { ProgramBeneficiaryDao } from '../src/modules/programs/dao/program-beneficiary.dao.js';
+import { ProgramDao } from '../src/modules/programs/dao/program.dao.js';
+import { ProgramsService } from '../src/modules/programs/programs.service.js';
+import {
+  InMemoryClosedPeriodDao,
+  InMemoryGradingModelAssignmentDao,
+  InMemoryGradingModelDao,
+} from './support/in-memory-grading-models.js';
+import {
+  FakeProgramBeneficiaryDao,
+  InMemoryProgramDao,
+} from './support/in-memory-programs.js';
+import {
+  InMemoryEffectiveGradingModelDao,
+  InMemoryTrackingRecordDao,
+} from './support/in-memory-tracking.js';
+import {
+  FakeTenantTransactionRunner,
+  RecordingAuditLogger,
+} from './support/recording-ports.js';
+import { TestApi, type ApiSession } from './support/test-api.js';
+
+const transactions = new FakeTenantTransactionRunner();
+const audit = new RecordingAuditLogger();
+const trackingDao = new InMemoryTrackingRecordDao();
+const effectiveModels = new InMemoryEffectiveGradingModelDao();
+const closedPeriods = new InMemoryClosedPeriodDao();
+
+@Global()
+@Module({
+  providers: [{ provide: TenantTransactionRunner, useValue: transactions }],
+  exports: [TenantTransactionRunner],
+})
+class InMemoryTenantTransactionModule {}
+
+describe('Academic tracking (e2e)', () => {
+  let api: TestApi;
+  let admin: ApiSession;
+  let supervisor: ApiSession;
+  let operatorA: ApiSession;
+  let operatorB: ApiSession;
+  let studentSession: ApiSession;
+
+  let iesAId: string;
+  let iesBId: string;
+  let periodId: string;
+  let versionId: string;
+  let cut1Id: string;
+  let cut2Id: string;
+  let cut3Id: string;
+  const studentAId = 'ben-e2e-a';
+  const studentBId = 'ben-e2e-b';
+
+  beforeAll(async () => {
+    api = await TestApi.start(
+      [
+        ConfigModule.forRoot({ isGlobal: true }),
+        InMemoryTenantTransactionModule,
+        GradingModelsModule,
+        AcademicTrackingModule,
+      ],
+      (builder) =>
+        builder
+          .overrideProvider(AuditLogger)
+          .useValue(audit)
+          .overrideProvider(TrackingRecordDao)
+          .useValue(trackingDao)
+          .overrideProvider(EffectiveGradingModelDao)
+          .useValue(effectiveModels)
+          .overrideProvider(GradingModelDao)
+          .useClass(InMemoryGradingModelDao)
+          .overrideProvider(GradingModelAssignmentDao)
+          .useClass(InMemoryGradingModelAssignmentDao)
+          .overrideProvider(ClosedPeriodDao)
+          .useValue(closedPeriods)
+          .overrideProvider(ProgramsService)
+          .useValue({ findReference: async () => null })
+          .overrideProvider(ProgramDao)
+          .useClass(InMemoryProgramDao)
+          .overrideProvider(ProgramBeneficiaryDao)
+          .useClass(FakeProgramBeneficiaryDao),
+    );
+
+    admin = await api.signInAs(Role.ADMIN);
+    supervisor = await api.signInAs(Role.SUPERVISOR);
+
+    const firstIesResponse = await admin
+      .post('/ies', { name: 'University A', taxId: '900111222-1' })
+      .expect(201);
+    iesAId = (firstIesResponse.body as { id: string }).id;
+
+    const secondIesResponse = await admin
+      .post('/ies', { name: 'University B', taxId: '900111222-2' })
+      .expect(201);
+    iesBId = (secondIesResponse.body as { id: string }).id;
+
+    operatorA = await api.signInAs(Role.IES_OPERATOR, iesAId);
+    operatorB = await api.signInAs(Role.IES_OPERATOR, iesBId);
+    studentSession = await api.signInAs(Role.STUDENT, iesAId, studentAId);
+
+    const periodRes = await admin
+      .post('/academic-periods', {
+        code: 'TRK-2027-1',
+        startDate: '2027-01-15',
+        endDate: '2027-06-30',
+        gradeDeadline: '2027-06-15',
+      })
+      .expect(201);
+    periodId = (periodRes.body as { id: string }).id;
+
+    const modelRes = await admin
+      .post('/grading-models', {
+        code: 'TRK_M1_3',
+        name: '3 Weighted Cutoffs with English',
+        modelType: 'CUTOFFS',
+        scaleMin: 0,
+        scaleMax: 5,
+        decimals: 2,
+        passingGrade: 3,
+        riskThreshold: 3.3,
+        periodicity: 'SEMIANNUAL',
+        tracksAttendance: true,
+        minAttendancePct: 80,
+        englishMode: 'EXTRACURRICULAR',
+        englishPassingGrade: 3.5,
+        tracksMerits: true,
+        tracksFailedSubjects: true,
+        maxFailedSubjects: 1,
+        cutoffConfig: {
+          gradeType: 'WEIGHTED',
+          missingCutoffPolicy: 'EXCLUDE',
+        },
+        components: [
+          { name: 'Cut 1', weightPct: 30, required: true },
+          { name: 'Cut 2', weightPct: 30, required: true },
+          { name: 'Cut 3', weightPct: 40, required: true },
+        ],
+      })
+      .expect(201);
+    versionId = (modelRes.body as { versions: Array<{ id: string }> })
+      .versions[0].id;
+
+    const published = await admin
+      .post(`/grading-model-versions/${versionId}/publish`)
+      .expect(200);
+    const components = (
+      published.body as { components: Array<{ id: string; position: number }> }
+    ).components;
+    cut1Id = components[0].id;
+    cut2Id = components[1].id;
+    cut3Id = components[2].id;
+
+    await admin
+      .post(`/ies/${iesAId}/grading-model-assignments`, {
+        versionId,
+        fromPeriodId: periodId,
+        programId: null,
+        reason: null,
+      })
+      .expect(201);
+
+    trackingDao.seedIes({ id: iesAId, schemaName: 'ies_a' });
+    trackingDao.seedIes({ id: iesBId, schemaName: 'ies_b' });
+    trackingDao.seedPeriodCode(periodId, 'TRK-2027-1');
+    trackingDao.seedVersionComponents(
+      versionId,
+      components.map((item) => ({
+        id: item.id,
+        position: item.position,
+        name: `Cut ${item.position}`,
+        weightPct: item.position === 3 ? 40 : 30,
+        required: true,
+      })),
+    );
+    trackingDao.seedBeneficiary({
+      id: studentAId,
+      iesId: iesAId,
+      programId: 'prog-a',
+      currentSemester: 2,
+      status: BeneficiaryStatus.ACTIVE,
+      fullName: 'Ana Torres',
+      documentNumber: 'DOC-A1',
+      programName: 'Systems',
+    });
+    trackingDao.seedBeneficiary({
+      id: studentBId,
+      iesId: iesBId,
+      programId: 'prog-b',
+      currentSemester: 2,
+      status: BeneficiaryStatus.ACTIVE,
+      fullName: 'Luis Garcia',
+      documentNumber: 'DOC-B1',
+      programName: 'Law',
+    });
+
+    effectiveModels.registerPeriod(periodId, new Date('2027-01-15T05:00:00Z'));
+    effectiveModels.assign({
+      iesId: iesAId,
+      programId: null,
+      versionId,
+      fromPeriodId: periodId,
+      toPeriodId: null,
+    });
+    effectiveModels.assign({
+      iesId: iesBId,
+      programId: null,
+      versionId,
+      fromPeriodId: periodId,
+      toPeriodId: null,
+    });
+
+    await admin.post(`/academic-periods/${periodId}/open`).expect(200);
+  });
+
+  afterAll(() => api?.close());
+
+  it('requires authentication and enforces permissions and IES scope isolation', async () => {
+    await api.anonymous().get('/tracking-records').expect(401);
+
+    const recordRes = await operatorA
+      .get(`/beneficiaries/${studentAId}/tracking-records/${periodId}`)
+      .expect(200);
+    const recordId = (recordRes.body as { id: string }).id;
+
+    // Operator B cannot view or edit student A's record (404, not 403).
+    await operatorB.get(`/tracking-records/${recordId}`).expect(404);
+    await operatorB
+      .get(`/beneficiaries/${studentAId}/tracking-records/${periodId}`)
+      .expect(404);
+
+    // Student cannot mutate cutoffs or metrics (403).
+    await studentSession
+      .post(`/tracking-records/${recordId}/cutoff-grades`, {
+        componentId: cut1Id,
+        grade: 4,
+      })
+      .expect(403);
+
+    // Operator cannot approve closure (403); only ADMIN has TRACKING_RECORD_REVIEW.
+    await operatorA.post(`/tracking-records/${recordId}/close`).expect(403);
+    await supervisor.post(`/tracking-records/${recordId}/close`).expect(403);
+  });
+
+  it('rejects calculated fields on input DTOs and executes full tracking flow', async () => {
+    // Batch listener already created the tracking record for studentA on period open!
+    const sheetRes = await operatorA
+      .get(`/beneficiaries/${studentAId}/tracking-records/${periodId}`)
+      .expect(200);
+    const recordId = (sheetRes.body as { id: string }).id;
+    expect(
+      (sheetRes.body as { gradingModel: { code: string } }).gradingModel.code,
+    ).toBe('TRK_M1_3');
+
+    // Reject manual calculated fields with 400 (z.strictObject).
+    await operatorA
+      .post(`/tracking-records/${recordId}/cutoff-grades`, {
+        componentId: cut1Id,
+        grade: 4.5,
+        estimatedGrade: 4.5,
+      })
+      .expect(400);
+
+    // Submit cutoff 1 (4.5).
+    const first = await operatorA
+      .post(`/tracking-records/${recordId}/cutoff-grades`, {
+        componentId: cut1Id,
+        grade: 4.5,
+        gradedOn: '2027-02-15',
+        submit: true,
+      })
+      .expect(200);
+    const firstCutoffId = (
+      first.body as { cutoffGrade: { id: string; status: CutoffGradeStatus } }
+    ).cutoffGrade.id;
+    expect(
+      (first.body as { cutoffGrade: { status: CutoffGradeStatus } }).cutoffGrade
+        .status,
+    ).toBe(CutoffGradeStatus.SUBMITTED);
+
+    // Attempting to overwrite SUBMITTED cutoff via POST fails with 409.
+    await operatorA
+      .post(`/tracking-records/${recordId}/cutoff-grades`, {
+        componentId: cut1Id,
+        grade: 4.0,
+        submit: true,
+      })
+      .expect(409);
+
+    // Submit cutoff 2 with sharp drop (4.5 -> 2.0 -> avg 3.25 < 3.3 AT_RISK) and observations -> warning!
+    const second = await operatorA
+      .post(`/tracking-records/${recordId}/cutoff-grades`, {
+        componentId: cut2Id,
+        grade: 2.0,
+        gradedOn: '2027-04-01',
+        observations: 'Needs tutoring after drop',
+        submit: true,
+      })
+      .expect(200);
+    expect(
+      (second.body as { warnings: Array<{ code: string }> }).warnings[0]?.code,
+    ).toBe('SHARP_GRADE_DROP');
+    expect(
+      (
+        second.body as {
+          trackingRecord: {
+            academicStatus: AcademicStatus;
+            estimatedGrade: number;
+          };
+        }
+      ).trackingRecord.academicStatus,
+    ).toBe(AcademicStatus.AT_RISK);
+
+    // Correct cutoff 1 via PATCH with mandatory correctionReason.
+    await operatorA
+      .patch(`/tracking-records/${recordId}/cutoff-grades/${firstCutoffId}`, {
+        grade: 4.8,
+        correctionReason: 'Grading rubric updated',
+      })
+      .expect(200);
+
+    // Update metrics + extracurricular English.
+    await operatorA
+      .patch(`/tracking-records/${recordId}/metrics`, {
+        attendancePct: 92,
+        failedSubjects: 0,
+        merits: 'Lab assistant',
+        englishRecord: { applies: true, grade: 4.2, languageLevel: 'B1' },
+      })
+      .expect(200);
+
+    // Submit cutoff 3 -> computes finalGrade and normalizedGrade.
+    const third = await operatorA
+      .post(`/tracking-records/${recordId}/cutoff-grades`, {
+        componentId: cut3Id,
+        grade: 4.0,
+        gradedOn: '2027-05-20',
+        submit: true,
+      })
+      .expect(200);
+    // (4.8 * 30 + 2.0 * 30 + 4.0 * 40) / 100 = (144 + 60 + 160) / 100 = 3.64
+    expect(
+      (third.body as { trackingRecord: { finalGrade: number } }).trackingRecord
+        .finalGrade,
+    ).toBe(3.64);
+    expect(
+      (third.body as { trackingRecord: { normalizedGrade: number } })
+        .trackingRecord.normalizedGrade,
+    ).toBe(72.8);
+
+    // State machine: OPEN -> CLOSURE_REQUESTED -> CORRECTION_PENDING -> CLOSURE_REQUESTED -> CLOSED
+    await operatorA
+      .post(`/tracking-records/${recordId}/request-closure`)
+      .expect(200);
+
+    await admin
+      .post(`/tracking-records/${recordId}/return-for-correction`, {
+        reason: 'Please confirm second cutoff date',
+      })
+      .expect(200);
+
+    await operatorA
+      .post(`/tracking-records/${recordId}/request-closure`)
+      .expect(200);
+
+    const closed = await admin
+      .post(`/tracking-records/${recordId}/close`)
+      .expect(200);
+    expect((closed.body as { status: TrackingRecordStatus }).status).toBe(
+      TrackingRecordStatus.CLOSED,
+    );
+
+    // Consolidated query returns only operator's IES for operatorA, and all IES for supervisor/admin.
+    const opList = await operatorA
+      .get(`/tracking-records?periodId=${periodId}`)
+      .expect(200);
+    expect((opList.body as { data: unknown[] }).data).toHaveLength(1);
+
+    const supList = await supervisor
+      .get(`/tracking-records?periodId=${periodId}`)
+      .expect(200);
+    expect((supList.body as { data: unknown[] }).data).toHaveLength(2);
+    expect((supList.body as { meta: { total: number } }).meta.total).toBe(2);
+  });
+
+  it('creates a new tracking record explicitly via POST /tracking-records with Location header', async () => {
+    const newPeriodRes = await admin
+      .post('/academic-periods', {
+        code: 'TRK-2027-2',
+        startDate: '2027-07-15',
+        endDate: '2027-12-15',
+        gradeDeadline: '2027-12-10',
+      })
+      .expect(201);
+    const period2Id = (newPeriodRes.body as { id: string }).id;
+
+    // Cannot create on SCHEDULED period (409).
+    await operatorA
+      .post('/tracking-records', {
+        beneficiaryId: studentAId,
+        periodId: period2Id,
+      })
+      .expect(409);
+
+    effectiveModels.registerPeriod(period2Id, new Date('2027-07-15T05:00:00Z'));
+    await admin.post(`/academic-periods/${period2Id}/open`).expect(200);
+
+    // Already created by listener? Let's test explicit POST on a newly seeded student!
+    const ben3 = 'ben-e2e-a3';
+    trackingDao.seedBeneficiary({
+      id: ben3,
+      iesId: iesAId,
+      programId: 'prog-a',
+      currentSemester: 1,
+      status: BeneficiaryStatus.ACTIVE,
+      fullName: 'Carlos Ruiz',
+      documentNumber: 'DOC-A3',
+      programName: 'Systems',
+    });
+
+    const created = await operatorA
+      .post('/tracking-records', {
+        beneficiaryId: ben3,
+        periodId: period2Id,
+      })
+      .expect(201);
+    const createdId = (created.body as { id: string }).id;
+    expect(created.headers.location).toBe(
+      `/api/v1/tracking-records/${createdId}`,
+    );
+
+    // Duplicate POST -> 409.
+    await operatorA
+      .post('/tracking-records', {
+        beneficiaryId: ben3,
+        periodId: period2Id,
+      })
+      .expect(409);
+  });
+});
