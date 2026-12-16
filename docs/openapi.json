@@ -11108,7 +11108,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": ["PASSED", "FAILED", "AT_RISK"]
+              "enum": ["PASSED", "FAILED", "AT_RISK", "IN_PROGRESS"]
             }
           },
           {
@@ -11171,9 +11171,13 @@
                             "type": "number"
                           },
                           "academicStatus": {
-                            "nullable": true,
                             "type": "string",
-                            "enum": ["PASSED", "FAILED", "AT_RISK"]
+                            "enum": [
+                              "PASSED",
+                              "FAILED",
+                              "AT_RISK",
+                              "IN_PROGRESS"
+                            ]
                           },
                           "attendancePct": {
                             "nullable": true,
@@ -11605,9 +11609,8 @@
                       "type": "number"
                     },
                     "academicStatus": {
-                      "nullable": true,
                       "type": "string",
-                      "enum": ["PASSED", "FAILED", "AT_RISK"]
+                      "enum": ["PASSED", "FAILED", "AT_RISK", "IN_PROGRESS"]
                     },
                     "attendancePct": {
                       "nullable": true,
@@ -12145,9 +12148,8 @@
                       "type": "number"
                     },
                     "academicStatus": {
-                      "nullable": true,
                       "type": "string",
-                      "enum": ["PASSED", "FAILED", "AT_RISK"]
+                      "enum": ["PASSED", "FAILED", "AT_RISK", "IN_PROGRESS"]
                     },
                     "attendancePct": {
                       "nullable": true,
@@ -12609,8 +12611,8 @@
     },
     "/api/v1/beneficiaries/{beneficiaryId}/tracking-records/{periodId}": {
       "get": {
-        "description": "Returns the existing tracking record or dynamically creates one when the period is open and the user can create tracking records.",
-        "operationId": "AcademicTrackingController_getOrCreateForPeriod_v1",
+        "description": "Returns the tracking record. It never creates one: open it with POST /tracking-records.",
+        "operationId": "AcademicTrackingController_findForPeriod_v1",
         "parameters": [
           {
             "name": "beneficiaryId",
@@ -12677,9 +12679,8 @@
                       "type": "number"
                     },
                     "academicStatus": {
-                      "nullable": true,
                       "type": "string",
-                      "enum": ["PASSED", "FAILED", "AT_RISK"]
+                      "enum": ["PASSED", "FAILED", "AT_RISK", "IN_PROGRESS"]
                     },
                     "attendancePct": {
                       "nullable": true,
@@ -13128,16 +13129,6 @@
                 }
               }
             }
-          },
-          "409": {
-            "description": "No published grading model is assigned for this target.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
           }
         },
         "security": [
@@ -13145,7 +13136,7 @@
             "bearer": []
           }
         ],
-        "summary": "Get or dynamically open the tracking record for a beneficiary and period",
+        "summary": "Get the tracking record of a beneficiary in a period",
         "tags": ["Academic Tracking"]
       }
     },
@@ -13280,9 +13271,8 @@
                           "type": "number"
                         },
                         "academicStatus": {
-                          "nullable": true,
                           "type": "string",
-                          "enum": ["PASSED", "FAILED", "AT_RISK"]
+                          "enum": ["PASSED", "FAILED", "AT_RISK", "IN_PROGRESS"]
                         },
                         "attendancePct": {
                           "nullable": true,
@@ -14011,9 +14001,8 @@
                           "type": "number"
                         },
                         "academicStatus": {
-                          "nullable": true,
                           "type": "string",
-                          "enum": ["PASSED", "FAILED", "AT_RISK"]
+                          "enum": ["PASSED", "FAILED", "AT_RISK", "IN_PROGRESS"]
                         },
                         "attendancePct": {
                           "nullable": true,
@@ -14738,9 +14727,8 @@
                           "type": "number"
                         },
                         "academicStatus": {
-                          "nullable": true,
                           "type": "string",
-                          "enum": ["PASSED", "FAILED", "AT_RISK"]
+                          "enum": ["PASSED", "FAILED", "AT_RISK", "IN_PROGRESS"]
                         },
                         "attendancePct": {
                           "nullable": true,
@@ -15393,9 +15381,8 @@
                       "type": "number"
                     },
                     "academicStatus": {
-                      "nullable": true,
                       "type": "string",
-                      "enum": ["PASSED", "FAILED", "AT_RISK"]
+                      "enum": ["PASSED", "FAILED", "AT_RISK", "IN_PROGRESS"]
                     },
                     "attendancePct": {
                       "nullable": true,
@@ -15925,9 +15912,8 @@
                       "type": "number"
                     },
                     "academicStatus": {
-                      "nullable": true,
                       "type": "string",
-                      "enum": ["PASSED", "FAILED", "AT_RISK"]
+                      "enum": ["PASSED", "FAILED", "AT_RISK", "IN_PROGRESS"]
                     },
                     "attendancePct": {
                       "nullable": true,
@@ -16476,9 +16462,8 @@
                       "type": "number"
                     },
                     "academicStatus": {
-                      "nullable": true,
                       "type": "string",
-                      "enum": ["PASSED", "FAILED", "AT_RISK"]
+                      "enum": ["PASSED", "FAILED", "AT_RISK", "IN_PROGRESS"]
                     },
                     "attendancePct": {
                       "nullable": true,
