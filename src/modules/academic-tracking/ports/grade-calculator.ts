@@ -45,11 +45,10 @@ export abstract class GradeCalculator {
 /**
  * Pure implementation of section 4.4 of the functional design (M1-M4, AVERAGE).
  *
- * Business rule (strict grading): every sum, average and normalization is done
- * with `Decimal`, never with binary floats. A student passes only when the exact
- * final grade is greater than or equal to the passing grade, and grades are
- * stored and shown TRUNCATED to the decimals of the model, never rounded up:
- * 2.99 is kept as 2.9 and fails, an exact 3.0 passes.
+ * Business rule: every sum, average and normalization is done with `Decimal`,
+ * never with binary floats. Grades are ROUNDED half up to the decimals of the
+ * model (1 in practice) and the status is decided on that rounded grade:
+ * 2.95 -> 3.0 passes, 2.94 -> 2.9 fails (with a passing grade of 3.0).
  */
 @Injectable()
 export class PureGradeCalculator extends GradeCalculator {
@@ -70,18 +69,16 @@ export class PureGradeCalculator extends GradeCalculator {
       : null;
 
     const estimatedGrade =
-      estimatedExact === null
-        ? null
-        : clampAndTruncate(estimatedExact, version);
+      estimatedExact === null ? null : clampAndRound(estimatedExact, version);
     const finalGrade =
-      finalExact === null ? null : clampAndTruncate(finalExact, version);
+      finalExact === null ? null : clampAndRound(finalExact, version);
     const normalizedGrade =
       finalGrade === null ? null : normalizeGrade(finalGrade, version);
 
     const academicStatus = determineAcademicStatus({
       version,
-      estimatedExact,
-      finalExact,
+      estimatedGrade,
+      finalGrade,
       attendancePct: input.attendancePct,
       failedSubjects: input.failedSubjects,
     });
@@ -256,15 +253,12 @@ function latestByPosition<T extends { position: number }>(
   return [...items].sort((a, b) => a.position - b.position).at(-1);
 }
 
-function clampAndTruncate(
-  value: Decimal,
-  version: GradingModelVersion,
-): Decimal {
+function clampAndRound(value: Decimal, version: GradingModelVersion): Decimal {
   const clamped = Decimal.min(
     toDecimal(version.scaleMax),
     Decimal.max(toDecimal(version.scaleMin), value),
   );
-  return truncate(clamped, version.decimals);
+  return roundHalfUp(clamped, version.decimals);
 }
 
 function normalizeGrade(grade: Decimal, version: GradingModelVersion): Decimal {
@@ -272,12 +266,12 @@ function normalizeGrade(grade: Decimal, version: GradingModelVersion): Decimal {
   const span = toDecimal(version.scaleMax).minus(min);
   if (span.lessThanOrEqualTo(0)) return new Decimal(0);
   const normalized = grade.minus(min).dividedBy(span).times(100);
-  return truncate(Decimal.min(100, Decimal.max(0, normalized)), 2);
+  return roundHalfUp(Decimal.min(100, Decimal.max(0, normalized)), 2);
 }
 
-/** Cuts the extra decimals off, toward zero: 2.99 -> 2.9, never 3.0. */
-function truncate(value: Decimal, decimals: number): Decimal {
-  return value.toDecimalPlaces(decimals, Decimal.ROUND_DOWN);
+/** Rounds half up on exact decimals: 2.95 -> 3.0, 2.94 -> 2.9. */
+function roundHalfUp(value: Decimal, decimals: number): Decimal {
+  return value.toDecimalPlaces(decimals, Decimal.ROUND_HALF_UP);
 }
 
 /** From the shortest text of the number, so 0.08 is exactly 0.08. */
@@ -290,8 +284,8 @@ function toNullableDecimal(value: number | null): Decimal | null {
 }
 
 /**
- * Section 4.4, "Estado del periodo": with a final grade the period is PASSED
- * when NF >= passing grade and the failed subjects are within the maximum, and
+ * Section 4.4, "Estado del periodo", on the rounded grades: with a final grade
+ * the period is PASSED when NF >= passing grade and the failed subjects are within the maximum, and
  * FAILED otherwise; the risk threshold never turns a pass into AT_RISK. Without
  * a final grade it is AT_RISK when the estimate is below the threshold (or the
  * passing grade, when the model has none), attendance is low or too many
@@ -299,12 +293,12 @@ function toNullableDecimal(value: number | null): Decimal | null {
  */
 function determineAcademicStatus(input: {
   version: GradingModelVersion;
-  estimatedExact: Decimal | null;
-  finalExact: Decimal | null;
+  estimatedGrade: Decimal | null;
+  finalGrade: Decimal | null;
   attendancePct: number | null;
   failedSubjects: number | null;
 }): AcademicStatus | null {
-  const { version, estimatedExact, finalExact, attendancePct, failedSubjects } =
+  const { version, estimatedGrade, finalGrade, attendancePct, failedSubjects } =
     input;
 
   const tooManyFailed =
@@ -313,8 +307,8 @@ function determineAcademicStatus(input: {
     failedSubjects !== null &&
     failedSubjects > version.maxFailedSubjects;
 
-  if (finalExact !== null) {
-    const passes = finalExact.greaterThanOrEqualTo(
+  if (finalGrade !== null) {
+    const passes = finalGrade.greaterThanOrEqualTo(
       toDecimal(version.passingGrade),
     );
     return passes && !tooManyFailed
@@ -329,7 +323,7 @@ function determineAcademicStatus(input: {
     attendancePct < version.minAttendancePct;
   const threshold = toDecimal(version.riskThreshold ?? version.passingGrade);
   const lowEstimate =
-    estimatedExact !== null && estimatedExact.lessThan(threshold);
+    estimatedGrade !== null && estimatedGrade.lessThan(threshold);
   if (lowEstimate || tooManyFailed || lowAttendance) {
     return AcademicStatus.AT_RISK;
   }

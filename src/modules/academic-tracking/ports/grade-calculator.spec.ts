@@ -276,7 +276,7 @@ describe('PureGradeCalculator', () => {
     });
     expect(tooManyFailed.academicStatus).toBe(AcademicStatus.FAILED);
   });
-  describe('strict grading rule: Decimal, truncated to 1 decimal, NF >= minimum', () => {
+  describe('grading rule: Decimal, rounded half up to 1 decimal, NF >= minimum', () => {
     const model = baseModel(GradingModelType.CUTOFFS);
     const twoCutoffs = baseVersion({
       decimals: 1,
@@ -299,19 +299,26 @@ describe('PureGradeCalculator', () => {
         failedSubjects: 0,
       });
 
-    it('fails an exact 2.95 (30/70 of 0.08 and 4.18) and keeps it as 2.9', () => {
+    it('rounds an exact 2.95 (30/70 of 0.08 and 4.18) up to 3.0 and passes', () => {
       // 0.08 x 30 + 4.18 x 70 = 295.0 / 100 = 2.95 exactly; floats give 2.9499...
       const result = grade(0.08, 4.18);
-      expect(result.finalGrade).toBe(2.9);
-      expect(result.academicStatus).toBe(AcademicStatus.FAILED);
+      expect(result.finalGrade).toBe(3);
+      expect(result.normalizedGrade).toBe(60);
+      expect(result.academicStatus).toBe(AcademicStatus.PASSED);
     });
 
-    it('fails a 2.99 and never rounds it up to 3.0', () => {
-      // 2.99 x 30 + 2.99 x 70 = 299 / 100 = 2.99 exactly.
-      const result = grade(2.99, 2.99);
+    it('rounds a 2.94 down to 2.9 and fails', () => {
+      // 2.94 x 30 + 2.94 x 70 = 294 / 100 = 2.94 exactly.
+      const result = grade(2.94, 2.94);
       expect(result.finalGrade).toBe(2.9);
       expect(result.normalizedGrade).toBe(58);
       expect(result.academicStatus).toBe(AcademicStatus.FAILED);
+    });
+
+    it('rounds a 2.99 up to 3.0 and passes', () => {
+      const result = grade(2.99, 2.99);
+      expect(result.finalGrade).toBe(3);
+      expect(result.academicStatus).toBe(AcademicStatus.PASSED);
     });
 
     it('passes an exact 3.0 and the threshold does not turn it into AT_RISK', () => {
@@ -334,7 +341,8 @@ describe('PureGradeCalculator', () => {
         attendancePct: 90,
         failedSubjects: 0,
       });
-      expect(result.finalGrade).toBe(3.4);
+      // 3.45 rounds half up to 3.5 with 1 decimal.
+      expect(result.finalGrade).toBe(3.5);
       expect(result.academicStatus).toBe(AcademicStatus.PASSED);
     });
 

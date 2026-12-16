@@ -8,7 +8,7 @@
   - Puerto abstracto `RiskEvaluator` (`PendingRiskEvaluator`) y eventos `tracking-record.updated` / `tracking-record.status-changed` listos para Fase 8.
   - Pruebas unitarias, e2e y de integración con PostgreSQL real (Testcontainers), y actualización del contrato `docs/openapi.json`.
 - Correcciones del seguimiento académico tras la revisión del PR (HU-08):
-  - Regla de calificación estricta: cálculo con `Decimal`, notas truncadas a los decimales del modelo (2.99 → 2.9) y aprobación solo si la nota final exacta es ≥ mínima.
+  - Regla de calificación: cálculo con `Decimal` (sin errores de flotantes), notas redondeadas mitad hacia arriba a los decimales del modelo (2.95 → 3.0 aprueba, 2.94 → 2.9 reprueba) y aprobación si la nota final redondeada es ≥ mínima.
   - Sin nota final mientras falten cortes (solo la estimada); estado `IN_PROGRESS` («En curso») sin nota final, y el umbral de riesgo ya no tapa un aprobado.
   - `GET /beneficiaries/:beneficiaryId/tracking-records/:periodId` solo consulta: la ficha se crea con `POST /tracking-records` o al abrir el periodo.
   - `SELECT … FOR UPDATE` sobre la ficha en cada escritura y `409` cuando un trigger (`P0001`) o un `CHECK` (`23514`) rechaza el cambio.

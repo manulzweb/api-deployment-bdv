@@ -19,11 +19,11 @@ Todas las rutas exigen JWT válido (`401` sin sesión), respetan `ScopeService` 
 | `POST /api/v1/tracking-records/:id/close`                             | `tracking-record:review`                                            | Pasa `CLOSURE_REQUESTED` → `CLOSED` y bloquea edición.                                                                                          |
 | `POST /api/v1/tracking-records/:id/return-for-correction`             | `tracking-record:review`                                            | Pasa `CLOSURE_REQUESTED` / `CLOSED` → `CORRECTION_PENDING` con `reason` obligatorio en `returnComment`.                                         |
 
-## Regla de calificación (estricta)
+## Regla de calificación
 
 - Todo el cálculo (cortes ponderados, promedios, proyección y normalización) se hace con `Decimal`, nunca con números flotantes.
-- La nota se guarda y se muestra **truncada** a los decimales del modelo (1 decimal en la práctica): `2.99` queda `2.9`, nunca sube a `3.0`.
-- Aprueba solo si la nota final exacta es mayor o igual a la mínima y las asignaturas perdidas no pasan del máximo; si no, `FAILED`. El umbral de riesgo no convierte un aprobado en `AT_RISK` (ejemplo 3.45 del §4.4).
+- La nota se guarda y se muestra **redondeada** (mitad hacia arriba) a los decimales del modelo (1 decimal en la práctica): `2.95` queda `3.0` y aprueba; `2.94` queda `2.9` y reprueba.
+- Aprueba solo si la nota final redondeada es mayor o igual a la mínima y las asignaturas perdidas no pasan del máximo; si no, `FAILED`. El umbral de riesgo no convierte un aprobado en `AT_RISK` (ejemplo 3.45 del §4.4).
 - No hay nota final mientras falte un corte obligatorio (todos, si el modelo no marca ninguno); solo una nota **estimada** con los cortes cargados.
 - Sin nota final, el estado es `AT_RISK` si la estimada queda bajo el umbral (o la mínima si no hay umbral), la asistencia es baja o hay demasiadas asignaturas perdidas; si no, `IN_PROGRESS` («En curso»), que en la base se guarda como `NULL`.
 
