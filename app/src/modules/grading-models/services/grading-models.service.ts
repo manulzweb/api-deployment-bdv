@@ -112,9 +112,14 @@ export class GradingModelsService {
       page,
       limit,
     });
-    const views = await Promise.all(
-      data.map((model) => this.withVersions(model)),
+    // One query for the versions of the whole page, not one per model.
+    const versions = await this.gradingModelDao.findVersionsByModels(
+      data.map((model) => model.id),
     );
+    const views = data.map((model) => ({
+      model,
+      versions: versions.get(model.id) ?? [],
+    }));
     return toPage(views, total, { page, limit });
   }
 

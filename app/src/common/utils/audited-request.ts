@@ -86,19 +86,9 @@ export function readStudentId(
   );
 }
 
-/** First address of `X-Forwarded-For`, then `X-Real-IP`, then the socket. */
+/** Express resolves the client address using the configured proxy trust. */
 export function readSourceIp(request: AuditedRequest): string | null {
-  const forwarded = request.headers['x-forwarded-for'];
-  const first = (Array.isArray(forwarded) ? forwarded[0] : forwarded)
-    ?.split(',')[0]
-    ?.trim();
-  const realIp = request.headers['x-real-ip'];
-  return firstString(
-    first,
-    typeof realIp === 'string' ? realIp.trim() : undefined,
-    request.ip,
-    request.socket?.remoteAddress,
-  );
+  return firstString(request.ip, request.socket?.remoteAddress);
 }
 
 /** Body sent by the user plus a summary of the result. */

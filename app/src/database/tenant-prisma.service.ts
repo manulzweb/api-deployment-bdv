@@ -32,6 +32,8 @@ export class IesSchemaNotFoundError extends Error {
 @Injectable()
 export class TenantPrismaService implements OnModuleDestroy {
   private readonly clients = new Map<string, TenantPrismaClient>();
+  /** iesId → schema_name; schema_name is set once, when the IES is created. */
+  private readonly schemaByIes = new Map<string, string>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -40,6 +42,11 @@ export class TenantPrismaService implements OnModuleDestroy {
 
   /** Client bound to the schema of the IES; throws {@link IesSchemaNotFoundError}. */
   async forIes(iesId: string): Promise<TenantPrismaClient> {
+    // schema_name never changes once the schema exists: skip the lookup.
+    const known = this.schemaByIes.get(iesId);
+    const hit = known && this.clients.get(known);
+    if (hit) return hit;
+
     const ies = await this.prisma.ies.findUnique({
       where: { id: iesId },
       select: { schemaName: true },
@@ -53,13 +60,18 @@ export class TenantPrismaService implements OnModuleDestroy {
     }
 
     const cached = this.clients.get(ies.schemaName);
-    if (cached) return cached;
+    if (cached) {
+      this.schemaByIes.set(iesId, ies.schemaName);
+      return cached;
+    }
     // The API stores schema_name; the migration job creates the schema later.
     if (!(await this.schemaExists(ies.schemaName))) {
       throw new IesSchemaNotFoundError(iesId, 'has no schema yet');
     }
 
-    return this.clientForSchema(ies.schemaName);
+    const client = this.clientForSchema(ies.schemaName);
+    this.schemaByIes.set(iesId, ies.schemaName);
+    return client;
   }
 
   /** IES of a beneficiary, from public.beneficiary_index; null if unknown. */

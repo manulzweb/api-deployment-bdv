@@ -34,8 +34,14 @@ const authRoutes = [
  * Sets the API prefix and URI version, then registers global request validation.
  *
  * @param app - NestJS application to configure.
+ * @param proxyHops - Trusted hops on the only path to the application.
  */
-export function configureApp(app: NestExpressApplication): void {
+export function configureApp(app: NestExpressApplication, proxyHops = 0): void {
+  if (!Number.isSafeInteger(proxyHops) || proxyHops < 0) {
+    throw new Error('TRUST_PROXY_HOPS must be a non-negative integer.');
+  }
+  app.set('trust proxy', proxyHops);
+
   // Every route lives under /api/v1 except the health check, which load
   // balancers and Docker call without knowing the API version.
   app.setGlobalPrefix('api', {

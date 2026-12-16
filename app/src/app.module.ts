@@ -2,9 +2,8 @@
 
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
-import { throttleConfig } from './config/throttle.js';
+import { APP_INTERCEPTOR } from '@nestjs/core';
+import { RateLimitModule } from './config/throttle.js';
 import { AcademicPeriodsModule } from './modules/academic-periods/academic-periods.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
 import { AuditInterceptor } from './common/interceptors/audit.interceptor.js';
@@ -29,13 +28,13 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
       // docker compose reads .env at the repository root; an app/.env, if any, wins.
       envFilePath: ['.env', '../.env'],
     }),
-    ThrottlerModule.forRoot(throttleConfig),
     PrismaModule,
     HealthModule,
     MailModule,
     AuditModule,
     // forRoot() lee BETTER_AUTH_* y DATABASE_URL: ConfigModule debe ir antes.
     AuthModule.forRoot(),
+    RateLimitModule,
     PasswordRecoveryModule,
     BeneficiariesModule,
     IesModule,
@@ -45,9 +44,6 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
     NotificationsModule,
     GradingModelsModule,
   ],
-  providers: [
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
-    { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },
-  ],
+  providers: [{ provide: APP_INTERCEPTOR, useClass: AuditInterceptor }],
 })
 export class AppModule {}

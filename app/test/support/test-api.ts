@@ -52,6 +52,7 @@ export class TestApi {
   static async start(
     imports: NonNullable<ModuleMetadata['imports']>,
     configureTestingModule?: (builder: TestingModuleBuilder) => void,
+    proxyHops = 0,
   ): Promise<TestApi> {
     const passwordResetHooks = new PasswordResetHooks();
     const auth = createBetterAuth(
@@ -90,7 +91,7 @@ export class TestApi {
       logger: false,
     });
     mountBetterAuth(app);
-    configureApp(app);
+    configureApp(app, proxyHops);
     await app.init();
     return new TestApi(app, auth);
   }

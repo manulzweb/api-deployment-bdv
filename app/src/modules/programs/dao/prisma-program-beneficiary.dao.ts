@@ -21,14 +21,34 @@ export class PrismaProgramBeneficiaryDao extends ProgramBeneficiaryDao {
   }
 
   async countByProgram(iesIds?: string[]): Promise<Map<string, number>> {
-    const schemas = await this.tenantSchemas(iesIds);
-    const perSchema = await Promise.all(
-      schemas.map((schema) => this.countInSchema(schema)),
+    const schemas = await this.migratedSchemas(
+      await this.tenantSchemas(iesIds),
     );
+    if (!schemas.length) return new Map();
 
-    return new Map(
-      perSchema.flat().map(({ programId, total }) => [programId, total]),
+    // One statement for every IES instead of two queries per schema. Schema
+    // names come from public.ies and match TENANT_SCHEMA_NAME.
+    const counts = Prisma.join(
+      schemas.map(
+        (schema) =>
+          Prisma.sql`SELECT program_id, count(*)::int AS total FROM ${Prisma.raw(`"${schema}".beneficiaries`)} GROUP BY program_id`,
+      ),
+      ' UNION ALL ',
     );
+    const rows = await this.prisma.$queryRaw<ProgramCount[]>`
+      SELECT program_id AS "programId", sum(total)::int AS "total"
+      FROM (${counts}) AS per_schema
+      GROUP BY program_id`;
+    return new Map(rows.map(({ programId, total }) => [programId, total]));
+  }
+
+  /** The schemas whose beneficiaries table exists (the migration job may lag). */
+  private async migratedSchemas(schemas: string[]): Promise<string[]> {
+    if (!schemas.length) return [];
+    const rows = await this.prisma.$queryRaw<{ schema: string }[]>`
+      SELECT table_schema AS "schema" FROM information_schema.tables
+      WHERE table_name = 'beneficiaries' AND table_schema = ANY(${schemas})`;
+    return rows.map(({ schema }) => schema);
   }
 
   private async tenantSchemas(iesIds?: string[]): Promise<string[]> {
@@ -42,18 +62,6 @@ export class PrismaProgramBeneficiaryDao extends ProgramBeneficiaryDao {
   }
 
   /** An IES whose schema is not migrated yet has no beneficiaries. */
-  private async countInSchema(schema: string): Promise<ProgramCount[]> {
-    const table = `"${schema}".beneficiaries`;
-    const [found] = await this.prisma.$queryRaw<{ exists: boolean }[]>`
-      SELECT to_regclass(${table}) IS NOT NULL AS "exists"`;
-    if (!found?.exists) return [];
-
-    return this.prisma.$queryRaw<ProgramCount[]>`
-      SELECT program_id AS "programId", count(*)::int AS "total"
-      FROM ${Prisma.raw(table)}
-      GROUP BY program_id`;
-  }
-
   private isValidSchemaName(schema: string): boolean {
     if (TENANT_SCHEMA_NAME.test(schema)) return true;
     // Never interpolated into SQL; the IES row needs fixing.

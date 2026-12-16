@@ -6,6 +6,7 @@ import {
 } from 'better-auth';
 import { jwt, openAPI } from 'better-auth/plugins';
 import pg from 'pg';
+import { poolLimits } from '../../../database/database-pool.js';
 import { Role, UserStatus } from '../../../common/enums/index.js';
 import type { AuthConfig } from './auth.config.js';
 import { PasswordResetHooks, toResetUser } from './password-reset-hooks.js';
@@ -37,7 +38,12 @@ export function createBetterAuth(
     baseURL: config.baseURL,
     basePath: '/api/auth',
     secret: config.secret,
-    database: database ?? new pg.Pool({ connectionString: config.databaseUrl }),
+    database:
+      database ??
+      new pg.Pool({
+        connectionString: config.databaseUrl,
+        ...poolLimits(process.env.AUTH_DB_POOL_MAX),
+      }),
     trustedOrigins: config.trustedOrigins,
 
     emailAndPassword: {
@@ -100,8 +106,8 @@ export function createBetterAuth(
           definePayload: ({ session }) => ({ sid: session.id }),
         },
       }),
-      // Documents the Better Auth routes at /api/auth/reference.
-      openAPI(),
+      // /api/auth/reference documents the auth routes: not in production.
+      ...(process.env.NODE_ENV === 'production' ? [] : [openAPI()]),
     ],
   });
 }

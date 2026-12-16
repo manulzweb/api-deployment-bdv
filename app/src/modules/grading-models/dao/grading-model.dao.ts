@@ -65,6 +65,10 @@ export abstract class GradingModelDao {
     gradingModelId: string,
     tx?: Transaction,
   ): Promise<GradingModelVersion[]>;
+  /** Versions of several models in one query, oldest first, by model id. */
+  abstract findVersionsByModels(
+    gradingModelIds: string[],
+  ): Promise<Map<string, GradingModelVersion[]>>;
   /** Replaces the content of a version, child rows included. */
   abstract replaceContent(
     id: string,

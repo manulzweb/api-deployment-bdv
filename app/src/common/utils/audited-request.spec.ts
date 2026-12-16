@@ -36,11 +36,12 @@ describe('audited request', () => {
     expect(readStudentId(requestWith({}), { studentId: 's-1' })).toBe('s-1');
   });
 
-  it('prefers the first forwarded address', () => {
+  it('uses the resolved address instead of raw forwarding headers', () => {
     const request = requestWith({
+      ip: '10.0.0.2',
       headers: { 'x-forwarded-for': '10.0.0.1, 10.0.0.2' },
     });
-    expect(readSourceIp(request)).toBe('10.0.0.1');
+    expect(readSourceIp(request)).toBe('10.0.0.2');
   });
 
   it('summarizes the body and the result', () => {
