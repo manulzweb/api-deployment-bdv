@@ -31,10 +31,10 @@ Sigue la secuencia de la sección 14.5 del diseño funcional.
 - La primera asignación activa la IES; evento `grading-model.assigned`.
 - Pendiente: nueva versión y herencia (BDV-004) y cálculo (BDV-009).
 
-## Fase 6: Seguimiento ⬜
+## Fase 6: Seguimiento 🟡
 
-- Ficha dinámica, cálculo, consolidado y exportación.
-- Cierre de periodo y promoción de semestre.
+- Ficha dinámica, cortes, métricas, cálculo de notas (`GradeCalculator` M1–M4 y promedio), máquina de estados, generación al abrir periodo y consolidado paginado en PostgreSQL (`academic-tracking`).
+- Pendiente: exportación XLSX, cierre de periodo con promoción y promoción de semestre.
 
 ## Fase 7: Autorreportes y plan de condonación ⬜
 

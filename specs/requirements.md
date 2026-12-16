@@ -43,7 +43,7 @@ Fuente: `docs/diseno-funcional-v1.0.md`. Estado: ✅ hecho, 🟡 parcial, ⬜ pe
 - ✅ PER-005: El ADMIN amplía el plazo de una IES con motivo.
 - ✅ PER-006: El periodo se cierra para toda la plataforma, o por IES con solicitud del operador y aprobación del ADMIN.
 - ✅ PER-007: Otros módulos consultan si una IES puede cargar notas (`canWriteGrades`).
-- 🟡 PER-008: Abrir el periodo genera las fichas de los estudiantes (hoy solo publica el evento).
+- ✅ PER-008: Abrir el periodo genera las fichas de los estudiantes (`TrackingEventsListener` crea en lote para beneficiarios `ACTIVE`).
 - ✅ PER-009: Persistencia en PostgreSQL.
 
 ## 5. Beneficiarios (HU-06)
@@ -66,7 +66,7 @@ Fuente: `docs/diseno-funcional-v1.0.md`. Estado: ✅ hecho, 🟡 parcial, ⬜ pe
 ## 7. Pendientes del MVP (sección 14)
 
 - 🟡 Configurador de modelos de calificación (M1-M4) en PostgreSQL: plantillas, borradores, publicación y asignación a IES (HU-03). Versionado y herencia pendientes (BDV-004).
-- ⬜ Ficha de seguimiento y cálculo de notas.
+- 🟡 Ficha de seguimiento y cálculo de notas: implementado en `academic-tracking` (fichas dinámicas, cortes, métricas, inglés condicional, cálculo M1–M4/promedio, máquina de estados y consolidado paginado; pendiente exportación XLSX).
 - ⬜ Promoción de semestre.
 - ⬜ Autorreportes por ventana.
 - ⬜ Plan de condonación y evidencias.

@@ -195,7 +195,22 @@ Asignación: `{ "versionId": "…", "fromPeriodId": "…", "programId": null, "r
 
 `POST /beneficiaries/import` (`students:manage`): carga masiva por XLSX, campo `file`; responde `200` con el informe por fila. `POST /beneficiaries/import/validate` (`students:manage`) revisa el mismo archivo con las mismas reglas y responde `200` con las filas que la importación rechazaría, sin guardar nada. Detalle en `docs/hu-06-registro-administracion-beneficiarios.md`.
 
-## 9. Bitácora
+## 9. Seguimiento académico
+
+| Método | Ruta                                                       | Permiso                                                             | Descripción                                                                                                                                             |
+| ------ | ---------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/tracking-records`                                        | `tracking-record:create`, `tracking-record:review` o `reports:view` | Consolidado paginado (una fila por estudiante/periodo); filtros `periodId`, `iesId`, `programId`, `beneficiaryId`, `status`, `academicStatus`, `search` |
+| POST   | `/tracking-records`                                        | `tracking-record:create`                                            | Crea la ficha en `OPEN` para un beneficiario `ACTIVE`; `201` con `Location`                                                                             |
+| GET    | `/tracking-records/:id`                                    | `tracking-record:create`, `tracking-record:review` o `reports:view` | Detalle de la ficha con modelo vigente, cortes e inglés; `404` fuera del alcance                                                                        |
+| GET    | `/beneficiaries/:beneficiaryId/tracking-records/:periodId` | `tracking-record:create`, `tracking-record:review` o `reports:view` | Obtiene la ficha o la crea dinámicamente si el periodo está abierto y el usuario crea fichas                                                            |
+| POST   | `/tracking-records/:id/cutoff-grades`                      | `tracking-record:create`                                            | Registra o actualiza un corte (`DRAFT` o `SUBMITTED`), recalcula notas y devuelve `warnings`                                                            |
+| PATCH  | `/tracking-records/:id/cutoff-grades/:cutoffId`            | `tracking-record:create`                                            | Corrige un corte `SUBMITTED` con `correctionReason` obligatorio; guarda bitácora y recalcula                                                            |
+| PATCH  | `/tracking-records/:id/metrics`                            | `tracking-record:create`                                            | Actualiza asistencia, materias perdidas, méritos, observaciones, recomendaciones e inglés                                                               |
+| POST   | `/tracking-records/:id/request-closure`                    | `tracking-record:create`                                            | Pasa `OPEN` / `CORRECTION_PENDING` → `CLOSURE_REQUESTED` con cortes completos y observaciones                                                           |
+| POST   | `/tracking-records/:id/close`                              | `tracking-record:review`                                            | Pasa `CLOSURE_REQUESTED` → `CLOSED` y bloquea edición                                                                                                   |
+| POST   | `/tracking-records/:id/return-for-correction`              | `tracking-record:review`                                            | Pasa `CLOSURE_REQUESTED` / `CLOSED` → `CORRECTION_PENDING` con `reason` obligatorio                                                                     |
+
+## 10. Bitácora
 
 | Método | Ruta             | Permiso          | Descripción                                                                            |
 | ------ | ---------------- | ---------------- | -------------------------------------------------------------------------------------- |
@@ -203,7 +218,7 @@ Asignación: `{ "versionId": "…", "fromPeriodId": "…", "programId": null, "r
 
 Filtros: `userId`, `iesId`, `action`, `entity`, `entityId`, `studentId`, `dateFrom`, `dateTo` (`dateFrom <= dateTo`).
 
-## 10. Estado del servicio
+## 11. Estado del servicio
 
 | Método | Ruta      | Acceso  | Descripción                                           |
 | ------ | --------- | ------- | ----------------------------------------------------- |
