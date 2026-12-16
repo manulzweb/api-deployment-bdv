@@ -70,6 +70,8 @@ Cada versión se publica en [Releases](https://github.com/Beca-de-tu-vida/bdv-ba
 
 - [Cómo contribuir y publicar versiones](CONTRIBUTING.md)
 - [Seguridad](SECURITY.md)
-- [Diseño funcional](docs/diseno-funcional-v1.0.md)
+- [Diseño funcional](docs/diseno-funcional/diseno-funcional-v1.0.md) ([PDF](docs/diseno-funcional/diseno-funcional-v1.0.pdf))
 - [Arquitectura](specs/architecture.md), [API](specs/api.md), [base de datos](specs/database.md) y [estado de los requisitos](specs/requirements.md)
-- [Registro de cambios](docs/changelog/)
+- Historias: `specs/features/<funcionalidad>/` (requisitos en `spec.md`, componentes en `plan.md`, pendientes en `tasks.md`)
+- [Auditorías](docs/audits/README.md) y [decisiones de arquitectura](docs/adr/)
+- [Registro de cambios](docs/changelog/README.md)

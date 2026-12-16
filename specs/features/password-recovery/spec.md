@@ -8,7 +8,11 @@
 - `POST /auth/reset-password` cambia la contraseña con el token.
 - La nueva contraseña tiene al menos 8 caracteres, mayúscula, minúscula, número y carácter especial.
 - El restablecimiento queda en la bitácora (`entity: 'User'`, motivo `Password reset`).
-- Las dos rutas son públicas y tienen límite de peticiones.
+- Las dos rutas son públicas y tienen límite de peticiones: 3 por minuto en `forgot-password` y 5 en `reset-password`.
+- Se apoya en la instancia de Better Auth de HU-23: no hay un segundo sistema de tokens.
+- El enlace apunta a `FRONTEND_URL/reset-password`; nunca se construye con la cabecera `Origin`.
+- Los registros nunca incluyen el correo, el enlace ni el token.
+- Sin `SMTP_HOST` fuera de producción el correo se genera sin enviarse; en producción es obligatorio.
 - El correo está en inglés e incluye el logo institucional.
 
 ## Criterios de aceptación
