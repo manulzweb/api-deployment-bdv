@@ -6,6 +6,7 @@ import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { throttleConfig } from './config/throttle.js';
 import { AcademicPeriodsModule } from './modules/academic-periods/academic-periods.module.js';
+import { AcademicTrackingModule } from './modules/academic-tracking/academic-tracking.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
 import { AuditInterceptor } from './common/interceptors/audit.interceptor.js';
 import { AuthModule } from './modules/auth/index.js';
@@ -42,6 +43,7 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
     ProgramsModule,
     NotificationsModule,
     GradingModelsModule,
+    AcademicTrackingModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
