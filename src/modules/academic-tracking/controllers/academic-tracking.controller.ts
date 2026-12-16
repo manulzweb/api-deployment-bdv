@@ -150,10 +150,9 @@ export class AcademicTrackingController {
     Permission.REPORTS_VIEW,
   )
   @ApiOperation({
-    summary:
-      'Get or dynamically open the tracking record for a beneficiary and period',
+    summary: 'Get the tracking record of a beneficiary in a period',
     description:
-      'Returns the existing tracking record or dynamically creates one when the period is open and the user can create tracking records.',
+      'Returns the tracking record. It never creates one: open it with POST /tracking-records.',
   })
   @ApiParam({ name: 'beneficiaryId', type: String })
   @ApiParam({ name: 'periodId', type: String })
@@ -165,16 +164,13 @@ export class AcademicTrackingController {
     description:
       'Beneficiary, period or tracking record not found, or outside the user scope.',
   })
-  @ApiConflictResponse({
-    description: 'No published grading model is assigned for this target.',
-  })
-  async getOrCreateForPeriod(
+  async findForPeriod(
     @Param('beneficiaryId', { schema: identifierSchema }) beneficiaryId: string,
     @Param('periodId', { schema: identifierSchema }) periodId: string,
     @CurrentUser() user: AuthUser,
   ): Promise<TrackingRecordDetailResponseDto> {
     return TrackingRecordMapper.toDetailResponse(
-      await this.records.getOrCreateForPeriod(beneficiaryId, periodId, user),
+      await this.records.findForPeriod(beneficiaryId, periodId, user),
     );
   }
 

@@ -9,13 +9,13 @@ import {
   CutoffGradeStatus,
   EnglishMode,
   PeriodStatus,
-  Permission,
   TrackingRecordStatus,
 } from '../../../common/enums/index.js';
 import { AuditLogger } from '../../../common/ports/audit-logger.js';
 import { EventPublisher } from '../../../common/ports/event-publisher.js';
 import { TenantTransactionRunner } from '../../../common/ports/tenant-transaction-runner.js';
 import type { Transaction } from '../../../common/ports/transaction-runner.js';
+import { conflictOnDatabaseRule } from '../../../database/database-rule-conflict.js';
 import type { AcademicPeriod } from '../../academic-periods/academic-periods.types.js';
 import { AcademicPeriodsService } from '../../academic-periods/services/academic-periods.service.js';
 import { PeriodIesService } from '../../academic-periods/services/period-ies.service.js';
@@ -129,10 +129,10 @@ export class TrackingRecordsService {
   }
 
   /**
-   * Returns the tracking record for `(beneficiaryId, periodId)`. If missing,
-   * dynamically creates it when the user can write grades and the period is open.
+   * Returns the tracking record for `(beneficiaryId, periodId)`. A read never
+   * creates it: records are opened with `create` (POST) or when the period opens.
    */
-  async getOrCreateForPeriod(
+  async findForPeriod(
     beneficiaryId: string,
     periodId: string,
     user: AuthUser,
@@ -146,34 +146,12 @@ export class TrackingRecordsService {
       beneficiary.id,
       periodId,
     );
-    if (existing) return this.enrichDetail(existing);
-
-    const canAutoCreate =
-      user.permissions.includes(Permission.TRACKING_RECORD_CREATE) &&
-      beneficiary.status === BeneficiaryStatus.ACTIVE;
-    if (!canAutoCreate) {
+    if (!existing) {
       throw new NotFoundException(
         `Tracking record for beneficiary "${beneficiaryId}" in period "${periodId}" does not exist.`,
       );
     }
-
-    await this.periods.findOne(periodId);
-    const canWrite = await this.periodIes.canWriteGrades({
-      periodId,
-      iesId: beneficiary.iesId,
-    });
-    if (!canWrite) {
-      throw new NotFoundException(
-        `Tracking record for beneficiary "${beneficiaryId}" in period "${periodId}" does not exist.`,
-      );
-    }
-
-    const versionId = await this.resolveVersionId(
-      beneficiary.iesId,
-      beneficiary.programId,
-      periodId,
-    );
-    return this.createOrLoadConcurrent(beneficiary, periodId, versionId, user);
+    return this.enrichDetail(existing);
   }
 
   /** Returns a tracking record with its grading model structure and child rows. */
@@ -205,24 +183,58 @@ export class TrackingRecordsService {
       forSubmission: dto.submit,
     });
 
-    const result = await this.transactions.run(
-      current.record.iesId,
-      async (tx) => {
-        const bundle = await this.reloadEditableBundle(
-          current.record.iesId,
-          recordId,
-          tx,
-        );
-        const previousCutoff = bundle.cutoffGrades.find(
-          (item) => item.componentId === dto.componentId,
-        );
-        assertCutoffNotSubmitted(previousCutoff);
+    const result = await this.runInIes(current.record.iesId, async (tx) => {
+      const bundle = await this.reloadEditableBundle(
+        current.record.iesId,
+        recordId,
+        tx,
+      );
+      const previousCutoff = bundle.cutoffGrades.find(
+        (item) => item.componentId === dto.componentId,
+      );
+      assertCutoffNotSubmitted(previousCutoff);
 
-        const targetStatus = dto.submit
-          ? CutoffGradeStatus.SUBMITTED
-          : CutoffGradeStatus.DRAFT;
-        const previewCutoff: CutoffGrade = {
-          id: previousCutoff?.id ?? 'preview-cutoff',
+      const targetStatus = dto.submit
+        ? CutoffGradeStatus.SUBMITTED
+        : CutoffGradeStatus.DRAFT;
+      const previewCutoff: CutoffGrade = {
+        id: previousCutoff?.id ?? 'preview-cutoff',
+        trackingRecordId: recordId,
+        componentId: dto.componentId,
+        grade: validated.grade,
+        cumulativeGrade: validated.cumulativeGrade,
+        progressPct: validated.progressPct,
+        gradedOn: dto.gradedOn ?? null,
+        notGraded: validated.notGraded,
+        notGradedReason: validated.notGraded
+          ? (dto.notGradedReason ?? null)
+          : null,
+        notes: dto.notes ?? null,
+        status: targetStatus,
+        correctionReason: previousCutoff?.correctionReason ?? null,
+        registeredById: user.id,
+        submittedAt: dto.submit ? new Date() : null,
+        createdAt: previousCutoff?.createdAt ?? new Date(),
+        updatedAt: new Date(),
+      };
+      const previewCalc = this.previewCalculation(
+        bundle,
+        previewCutoff,
+        model,
+        version,
+      );
+      if (dto.submit) {
+        assertObservationsForRiskOrFailure({
+          academicStatus: previewCalc.academicStatus,
+          observations:
+            dto.observations !== undefined
+              ? dto.observations
+              : bundle.record.observations,
+        });
+      }
+
+      const savedCutoff = await this.trackingDao.upsertCutoffGrade(
+        {
           trackingRecordId: recordId,
           componentId: dto.componentId,
           grade: validated.grade,
@@ -235,61 +247,24 @@ export class TrackingRecordsService {
             : null,
           notes: dto.notes ?? null,
           status: targetStatus,
-          correctionReason: previousCutoff?.correctionReason ?? null,
           registeredById: user.id,
           submittedAt: dto.submit ? new Date() : null,
-          createdAt: previousCutoff?.createdAt ?? new Date(),
-          updatedAt: new Date(),
-        };
-        const previewCalc = this.previewCalculation(
-          bundle,
-          previewCutoff,
-          model,
-          version,
-        );
-        if (dto.submit) {
-          assertObservationsForRiskOrFailure({
-            academicStatus: previewCalc.academicStatus,
-            observations:
-              dto.observations !== undefined
-                ? dto.observations
-                : bundle.record.observations,
-          });
-        }
+        },
+        tx,
+      );
 
-        const savedCutoff = await this.trackingDao.upsertCutoffGrade(
-          {
-            trackingRecordId: recordId,
-            componentId: dto.componentId,
-            grade: validated.grade,
-            cumulativeGrade: validated.cumulativeGrade,
-            progressPct: validated.progressPct,
-            gradedOn: dto.gradedOn ?? null,
-            notGraded: validated.notGraded,
-            notGradedReason: validated.notGraded
-              ? (dto.notGradedReason ?? null)
-              : null,
-            notes: dto.notes ?? null,
-            status: targetStatus,
-            registeredById: user.id,
-            submittedAt: dto.submit ? new Date() : null,
-          },
-          tx,
-        );
-
-        return this.finalizeCutoffChange({
-          bundle,
-          previousCutoff: previousCutoff ?? null,
-          savedCutoff,
-          context: { model, version, component },
-          observationsInput: dto.observations,
-          requireObservationsOnRisk: dto.submit,
-          auditReason: null,
-          userId: user.id,
-          tx,
-        });
-      },
-    );
+      return this.finalizeCutoffChange({
+        bundle,
+        previousCutoff: previousCutoff ?? null,
+        savedCutoff,
+        context: { model, version, component },
+        observationsInput: dto.observations,
+        requireObservationsOnRisk: dto.submit,
+        auditReason: null,
+        userId: user.id,
+        tx,
+      });
+    });
 
     await this.publishUpdatedEvent(result.detail.record, user.id);
     return result;
@@ -319,72 +294,69 @@ export class TrackingRecordsService {
       forSubmission: true,
     });
 
-    const result = await this.transactions.run(
-      current.record.iesId,
-      async (tx) => {
-        const bundle = await this.reloadEditableBundle(
-          current.record.iesId,
-          recordId,
-          tx,
-        );
-        const latestExisting = bundle.cutoffGrades.find(
-          (item) => item.id === cutoffId,
-        );
-        assertCutoffCanBeCorrected(latestExisting, dto.correctionReason);
+    const result = await this.runInIes(current.record.iesId, async (tx) => {
+      const bundle = await this.reloadEditableBundle(
+        current.record.iesId,
+        recordId,
+        tx,
+      );
+      const latestExisting = bundle.cutoffGrades.find(
+        (item) => item.id === cutoffId,
+      );
+      assertCutoffCanBeCorrected(latestExisting, dto.correctionReason);
 
-        const previewCalc = this.previewCalculation(
-          bundle,
-          {
-            ...latestExisting,
-            grade: validated.grade,
-            cumulativeGrade: validated.cumulativeGrade,
-            progressPct: validated.progressPct,
-            notGraded: validated.notGraded,
-            status: CutoffGradeStatus.SUBMITTED,
-          },
-          model,
-          version,
-        );
-        assertObservationsForRiskOrFailure({
-          academicStatus: previewCalc.academicStatus,
-          observations:
-            dto.observations !== undefined
-              ? dto.observations
-              : bundle.record.observations,
-        });
+      const previewCalc = this.previewCalculation(
+        bundle,
+        {
+          ...latestExisting,
+          grade: validated.grade,
+          cumulativeGrade: validated.cumulativeGrade,
+          progressPct: validated.progressPct,
+          notGraded: validated.notGraded,
+          status: CutoffGradeStatus.SUBMITTED,
+        },
+        model,
+        version,
+      );
+      assertObservationsForRiskOrFailure({
+        academicStatus: previewCalc.academicStatus,
+        observations:
+          dto.observations !== undefined
+            ? dto.observations
+            : bundle.record.observations,
+      });
 
-        const savedCutoff = await this.trackingDao.correctCutoffGrade(
-          {
-            cutoffGradeId: cutoffId,
-            grade: validated.grade,
-            cumulativeGrade: validated.cumulativeGrade,
-            progressPct: validated.progressPct,
-            gradedOn: merged.gradedOn ?? null,
-            notGraded: validated.notGraded,
-            notGradedReason: validated.notGraded
-              ? (merged.notGradedReason ?? null)
-              : null,
-            notes: merged.notes ?? null,
-            correctionReason: dto.correctionReason,
-            registeredById: user.id,
-            submittedAt: new Date(),
-          },
-          tx,
-        );
+      const savedCutoff = await this.trackingDao.correctCutoffGrade(
+        {
+          cutoffGradeId: cutoffId,
+          grade: validated.grade,
+          cumulativeGrade: validated.cumulativeGrade,
+          progressPct: validated.progressPct,
+          gradedOn: merged.gradedOn ?? null,
+          notGraded: validated.notGraded,
+          notGradedReason: validated.notGraded
+            ? (merged.notGradedReason ?? null)
+            : null,
+          notes: merged.notes ?? null,
+          correctionReason: dto.correctionReason,
+          registeredById: user.id,
+          submittedAt: new Date(),
+        },
+        tx,
+      );
 
-        return this.finalizeCutoffChange({
-          bundle,
-          previousCutoff: latestExisting,
-          savedCutoff,
-          context: { model, version, component },
-          observationsInput: dto.observations,
-          requireObservationsOnRisk: true,
-          auditReason: dto.correctionReason,
-          userId: user.id,
-          tx,
-        });
-      },
-    );
+      return this.finalizeCutoffChange({
+        bundle,
+        previousCutoff: latestExisting,
+        savedCutoff,
+        context: { model, version, component },
+        observationsInput: dto.observations,
+        requireObservationsOnRisk: true,
+        auditReason: dto.correctionReason,
+        userId: user.id,
+        tx,
+      });
+    });
 
     await this.publishUpdatedEvent(result.detail.record, user.id);
     return result;
@@ -403,84 +375,81 @@ export class TrackingRecordsService {
     assertEnglishUpdateAllowed(version, dto.englishRecord);
     const englishPayload = resolveEnglishPayload(version, dto.englishRecord);
 
-    const result = await this.transactions.run(
-      current.record.iesId,
-      async (tx) => {
-        const bundle = await this.reloadEditableBundle(
-          current.record.iesId,
-          recordId,
-          tx,
-        );
-        const calc = this.gradeCalculator.calculate({
+    const result = await this.runInIes(current.record.iesId, async (tx) => {
+      const bundle = await this.reloadEditableBundle(
+        current.record.iesId,
+        recordId,
+        tx,
+      );
+      const calc = this.gradeCalculator.calculate({
+        model,
+        version,
+        cutoffGrades: bundle.cutoffGrades,
+        attendancePct:
+          dto.attendancePct !== undefined
+            ? dto.attendancePct
+            : bundle.record.attendancePct,
+        failedSubjects:
+          dto.failedSubjects !== undefined
+            ? dto.failedSubjects
+            : bundle.record.failedSubjects,
+      });
+
+      const updatedBundle = await this.trackingDao.updateMetrics(
+        bundle.record.iesId,
+        recordId,
+        {
+          ...(dto.attendancePct !== undefined && {
+            attendancePct: dto.attendancePct,
+          }),
+          ...(dto.failedSubjects !== undefined && {
+            failedSubjects: dto.failedSubjects,
+          }),
+          ...(dto.merits !== undefined && { merits: dto.merits }),
+          ...(dto.observations !== undefined && {
+            observations: dto.observations,
+          }),
+          ...(dto.recommendations !== undefined && {
+            recommendations: dto.recommendations,
+          }),
+          ...(englishPayload !== undefined && {
+            englishRecord: englishPayload,
+          }),
+          academicStatus: calc.academicStatus,
+        },
+        tx,
+      );
+
+      await this.recordMetricAuditLogs(
+        bundle,
+        updatedBundle,
+        englishPayload !== undefined,
+        user.id,
+        tx,
+      );
+      await this.evaluateRisk(
+        updatedBundle.record,
+        updatedBundle.englishRecord?.passed ?? null,
+        tx,
+      );
+
+      return {
+        detail: {
+          record: updatedBundle.record,
           model,
           version,
-          cutoffGrades: bundle.cutoffGrades,
-          attendancePct:
-            dto.attendancePct !== undefined
-              ? dto.attendancePct
-              : bundle.record.attendancePct,
-          failedSubjects:
-            dto.failedSubjects !== undefined
-              ? dto.failedSubjects
-              : bundle.record.failedSubjects,
-        });
-
-        const updatedBundle = await this.trackingDao.updateMetrics(
-          bundle.record.iesId,
-          recordId,
-          {
-            ...(dto.attendancePct !== undefined && {
-              attendancePct: dto.attendancePct,
-            }),
-            ...(dto.failedSubjects !== undefined && {
-              failedSubjects: dto.failedSubjects,
-            }),
-            ...(dto.merits !== undefined && { merits: dto.merits }),
-            ...(dto.observations !== undefined && {
-              observations: dto.observations,
-            }),
-            ...(dto.recommendations !== undefined && {
-              recommendations: dto.recommendations,
-            }),
-            ...(englishPayload !== undefined && {
-              englishRecord: englishPayload,
-            }),
-            academicStatus: calc.academicStatus,
-          },
-          tx,
-        );
-
-        await this.recordMetricAuditLogs(
-          bundle,
-          updatedBundle,
-          englishPayload !== undefined,
-          user.id,
-          tx,
-        );
-        await this.evaluateRisk(
-          updatedBundle.record,
-          updatedBundle.englishRecord?.passed ?? null,
-          tx,
-        );
-
-        return {
-          detail: {
-            record: updatedBundle.record,
-            model,
+          cutoffGrades: sortCutoffsByVersion(
+            updatedBundle.cutoffGrades,
             version,
-            cutoffGrades: sortCutoffsByVersion(
-              updatedBundle.cutoffGrades,
-              version,
-            ),
-            englishRecord: updatedBundle.englishRecord,
-          },
-          warnings: detectLowAttendanceWarning(
-            version,
-            updatedBundle.record.attendancePct,
           ),
-        };
-      },
-    );
+          englishRecord: updatedBundle.englishRecord,
+        },
+        warnings: detectLowAttendanceWarning(
+          version,
+          updatedBundle.record.attendancePct,
+        ),
+      };
+    });
 
     await this.publishUpdatedEvent(result.detail.record, user.id);
     return result;
@@ -686,66 +655,63 @@ export class TrackingRecordsService {
       current.record.versionId,
     );
 
-    const updated = await this.transactions.run(
-      current.record.iesId,
-      async (tx) => {
-        const bundle = await this.reloadBundle(
-          current.record.iesId,
-          current.record.id,
-          tx,
-        );
-        assertTrackingStatusTransition({
-          from: bundle.record.status,
-          to: targetStatus,
-          reason,
+    const updated = await this.runInIes(current.record.iesId, async (tx) => {
+      const bundle = await this.reloadBundle(
+        current.record.iesId,
+        current.record.id,
+        tx,
+      );
+      assertTrackingStatusTransition({
+        from: bundle.record.status,
+        to: targetStatus,
+        reason,
+      });
+      if (validateCompleteness) {
+        assertAllRequiredCutoffsSubmitted(version, bundle.cutoffGrades);
+        assertObservationsForRiskOrFailure({
+          academicStatus: bundle.record.academicStatus,
+          observations: bundle.record.observations,
         });
-        if (validateCompleteness) {
-          assertAllRequiredCutoffsSubmitted(version, bundle.cutoffGrades);
-          assertObservationsForRiskOrFailure({
-            academicStatus: bundle.record.academicStatus,
-            observations: bundle.record.observations,
-          });
-        }
+      }
 
-        const next = await this.trackingDao.updateStatus(
-          bundle.record.iesId,
-          bundle.record.id,
-          {
-            status: targetStatus,
-            ...(returnComment !== undefined && { returnComment }),
-            ...(closedAt !== undefined && { closedAt }),
+      const next = await this.trackingDao.updateStatus(
+        bundle.record.iesId,
+        bundle.record.id,
+        {
+          status: targetStatus,
+          ...(returnComment !== undefined && { returnComment }),
+          ...(closedAt !== undefined && { closedAt }),
+        },
+        tx,
+      );
+      await this.audit.record(
+        {
+          userId,
+          action: 'STATUS_CHANGE',
+          entity: TRACKING_RECORD_AUDIT_ENTITY,
+          entityId: bundle.record.id,
+          iesId: bundle.record.iesId,
+          studentId: bundle.record.beneficiaryId,
+          oldValue: { status: bundle.record.status },
+          newValue: {
+            status: next.status,
+            returnComment: next.returnComment,
+            closedAt: next.closedAt,
           },
-          tx,
-        );
-        await this.audit.record(
-          {
-            userId,
-            action: 'STATUS_CHANGE',
-            entity: TRACKING_RECORD_AUDIT_ENTITY,
-            entityId: bundle.record.id,
-            iesId: bundle.record.iesId,
-            studentId: bundle.record.beneficiaryId,
-            oldValue: { status: bundle.record.status },
-            newValue: {
-              status: next.status,
-              returnComment: next.returnComment,
-              closedAt: next.closedAt,
-            },
-            reason,
-          },
-          tx,
-        );
-        await this.evaluateRisk(next, bundle.englishRecord?.passed ?? null, tx);
+          reason,
+        },
+        tx,
+      );
+      await this.evaluateRisk(next, bundle.englishRecord?.passed ?? null, tx);
 
-        return {
-          record: next,
-          model,
-          version,
-          cutoffGrades: sortCutoffsByVersion(bundle.cutoffGrades, version),
-          englishRecord: bundle.englishRecord,
-        };
-      },
-    );
+      return {
+        record: next,
+        model,
+        version,
+        cutoffGrades: sortCutoffsByVersion(bundle.cutoffGrades, version),
+        englishRecord: bundle.englishRecord,
+      };
+    });
 
     await this.publishStatusChangedEvent(
       updated.record,
@@ -811,31 +777,15 @@ export class TrackingRecordsService {
     }
   }
 
-  private async createOrLoadConcurrent(
-    beneficiary: BeneficiaryTarget,
-    periodId: string,
-    versionId: string,
-    user: AuthUser,
-  ): Promise<TrackingRecordDetail> {
-    try {
-      const created = await this.insertTrackingRecord(
-        beneficiary,
-        periodId,
-        versionId,
-        user,
-      );
-      return this.enrichDetail(created);
-    } catch (error) {
-      if (error instanceof ConflictException) {
-        const concurrent = await this.trackingDao.findByBeneficiaryAndPeriod(
-          beneficiary.iesId,
-          beneficiary.id,
-          periodId,
-        );
-        if (concurrent) return this.enrichDetail(concurrent);
-      }
-      throw error;
-    }
+  /**
+   * Runs a write in the schema of the IES. A rule of the database (a trigger's
+   * RAISE EXCEPTION or a CHECK) that refuses it answers 409, not 500.
+   */
+  private runInIes<T>(
+    iesId: string,
+    work: (tx: Transaction) => Promise<T>,
+  ): Promise<T> {
+    return conflictOnDatabaseRule(this.transactions.run(iesId, work));
   }
 
   private async getAccessibleBeneficiary(
@@ -873,7 +823,7 @@ export class TrackingRecordsService {
     id: string,
     tx: Transaction,
   ): Promise<TrackingRecordBundle> {
-    const bundle = await this.trackingDao.findByIdInIes(iesId, id, tx);
+    const bundle = await this.trackingDao.findByIdInIesForUpdate(iesId, id, tx);
     if (!bundle) {
       throw new NotFoundException(`Tracking record "${id}" does not exist.`);
     }
@@ -915,7 +865,7 @@ export class TrackingRecordsService {
     user: AuthUser,
   ): Promise<TrackingRecordBundle> {
     try {
-      return await this.transactions.run(beneficiary.iesId, async (tx) => {
+      return await this.runInIes(beneficiary.iesId, async (tx) => {
         const created = await this.trackingDao.create(
           {
             iesId: beneficiary.iesId,

@@ -1,13 +1,25 @@
 import type { BaseEntity } from '../../common/entities/base.entity.js';
-import type {
+import {
   AcademicStatus,
-  CutoffGradeStatus,
-  TrackingRecordStatus,
+  type CutoffGradeStatus,
+  type TrackingRecordStatus,
 } from '../../common/enums/index.js';
 import type {
   GradingModel,
   GradingModelVersion,
 } from '../grading-models/grading-models.types.js';
+
+/**
+ * Academic status the API shows: the stored one, or "En curso" while the
+ * record has no final grade and no risk (the database keeps it as NULL).
+ */
+export const ACADEMIC_STATUS_IN_PROGRESS = 'IN_PROGRESS' as const;
+export const academicStatusViews = [
+  ...Object.values(AcademicStatus),
+  ACADEMIC_STATUS_IN_PROGRESS,
+] as const;
+export type AcademicStatusView =
+  AcademicStatus | typeof ACADEMIC_STATUS_IN_PROGRESS;
 
 /** Calendar day without time or time zone (`YYYY-MM-DD`). */
 export type CalendarDate = string;

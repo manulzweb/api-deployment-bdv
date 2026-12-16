@@ -1,11 +1,12 @@
 import type { Page } from '../../../common/dto/page.js';
-import type {
-  ConsolidatedTrackingItem,
-  CutoffGrade,
-  EnglishRecord,
-  TrackingMutationResult,
-  TrackingRecord,
-  TrackingRecordDetail,
+import {
+  ACADEMIC_STATUS_IN_PROGRESS,
+  type ConsolidatedTrackingItem,
+  type CutoffGrade,
+  type EnglishRecord,
+  type TrackingMutationResult,
+  type TrackingRecord,
+  type TrackingRecordDetail,
 } from '../academic-tracking.types.js';
 import type {
   ConsolidatedTrackingListResponseDto,
@@ -25,7 +26,7 @@ function toBaseResponse(record: TrackingRecord) {
     estimatedGrade: record.estimatedGrade,
     finalGrade: record.finalGrade,
     normalizedGrade: record.normalizedGrade,
-    academicStatus: record.academicStatus,
+    academicStatus: record.academicStatus ?? ACADEMIC_STATUS_IN_PROGRESS,
     attendancePct: record.attendancePct,
     failedSubjects: record.failedSubjects,
     merits: record.merits,

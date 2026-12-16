@@ -9,15 +9,17 @@ import type { Transaction } from '../../../common/ports/transaction-runner.js';
 import { PrismaService } from '../../../database/prisma.service.js';
 import { TenantPrismaService } from '../../../database/tenant-prisma.service.js';
 import { Prisma } from '../../../generated/prisma/client.js';
-import type {
-  AcademicStatus as TenantAcademicStatus,
-  CutoffGradeStatus as TenantCutoffStatus,
-  TrackingRecordStatus as TenantRecordStatus,
+import {
+  Prisma as TenantPrisma,
+  type AcademicStatus as TenantAcademicStatus,
+  type CutoffGradeStatus as TenantCutoffStatus,
+  type TrackingRecordStatus as TenantRecordStatus,
 } from '../../../generated/prisma-tenant/client.js';
-import type {
-  ConsolidatedTrackingItem,
-  CutoffGrade,
-  TrackingRecord,
+import {
+  ACADEMIC_STATUS_IN_PROGRESS,
+  type ConsolidatedTrackingItem,
+  type CutoffGrade,
+  type TrackingRecord,
 } from '../academic-tracking.types.js';
 import { calendarDateToUtcDate } from './calendar-date.js';
 import {
@@ -110,12 +112,19 @@ export class PrismaTrackingRecordDao extends TrackingRecordDao {
     return row ? toBundle(iesId, row) : null;
   }
 
-  async findByIdInIes(
+  async findByIdInIesForUpdate(
     iesId: string,
     id: string,
     tx: Transaction,
   ): Promise<TrackingRecordBundle | null> {
-    const row = await (tx as TenantClient).trackingRecord.findUnique({
+    const client = tx as TenantClient;
+    const schema = await this.tenants.schemaOf(iesId);
+    // The schema name is checked by TenantPrismaService; raw SQL is not
+    // qualified by the adapter, so it is written here.
+    await client.$queryRaw(
+      TenantPrisma.sql`SELECT 1 FROM ${TenantPrisma.raw(`"${schema}"`)}."tracking_records" WHERE "id" = ${id} FOR UPDATE`,
+    );
+    const row = await client.trackingRecord.findUnique({
       where: { id },
       include: { cutoffGrades: true, englishRecord: true },
     });
@@ -539,7 +548,9 @@ function buildConsolidatedWhere(
   if (filter.status !== undefined) {
     conditions.push(Prisma.sql`tr.status = ${filter.status}`);
   }
-  if (filter.academicStatus !== undefined) {
+  if (filter.academicStatus === ACADEMIC_STATUS_IN_PROGRESS) {
+    conditions.push(Prisma.sql`tr.academic_status IS NULL`);
+  } else if (filter.academicStatus !== undefined) {
     conditions.push(Prisma.sql`tr.academic_status = ${filter.academicStatus}`);
   }
   if (filter.search !== undefined) {

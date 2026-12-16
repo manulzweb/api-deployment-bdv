@@ -160,7 +160,7 @@ export class InMemoryTrackingRecordDao extends TrackingRecordDao {
     return record ? this.toBundle(record) : null;
   }
 
-  async findByIdInIes(
+  async findByIdInIesForUpdate(
     iesId: string,
     id: string,
   ): Promise<TrackingRecordBundle | null> {
@@ -430,7 +430,7 @@ export class InMemoryTrackingRecordDao extends TrackingRecordDao {
         if (filter.status && record.status !== filter.status) return false;
         if (
           filter.academicStatus &&
-          record.academicStatus !== filter.academicStatus
+          (record.academicStatus ?? 'IN_PROGRESS') !== filter.academicStatus
         ) {
           return false;
         }

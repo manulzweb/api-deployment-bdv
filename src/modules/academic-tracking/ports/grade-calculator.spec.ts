@@ -122,7 +122,8 @@ describe('PureGradeCalculator', () => {
     expect(partial.estimatedGrade).toBe(3.75);
     expect(partial.finalGrade).toBeNull();
     expect(partial.normalizedGrade).toBeNull();
-    expect(partial.academicStatus).toBe(AcademicStatus.PASSED);
+    // No final grade and the estimate is above the threshold: "En curso".
+    expect(partial.academicStatus).toBeNull();
 
     const complete = calculator.calculate({
       model,
@@ -195,8 +196,9 @@ describe('PureGradeCalculator', () => {
       attendancePct: 90,
       failedSubjects: 0,
     });
+    // 3.15 is below the risk threshold (3.3) but the final grade passes.
     expect(m2.finalGrade).toBe(3.15);
-    expect(m2.academicStatus).toBe(AcademicStatus.AT_RISK);
+    expect(m2.academicStatus).toBe(AcademicStatus.PASSED);
 
     const progressVersion = baseVersion({
       cutoffConfig: {
@@ -225,7 +227,7 @@ describe('PureGradeCalculator', () => {
     });
     expect(m3.estimatedGrade).toBe(3.8);
     expect(m3.finalGrade).toBeNull();
-    expect(m3.academicStatus).toBe(AcademicStatus.PASSED);
+    expect(m3.academicStatus).toBeNull();
   });
 
   it('calculates DIRECT and AVERAGE single-grade models and flags attendance/failedSubjects', () => {
@@ -257,9 +259,10 @@ describe('PureGradeCalculator', () => {
       attendancePct: 75,
       failedSubjects: 0,
     });
+    // With a final grade, low attendance does not hide the pass (section 4.4).
     expect(lowAttendance.finalGrade).toBe(85);
     expect(lowAttendance.normalizedGrade).toBe(85);
-    expect(lowAttendance.academicStatus).toBe(AcademicStatus.AT_RISK);
+    expect(lowAttendance.academicStatus).toBe(AcademicStatus.PASSED);
 
     const tooManyFailed = calculator.calculate({
       model,
@@ -272,5 +275,114 @@ describe('PureGradeCalculator', () => {
       failedSubjects: 2,
     });
     expect(tooManyFailed.academicStatus).toBe(AcademicStatus.FAILED);
+  });
+  describe('strict grading rule: Decimal, truncated to 1 decimal, NF >= minimum', () => {
+    const model = baseModel(GradingModelType.CUTOFFS);
+    const twoCutoffs = baseVersion({
+      decimals: 1,
+      passingGrade: 3,
+      riskThreshold: 3.5,
+      components: [
+        { id: 'c1', position: 1, name: 'Cut 1', weightPct: 30, required: true },
+        { id: 'c2', position: 2, name: 'Cut 2', weightPct: 70, required: true },
+      ],
+    });
+    const grade = (c1: number, c2: number) =>
+      calculator.calculate({
+        model,
+        version: twoCutoffs,
+        cutoffGrades: [
+          cutoffEntry({ id: '1', componentId: 'c1', grade: c1 }),
+          cutoffEntry({ id: '2', componentId: 'c2', grade: c2 }),
+        ],
+        attendancePct: 90,
+        failedSubjects: 0,
+      });
+
+    it('fails an exact 2.95 (30/70 of 0.08 and 4.18) and keeps it as 2.9', () => {
+      // 0.08 x 30 + 4.18 x 70 = 295.0 / 100 = 2.95 exactly; floats give 2.9499...
+      const result = grade(0.08, 4.18);
+      expect(result.finalGrade).toBe(2.9);
+      expect(result.academicStatus).toBe(AcademicStatus.FAILED);
+    });
+
+    it('fails a 2.99 and never rounds it up to 3.0', () => {
+      // 2.99 x 30 + 2.99 x 70 = 299 / 100 = 2.99 exactly.
+      const result = grade(2.99, 2.99);
+      expect(result.finalGrade).toBe(2.9);
+      expect(result.normalizedGrade).toBe(58);
+      expect(result.academicStatus).toBe(AcademicStatus.FAILED);
+    });
+
+    it('passes an exact 3.0 and the threshold does not turn it into AT_RISK', () => {
+      // 2.3 x 30 + 3.3 x 70 = 69 + 231 = 300 / 100 = 3.0 exactly.
+      const result = grade(2.3, 3.3);
+      expect(result.finalGrade).toBe(3);
+      expect(result.normalizedGrade).toBe(60);
+      expect(result.academicStatus).toBe(AcademicStatus.PASSED);
+    });
+
+    it('passes the 3.45 of the design example even with a 3.5 risk threshold', () => {
+      const result = calculator.calculate({
+        model,
+        version: baseVersion({ decimals: 1, riskThreshold: 3.5 }),
+        cutoffGrades: [
+          cutoffEntry({ id: '1', componentId: 'c1', grade: 3.5 }),
+          cutoffEntry({ id: '2', componentId: 'c2', grade: 4.0 }),
+          cutoffEntry({ id: '3', componentId: 'c3', grade: 3.0 }),
+        ],
+        attendancePct: 90,
+        failedSubjects: 0,
+      });
+      expect(result.finalGrade).toBe(3.4);
+      expect(result.academicStatus).toBe(AcademicStatus.PASSED);
+    });
+
+    it('has no final grade while a cutoff is missing, only an estimate', () => {
+      const result = calculator.calculate({
+        model,
+        version: twoCutoffs,
+        cutoffGrades: [cutoffEntry({ id: '1', componentId: 'c1', grade: 4.0 })],
+        attendancePct: 90,
+        failedSubjects: 0,
+      });
+      expect(result.estimatedGrade).toBe(4);
+      expect(result.finalGrade).toBeNull();
+      expect(result.normalizedGrade).toBeNull();
+      expect(result.academicStatus).toBeNull();
+    });
+
+    it('has no final grade with one cutoff when the model marks none as required', () => {
+      const result = calculator.calculate({
+        model,
+        version: baseVersion({
+          components: twoCutoffs.components.map((component) => ({
+            ...component,
+            required: false,
+          })),
+        }),
+        cutoffGrades: [cutoffEntry({ id: '1', componentId: 'c1', grade: 2.0 })],
+        attendancePct: 90,
+        failedSubjects: 0,
+      });
+      expect(result.finalGrade).toBeNull();
+      expect(result.estimatedGrade).toBe(2);
+      expect(result.academicStatus).toBe(AcademicStatus.AT_RISK);
+    });
+
+    it('fails a passing grade with too many failed subjects', () => {
+      const result = calculator.calculate({
+        model,
+        version: twoCutoffs,
+        cutoffGrades: [
+          cutoffEntry({ id: '1', componentId: 'c1', grade: 4.0 }),
+          cutoffEntry({ id: '2', componentId: 'c2', grade: 4.0 }),
+        ],
+        attendancePct: 90,
+        failedSubjects: 2,
+      });
+      expect(result.finalGrade).toBe(4);
+      expect(result.academicStatus).toBe(AcademicStatus.FAILED);
+    });
   });
 });

@@ -8,6 +8,7 @@ import type {
 } from '../../../common/enums/index.js';
 import type { Transaction } from '../../../common/ports/transaction-runner.js';
 import type {
+  AcademicStatusView,
   CalendarDate,
   ConsolidatedTrackingItem,
   CutoffGrade,
@@ -111,7 +112,7 @@ export interface TrackingConsolidatedFilter {
   programId?: string;
   beneficiaryId?: string;
   status?: TrackingRecordStatus;
-  academicStatus?: AcademicStatus;
+  academicStatus?: AcademicStatusView;
   search?: string;
 }
 
@@ -128,7 +129,12 @@ export abstract class TrackingRecordDao {
 
   abstract findById(id: string): Promise<TrackingRecordBundle | null>;
 
-  abstract findByIdInIes(
+  /**
+   * Loads the record inside `tx` and locks its row (`SELECT ... FOR UPDATE`)
+   * until the transaction ends, so two writes to the same record (two cutoffs
+   * saved at once) run one after the other instead of overwriting each other.
+   */
+  abstract findByIdInIesForUpdate(
     iesId: string,
     id: string,
     tx: Transaction,

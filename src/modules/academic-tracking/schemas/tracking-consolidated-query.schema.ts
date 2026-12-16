@@ -1,8 +1,6 @@
 import { z } from 'zod';
-import {
-  AcademicStatus,
-  TrackingRecordStatus,
-} from '../../../common/enums/index.js';
+import { TrackingRecordStatus } from '../../../common/enums/index.js';
+import { academicStatusViews } from '../academic-tracking.types.js';
 import { paginationSchema } from '../../../common/schemas/pagination.schema.js';
 import {
   identifierSchema,
@@ -15,7 +13,7 @@ export const trackingConsolidatedQuerySchema = paginationSchema.extend({
   programId: identifierSchema.optional(),
   beneficiaryId: identifierSchema.optional(),
   status: z.enum(TrackingRecordStatus).optional(),
-  academicStatus: z.enum(AcademicStatus).optional(),
+  academicStatus: z.enum(academicStatusViews).optional(),
   /** Matches beneficiary full name or document number. */
   search: searchSchema.optional(),
 });

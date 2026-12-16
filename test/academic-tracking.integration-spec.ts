@@ -337,7 +337,7 @@ describe('Academic tracking on Postgres (integration)', () => {
     expect(Number(auditRows[0]?.count)).toBeGreaterThanOrEqual(8);
   });
 
-  it('supports M3 PROGRESS models with getOrCreateForPeriod and enforces increasing progressPct in Postgres', async () => {
+  it('supports M3 PROGRESS models with the record opened with the period and enforces increasing progressPct in Postgres', async () => {
     const progPeriod = await periods.create(
       {
         code: 'INT-2027-2',
@@ -370,8 +370,9 @@ describe('Academic tracking on Postgres (integration)', () => {
       admin,
     );
 
+    // Opening the period creates the record; the read only finds it.
     await lifecycle.open(progPeriod.id, admin);
-    const detail = await tracking.getOrCreateForPeriod(
+    const detail = await tracking.findForPeriod(
       BEN_ACTIVE_ID,
       progPeriod.id,
       operator,

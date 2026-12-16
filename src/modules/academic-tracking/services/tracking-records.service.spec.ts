@@ -191,12 +191,18 @@ describe('TrackingRecordsService', () => {
     );
   });
 
-  it('dynamically creates a record on getOrCreateForPeriod and validates canWriteGrades', async () => {
-    const created = await service.getOrCreateForPeriod(
-      'ben-1',
-      'period-1',
+  it('reads a record by period without creating it and validates canWriteGrades', async () => {
+    // A read never creates the record: 404 and nothing in the audit log.
+    await expect(
+      service.findForPeriod('ben-1', 'period-1', operator),
+    ).rejects.toThrow(NotFoundException);
+    expect(audit.entries).toHaveLength(0);
+
+    await service.create(
+      { beneficiaryId: 'ben-1', periodId: 'period-1' },
       operator,
     );
+    const created = await service.findForPeriod('ben-1', 'period-1', operator);
     expect(created.record.versionId).toBe('ver-1');
     expect(created.record.status).toBe(TrackingRecordStatus.OPEN);
     expect(audit.entries).toHaveLength(1);
@@ -422,8 +428,9 @@ describe('TrackingRecordsService', () => {
       { componentId: 'c3', grade: 4.0, notGraded: false, submit: true },
       operator,
     );
+    // Section 4.4: with a final grade, low attendance is a warning, not AT_RISK.
     expect(third.detail.record.finalGrade).toBe(3.7);
-    expect(third.detail.record.academicStatus).toBe(AcademicStatus.AT_RISK);
+    expect(third.detail.record.academicStatus).toBe(AcademicStatus.PASSED);
 
     // Request closure -> CLOSURE_REQUESTED (locks edits).
     const requested = await service.requestClosure(record.id, operator);

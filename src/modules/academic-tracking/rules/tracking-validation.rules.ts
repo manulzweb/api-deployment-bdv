@@ -237,7 +237,11 @@ export function assertObservationsForRiskOrFailure(params: {
   }
 }
 
-/** Enforces that all required components of the model version are SUBMITTED. */
+/**
+ * Enforces that all required components of the model version are SUBMITTED.
+ * When the model marks none as required, every component is: the record has no
+ * final grade until all its cutoffs are loaded (section 4.4).
+ */
 export function assertAllRequiredCutoffsSubmitted(
   version: GradingModelVersion,
   cutoffGrades: readonly CutoffGrade[],
@@ -247,8 +251,10 @@ export function assertAllRequiredCutoffsSubmitted(
       .filter((entry) => entry.status === CutoffGradeStatus.SUBMITTED)
       .map((entry) => entry.componentId),
   );
-  const missing = version.components.filter(
-    (component) => component.required && !submittedIds.has(component.id),
+  const required = version.components.filter((component) => component.required);
+  const mustBeSubmitted = required.length > 0 ? required : version.components;
+  const missing = mustBeSubmitted.filter(
+    (component) => !submittedIds.has(component.id),
   );
   if (missing.length > 0) {
     const names = missing.map((item) => item.name).join(', ');

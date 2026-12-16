@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import {
-  AcademicStatus,
   AverageType,
   CutoffGradeStatus,
   CutoffGradeType,
@@ -11,6 +10,7 @@ import {
   SingleGradeMode,
   TrackingRecordStatus,
 } from '../../../common/enums/index.js';
+import { academicStatusViews } from '../academic-tracking.types.js';
 import { pageResponseSchema } from '../../../common/schemas/page.schema.js';
 
 const cutoffGradeResponseSchema = z.strictObject({
@@ -98,7 +98,7 @@ const trackingRecordBaseResponseSchema = z.strictObject({
   estimatedGrade: z.number().nullable(),
   finalGrade: z.number().nullable(),
   normalizedGrade: z.number().nullable(),
-  academicStatus: z.enum(AcademicStatus).nullable(),
+  academicStatus: z.enum(academicStatusViews),
   attendancePct: z.number().nullable(),
   failedSubjects: z.int().nullable(),
   merits: z.string().nullable(),
