@@ -48,7 +48,7 @@ La matriz rol → permisos está en `src/common/enums/index.ts` y sigue la secci
 
 ## 5. Protección HTTP
 
-- Helmet, CORS con `TRUSTED_ORIGINS`, cookies firmadas y CSRF de doble envío con `csrf-csrf` (excepto las rutas de sesión `/api/v1/auth/*` y las de better-auth `/api/auth/*`): el token se pide en `GET /api/v1/csrf-token`, se envía en la cabecera `X-CSRF-Token` y queda ligado a un identificador del navegador en una cookie firmada.
+- Helmet, CORS con `TRUSTED_ORIGINS` (fuera de producción también `http://localhost` y `http://127.0.0.1` en cualquier puerto, para CORS y para Better Auth), cookies firmadas y CSRF de doble envío con `csrf-csrf` (excepto las rutas de sesión `/api/v1/auth/*` y las de better-auth `/api/auth/*`): el token se pide en `GET /api/v1/csrf-token`, se envía en la cabecera `X-CSRF-Token` y queda ligado a un identificador del navegador en una cookie firmada.
 - Fechas sin hora se leen en la zona del programa (`America/Bogota`, -05:00): el inicio de un periodo es el comienzo del día; fin, plazo de notas y prórrogas, el final del día.
 - `ThrottlerGuard` global: 20 peticiones por minuto.
 

@@ -8,7 +8,7 @@ import { createBetterAuth } from '../config/better-auth.config.js';
 import { Role } from '../../../common/enums/index.js';
 import { mountBetterAuth } from '../setup/mount-better-auth.js';
 
-const BASE = 'http://localhost:3002';
+const BASE = 'http://localhost:3000';
 const config: AuthConfig = {
   baseURL: BASE,
   secret: 'test-secret-with-more-than-32-characters!!',

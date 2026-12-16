@@ -43,9 +43,9 @@ después no modifica los usuarios existentes. Los archivos se copian en la image
 
 | Recurso            | Dirección                              |
 | ------------------ | -------------------------------------- |
-| API                | `http://localhost:3002/api/v1`         |
-| Estado             | `http://localhost:3002/health`         |
-| Swagger            | `http://localhost:3002/api/docs`       |
+| API                | `http://localhost:3000/api/v1`         |
+| Estado             | `http://localhost:3000/health`         |
+| Swagger            | `http://localhost:3000/api/docs`       |
 | Contrato (OpenAPI) | [docs/openapi.json](docs/openapi.json) |
 
 Swagger no se publica con `NODE_ENV=production`.

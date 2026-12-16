@@ -107,7 +107,7 @@ export class StudentsController {
 
 1. Agrega al `.env`:
    ```
-   BETTER_AUTH_URL=http://localhost:3002
+   BETTER_AUTH_URL=http://localhost:3000
    BETTER_AUTH_SECRET=        # genera uno con: openssl rand -base64 48
    TRUSTED_ORIGINS=http://localhost:5173
    DATABASE_URL=postgres://nodejs:123456@localhost:5434/postgres

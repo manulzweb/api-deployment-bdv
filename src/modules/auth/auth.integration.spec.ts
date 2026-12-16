@@ -17,7 +17,7 @@ import type { AuthUser } from '../../common/decorators/auth-user.js';
 import { ScopeService } from './services/scope.service.js';
 import { mountBetterAuth } from './setup/mount-better-auth.js';
 
-const BASE = 'http://localhost:3002';
+const BASE = 'http://localhost:3000';
 const PASSWORD = 'SecurePassword123';
 const config: AuthConfig = {
   baseURL: BASE,

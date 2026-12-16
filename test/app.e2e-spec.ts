@@ -51,3 +51,63 @@ it('sends a content security policy outside production, without the HTTPS upgrad
     await app.close();
   }
 });
+
+describe('CORS', () => {
+  async function corsApp(env: Record<string, string>) {
+    // CORS answers the preflight itself, so no module or route is needed.
+    const module = await Test.createTestingModule({}).compile();
+    const app = module.createNestApplication<NestExpressApplication>({
+      bodyParser: false,
+    });
+    configureSecurity(
+      app,
+      new ConfigService({ COOKIE_SECRET: 'c'.repeat(32), ...env }),
+    );
+    await app.init();
+    return app;
+  }
+
+  async function allowedOrigin(
+    app: NestExpressApplication,
+    origin: string,
+  ): Promise<unknown> {
+    const response = await request(app.getHttpServer())
+      .options('/health')
+      .set('Origin', origin)
+      .set('Access-Control-Request-Method', 'GET');
+    return response.headers['access-control-allow-origin'];
+  }
+
+  it('accepts localhost and 127.0.0.1 on any port outside production', async () => {
+    const app = await corsApp({ NODE_ENV: 'development' });
+    try {
+      expect(await allowedOrigin(app, 'http://localhost:3001')).toBe(
+        'http://localhost:3001',
+      );
+      expect(await allowedOrigin(app, 'http://127.0.0.1:8080')).toBe(
+        'http://127.0.0.1:8080',
+      );
+      expect(await allowedOrigin(app, 'http://evil.com')).toBeUndefined();
+      expect(
+        await allowedOrigin(app, 'http://localhost.evil.com'),
+      ).toBeUndefined();
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('accepts only the configured origins in production', async () => {
+    const app = await corsApp({
+      NODE_ENV: 'production',
+      TRUSTED_ORIGINS: 'https://app.example.com',
+    });
+    try {
+      expect(await allowedOrigin(app, 'https://app.example.com')).toBe(
+        'https://app.example.com',
+      );
+      expect(await allowedOrigin(app, 'http://localhost:3001')).toBeUndefined();
+    } finally {
+      await app.close();
+    }
+  });
+});

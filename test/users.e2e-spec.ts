@@ -301,7 +301,7 @@ describe('Users (e2e)', () => {
       await api
         .request()
         .post('/api/auth/sign-in/email')
-        .set('Origin', 'http://localhost:3002')
+        .set('Origin', 'http://localhost:3000')
         .send({ email, password: 'ClaveSegura123' }) // gitleaks:allow -- Test login fixture.
         .expect(401);
       await admin
