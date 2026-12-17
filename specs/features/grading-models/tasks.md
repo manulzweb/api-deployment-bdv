@@ -12,3 +12,4 @@
 - [x] GM-T010: DAO Prisma (`grading_models`, `grading_model_versions`, `cutoff_configs`, `single_grade_configs`, `grading_model_components`, `promotion_rules`, `risk_rules`, `ies_grading_models`).
 - [x] GM-T012: Corrección de periodos cerrados: la asignación no empieza ni cubre un periodo cerrado (global o por IES).
 - [x] GM-T011: Validar que `programId` pertenece a la IES.
+- [ ] GM-T013: Exponer `delegatesGradingModel` en la entidad IES para que un operador con delegación asigne modelos (hoy siempre `false`).

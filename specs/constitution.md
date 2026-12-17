@@ -4,7 +4,7 @@
 
 Beca de tu Vida es la API REST de la plataforma de seguimiento del programa de becas de la Secretaría de Educación. Gestiona instituciones de educación superior (IES), periodos académicos, beneficiarios, su seguimiento académico y la bitácora de cambios.
 
-La fuente funcional es `docs/diseno-funcional-v1.0.md`. Estos specs la traducen a reglas técnicas verificables.
+La fuente funcional es `docs/diseno-funcional/diseno-funcional-v1.0.md`. Estos specs la traducen a reglas técnicas verificables.
 
 ## 2. Stack tecnológico
 

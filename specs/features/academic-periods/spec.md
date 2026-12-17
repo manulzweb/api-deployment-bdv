@@ -9,7 +9,8 @@
 - El ADMIN amplía el plazo de una IES con motivo; la fecha nueva es posterior al plazo vigente.
 - El ADMIN cierra el periodo para toda la plataforma. Para una IES, el operador solicita el cierre y el ADMIN lo aprueba o lo rechaza con motivo.
 - Un periodo cerrado se reabre con motivo y una fecha límite de notas futura (`endDate` opcional), y solo con `period:reopen`.
-- `canWriteGrades({ periodId, iesId }, date?)` indica si una IES puede cargar notas.
+- `canWriteGrades({ periodId, iesId }, date?)` indica si una IES puede cargar notas: periodo `OPEN`, IES sin cierre propio y fecha dentro del plazo efectivo (la ampliación si es posterior al cierre ordinario).
+- Las fechas aceptan ISO 8601 con o sin hora.
 
 ## Transiciones
 

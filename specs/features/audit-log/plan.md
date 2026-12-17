@@ -14,4 +14,4 @@
 3. Interceptor que lee motivo, entidad, estudiante e IP.
 4. Saneamiento de valores sensibles.
 5. Rutas de consulta paginadas.
-6. Conectar el puerto `AuditLogger` de `common/` al `AuditService` (pendiente).
+6. Conectar el puerto `AuditLogger` de `common/` con `PrismaAuditLogger` (hecho).

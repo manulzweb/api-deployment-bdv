@@ -1,6 +1,6 @@
 # Reglas del diseño funcional y la base de datos
 
-Compara las reglas de `docs/diseno-funcional-v1.0.md` con lo que la base de datos impide por sí misma. Una regla en la base de datos se cumple aunque alguien escriba sin pasar por la API.
+Compara las reglas de `docs/diseno-funcional/diseno-funcional-v1.0.md` con lo que la base de datos impide por sí misma. Una regla en la base de datos se cumple aunque alguien escriba sin pasar por la API.
 
 - ✅ **Ya estaba** en el esquema.
 - 🆕 **Añadida** en la migración `20261215000000_grading_rules` (`public`) y en `20261215000100_grading_rules` (esquema de cada IES). Los `CHECK` son `NOT VALID`: las filas anteriores se revisan cuando cambian.
