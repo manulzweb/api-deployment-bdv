@@ -35,6 +35,6 @@ import {
     { provide: IesDirectory, useClass: IesServiceDirectory },
     { provide: ProgramDirectory, useClass: ProgramsServiceDirectory },
   ],
-  exports: [BeneficiaryImportService],
+  exports: [BeneficiaryImportService, BeneficiariesService],
 })
 export class BeneficiariesModule {}

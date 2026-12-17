@@ -83,6 +83,12 @@ Las tablas en `public` y por esquema IES (`ies_<code>`) ya existen en las migrac
 
 Campos de `specs/features/beneficiaries/spec.md`: `full_name`, `document_number` (único global vía `public.beneficiary_index` sincronizado por el trigger `trg_beneficiaries_sync_index`), `email`, `phone`, `origin_school`, `program_id`, `current_semester`, `admission_date`, `cohort_year`, `status`.
 
+### Autorreportes (HU-14)
+
+- `public.self_report_questions` y `public.self_report_options`: banco cargado por migración. `score` es nulo hasta aprobar la escala oficial; los seeds de desarrollo ponen una escala de demostración.
+- `public.self_report_forms`: versiones; `questions` guarda una copia inmutable de cada pregunta habilitada (texto, tipo, orden, obligatoriedad, condición, si puntúa, y sus opciones con puntaje) tal como estaba al publicar, y `trend_bands` las bandas de tendencia. Un cambio del banco no altera las versiones publicadas. Las versiones del formato antiguo se conservan y se leen como `legacy`.
+- `ies_<código>.self_report_answers`: una fila por respuesta, con FK compuesta `(question_id, option_id)` a las opciones de esa pregunta. No está en las vistas consolidadas: se lee por IES.
+
 ## 4. Reglas de calificación
 
 La base de datos hace cumplir el número de cortes de cada IES (de 1 a 6), los pesos, la escala, el bloqueo de lo publicado o enviado y el cierre. La lista completa, comparada con el diseño funcional, está en `docs/guides/reglas-diseno-base-de-datos.md`.
@@ -103,6 +109,7 @@ La base de datos hace cumplir el número de cortes de cada IES (de 1 a 6), los p
 | `20261214120100_fix_database_triggers_and_views` | Bloqueo de versiones `ARCHIVED`, actualización en sitio de `beneficiary_index` y 18 vistas consolidadas       |
 | `20261214130000_validate_user_constraints`       | Valida los checks de `user` que ninguna fila incumple                                                         |
 | `20261215000000_grading_rules`                   | Reglas de calificación de `public`                                                                            |
+| `20261216100000_self_report_question_bank`       | HU-14: banco de 26 preguntas, opciones, enum `SelfReportResponseType` y `self_report_forms.trend_bands`       |
 
 ### Esquema por IES (`prisma/tenant/migrations/`)
 
@@ -112,6 +119,7 @@ La base de datos hace cumplir el número de cortes de cada IES (de 1 a 6), los p
 | `20261214152714_fix_tenant_constraints`         | Índices de `beneficiaries`, `condonation_plans` y `evidences` y checks de integridad en tenant   |
 | `20261215000000_cutoff_grade_correction_reason` | Columna `cutoff_grades.correction_reason`                                                        |
 | `20261215000100_grading_rules`                  | Reglas de notas, fichas y cierres (checks `NOT VALID`)                                           |
+| `20261216100000_self_report_answers`            | HU-14: `self_report_answers` (una fila por respuesta) y `self_reports.answers` admite nulo       |
 
 ### Cómo se aplican
 

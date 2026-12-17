@@ -327,14 +327,35 @@ model SelfReport {
   /// Name of the window in academic_periods.self_report_windows.
   windowName    String           @map("window_name") @db.VarChar(50)
   formId        String           @map("form_id")
-  answers       Json
+  /// Old JSON answers, kept for the rows written before self_report_answers.
+  /// New self-reports leave it null: their answers are self_report_answers.
+  answers       Json?
   trend         SelfReportTrend?
   submittedAt   DateTime         @default(now()) @map("submitted_at") @db.Timestamptz(3)
 
-  beneficiary Beneficiary @relation(fields: [beneficiaryId], references: [id], onDelete: Restrict)
+  beneficiary Beneficiary        @relation(fields: [beneficiaryId], references: [id], onDelete: Restrict)
+  answerItems SelfReportAnswer[]
 
   @@unique([beneficiaryId, periodId, windowName])
   @@map("self_reports")
+}
+
+/// One answer of a self-report: the option chosen (closed questions) or the
+/// text written (open ones). The migration adds the FKs to the question bank
+/// in public, and a composite one so the option belongs to that question.
+model SelfReportAnswer {
+  id           String   @id @default(uuid())
+  selfReportId String   @map("self_report_id")
+  questionId   String   @map("question_id")
+  optionId     String?  @map("option_id")
+  answerText   String?  @map("answer_text") @db.VarChar(1000)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  selfReport SelfReport @relation(fields: [selfReportId], references: [id], onDelete: Restrict)
+
+  @@unique([selfReportId, questionId])
+  @@index([questionId])
+  @@map("self_report_answers")
 }
 
 // ---------- Condonation plan ----------

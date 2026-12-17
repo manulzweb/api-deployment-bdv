@@ -525,15 +525,75 @@ model RiskRule {
 
 // ---------- Catalogs ----------
 
-/// Versioned questions of the self-report form.
+/// A version of the self-report questionnaire: the questions of the bank the
+/// administrator enabled. `questions` holds a full copy of them as published
+/// (text, options and scores), in the order shown, so a later change of the
+/// bank never alters a version already answered. Rows in an older format are
+/// read as legacy and cannot be answered. A new selection is a new version.
 model SelfReportForm {
-  id        String   @id @default(uuid())
-  version   Int      @unique
-  questions Json
-  active    Boolean  @default(true)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  id         String   @id @default(uuid())
+  version    Int      @unique
+  questions  Json
+  /// [{ trend, minimum }]: the lowest average of each trend. Null until a
+  /// scoring is approved; without it no trend can be calculated.
+  trendBands Json?    @map("trend_bands")
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@map("self_report_forms")
+}
+
+enum SelfReportResponseType {
+  FREQUENCY
+  INTENSITY
+  BINARY
+  OPEN_TEXT
+}
+
+/// Bank of preset self-report questions (Q01 to Q26). The API reads it but
+/// never edits it: the administrator only chooses which ones a version uses.
+model SelfReportQuestion {
+  id                String                 @id @default(uuid())
+  code              String                 @unique @db.VarChar(20)
+  text              String                 @db.VarChar(500)
+  responseType      SelfReportResponseType @map("response_type")
+  /// Default of the versions that include it; a version keeps its own copy.
+  required          Boolean                @default(true)
+  /// Whether its answer counts in the average that gives the trend.
+  scored            Boolean                @default(true)
+  displayOrder      Int                    @unique @map("display_order")
+  /// Shown only when this option of another question is chosen (Q18 after "Sí" in Q17).
+  conditionOptionId String?                @map("condition_option_id")
+  createdAt         DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  options         SelfReportOption[]
+  conditionOption SelfReportOption?  @relation("SelfReportQuestionCondition", fields: [conditionOptionId], references: [id], onDelete: Restrict)
+
+  @@index([conditionOptionId])
+  @@map("self_report_questions")
+}
+
+/// The options a closed question accepts. `score` is its value in the average;
+/// null until a scoring is approved.
+model SelfReportOption {
+  id           String   @id @default(uuid())
+  questionId   String   @map("question_id")
+  label        String   @db.VarChar(100)
+  value        String   @db.VarChar(50)
+  score        Decimal? @db.Decimal(5, 2)
+  displayOrder Int      @map("display_order")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  question     SelfReportQuestion   @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  conditionFor SelfReportQuestion[] @relation("SelfReportQuestionCondition")
+
+  @@unique([questionId, value])
+  @@unique([questionId, displayOrder])
+  /// Target of the composite FK of the answers: an option of that question.
+  @@unique([questionId, id])
+  @@map("self_report_options")
 }
 
 /// Activities a beneficiary may choose for the condonation plan.

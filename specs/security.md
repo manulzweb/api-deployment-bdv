@@ -32,6 +32,10 @@ Mecanismos:
 
 La matriz rol → permisos está en `src/common/enums/index.ts` y sigue la sección 11 del diseño funcional.
 
+- `self-report:configure` (HU-14): solo `ADMIN`. Configura el cuestionario de autorreportes (banco y versiones); no se extiende a operadores ni supervisores sin aprobación.
+- Las respuestas individuales de los autorreportes solo las ven el `ADMIN` y el estudiante que respondió; la exportación `DETAILED` es solo del `ADMIN` (403 para los demás).
+- La escala de puntuación (puntaje de cada opción, preguntas que puntúan y bandas) solo la ve el `ADMIN`: el estudiante recibe sus preguntas y respuestas sin puntajes, también en el detalle de su autorreporte.
+
 ## 3. Registro de usuarios
 
 - No hay registro público (`disableSignUp`).
@@ -60,6 +64,7 @@ La matriz rol → permisos está en `src/common/enums/index.ts` y sigue la secci
 ## 7. Bitácora
 
 - Toda acción sensible (crear, editar, cambiar estado, reabrir periodo) queda registrada con usuario, rol, IES, motivo, IP y cambio.
+- Las exportaciones quedan registradas como `REPORT_EXPORT` con filtros y número de filas, nunca con las filas (autorreportes, HU-14).
 - Los valores sensibles se sanean antes de guardarse.
 - La tabla `audit_logs` es de solo inserción.
 
