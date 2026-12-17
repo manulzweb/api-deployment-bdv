@@ -14595,6 +14595,257 @@
         "tags": ["Academic Tracking"]
       }
     },
+    "/api/v1/tracking-records/{id}/cutoff-grades/{cutoffId}/history": {
+      "get": {
+        "description": "Returns the chronological creation and correction history for a cutoff grade, including user, timestamp, reason and previous values.",
+        "operationId": "AcademicTrackingController_getCutoffHistory_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "cutoffId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Chronological cutoff grade history.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "cutoffId": {
+                      "type": "string"
+                    },
+                    "entries": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "action": {
+                            "type": "string",
+                            "enum": [
+                              "CREATE",
+                              "UPDATE",
+                              "SOFT_DELETE",
+                              "STATUS_CHANGE",
+                              "PROMOTION",
+                              "PERIOD_REOPEN",
+                              "EVIDENCE_UPLOAD",
+                              "REPORT_EXPORT"
+                            ]
+                          },
+                          "changedById": {
+                            "type": "string"
+                          },
+                          "changedByName": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "changedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "reason": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "previousValue": {
+                            "nullable": true,
+                            "type": "object",
+                            "properties": {
+                              "grade": {
+                                "nullable": true,
+                                "type": "number"
+                              },
+                              "cumulativeGrade": {
+                                "nullable": true,
+                                "type": "number"
+                              },
+                              "progressPct": {
+                                "nullable": true,
+                                "type": "number"
+                              },
+                              "gradedOn": {
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "notGraded": {
+                                "type": "boolean"
+                              },
+                              "notGradedReason": {
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "notes": {
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": ["DRAFT", "SUBMITTED"]
+                              },
+                              "correctionReason": {
+                                "nullable": true,
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "grade",
+                              "cumulativeGrade",
+                              "progressPct",
+                              "gradedOn",
+                              "notGraded",
+                              "notGradedReason",
+                              "notes",
+                              "status",
+                              "correctionReason"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "newValue": {
+                            "nullable": true,
+                            "type": "object",
+                            "properties": {
+                              "grade": {
+                                "nullable": true,
+                                "type": "number"
+                              },
+                              "cumulativeGrade": {
+                                "nullable": true,
+                                "type": "number"
+                              },
+                              "progressPct": {
+                                "nullable": true,
+                                "type": "number"
+                              },
+                              "gradedOn": {
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "notGraded": {
+                                "type": "boolean"
+                              },
+                              "notGradedReason": {
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "notes": {
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": ["DRAFT", "SUBMITTED"]
+                              },
+                              "correctionReason": {
+                                "nullable": true,
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "grade",
+                              "cumulativeGrade",
+                              "progressPct",
+                              "gradedOn",
+                              "notGraded",
+                              "notGradedReason",
+                              "notes",
+                              "status",
+                              "correctionReason"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "action",
+                          "changedById",
+                          "changedByName",
+                          "changedAt",
+                          "reason",
+                          "previousValue",
+                          "newValue"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["cutoffId", "entries"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires one of these permissions: tracking-record:create, tracking-record:review, reports:view.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Tracking record or cutoff grade not found, or outside scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get audit history for a cutoff grade",
+        "tags": ["Academic Tracking"]
+      }
+    },
     "/api/v1/tracking-records/{id}/metrics": {
       "patch": {
         "description": "Updates attendance, failed subjects, merits, observations, recommendations and extracurricular English data.",
@@ -14659,10 +14910,6 @@
                         "type": "number",
                         "minimum": 0,
                         "maximum": 999.99
-                      },
-                      "passed": {
-                        "nullable": true,
-                        "type": "boolean"
                       },
                       "languageLevel": {
                         "nullable": true,
