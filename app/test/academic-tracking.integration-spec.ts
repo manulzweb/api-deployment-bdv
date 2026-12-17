@@ -327,8 +327,9 @@ describe('Academic tracking on Postgres (integration)', () => {
       },
       operator,
     );
-    expect(c3.detail.record.finalGrade).toBe(3.7);
-    expect(c3.detail.record.normalizedGrade).toBe(74);
+    // Exact 4.7 × 30% + 2.2 × 30% + 4.0 × 40% = 3.67, without rounding.
+    expect(c3.detail.record.finalGrade).toBe(3.67);
+    expect(c3.detail.record.normalizedGrade).toBe(73.4);
     expect(c3.detail.record.academicStatus).toBe(AcademicStatus.PASSED);
 
     await workflow.requestClosure(recordId, operator);
