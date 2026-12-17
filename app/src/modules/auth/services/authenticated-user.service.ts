@@ -37,8 +37,13 @@ export class AuthenticatedUserService {
   ) {}
 
   async find(userId: string, sessionId: string): Promise<AuthUser | null> {
+    // Layers 3 and 4 read independent rows: fetch them in one round trip.
+    const [session, record] = await Promise.all([
+      this.sessions.findById(sessionId),
+      this.users.findById(userId),
+    ]);
+
     // ---- Layer 3: session ----
-    const session = await this.sessions.findById(sessionId);
     if (!session) {
       return null; // closed or revoked
     }
@@ -50,7 +55,6 @@ export class AuthenticatedUserService {
     }
 
     // ---- Layer 4: user ----
-    const record = await this.users.findById(userId);
     if (!record) {
       return null;
     }

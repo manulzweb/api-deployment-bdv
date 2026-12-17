@@ -1,6 +1,11 @@
-import type { ThrottlerModuleOptions } from '@nestjs/throttler';
+import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { ClientThrottlerGuard } from '../common/guards/client-throttler.guard.js';
 
-/** 20 requests per minute and client unless a route sets its own limit. */
-export const throttleConfig: ThrottlerModuleOptions = [
-  { ttl: 60_000, limit: 20 },
-];
+/** Load after authentication so the verified account owns its quota. */
+@Module({
+  imports: [ThrottlerModule.forRoot([{ ttl: 1_000, limit: 100 }])],
+  providers: [{ provide: APP_GUARD, useClass: ClientThrottlerGuard }],
+})
+export class RateLimitModule {}

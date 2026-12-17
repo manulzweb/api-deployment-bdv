@@ -150,6 +150,23 @@ export class PrismaGradingModelDao extends GradingModelDao {
     return row && toVersion(row);
   }
 
+  async findVersionsByModels(
+    gradingModelIds: string[],
+  ): Promise<Map<string, GradingModelVersion[]>> {
+    const byModel = new Map<string, GradingModelVersion[]>(
+      gradingModelIds.map((id) => [id, []]),
+    );
+    if (!gradingModelIds.length) return byModel;
+    const rows = await this.prisma.gradingModelVersion.findMany({
+      where: { gradingModelId: { in: gradingModelIds } },
+      include: VERSION_INCLUDE,
+      orderBy: [{ gradingModelId: 'asc' }, { version: 'asc' }],
+    });
+    for (const row of rows)
+      byModel.get(row.gradingModelId)?.push(toVersion(row));
+    return byModel;
+  }
+
   async findVersionsByModel(
     gradingModelId: string,
     tx?: Transaction,

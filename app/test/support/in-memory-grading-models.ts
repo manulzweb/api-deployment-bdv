@@ -89,6 +89,17 @@ export class InMemoryGradingModelDao extends GradingModelDao {
     return this.versions.find((version) => version.id === id);
   }
 
+  async findVersionsByModels(
+    gradingModelIds: string[],
+  ): Promise<Map<string, GradingModelVersion[]>> {
+    const entries = await Promise.all(
+      gradingModelIds.map(
+        async (id) => [id, await this.findVersionsByModel(id)] as const,
+      ),
+    );
+    return new Map(entries);
+  }
+
   async findVersionsByModel(
     gradingModelId: string,
   ): Promise<GradingModelVersion[]> {
