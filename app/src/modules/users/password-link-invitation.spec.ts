@@ -61,7 +61,7 @@ describe('PasswordLinkInvitation', () => {
     expect(sendAccountInvitationEmail).toHaveBeenCalledWith(
       'new@example.com',
       'New User',
-      `http://api.test/api/auth/reset-password/${token}?callbackURL=${encodeURIComponent('http://front.test/reset-password')}`,
+      `http://front.test/reset-password?token=${token}`,
     );
   });
 

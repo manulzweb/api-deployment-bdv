@@ -31,13 +31,14 @@ export class InMemoryUsersDao extends UsersDao {
   }
 
   async findAll(
-    { role, status, iesId, search }: UserFilter,
+    { staffOnly, role, status, iesId, search }: UserFilter,
     pagination: PaginationQueryDto,
   ): Promise<Page<User>> {
     const text = search?.toLowerCase() ?? '';
     const matches = this.store
       .filter(
         (user) =>
+          (!staffOnly || user.role !== Role.STUDENT) &&
           (role === undefined || user.role === role) &&
           (status === undefined || user.status === status) &&
           (iesId === undefined || user.iesId === iesId) &&

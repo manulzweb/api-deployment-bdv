@@ -172,7 +172,13 @@ function toLiteralTerm(
  * right ((name OR email) AND role ...) or group them (AND(role ..., OR(name,
  * email))), and this order means the same in both.
  */
-function toWhere({ role, status, iesId, search }: UserFilter): Where[] {
+function toWhere({
+  staffOnly,
+  role,
+  status,
+  iesId,
+  search,
+}: UserFilter): Where[] {
   const where: Where[] = [];
   if (search) {
     for (const field of ['name', 'email']) {
@@ -185,6 +191,8 @@ function toWhere({ role, status, iesId, search }: UserFilter): Where[] {
       });
     }
   }
+  if (staffOnly)
+    where.push({ field: 'role', operator: 'ne', value: Role.STUDENT });
   if (role) where.push({ field: 'role', value: role });
   if (status) where.push({ field: 'status', value: status });
   if (iesId) where.push({ field: 'iesId', value: iesId });

@@ -18,17 +18,61 @@ describe('PeriodDeadlineNotifier', () => {
     send: (email: string) => Promise<void> = async () => undefined,
   ) {
     const findOne = vi.fn().mockResolvedValue(period);
+    const calendars = vi.fn();
     const mail = {
       sendPeriodDeadlinesEmail: vi.fn((email: string) => send(email)),
     };
     const notifier = new PeriodDeadlineNotifier(
       { subscribe: vi.fn() },
-      { findOne } as never,
+      { findOne, calendars } as never,
       { findActiveOperators: vi.fn().mockResolvedValue(operators) },
       mail as never,
     );
-    return { notifier, mail, findOne };
+    return { notifier, mail, findOne, calendars };
   }
+
+  it('sends only the resolved calendar of each institution', async () => {
+    const { notifier, mail, findOne, calendars } = createNotifier([
+      { email: 'a@example.com', name: 'A', iesId: 'a' },
+      { email: 'b@example.com', name: 'B', iesId: 'b' },
+      { email: 'c@example.com', name: 'C', iesId: 'c' },
+    ]);
+    const base = { ...period.gradeCutoffWindows[0], modelId: 'model' };
+    const override = { ...base, iesId: 'a', endDate: new Date('2026-03-03') };
+    const scoped = { ...period, gradeCutoffWindows: [base, override] };
+    findOne.mockResolvedValue(scoped);
+    calendars.mockResolvedValue(
+      new Map([
+        ['a', [override]],
+        ['b', [base]],
+      ]),
+    );
+
+    await notifier.notify({
+      periodId: 'period-1',
+      code: period.code,
+      userId: 'u',
+      openedAt: new Date(),
+    });
+
+    expect(calendars).toHaveBeenCalledWith(scoped, ['a', 'b', 'c']);
+    expect(mail.sendPeriodDeadlinesEmail).toHaveBeenCalledTimes(3);
+    for (const [id, windows] of [
+      ['a', [override]],
+      ['b', [base]],
+      ['c', []],
+    ] as const) {
+      expect(mail.sendPeriodDeadlinesEmail).toHaveBeenCalledWith(
+        id + '@example.com',
+        id.toUpperCase(),
+        {
+          periodCode: period.code,
+          gradeDeadline: period.gradeDeadline,
+          windows,
+        },
+      );
+    }
+  });
 
   it('sends the cutoff windows and ordinary deadline to each operator', async () => {
     const { notifier, mail } = createNotifier([

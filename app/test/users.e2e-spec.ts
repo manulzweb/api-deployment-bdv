@@ -89,6 +89,20 @@ describe('Users (e2e)', () => {
   afterAll(() => api?.close());
 
   describe('access by role (RBAC)', () => {
+    it('excludes student accounts before counting staff pages', async () => {
+      await api.signInAs(Role.STUDENT, undefined, 'student-directory');
+      const students = await admin.get('/users?role=STUDENT').expect(200);
+      expect(students.body.meta.total).toBeGreaterThan(0);
+      const filtered = await admin
+        .get('/users?staffOnly=true&role=STUDENT')
+        .expect(200);
+      expect(filtered.body).toMatchObject({ data: [], meta: { total: 0 } });
+      const staff = await admin
+        .get('/users?staffOnly=true&limit=1')
+        .expect(200);
+      expect(staff.body.data[0].role).not.toBe(Role.STUDENT);
+    });
+
     it('answers 401 without a token', async () => {
       await api.anonymous().get('/users').expect(401);
     });

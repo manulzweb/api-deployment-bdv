@@ -12,7 +12,7 @@
 - Cambio de estado con `status`, `reason` y `effectiveDate`.
 - Estados: `ACTIVE`, `DEFERRED`, `SUSPENDED`, `BENEFIT_LOST`, `WITHDRAWN`, `GRADUATED`, `CONDONED`. Todo beneficiario nuevo empieza en `ACTIVE`.
 - Transiciones (diseño funcional, sección 5.1): `ACTIVE` → `DEFERRED`, `SUSPENDED`, `GRADUATED`, `WITHDRAWN`; `DEFERRED` → `ACTIVE`; `SUSPENDED` → `ACTIVE`, `BENEFIT_LOST`; `GRADUATED` → `CONDONED`. `WITHDRAWN` y `CONDONED` son finales. Provisional: `BENEFIT_LOST` es reversible por la Secretaría según el diseño, pero sin estado destino definido no se permite ninguna salida; pedir el mismo estado se rechaza hasta confirmar la política.
-- Todas las rutas exigen `students:manage`.
+- Listado y ficha requieren `students:view` (administrador, supervisor y operador según alcance). Registro, edición, estado, validación e importación requieren `students:manage`.
 - El alcance institucional se aplica sin importar los filtros del cliente.
 - El número de documento es único en todas las IES (`public.beneficiary_index`).
 - La IES del beneficiario la resuelve la capa de datos desde el índice, nunca la petición.
@@ -26,3 +26,7 @@
 - Documento ya registrado en cualquier IES, transición de estado no permitida (incluido pedir el mismo estado, de forma provisional) o estado cambiado por otra petición: `409`.
 - Carga masiva: `400` sin archivo o con un libro no válido, `413` por encima de 2 MiB, `200` con el informe. Solo un documento duplicado (`ALREADY_REGISTERED`) o una IES o programa inexistente o fuera del alcance (`NOT_FOUND`) rechazan una fila; cualquier otro error, incluido otro conflicto, detiene la importación.
 - Programa inactivo o IES cuyo esquema aún no existe: `409`. Semestre mayor que la duración del programa: `400`. En la carga masiva rechazan solo su fila (`NOT_FOUND` e `INVALID_ROW`).
+
+## Directorios
+
+El filtro `inactiveOnly=true` excluye activos antes de paginar. `sortBy` admite `institution`, `program`, `semester` y `cohortYear`, con `direction` ascendente o descendente. Los empates se resuelven por nombre e identificador.

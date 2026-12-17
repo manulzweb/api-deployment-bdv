@@ -2,6 +2,7 @@ import { PeriodStatus } from '../../../common/enums/index.js';
 import type { Page } from '../../../common/dto/page.js';
 import { toPage } from '../../../common/utils/to-page.js';
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -15,13 +16,17 @@ import {
 import {
   PERIOD_AUDIT_ENTITY,
   type AcademicPeriod,
+  type DateWindow,
   type PeriodCalendar,
 } from '../academic-periods.types.js';
 import type { CreatePeriodDto } from '../dto/create-period.dto.js';
 import type { PeriodQueryDto } from '../dto/period-query.dto.js';
 import type { UpdatePeriodDto } from '../dto/update-period.dto.js';
 import { AcademicPeriodDao } from '../dao/academic-period.dao.js';
-import { assertCoherentCalendar } from '../rules/period-calendar.js';
+import {
+  assertCoherentCalendar,
+  resolveCutoffs,
+} from '../rules/period-calendar.js';
 
 type PeriodChanges = Omit<UpdatePeriodDto, 'reason'>;
 
@@ -46,6 +51,7 @@ export class AcademicPeriodsService {
 
     return this.transactions.run(async (tx) => {
       await this.assertCodeIsAvailable(dto.code, tx);
+      await this.assertCalendarTargets(dto.gradeCutoffWindows ?? [], tx);
 
       const created = await this.periodDao.create(period, tx);
       await this.audit.record(
@@ -62,16 +68,47 @@ export class AcademicPeriodsService {
     });
   }
 
-  async findAll({
-    page,
-    limit,
-    ...filter
-  }: PeriodQueryDto): Promise<Page<AcademicPeriod>> {
+  async calendars(period: AcademicPeriod, iesIds: string[]) {
+    const scopes = [...new Set(iesIds)];
+    const models = period.gradeCutoffWindows.some((w) => w.modelId)
+      ? await this.periodDao.calendarModels(scopes, period.startDate)
+      : [];
+    return new Map(
+      scopes.map((id) => [
+        id,
+        resolveCutoffs(
+          period.gradeCutoffWindows,
+          id,
+          models.filter((m) => m.iesId === id),
+        ),
+      ]),
+    );
+  }
+
+  async forUser(period: AcademicPeriod, user: AuthUser) {
+    if (user.scope.type === 'GLOBAL') return period;
+    const id = user.scope.iesId;
+    const windows = id
+      ? (await this.calendars(period, [id])).get(id)
+      : undefined;
+    return { ...period, gradeCutoffWindows: windows ?? [] };
+  }
+
+  async findAll(
+    { page, limit, ...filter }: PeriodQueryDto,
+    user?: AuthUser,
+  ): Promise<Page<AcademicPeriod>> {
     const { data, total } = await this.periodDao.findAll(filter, {
       page,
       limit,
     });
-    return toPage(data, total, { page, limit });
+    return toPage(
+      user
+        ? await Promise.all(data.map((period) => this.forUser(period, user)))
+        : data,
+      total,
+      { page, limit },
+    );
   }
 
   async findOne(id: string, tx?: Transaction): Promise<AcademicPeriod> {
@@ -93,7 +130,10 @@ export class AcademicPeriodsService {
     return this.transactions.run(async (tx) => {
       const current = await this.findOne(id, tx);
       assertCalendarIsEditable(current, changes);
-      assertCoherentCalendar(mergeCalendar(current, changes));
+      if (Object.keys(changes).some((key) => key !== 'code'))
+        assertCoherentCalendar(mergeCalendar(current, changes));
+      if (changes.gradeCutoffWindows)
+        await this.assertCalendarTargets(changes.gradeCutoffWindows, tx);
       if (changes.code) {
         await this.assertCodeIsAvailable(changes.code, tx, id);
       }
@@ -113,6 +153,23 @@ export class AcademicPeriodsService {
       );
       return updated;
     });
+  }
+
+  private async assertCalendarTargets(windows: DateWindow[], tx: Transaction) {
+    const modelIds = new Set<string>();
+    const iesIds = new Set<string>();
+    for (const window of windows) {
+      if (window.modelId) modelIds.add(window.modelId);
+      if (window.iesId) iesIds.add(window.iesId);
+    }
+    if (!modelIds.size) return;
+    if (
+      !(await this.periodDao.hasCalendarTargets([...modelIds], [...iesIds], tx))
+    ) {
+      throw new BadRequestException(
+        'Each cutoff must reference an existing cutoff model and, for overrides, an existing institution.',
+      );
+    }
   }
 
   private async assertCodeIsAvailable(

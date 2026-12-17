@@ -30,7 +30,7 @@ import { PeriodLifecycleService } from './period-lifecycle.service.js';
 
 const calendar = {
   startDate: new Date('2027-01-15'),
-  endDate: new Date('2027-06-30'),
+  endDate: new Date('2027-06-10'),
   gradeDeadline: new Date('2027-06-15'),
 };
 
@@ -39,6 +39,7 @@ describe('Academic period services', () => {
   const scope = { assertIesAccess: vi.fn() };
   let audit: RecordingAuditLogger;
   let events: RecordingEventPublisher;
+  let periodDao: AcademicPeriodDao;
   let periods: AcademicPeriodsService;
   let lifecycle: PeriodLifecycleService;
   let periodIes: PeriodIesService;
@@ -75,12 +76,53 @@ describe('Academic period services', () => {
         { provide: EventPublisher, useValue: events },
       ],
     }).compile();
+    periodDao = moduleRef.get(AcademicPeriodDao);
     periods = moduleRef.get(AcademicPeriodsService);
     lifecycle = moduleRef.get(PeriodLifecycleService);
     periodIes = moduleRef.get(PeriodIesService);
   });
 
   describe('registration and editing', () => {
+    const base = {
+      modelId: 'model',
+      cutoffOrder: 1,
+      startDate: calendar.startDate,
+      endDate: calendar.endDate,
+    };
+    const override = { ...base, iesId: 'A', endDate: new Date('2027-05-01') };
+
+    it('checks model and institution references before storing calendar changes', async () => {
+      const period = await createPeriod();
+      const targets = vi
+        .spyOn(periodDao, 'hasCalendarTargets')
+        .mockResolvedValue(false);
+      const changes = { gradeCutoffWindows: [base, override] };
+      await expect(
+        periods.update(period.id, changes, adminUser),
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        periods.create({ code: 'extra', ...calendar, ...changes }, adminUser),
+      ).rejects.toThrow(BadRequestException);
+      expect(targets.mock.calls[0].slice(0, 2)).toEqual([['model'], ['A']]);
+      expect((await periods.findOne(period.id)).gradeCutoffWindows).toEqual([]);
+    });
+
+    it('limits paged calendars to each institution and preserves the global view', async () => {
+      await periods.create(
+        { code: 'A', ...calendar, gradeCutoffWindows: [base, override] },
+        adminUser,
+      );
+      vi.spyOn(periodDao, 'calendarModels').mockResolvedValue(
+        ['A', 'B'].map((iesId) => ({ iesId, modelId: 'model', cutoffs: 1 })),
+      );
+      const list = async (user: typeof adminUser) =>
+        (await periods.findAll({ page: 1, limit: 10 }, user)).data[0]
+          .gradeCutoffWindows;
+      expect(await list(operatorOf('A'))).toEqual([override]);
+      expect(await list(operatorOf('B'))).toEqual([base]);
+      expect(await list(operatorOf('C'))).toEqual([]);
+      expect(await list(adminUser)).toEqual([base, override]);
+    });
     it('creates the period as SCHEDULED and audits it', async () => {
       const period = await createPeriod();
 
@@ -110,7 +152,7 @@ describe('Academic period services', () => {
       await expect(
         periods.update(
           period.id,
-          { endDate: new Date('2027-06-01') },
+          { endDate: new Date('2027-06-16') },
           adminUser,
         ),
       ).rejects.toThrow(BadRequestException);
@@ -139,7 +181,7 @@ describe('Academic period services', () => {
           code: '2027-02',
           startDate: new Date('2027-07-15'),
           endDate: new Date('2027-12-15'),
-          gradeDeadline: new Date('2027-12-01'),
+          gradeDeadline: new Date('2027-12-20'),
         },
         adminUser,
       );
@@ -199,7 +241,7 @@ describe('Academic period services', () => {
         {
           reason: 'Correction',
           gradeDeadline: new Date('2027-06-20'),
-          endDate: new Date('2027-07-31'),
+          endDate: new Date('2027-06-19'),
         },
         adminUser,
       );
@@ -207,7 +249,7 @@ describe('Academic period services', () => {
       expect(reopened).toMatchObject({
         status: PeriodStatus.OPEN,
         gradeDeadline: new Date('2027-06-20'),
-        endDate: new Date('2027-07-31'),
+        endDate: new Date('2027-06-19'),
       });
       expect(audit.entries.slice(-2)).toMatchObject([
         { action: 'STATUS_CHANGE', reason: 'End' },
@@ -251,7 +293,7 @@ describe('Academic period services', () => {
           id,
           {
             reason: 'Correction',
-            gradeDeadline: new Date('2027-07-01'),
+            gradeDeadline: new Date('2027-06-10'),
           },
           adminUser,
         ),
@@ -290,7 +332,7 @@ describe('Academic period services', () => {
       const dates = createPeriodSchema.parse({
         code: '2027-02',
         startDate: '2027-01-15',
-        endDate: '2027-06-30',
+        endDate: '2027-06-10',
         gradeDeadline: '2027-06-15',
       });
       const created = await periods.create(dates, adminUser);

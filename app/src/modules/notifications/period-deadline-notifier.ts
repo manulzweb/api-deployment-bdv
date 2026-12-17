@@ -49,6 +49,12 @@ export class PeriodDeadlineNotifier implements OnModuleInit {
     const recipients = await this.recipients.findActiveOperators();
     if (recipients.length === 0) return;
 
+    const calendars = period.gradeCutoffWindows.some((w) => w.modelId)
+      ? await this.periods.calendars(
+          period,
+          recipients.map((r) => r.iesId),
+        )
+      : null;
     let failures = 0;
     let firstFailure: unknown;
     for (const batch of splitIntoBatches(recipients, EMAIL_BATCH_SIZE)) {
@@ -56,7 +62,9 @@ export class PeriodDeadlineNotifier implements OnModuleInit {
         batch.map((recipient) =>
           this.mail.sendPeriodDeadlinesEmail(recipient.email, recipient.name, {
             periodCode: period.code,
-            windows: period.gradeCutoffWindows,
+            windows: calendars
+              ? (calendars.get(recipient.iesId) ?? [])
+              : period.gradeCutoffWindows.filter((window) => !window.modelId),
             gradeDeadline: period.gradeDeadline,
           }),
         ),

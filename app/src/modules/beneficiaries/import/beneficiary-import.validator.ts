@@ -119,7 +119,7 @@ function readHeaders(header: WorksheetRow): Map<number, ImportColumn> {
   }
 
   const missing = IMPORT_COLUMNS.filter(
-    (name) => ![...columns.values()].includes(name),
+    (name) => name !== 'sex' && ![...columns.values()].includes(name),
   );
   if (missing.length > 0)
     problems.push(`Missing headers: ${missing.join(', ')}.`);

@@ -10,6 +10,19 @@ export type NewPeriod = Omit<AcademicPeriod, keyof BaseEntity>;
 export type PeriodFilter = Omit<PeriodQueryDto, keyof PaginationQueryDto>;
 
 export abstract class AcademicPeriodDao {
+  /** Checks references stored in the JSON calendar before it is written. */
+  abstract hasCalendarTargets(
+    modelIds: string[],
+    iesIds: string[],
+    tx: Transaction,
+  ): Promise<boolean>;
+
+  /** Returns the versions in effect at the beginning of the semester. */
+  abstract calendarModels(
+    iesIds: string[],
+    startDate: Date,
+  ): Promise<Array<{ iesId: string; modelId: string; cutoffs: number }>>;
+
   abstract create(data: NewPeriod, tx?: Transaction): Promise<AcademicPeriod>;
   abstract findById(
     id: string,

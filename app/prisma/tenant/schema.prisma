@@ -52,6 +52,13 @@ enum BeneficiaryStatus {
   CONDONED
 }
 
+enum BeneficiarySex {
+  FEMALE
+  MALE
+  OTHER
+  NOT_REPORTED
+}
+
 /// Scholarship holder. The STUDENT user points here through user.studentId.
 model Beneficiary {
   id              String            @id @default(uuid())
@@ -59,6 +66,7 @@ model Beneficiary {
   documentNumber  String            @unique @map("document_number") @db.VarChar(30)
   email           String            @db.VarChar(254)
   phone           String            @db.VarChar(16)
+  sex             BeneficiarySex    @default(NOT_REPORTED)
   originSchool    String            @map("origin_school") @db.VarChar(200)
   programId       String            @map("program_id")
   currentSemester Int               @map("current_semester")

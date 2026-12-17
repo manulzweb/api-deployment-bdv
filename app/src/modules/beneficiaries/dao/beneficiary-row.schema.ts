@@ -20,6 +20,7 @@ export const beneficiaryRowSchema = z.object({
   document_number: z.string(),
   email: z.string(),
   phone: z.string(),
+  sex: z.enum(['FEMALE', 'MALE', 'OTHER', 'NOT_REPORTED']),
   origin_school: z.string(),
   program_id: z.string(),
   current_semester: z.number().int(),

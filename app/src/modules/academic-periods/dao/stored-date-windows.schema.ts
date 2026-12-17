@@ -3,6 +3,8 @@ import type { DateWindow } from '../academic-periods.types.js';
 
 const storedDateWindowSchema = z.strictObject({
   name: z.string().optional(),
+  modelId: z.string().trim().min(1).max(100).optional(),
+  iesId: z.string().trim().min(1).max(100).optional(),
   cutoffOrder: z.number().int().optional(),
   startDate: z.iso.datetime({ offset: true }),
   endDate: z.iso.datetime({ offset: true }),

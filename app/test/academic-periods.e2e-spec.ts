@@ -10,7 +10,7 @@ describe('Academic periods (e2e)', () => {
   const periodBody = (code: string) => ({
     code,
     startDate: '2027-01-15',
-    endDate: '2027-06-30T23:59:59Z',
+    endDate: '2027-06-10T23:59:59Z',
     gradeDeadline: '2027-06-15',
   });
   const createPeriod = async (code: string): Promise<string> => {
@@ -48,7 +48,7 @@ describe('Academic periods (e2e)', () => {
       .post(`/academic-periods/${id}/reopen`, {
         reason: 'Correction',
         gradeDeadline: '2027-07-15',
-        endDate: '2027-07-31',
+        endDate: '2027-07-10',
       })
       .expect(200);
     expect(reopened.body).toMatchObject({ id, status: 'OPEN' });
@@ -162,7 +162,7 @@ describe('Academic periods (e2e)', () => {
       .post(`/academic-periods/${id}/reopen`, {
         reason: 'Correction',
         gradeDeadline: '2027-07-15',
-        endDate: '2027-07-01',
+        endDate: '2027-07-16',
       })
       .expect(400);
   });

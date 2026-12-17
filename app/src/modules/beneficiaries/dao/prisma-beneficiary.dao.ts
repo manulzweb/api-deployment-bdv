@@ -37,6 +37,7 @@ interface StoredBeneficiary {
   documentNumber: string;
   email: string;
   phone: string;
+  sex: string;
   originSchool: string;
   programId: string;
   currentSemester: number;
@@ -114,7 +115,7 @@ export class PrismaBeneficiaryDao extends BeneficiaryDao {
       this.prisma.$queryRaw<unknown[]>(Prisma.sql`
         SELECT * FROM public.v_beneficiaries
         ${where}
-        ORDER BY full_name, id
+        ORDER BY ${orderBy(filter)}
         LIMIT ${limit} OFFSET ${(page - 1) * limit}`),
       this.prisma.$queryRaw<{ count: bigint }[]>(Prisma.sql`
         SELECT COUNT(*)::bigint AS count FROM public.v_beneficiaries ${where}`),
@@ -180,6 +181,7 @@ export class PrismaBeneficiaryDao extends BeneficiaryDao {
           documentNumber: fields.documentNumber,
           email: fields.email,
           phone: fields.phone,
+          sex: fields.sex,
           originSchool: fields.originSchool,
           programId: fields.programId,
           currentSemester: fields.currentSemester,
@@ -216,21 +218,45 @@ export class PrismaBeneficiaryDao extends BeneficiaryDao {
   }
 }
 
+function orderBy({ sortBy, direction }: BeneficiaryFilter): Prisma.Sql {
+  if (!sortBy) return Prisma.sql`full_name, id`;
+  const columns = {
+    institution: Prisma.sql`(SELECT lower(i.name) FROM public.ies i WHERE i.id = v_beneficiaries.ies_id)`,
+    program: Prisma.sql`(SELECT lower(p.name) FROM public.programs p WHERE p.id = v_beneficiaries.program_id)`,
+    semester: Prisma.sql`current_semester`,
+    cohortYear: Prisma.sql`cohort_year`,
+  };
+  const order = direction === 'desc' ? Prisma.sql`DESC` : Prisma.sql`ASC`;
+  return Prisma.sql`${columns[sortBy]} ${order} NULLS LAST, full_name, id`;
+}
+
 /** Builds the parameterized filter of the consolidated view. */
 function toWhere({
+  inactiveOnly,
   iesId,
   programId,
   status,
   cohortYear,
+  sex,
   search,
 }: BeneficiaryFilter): Prisma.Sql {
   const conditions: Prisma.Sql[] = [];
   if (iesId !== undefined) conditions.push(Prisma.sql`ies_id = ${iesId}`);
   if (programId !== undefined)
     conditions.push(Prisma.sql`program_id = ${programId}`);
-  if (status !== undefined) conditions.push(Prisma.sql`status = ${status}`);
+  if (inactiveOnly)
+    conditions.push(Prisma.sql`status <> ${BeneficiaryStatus.ACTIVE}`);
+  if (status === 'WITHDRAWN' || status === 'BENEFIT_LOST') {
+    conditions.push(Prisma.sql`status IN ('WITHDRAWN', 'BENEFIT_LOST')`);
+  } else if (status === 'GRADUATED' || status === 'CONDONED') {
+    conditions.push(Prisma.sql`status IN ('GRADUATED', 'CONDONED')`);
+  } else if (status !== undefined) {
+    conditions.push(Prisma.sql`status = ${status}`);
+  }
   if (cohortYear !== undefined)
     conditions.push(Prisma.sql`cohort_year = ${cohortYear}`);
+  if (sex !== undefined) conditions.push(Prisma.sql`sex = ${sex}`);
+  if (sex !== undefined) conditions.push(Prisma.sql`sex = ${sex}`);
   if (search !== undefined) {
     const pattern = likePattern(search);
     conditions.push(Prisma.sql`
@@ -283,6 +309,7 @@ function toBeneficiary(iesId: string, row: StoredBeneficiary): Beneficiary {
     documentNumber: row.documentNumber,
     email: row.email,
     phone: row.phone,
+    sex: row.sex as Beneficiary['sex'],
     originSchool: row.originSchool,
     programId: row.programId,
     currentSemester: row.currentSemester,
@@ -304,6 +331,7 @@ function fromViewRow(row: BeneficiaryRow): Beneficiary {
     documentNumber: row.document_number,
     email: row.email,
     phone: row.phone,
+    sex: row.sex,
     originSchool: row.origin_school,
     programId: row.program_id,
     currentSemester: row.current_semester,

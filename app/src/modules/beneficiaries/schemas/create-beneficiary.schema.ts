@@ -13,6 +13,10 @@ export const createBeneficiarySchema = z.strictObject({
 
   phone: z.string().regex(/^\+?[0-9]{7,15}$/),
 
+  sex: z
+    .enum(['FEMALE', 'MALE', 'OTHER', 'NOT_REPORTED'])
+    .default('NOT_REPORTED'),
+
   originSchool: z.string().trim().min(1).max(200),
 
   iesId: z.string().trim().min(1),

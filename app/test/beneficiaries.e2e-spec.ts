@@ -155,10 +155,22 @@ describe('Beneficiaries (e2e)', () => {
   const expectError = (body: unknown, statusCode: number) =>
     expect(httpErrorSchema.parse(body).statusCode).toBe(statusCode);
 
-  it('should require a role that manages students', async () => {
+  it('should allow supervisors to read beneficiaries without managing them', async () => {
     await api.anonymous().get('/beneficiaries').expect(401);
     const supervisor = await api.signInAs(Role.SUPERVISOR);
-    await supervisor.get('/beneficiaries').expect(403);
+    const id = await register(admin, '1999999999');
+    await supervisor.get('/beneficiaries').expect(200);
+    await supervisor.get(`/beneficiaries/${id}`).expect(200);
+    await supervisor.post('/beneficiaries').send(validBeneficiary).expect(403);
+    await supervisor.patch(`/beneficiaries/${id}`).send({}).expect(403);
+    await supervisor.patch(`/beneficiaries/${id}/status`).send({}).expect(403);
+    const student = await api.signInAs(
+      Role.STUDENT,
+      undefined,
+      'student-reader',
+    );
+    await student.get('/beneficiaries').expect(403);
+    await student.get(`/beneficiaries/${id}`).expect(403);
   });
 
   it('should register a beneficiary in the production module', () => {
@@ -476,6 +488,7 @@ describe('Beneficiaries (e2e)', () => {
     ): CellInput[] => {
       const values = {
         ...validBeneficiary,
+        sex: 'NOT_REPORTED',
         documentNumber,
         email: `${documentNumber}@example.com`,
         iesId,

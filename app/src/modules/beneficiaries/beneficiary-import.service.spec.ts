@@ -52,6 +52,7 @@ const row = (
     admissionDate: '2026-08-01',
     cohortYear: 2026,
     ...overrides,
+    sex: overrides.sex ?? 'NOT_REPORTED',
   };
   return IMPORT_COLUMNS.map((column) => values[column]);
 };

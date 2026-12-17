@@ -31,6 +31,7 @@ const row = (
     admissionDate: '2026-08-01',
     cohortYear: 2026,
     ...overrides,
+    sex: overrides.sex ?? 'NOT_REPORTED',
   };
   return IMPORT_COLUMNS.map((column) => values[column]);
 };
@@ -66,6 +67,7 @@ describe('validateWorksheet', () => {
           documentNumber: '1000000001',
           email: 'student-1000000001@example.com',
           phone: '3001234567',
+          sex: 'NOT_REPORTED',
           originSchool: 'Test School',
           iesId: 'ies-a',
           programId: 'program-a',
@@ -266,7 +268,7 @@ describe('validateWorksheet', () => {
 
   it('rejects a value outside the template columns', () => {
     expect(errorsOf([...row(), 'extra'])).toEqual([
-      { field: null, message: 'Column K is not part of the template.' },
+      { field: null, message: 'Column L is not part of the template.' },
     ]);
   });
 
@@ -310,7 +312,7 @@ describe('validateWorksheet', () => {
     });
 
     it('a header is unknown', () => {
-      rejects([[...header, 'role'], row()], 'Column K has an unknown header.');
+      rejects([[...header, 'role'], row()], 'Column L has an unknown header.');
     });
 
     it('a header is repeated', () => {

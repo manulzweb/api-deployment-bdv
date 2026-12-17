@@ -106,7 +106,7 @@ describe('Operator isolation (e2e)', () => {
       .post('/academic-periods', {
         code: '2027-08',
         startDate: '2027-08-01',
-        endDate: '2027-12-31',
+        endDate: '2027-12-10',
         gradeDeadline: '2027-12-15',
       })
       .expect(403);
@@ -114,7 +114,7 @@ describe('Operator isolation (e2e)', () => {
       .post('/academic-periods', {
         code: '2027-08',
         startDate: '2027-08-01',
-        endDate: '2027-12-31',
+        endDate: '2027-12-10',
         gradeDeadline: '2027-12-15',
       })
       .expect(201);

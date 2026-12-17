@@ -41,7 +41,7 @@ describe('Period deadline notifications (e2e)', () => {
       .post('/academic-periods', {
         code: 'NOTICE-2027-1',
         startDate: '2027-01-15',
-        endDate: '2027-06-30T23:59:59Z',
+        endDate: '2027-06-10T23:59:59Z',
         gradeDeadline: '2027-06-15',
         gradeCutoffWindows: [
           {
@@ -75,7 +75,7 @@ describe('Period deadline notifications (e2e)', () => {
       .post('/academic-periods', {
         code: 'NOTICE-2027-2',
         startDate: '2027-01-15',
-        endDate: '2027-06-30T23:59:59Z',
+        endDate: '2027-06-10T23:59:59Z',
         gradeDeadline: '2027-06-15',
       })
       .expect(201);

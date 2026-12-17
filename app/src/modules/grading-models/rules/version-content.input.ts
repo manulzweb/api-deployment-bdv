@@ -8,7 +8,7 @@ export function toContentInput(dto: UpdateVersionDto): VersionContentInput {
     scaleMax: dto.scaleMax,
     decimals: dto.decimals,
     passingGrade: dto.passingGrade,
-    riskThreshold: dto.riskThreshold,
+    riskThreshold: dto.passingGrade,
     periodicity: dto.periodicity,
     tracksAttendance: dto.tracksAttendance,
     minAttendancePct: dto.minAttendancePct,

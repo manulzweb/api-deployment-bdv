@@ -3,6 +3,8 @@
 {
   "entry": [
     "src/main.ts",
+    // Executed by Node in the database constraint tests.
+    "test/support/database-fixture.ts",
     "src/generate-openapi.ts",
     "src/modules/auth/index.ts",
     // Shared decorators, used by the feature modules as they audit their routes.

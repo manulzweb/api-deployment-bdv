@@ -28,18 +28,14 @@ luego las del esquema de cada IES. Para aplicar una migración nueva, vuelve a e
 anterior. Para usar Prisma fuera de Compose, define `DATABASE_URL` en `.env` (hay un ejemplo en el
 archivo).
 
-Con `NODE_ENV` igual a `development` o `test`, el arranque también carga miles de filas
-ficticias con `prisma/seeds/*.sql` y `prisma/seed.ts`: solo inserta lo que falta. Para crear los
-usuarios, define `SEED_PASSWORD` en `.env` (mínimo 8 caracteres; si es más corta se omiten); es la contraseña de todos. Cambiarla
-después no modifica los usuarios existentes. Los archivos se copian en la imagen; si los cambias, usa
-`--build`.
+Con `NODE_ENV` igual a `development` o `test`, el arranque carga la [demo](specs/seeders.md) con cuatro IES, 20 programas y 183 becarios simulados. Usa una base migrada vacía para evitar mezclar los datos anteriores. Puedes seleccionar otra base existente con `API_POSTGRES_DB` en `.env`. Define `SEED_PASSWORD` con ocho caracteres o más para crear las cuentas. Cambiar la contraseña después no modifica usuarios existentes. Si editas los scripts, reconstruye la imagen con `--build`.
 
-| Rol            | Correos de prueba                                                                           |
-| -------------- | ------------------------------------------------------------------------------------------- |
-| `ADMIN`        | `admin@example.com`                                                                         |
-| `SUPERVISOR`   | `supervisor@example.com`                                                                    |
-| `IES_OPERATOR` | `operator.{active,draft,north,south}@example.com`                                           |
-| `STUDENT`      | `student{1,2}@example.com`, `sim.{north,south,demo_active,demo_draft}.{1..300}@example.com` |
+| Rol            | Correos de prueba                                       |
+| -------------- | ------------------------------------------------------- |
+| `ADMIN`        | `admin@example.com`                                     |
+| `SUPERVISOR`   | `supervisor@example.com`                                |
+| `IES_OPERATOR` | `operator.{uninorte,unisimon,unilibre,cuc}@example.com` |
+| `STUDENT`      | `beca.uninorte.1@example.com`                           |
 
 | Recurso            | Dirección                              |
 | ------------------ | -------------------------------------- |

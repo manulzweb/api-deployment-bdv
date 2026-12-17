@@ -241,6 +241,24 @@ describe('PrismaBeneficiaryDao (integration)', () => {
     );
     expect(succeeded).toHaveLength(1);
     expect(stale).toHaveLength(1);
+    for (const sortBy of [
+      'institution',
+      'program',
+      'semester',
+      'cohortYear',
+    ] as const) {
+      const inactive = await dao.findAll(
+        {
+          inactiveOnly: 'true',
+          sortBy,
+          direction: 'desc',
+          search: '5100000005',
+        },
+        { page: 1, limit: 1 },
+      );
+      expect(inactive.total).toBe(1);
+      expect(inactive.data[0].id).toBe(created.id);
+    }
 
     const tenant = await tenants.forIes(IES_A);
     const history = await tenant.beneficiaryStatusHistory.findMany({

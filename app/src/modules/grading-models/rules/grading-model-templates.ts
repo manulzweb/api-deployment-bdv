@@ -16,13 +16,15 @@ export interface GradingModelTemplate {
   body: CreateGradingModelDto;
 }
 
+const DEFAULT_PASSING_GRADE = 3;
+
 /** Values every template shares: scale 0–5, passing grade 3.0, one decimal. */
 const BASE = {
   scaleMin: 0,
   scaleMax: 5,
   decimals: 1,
-  passingGrade: 3,
-  riskThreshold: 3.3,
+  passingGrade: DEFAULT_PASSING_GRADE,
+  riskThreshold: DEFAULT_PASSING_GRADE,
   periodicity: Periodicity.SEMIANNUAL,
   tracksAttendance: false,
   minAttendancePct: null,

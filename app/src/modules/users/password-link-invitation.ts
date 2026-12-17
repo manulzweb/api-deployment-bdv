@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+﻿import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { generateId } from 'better-auth';
 import { describeError } from '../../common/utils/error-details.js';
@@ -44,7 +44,7 @@ export class PasswordLinkInvitation extends AccountInvitation {
 
   /** Stores the token where better-auth's reset-password route looks for it. */
   private async createLink(userId: string): Promise<string> {
-    const { internalAdapter, baseURL } = await this.auth.$context;
+    const { internalAdapter } = await this.auth.$context;
     const token = generateId(RESET_TOKEN_LENGTH);
     const stored = await internalAdapter.createVerificationValue({
       value: userId,
@@ -57,7 +57,6 @@ export class PasswordLinkInvitation extends AccountInvitation {
     const frontendUrl = stripTrailingSlashes(
       this.config.get<string>('FRONTEND_URL', 'http://localhost:5173'),
     );
-    const callbackURL = encodeURIComponent(`${frontendUrl}/reset-password`);
-    return `${baseURL}/reset-password/${token}?callbackURL=${callbackURL}`;
+    return `${frontendUrl}/reset-password?token=${encodeURIComponent(token)}`;
   }
 }

@@ -19,6 +19,7 @@ import { UsersModule } from './modules/users/users.module.js';
 import { ProgramsModule } from './modules/programs/programs.module.js';
 import { PrismaModule } from './database/prisma.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
+import { DashboardModule } from './modules/dashboard/dashboard.module.js';
 
 @Module({
   imports: [
@@ -43,6 +44,7 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
     ProgramsModule,
     NotificationsModule,
     GradingModelsModule,
+    DashboardModule,
   ],
   providers: [{ provide: APP_INTERCEPTOR, useClass: AuditInterceptor }],
 })

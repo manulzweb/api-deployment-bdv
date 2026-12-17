@@ -38,6 +38,42 @@ describe('Grading model templates', () => {
 });
 
 describe('Version content rules', () => {
+  it('accepts five rules of each kind and rejects a sixth', () => {
+    const body = template('M1');
+    const promotion = {
+      indicator: 'grade',
+      operator: '>=',
+      value: 3,
+      blocking: true,
+    };
+    const risk = {
+      indicator: 'grade',
+      operator: '<',
+      value: 3,
+      dimension: 'ACADEMIC',
+      level: 'HIGH',
+    };
+    const valid = {
+      ...body,
+      promotionRules: Array.from({ length: 5 }, () => promotion),
+      riskRules: Array.from({ length: 5 }, () => risk),
+    };
+    const parsed = createGradingModelSchema.parse(valid);
+    expect(toContentInput(parsed).riskRules).toEqual(parsed.riskRules);
+    expect(
+      createGradingModelSchema.safeParse({
+        ...valid,
+        riskRules: [...valid.riskRules, risk],
+      }).success,
+    ).toBe(false);
+    expect(
+      createGradingModelSchema.safeParse({
+        ...valid,
+        promotionRules: [...valid.promotionRules, promotion],
+      }).success,
+    ).toBe(false);
+  });
+
   it('places the components in the order they were sent', () => {
     expect(contentOf('M1').components.map(({ position }) => position)).toEqual([
       1, 2, 3,

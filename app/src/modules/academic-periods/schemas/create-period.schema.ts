@@ -6,6 +6,8 @@ import {
 
 export const windowLabelSchema = z.strictObject({
   name: z.string().trim().min(1).max(150).optional(),
+  modelId: z.string().trim().min(1).max(100).optional(),
+  iesId: z.string().trim().min(1).max(100).optional(),
   cutoffOrder: z.number().int().min(1).optional(),
 });
 
