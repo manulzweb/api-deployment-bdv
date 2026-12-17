@@ -24,7 +24,7 @@ import {
   NoopAuditLogger,
 } from './in-memory-ies-periods.js';
 
-const BASE_URL = 'http://localhost:3002';
+const BASE_URL = 'http://localhost:3000';
 const PASSWORD = 'ClaveSegura123';
 
 const config: AuthConfig = {

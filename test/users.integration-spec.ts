@@ -47,12 +47,12 @@ describe('Users on Postgres (integration)', () => {
     pool = new pg.Pool({ connectionString: databaseUrl });
     auth = createBetterAuth(
       {
-        baseURL: 'http://localhost:3002',
+        baseURL: 'http://localhost:3000',
         secret: randomBytes(32).toString('hex'),
         databaseUrl,
         trustedOrigins: [],
-        jwtIssuer: 'http://localhost:3002',
-        jwtAudience: 'http://localhost:3002',
+        jwtIssuer: 'http://localhost:3000',
+        jwtAudience: 'http://localhost:3000',
       },
       pool,
     );

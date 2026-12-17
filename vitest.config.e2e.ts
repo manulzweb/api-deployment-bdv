@@ -12,7 +12,7 @@ export default defineConfig({
     // AuthModule lee su configuración al importar AppModule. Postgres solo se
     // contacta cuando una ruta usa la BD.
     env: {
-      BETTER_AUTH_URL: 'http://localhost:3002',
+      BETTER_AUTH_URL: 'http://localhost:3000',
       BETTER_AUTH_SECRET: randomBytes(32).toString('hex'),
       DATABASE_URL: 'postgres://nodejs:123456@localhost:5434/postgres',
     },

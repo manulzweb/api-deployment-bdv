@@ -1,10 +1,12 @@
+import { LOCAL_DEV_ORIGIN_PATTERNS } from '../../../config/dev-origins.js';
+
 /**
  * Module settings, read from the environment. A missing required variable
  * stops the app on startup: failing early beats a misconfigured
  * authentication in production.
  */
 export interface AuthConfig {
-  /** Public URL of the backend, e.g. http://localhost:3002 */
+  /** Public URL of the backend, e.g. http://localhost:3000 */
   baseURL: string;
   /** Secret that signs the session cookies (32 characters or more). */
   secret: string;
@@ -37,16 +39,21 @@ export function readAuthConfig(
 
   // Without TRUSTED_ORIGINS, FRONTEND_URL is used.
   const origins = env.TRUSTED_ORIGINS ?? env.FRONTEND_URL ?? '';
+  // No trailing slash: the browser's Origin header never has one.
+  const configured = origins
+    .split(',')
+    .map((origin) => origin.trim().replace(/\/$/, ''))
+    .filter((origin) => origin !== '');
 
   return {
     baseURL,
     secret,
     databaseUrl,
-    // No trailing slash: the browser's Origin header never has one.
-    trustedOrigins: origins
-      .split(',')
-      .map((origin) => origin.trim().replace(/\/$/, ''))
-      .filter((origin) => origin !== ''),
+    // Outside production, localhost on any port may also sign in.
+    trustedOrigins:
+      env.NODE_ENV === 'production'
+        ? configured
+        : [...configured, ...LOCAL_DEV_ORIGIN_PATTERNS],
     jwtIssuer: env.JWT_ISSUER ?? baseURL,
     jwtAudience: env.JWT_AUDIENCE ?? baseURL,
   };

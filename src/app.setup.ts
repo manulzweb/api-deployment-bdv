@@ -14,6 +14,7 @@ import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { LocationHeaderInterceptor } from './common/interceptors/location-header.interceptor.js';
 import { configureCsrf } from './config/csrf.js';
+import { isLocalDevOrigin } from './config/dev-origins.js';
 
 const MIN_SECRET_LENGTH = 32;
 const API_V1 = '/api/v1';
@@ -65,7 +66,7 @@ export function configureSecurity(
   const { production, cookieSecret, origins } = readSecuritySettings(config);
 
   app.use(securityHeaders(production));
-  app.enableCors(corsOptions(origins));
+  app.enableCors(corsOptions(origins, production));
   app.use(cookieParser(cookieSecret));
   configureCsrf(app, {
     production,
@@ -134,10 +135,20 @@ function securityHeaders(production: boolean) {
   });
 }
 
-/** Credentialed requests only from the configured origins. */
-function corsOptions(origins: string[]): CorsOptions {
+/**
+ * Credentialed requests only from the configured origins. Outside production,
+ * also from localhost and 127.0.0.1 on any port.
+ */
+function corsOptions(origins: string[], production: boolean): CorsOptions {
   return {
-    origin: origins,
+    origin: production
+      ? origins
+      : (origin, callback) => {
+          callback(
+            null,
+            !origin || origins.includes(origin) || isLocalDevOrigin(origin),
+          );
+        },
     credentials: true,
     methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: [
