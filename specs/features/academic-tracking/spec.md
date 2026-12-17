@@ -19,7 +19,7 @@ Fuente: Diseño funcional v1.0 (secciones 4.4, 11, 12, F4 y F5) y especificació
 - **Cálculo en servidor (`GradeCalculator` con `Decimal`):**
   - Los borradores (`DRAFT`) nunca participan en `estimatedGrade`, `finalGrade` ni `academicStatus`.
   - `finalGrade` (`NF`) se calcula únicamente cuando todos los componentes del modelo están `SUBMITTED`; con cortes ponderados (`WEIGHTED`), `NF` divide por el peso total configurado (`100`), excluyendo del denominador solo cortes explícitamente marcados `notGraded` bajo política `EXCLUDE`.
-  - Redondeo mitad hacia arriba (`ROUND_HALF_UP`) a `version.decimals`.
+  - Sin redondeo: el estado académico se decide con la nota exacta (3.99 con mínima 4.0 reprueba). Las notas que se guardan y devuelven se truncan, nunca se redondean, a los 2 decimales de las columnas `Decimal(5,2)`.
   - Estado académico (§4.4): con `NF`, `PASSED` si `NF >= passingGrade` y asignaturas perdidas `<= maxFailedSubjects`, si no `FAILED`; sin `NF`, `AT_RISK` si `NE < (riskThreshold ?? passingGrade)`, baja asistencia o exceso de pérdidas, y `null` (`IN_PROGRESS`) en caso contrario.
   - En `M2`/`M3` (`CUMULATIVE`/`PROGRESS`) bajo política `ZERO`, un corte `notGraded` conserva la última nota acumulada válida y solo retorna `0` si todos los cortes cargados carecen de nota.
   - En `M3` (`PROGRESS`), `cumulativeGrade` representa puntos acumulados en el avance: `NE` proyecta con `cumulativeGrade ÷ (progressPct ÷ 100)` rechazando con `400` si la proyección supera `scaleMax` (sin recortar en silencio), y `NF` nunca proyecta.

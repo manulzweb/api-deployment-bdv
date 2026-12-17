@@ -58,10 +58,16 @@ interface ResolvedAggregateInputs {
   hasNotGradedZeroFallback: boolean;
 }
 
+/** Decimal places of the `Decimal(5,2)` grade columns of `tracking_records`. */
+const STORED_GRADE_DECIMALS = 2;
+
 /**
  * Pure implementation of section 4.4 of the functional design (M1-M4, AVERAGE).
  *
- * Uses `Decimal` for all arithmetic and rounds half up to `version.decimals`.
+ * Uses `Decimal` for all arithmetic and never rounds: the academic status is
+ * decided on the exact grade (3.99 fails a 4.0 minimum). The returned grades
+ * are truncated to the two decimals of the grade columns, so PostgreSQL has
+ * nothing left to round and a stored grade never looks higher than it is.
  * Draft cutoffs (`DRAFT`) never participate in `estimatedGrade`, `finalGrade`,
  * or `academicStatus`.
  */
@@ -79,9 +85,9 @@ export class PureGradeCalculator extends GradeCalculator {
       : null;
 
     const estimatedGrade =
-      estimatedExact === null ? null : clampAndRound(estimatedExact, version);
+      estimatedExact === null ? null : clampToScale(estimatedExact, version);
     const finalGrade =
-      finalExact === null ? null : clampAndRound(finalExact, version);
+      finalExact === null ? null : clampToScale(finalExact, version);
     const normalizedGrade =
       finalGrade === null ? null : normalizeGrade(finalGrade, version);
 
@@ -94,9 +100,9 @@ export class PureGradeCalculator extends GradeCalculator {
     });
 
     return {
-      estimatedGrade: estimatedGrade?.toNumber() ?? null,
-      finalGrade: finalGrade?.toNumber() ?? null,
-      normalizedGrade: normalizedGrade?.toNumber() ?? null,
+      estimatedGrade: toStoredGrade(estimatedGrade),
+      finalGrade: toStoredGrade(finalGrade),
+      normalizedGrade: toStoredGrade(normalizedGrade),
       academicStatus,
     };
   }
@@ -278,24 +284,32 @@ function latestByPosition<T extends { position: number }>(
   return [...items].sort((a, b) => a.position - b.position).at(-1);
 }
 
-function clampAndRound(value: Decimal, version: GradingModelVersion): Decimal {
-  const clamped = Decimal.min(
+/** Keeps the exact grade inside the scale, without rounding it. */
+function clampToScale(value: Decimal, version: GradingModelVersion): Decimal {
+  return Decimal.min(
     toDecimal(version.scaleMax),
     Decimal.max(toDecimal(version.scaleMin), value),
   );
-  return roundHalfUp(clamped, version.decimals);
 }
 
+/** Exact 0-100 position of the exact grade in the scale. */
 function normalizeGrade(grade: Decimal, version: GradingModelVersion): Decimal {
   const min = toDecimal(version.scaleMin);
   const span = toDecimal(version.scaleMax).minus(min);
   if (span.lessThanOrEqualTo(0)) return new Decimal(0);
   const normalized = grade.minus(min).dividedBy(span).times(100);
-  return roundHalfUp(Decimal.min(100, Decimal.max(0, normalized)), 2);
+  return Decimal.min(100, Decimal.max(0, normalized));
 }
 
-function roundHalfUp(value: Decimal, decimals: number): Decimal {
-  return value.toDecimalPlaces(decimals, Decimal.ROUND_HALF_UP);
+/**
+ * Truncates (never rounds) to the decimals of the grade columns: 3.996 is
+ * stored as 3.99, not as the 4.00 PostgreSQL would round it to.
+ */
+function toStoredGrade(value: Decimal | null): number | null {
+  if (value === null) return null;
+  return value
+    .toDecimalPlaces(STORED_GRADE_DECIMALS, Decimal.ROUND_DOWN)
+    .toNumber();
 }
 
 function toDecimal(value: number): Decimal {
@@ -307,9 +321,10 @@ function toNullableDecimal(value: number | null): Decimal | null {
 }
 
 /**
- * Section 4.4: with NF, PASSED when NF >= passing grade and failed subjects
- * <= max, FAILED otherwise. Without NF, AT_RISK when NE < threshold (or
- * passing grade), low attendance or excess failed subjects; null otherwise.
+ * Section 4.4, on the exact (unrounded) grades: with NF, PASSED when
+ * NF >= passing grade and failed subjects <= max, FAILED otherwise. Without
+ * NF, AT_RISK when NE < threshold (or passing grade), low attendance or
+ * excess failed subjects; null ("En curso") otherwise.
  */
 function determineAcademicStatus(input: {
   version: GradingModelVersion;

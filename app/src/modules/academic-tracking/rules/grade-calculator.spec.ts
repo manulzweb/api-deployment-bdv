@@ -409,21 +409,34 @@ describe('PureGradeCalculator', () => {
     expect(tooManyFailed.academicStatus).toBe(AcademicStatus.FAILED);
   });
 
-  describe('grading rule: Decimal, rounded half up to 1 decimal, NF >= minimum', () => {
+  describe('grading rule: Decimal, no rounding, exact NF >= minimum', () => {
     const model = baseModel(GradingModelType.CUTOFFS);
-    const twoCutoffs = baseVersion({
-      decimals: 1,
-      passingGrade: 3,
-      riskThreshold: 3.5,
-      components: [
-        { id: 'c1', position: 1, name: 'Cut 1', weightPct: 30, required: true },
-        { id: 'c2', position: 2, name: 'Cut 2', weightPct: 70, required: true },
-      ],
-    });
-    const grade = (c1: number, c2: number) =>
+    const twoCutoffs = (passingGrade: number) =>
+      baseVersion({
+        decimals: 1,
+        passingGrade,
+        riskThreshold: 3.5,
+        components: [
+          {
+            id: 'c1',
+            position: 1,
+            name: 'Cut 1',
+            weightPct: 30,
+            required: true,
+          },
+          {
+            id: 'c2',
+            position: 2,
+            name: 'Cut 2',
+            weightPct: 70,
+            required: true,
+          },
+        ],
+      });
+    const grade = (c1: number, c2: number, passingGrade = 3) =>
       calculator.calculate({
         model,
-        version: twoCutoffs,
+        version: twoCutoffs(passingGrade),
         cutoffGrades: [
           cutoffEntry({ id: '1', componentId: 'c1', grade: c1 }),
           cutoffEntry({ id: '2', componentId: 'c2', grade: c2 }),
@@ -432,24 +445,58 @@ describe('PureGradeCalculator', () => {
         failedSubjects: 0,
       });
 
-    it('rounds an exact 2.95 (30/70 of 0.08 and 4.18) up to 3.0 and passes', () => {
+    it('keeps an exact 2.95 (30/70 of 0.08 and 4.18) and fails a 3.0 minimum', () => {
       const result = grade(0.08, 4.18);
-      expect(result.finalGrade).toBe(3);
-      expect(result.normalizedGrade).toBe(60);
-      expect(result.academicStatus).toBe(AcademicStatus.PASSED);
-    });
-
-    it('rounds a 2.94 down to 2.9 and fails', () => {
-      const result = grade(2.94, 2.94);
-      expect(result.finalGrade).toBe(2.9);
-      expect(result.normalizedGrade).toBe(58);
+      expect(result.finalGrade).toBe(2.95);
+      expect(result.normalizedGrade).toBe(59);
       expect(result.academicStatus).toBe(AcademicStatus.FAILED);
     });
 
-    it('rounds a 2.99 up to 3.0 and passes', () => {
+    it('fails a 2.99 against a 3.0 minimum', () => {
       const result = grade(2.99, 2.99);
-      expect(result.finalGrade).toBe(3);
+      expect(result.finalGrade).toBe(2.99);
+      expect(result.academicStatus).toBe(AcademicStatus.FAILED);
+    });
+
+    it('fails a 3.99 against a 4.0 minimum', () => {
+      const result = grade(3.99, 3.99, 4);
+      expect(result.finalGrade).toBe(3.99);
+      expect(result.academicStatus).toBe(AcademicStatus.FAILED);
+    });
+
+    it('passes a grade exactly equal to the minimum', () => {
+      const result = grade(4, 4, 4);
+      expect(result.finalGrade).toBe(4);
       expect(result.academicStatus).toBe(AcademicStatus.PASSED);
+    });
+
+    it('truncates an exact 3.997 to 3.99, never to 4.00, and fails a 4.0 minimum', () => {
+      const result = grade(3.36, 4.27, 4);
+      expect(result.finalGrade).toBe(3.99);
+      expect(result.academicStatus).toBe(AcademicStatus.FAILED);
+    });
+
+    it('truncates the normalized grade instead of rounding it', () => {
+      // 3.988 on a 0-5 scale is 79.76; 3.33 and 4.27 weighted 30/70.
+      const result = grade(3.33, 4.27);
+      expect(result.finalGrade).toBe(3.98);
+      expect(result.normalizedGrade).toBe(79.76);
+      expect(result.academicStatus).toBe(AcademicStatus.PASSED);
+    });
+
+    it('marks AT_RISK an exact estimate of 3.49 under a 3.5 risk threshold', () => {
+      const result = calculator.calculate({
+        model,
+        version: twoCutoffs(3),
+        cutoffGrades: [
+          cutoffEntry({ id: '1', componentId: 'c1', grade: 3.49 }),
+        ],
+        attendancePct: 90,
+        failedSubjects: 0,
+      });
+      expect(result.finalGrade).toBeNull();
+      expect(result.estimatedGrade).toBe(3.49);
+      expect(result.academicStatus).toBe(AcademicStatus.AT_RISK);
     });
 
     it('passes the 3.45 of the design example even with a 3.5 risk threshold', () => {
@@ -464,7 +511,7 @@ describe('PureGradeCalculator', () => {
         attendancePct: 90,
         failedSubjects: 0,
       });
-      expect(result.finalGrade).toBe(3.5);
+      expect(result.finalGrade).toBe(3.45);
       expect(result.academicStatus).toBe(AcademicStatus.PASSED);
     });
 
@@ -472,7 +519,7 @@ describe('PureGradeCalculator', () => {
       const result = calculator.calculate({
         model,
         version: baseVersion({
-          components: twoCutoffs.components.map((component) => ({
+          components: twoCutoffs(3).components.map((component) => ({
             ...component,
             required: false,
           })),
