@@ -57,7 +57,7 @@ src/modules/self-reports/
 ## Exportación: verificaciones
 
 - Celdas siempre de texto (`inlineStr`): los documentos conservan los ceros iniciales y un valor que empieza por `=`, `+`, `-`, `@`, tabulador o retorno se guarda con un apóstrofo delante, sin evaluarse.
-- Cada fila usa la versión que respondió: el `DETAILED` toma las preguntas de la copia de cada versión (probado en integración con dos versiones de puntajes distintos).
+- Cada fila usa la versión que respondió: el `DETAILED` lee la etiqueta de la opción con la copia de esa versión, nunca con la de otra. Una pregunta que cambió de texto u opciones entre versiones tiene una columna por variante, con sus versiones en el título. Probado con el XLSX generado: en las pruebas unitarias del mapper y en integración con PostgreSQL (dos versiones que cambian el texto de Q01 y la etiqueta de «Siempre»).
 - Límite de 10 000 filas por exportación (`400` si se supera); el libro se arma en memoria. No hay un límite de exportaciones simultáneas: lo cubre solo el límite global de peticiones (pendiente E-1).
 - Verificado el 17/12/2026 en local: el `DETAILED` de 3601 filas y 33 columnas abre en Microsoft Excel (automatización COM, solo lectura) y en openpyxl; los documentos son texto y no hay celdas con fórmula. LibreOffice no está instalado.
 
@@ -65,7 +65,7 @@ src/modules/self-reports/
 
 | Tipo                        | Archivo                                 | Pruebas |
 | --------------------------- | --------------------------------------- | ------: |
-| Unitarias del módulo        | `src/modules/self-reports/**/*.spec.ts` |     252 |
+| Unitarias del módulo        | `src/modules/self-reports/**/*.spec.ts` |     256 |
 | Unitarias del escritor XLSX | `src/common/utils/xlsx-writer.spec.ts`  |      13 |
 | E2E (login y JWT reales)    | `test/self-reports.e2e-spec.ts`         |      38 |
 | Integración (PostgreSQL 16) | `test/self-reports.integration-spec.ts` |      33 |

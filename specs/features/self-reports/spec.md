@@ -73,7 +73,9 @@ Todas responden también `401` sin sesión y `403` sin permiso (los documentan `
 - **Detalle:** el administrador y el estudiante dueño reciben `form` (la versión respondida, con su copia de preguntas y opciones) y `answers`; el resto recibe `null`. El `form` tiene dos formas (`anyOf` en OpenAPI): el administrador recibe `scored` en cada pregunta y `score` en cada opción; el estudiante recibe la misma forma que en la disponibilidad, **sin** `scored` ni `score` (cambio de contrato autorizado el 17/12/2026). Las bandas no viajan en el detalle. `legacyAnswers` marca un reporte del formato antiguo.
 - **Exportación:** mismos filtros que la lista, más `format=SUMMARY|DETAILED` (máximo 10 000 filas).
   - `SUMMARY`: fecha (Colombia), estudiante, documento, tendencia, universidad y programa.
-  - `DETAILED` (solo `ADMIN`): añade la versión y una columna por pregunta con la opción elegida o el texto.
+  - `DETAILED` (solo `ADMIN`): añade la versión y una columna por pregunta con la opción elegida o el texto, leídos de la versión que respondió cada estudiante.
+  - Si una pregunta cambió de texto u opciones entre las versiones exportadas, cada variante tiene su propia columna, con sus versiones en el título (`Q01. Texto (v1)`, `Q01. Texto nuevo (v2)`); cada reporte llena solo la de su versión. Si las versiones la muestran igual (un cambio solo de puntajes no se ve), queda una sola columna, `Q01. Texto`.
+  - Una celda que empieza como fórmula se guarda como texto.
 
 ## Reglas
 

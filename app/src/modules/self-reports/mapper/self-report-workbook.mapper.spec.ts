@@ -159,3 +159,98 @@ describe('SelfReportWorkbookMapper, DETAILED', () => {
     expect(cells.slice(18)).toEqual(['1', '', '', '', '', '']);
   });
 });
+
+describe('SelfReportWorkbookMapper, DETAILED across versions', () => {
+  const v1 = syntheticForm();
+  /** Version 2: sq-1 got a new text and its "Siempre" a new label. */
+  const v2 = syntheticForm({
+    id: 'form-v2',
+    version: 2,
+    questions: v1.questions.map((question) =>
+      question.id === 'sq-1'
+        ? {
+            ...question,
+            text: 'Synthetic question 1, reworded',
+            options: question.options.map((option) =>
+              option.value === 'ALWAYS'
+                ? { ...option, label: 'Siempre (revisado)' }
+                : option,
+            ),
+          }
+        : question,
+    ),
+  });
+  const always: SelfReportAnswer = {
+    questionId: 'sq-1',
+    optionId: optionId('sq-1', 'ALWAYS'),
+    answerText: null,
+  };
+  const twoVersions = (
+    forms: (typeof v1)[],
+    rows = [
+      row({ id: 'r1', formId: 'form-v1' }),
+      row({ id: 'r2', formId: forms[1]?.id ?? '' }),
+    ],
+  ): SelfReportWorkbookInput => ({
+    format: 'DETAILED',
+    rows,
+    answers: new Map([
+      ['r1', [always]],
+      ['r2', [always]],
+    ]),
+    forms: new Map(forms.map((form) => [form.id, form])),
+  });
+  /** The cells of one sheet row of the generated file, header first. */
+  const sheetRows = (input: SelfReportWorkbookInput): string[][] => {
+    const cells = cellsOf(sheetOf(input));
+    const width = cells.length / (input.rows.length + 1);
+    return Array.from({ length: input.rows.length + 1 }, (_, index) =>
+      cells.slice(index * width, (index + 1) * width),
+    );
+  };
+
+  it('gives each variant of a changed question its own column, named after its versions', () => {
+    const [header] = sheetRows(twoVersions([v1, v2]));
+
+    expect(header?.slice(6, 9)).toEqual([
+      'Form version',
+      'S1. Synthetic question 1 (v1)',
+      'S1. Synthetic question 1, reworded (v2)',
+    ]);
+    expect(header?.[9]).toBe('S2. Synthetic question 2');
+  });
+
+  it('reads each answer with the version the student answered', () => {
+    const [, old, fresh] = sheetRows(twoVersions([v1, v2]));
+
+    expect(old?.slice(6, 9)).toEqual(['1', 'Siempre', '']);
+    expect(fresh?.slice(6, 9)).toEqual(['2', '', 'Siempre (revisado)']);
+  });
+
+  it('keeps a single column when the versions show the question the same way', () => {
+    const same = syntheticForm({ id: 'form-v2', version: 2 });
+    const [header, old, fresh] = sheetRows(twoVersions([v1, same]));
+
+    expect(header?.slice(6, 8)).toEqual([
+      'Form version',
+      'S1. Synthetic question 1',
+    ]);
+    expect(old?.slice(6, 8)).toEqual(['1', 'Siempre']);
+    expect(fresh?.slice(6, 8)).toEqual(['2', 'Siempre']);
+  });
+
+  it('keeps a single column when only the scores changed, since they are not shown', () => {
+    const newScores = syntheticForm({
+      id: 'form-v2',
+      version: 2,
+      questions: v1.questions.map((question) => ({
+        ...question,
+        options: question.options.map((option) => ({ ...option, score: 0 })),
+      })),
+    });
+    const [header] = sheetRows(twoVersions([v1, newScores]));
+
+    expect(header?.[7]).toBe('S1. Synthetic question 1');
+    expect(header?.[8]).toBe('S2. Synthetic question 2');
+  });
+});

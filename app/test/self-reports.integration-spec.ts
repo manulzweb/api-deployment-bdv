@@ -1,3 +1,4 @@
+// cspell:words fflate
 import { execFileSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -12,6 +13,7 @@ import {
 import { ConfigModule } from '@nestjs/config';
 import { AuthorizationModule } from '@nestjs/authorization';
 import { Test } from '@nestjs/testing';
+import { strFromU8, unzipSync } from 'fflate';
 import pg from 'pg';
 import {
   GenericContainer,
@@ -40,6 +42,7 @@ import {
   type NewSelfReport,
   type SelfReportAnswer,
 } from '../src/modules/self-reports/self-reports.types.js';
+import { SelfReportWorkbookMapper } from '../src/modules/self-reports/mapper/self-report-workbook.mapper.js';
 import { SelfReportExportService } from '../src/modules/self-reports/services/self-report-export.service.js';
 import { SelfReportFormsService } from '../src/modules/self-reports/services/self-report-forms.service.js';
 import { SelfReportQueryService } from '../src/modules/self-reports/services/self-report-query.service.js';
@@ -159,6 +162,20 @@ const positiveAnswers = (): SubmittedAnswer[] => [
   chose('srq-15', 'YES'),
   chose('srq-17', 'NO'),
 ];
+
+/** The rows of the first sheet of a generated XLSX, as the text of each cell. */
+const workbookRows = (file: Uint8Array): string[][] => {
+  const xml = strFromU8(
+    unzipSync(file)['xl/worksheets/sheet1.xml'] ?? new Uint8Array(),
+  );
+  return [...xml.matchAll(/<row [^>]*>(.*?)<\/row>/gs)].map(([, cells]) =>
+    [
+      ...(cells ?? '').matchAll(
+        /<c [^>]*>(?:<is><t[^>]*>([^<]*)<\/t><\/is>)?<\/c>|<c [^>]*\/>/g,
+      ),
+    ].map(([, text]) => text ?? ''),
+  );
+};
 
 const stored = (answers: SubmittedAnswer[]): SelfReportAnswer[] =>
   answers.map(({ questionId, optionId, text }) => ({
@@ -803,9 +820,13 @@ describe('Self-reports persistence (PostgreSQL)', () => {
       const report = await firstReport();
       const before = await queries.findOne(report.id, adminUser);
 
-      // The bank changes after the report: a new text and other scores.
+      // The bank changes after the report: a new text, a new label and other
+      // scores.
       await db.query(
         `UPDATE public.self_report_questions SET text = 'Changed later' WHERE id = 'srq-01'`,
+      );
+      await db.query(
+        `UPDATE public.self_report_options SET label = 'Siempre (revisado)' WHERE id = 'srq-01-always'`,
       );
       await db.query(
         `UPDATE public.self_report_options SET score = 0 WHERE question_id = 'srq-01'`,
@@ -866,6 +887,30 @@ describe('Self-reports persistence (PostgreSQL)', () => {
       expect(result.forms.get(newFormId)?.questions[0]?.text).toBe(
         'Changed later',
       );
+
+      // The file itself: each report under the text and label of its version.
+      const oldForm = result.forms.get(formId);
+      const newForm = result.forms.get(newFormId);
+      const oldText = oldForm?.questions[0]?.text ?? '';
+      const sheet = workbookRows(SelfReportWorkbookMapper.toWorkbook(result));
+      const header = sheet[0] ?? [];
+      const oldColumn = header.indexOf(
+        `Q01. ${oldText} (v${oldForm?.version})`,
+      );
+      const newColumn = header.indexOf(
+        `Q01. Changed later (v${newForm?.version})`,
+      );
+      expect(oldColumn).toBeGreaterThan(0);
+      expect(newColumn).toBeGreaterThan(0);
+      const rowOf = (documentNumber: string | undefined) =>
+        sheet.find((cells) => cells[2] === documentNumber) ?? [];
+      const oldRow = rowOf(old?.documentNumber);
+      const freshRow = rowOf(fresh?.documentNumber);
+      expect([oldRow[oldColumn], oldRow[newColumn]]).toEqual(['Siempre', '']);
+      expect([freshRow[oldColumn], freshRow[newColumn]]).toEqual([
+        '',
+        'Siempre (revisado)',
+      ]);
     });
 
     it('gives the student its detail without the scoring', async () => {
