@@ -1,4 +1,4 @@
-import type { Role } from '../../src/common/enums/index.js';
+import { Role } from '../../src/common/enums/index.js';
 import type { ModuleMetadata } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, type TestingModuleBuilder } from '@nestjs/testing';
@@ -110,6 +110,14 @@ export class TestApi {
     const email = `${randomBytes(6).toString('hex')}@example.com`;
     await this.createUser(email, role, iesId, PASSWORD, studentId);
     return this.signIn(email);
+  }
+
+  /** Creates a STUDENT linked to the beneficiary `studentId` and signs it in. */
+  async signInAsStudent(
+    studentId: string,
+    iesId?: string,
+  ): Promise<ApiSession> {
+    return this.signInAs(Role.STUDENT, iesId, studentId);
   }
 
   /** Creates a user that signs in with `password`. */

@@ -78,3 +78,9 @@ En desarrollo, Docker Compose usa `API_POSTGRES_DB` si está definida y en otro 
 Con `NODE_ENV` en `development` o `test`, `DATABASE_URL` configurada y `SEED_PASSWORD` de ocho caracteres o más, ejecuta `npm run seed` desde `app/`. El proceso carga las tablas públicas, crea el administrador y el supervisor, migra los esquemas y completa el historial. Sin contraseña válida, Compose solo carga el catálogo y los beneficiarios. El script no sobrescribe contraseñas ni elimina datos al reiniciar.
 
 La prueba `npm run test:integration -- test/seeds.integration-spec.ts` utiliza un PostgreSQL desechable. Las pruebas de restricciones usan un conjunto mínimo aislado en `test/support/database-fixture.ts` que solo admite `NODE_ENV=test`.
+
+## Autorreportes (HU-14)
+
+- `01-public.sql` pone una escala de **DEMOSTRACIÓN** (0 a 4, Q17 inversa) solo en las opciones con `score` nulo, así que nunca pisa una escala aprobada. También crea la versión `sim-form-2` (las 26 preguntas con su copia de textos, opciones y puntajes, y bandas de demostración); `sim-form-1` queda como versión antigua.
+- `02-tenant.sql` da autorreporte a todos los seguimientos cerrados y, en el periodo abierto (`sim-period-2026-2`), a los que tienen menos del 95 % de asistencia. Los de periodos cerrados usan el formato antiguo (JSON); los del periodo abierto, una fila por respuesta en `sim-form-2`, con respuestas sintéticas y la tendencia calculada como la API, con los puntajes de la copia de `sim-form-2`. Solo pone tendencia a sus reportes `sim-track-…` que no la tienen: volver a ejecutarlo no cambia tendencias guardadas.
+- La escala y las bandas de demostración no son las oficiales: están pendientes de aprobación (`specs/features/self-reports/spec.md`, escala propuesta).

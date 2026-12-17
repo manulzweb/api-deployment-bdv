@@ -118,4 +118,13 @@ describe('AccessPolicy', () => {
       expect(holders).toEqual([Role.ADMIN]);
     });
   });
+
+  describe('self-report configuration (HU-14)', () => {
+    it('only the Admin holds self-report:configure', () => {
+      const holders = Object.values(Role).filter((role) =>
+        PERMISSIONS_BY_ROLE[role].includes(Permission.SELF_REPORT_CONFIGURE),
+      );
+      expect(holders).toEqual([Role.ADMIN]);
+    });
+  });
 });

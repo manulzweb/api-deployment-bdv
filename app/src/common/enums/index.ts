@@ -30,6 +30,7 @@ export enum Permission {
   PROMOTION_RUN = 'promotion:run',
   PROMOTION_APPROVE_EXCEPTION = 'promotion:approve-exception',
   SELF_REPORT_FILL = 'self-report:fill',
+  SELF_REPORT_CONFIGURE = 'self-report:configure', // HU-14: Admin only
   PLAN_EDIT = 'plan:edit',
   PLAN_ACTIVITIES_RECORD = 'plan:activities:record',
   PLAN_APPROVE = 'plan:approve',
@@ -45,6 +46,7 @@ export const PERMISSIONS_BY_ROLE: Record<Role, Permission[]> = {
   [Role.ADMIN]: [
     Permission.IES_CONFIGURE,
     Permission.GRADING_MODEL_CONFIGURE,
+    Permission.SELF_REPORT_CONFIGURE,
     Permission.STUDENTS_VIEW,
     Permission.STUDENTS_MANAGE,
     Permission.TRACKING_RECORD_REVIEW,

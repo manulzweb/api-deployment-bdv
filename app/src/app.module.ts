@@ -17,6 +17,7 @@ import { MailModule } from './modules/mail/mail.module.js';
 import { PasswordRecoveryModule } from './modules/password-recovery/password-recovery.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 import { ProgramsModule } from './modules/programs/programs.module.js';
+import { SelfReportsModule } from './modules/self-reports/self-reports.module.js';
 import { PrismaModule } from './database/prisma.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { DashboardModule } from './modules/dashboard/dashboard.module.js';
@@ -44,6 +45,7 @@ import { DashboardModule } from './modules/dashboard/dashboard.module.js';
     ProgramsModule,
     NotificationsModule,
     GradingModelsModule,
+    SelfReportsModule,
     DashboardModule,
   ],
   providers: [{ provide: APP_INTERCEPTOR, useClass: AuditInterceptor }],
