@@ -181,7 +181,7 @@ describe('IES and academic periods on Postgres', () => {
         code: `2028-${randomUUID().slice(0, 4)}`,
         startDate,
         endDate,
-        gradeDeadline: endDate,
+        gradeDeadline: new Date('2028-07-02T04:59:59Z'),
         gradeCutoffWindows: [{ cutoffOrder: 1, startDate, endDate }],
         selfReportWindows: [],
       },

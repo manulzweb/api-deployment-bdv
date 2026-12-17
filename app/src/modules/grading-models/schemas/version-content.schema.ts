@@ -18,8 +18,8 @@ const MAX_RULE_VALUE = 99999.99;
 const MAX_PERCENT = 100;
 const MAX_DECIMALS = 2;
 const MAX_FAILED_SUBJECTS = 99;
-const MAX_PROMOTION_RULES = 20;
-const MAX_RISK_RULES = 50;
+const MAX_PROMOTION_RULES = 5;
+const MAX_RISK_RULES = 5;
 
 const hasTwoDecimalsAtMost = (value: number): boolean =>
   Math.abs(value * 100 - Math.round(value * 100)) < 1e-6;
@@ -78,8 +78,8 @@ export const riskRuleInputSchema = z.strictObject({
  * (scale, model type, weights) is checked by `rules/version-content.rules.ts`.
  */
 export const versionContentSchema = z.strictObject({
-  scaleMin: gradeValueSchema.meta({ example: 0 }),
-  scaleMax: gradeValueSchema.meta({ example: 5 }),
+  scaleMin: z.number().min(0).max(0).meta({ example: 0 }),
+  scaleMax: decimalSchema(0.01, 10).meta({ example: 5 }),
   decimals: z.int().min(0).max(MAX_DECIMALS).default(1),
   passingGrade: gradeValueSchema.meta({ example: 3 }),
   riskThreshold: gradeValueSchema.nullable().default(null),

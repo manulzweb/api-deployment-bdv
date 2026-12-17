@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { PageRows } from '../../../common/dto/page.js';
 import type { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
-import { PeriodStatus } from '../../../common/enums/index.js';
+import { GradingModelType, PeriodStatus } from '../../../common/enums/index.js';
 import type { Transaction } from '../../../common/ports/transaction-runner.js';
 import { PrismaService } from '../../../database/prisma.service.js';
 import { transactionClient } from '../../../database/transaction-client.js';
@@ -23,6 +23,51 @@ const duplicateCode = (code?: string) =>
 export class PrismaAcademicPeriodDao extends AcademicPeriodDao {
   constructor(private readonly prisma: PrismaService) {
     super();
+  }
+
+  async hasCalendarTargets(
+    modelIds: string[],
+    iesIds: string[],
+    tx: Transaction,
+  ) {
+    const client = transactionClient(this.prisma, tx);
+    const modelCount = await client.gradingModel.count({
+      where: {
+        id: { in: modelIds },
+        modelType: GradingModelType.CUTOFFS,
+      },
+    });
+    if (modelCount !== modelIds.length) return false;
+    if (!iesIds.length) return true;
+    const iesCount = await client.ies.count({ where: { id: { in: iesIds } } });
+    return iesCount === iesIds.length;
+  }
+
+  async calendarModels(iesIds: string[], startDate: Date) {
+    const rows = await this.prisma.iesGradingModel.findMany({
+      where: {
+        iesId: { in: iesIds },
+        fromPeriod: { startDate: { lte: startDate } },
+        OR: [
+          { toPeriodId: null },
+          { toPeriod: { startDate: { gt: startDate } } },
+        ],
+      },
+      select: {
+        iesId: true,
+        version: {
+          select: {
+            gradingModelId: true,
+            _count: { select: { components: true } },
+          },
+        },
+      },
+    });
+    return rows.map(({ iesId, version }) => ({
+      iesId,
+      modelId: version.gradingModelId,
+      cutoffs: version._count.components,
+    }));
   }
 
   async create(data: NewPeriod, tx?: Transaction): Promise<AcademicPeriod> {

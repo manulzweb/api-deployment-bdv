@@ -106,8 +106,9 @@ export class AcademicPeriodsController {
   })
   async findAll(
     @Query({ schema: periodQuerySchema }) query: PeriodQueryDto,
+    @CurrentUser() user: AuthUser,
   ): Promise<PeriodListResponseDto> {
-    return PeriodMapper.toPageResponse(await this.periods.findAll(query));
+    return PeriodMapper.toPageResponse(await this.periods.findAll(query, user));
   }
 
   @Get(':id')
@@ -123,8 +124,11 @@ export class AcademicPeriodsController {
   @ApiNotFoundResponse({ description: 'Period not found.' })
   async findOne(
     @Param('id', { schema: identifierSchema }) id: string,
+    @CurrentUser() user: AuthUser,
   ): Promise<PeriodResponseDto> {
-    return PeriodMapper.toResponse(await this.periods.findOne(id));
+    return PeriodMapper.toResponse(
+      await this.periods.forUser(await this.periods.findOne(id), user),
+    );
   }
 
   @Get(':periodId/ies')

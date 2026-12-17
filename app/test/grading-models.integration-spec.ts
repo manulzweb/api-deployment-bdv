@@ -53,7 +53,9 @@ describe('Grading models on Postgres', () => {
         code,
         startDate: new Date(`${start}T05:00:00Z`),
         endDate: new Date(`${end}T23:59:59-05:00`),
-        gradeDeadline: new Date(`${end}T23:59:59-05:00`),
+        gradeDeadline: new Date(
+          Date.parse(`${end}T23:59:59-05:00`) + 86_400_000,
+        ),
       },
       admin,
     );
@@ -152,6 +154,7 @@ describe('Grading models on Postgres', () => {
         scaleMin: body.scaleMin,
         scaleMax: body.scaleMax,
         passingGrade: body.passingGrade,
+        riskThreshold: body.passingGrade,
         cutoffConfig: body.cutoffConfig,
         components: body.components.map((component, index) => ({
           ...component,
@@ -168,6 +171,8 @@ describe('Grading models on Postgres', () => {
     );
     const six = {
       ...templateBody('M1', 'INT_DRAFT'),
+      passingGrade: 3.7,
+      riskThreshold: 2,
       components: [20, 20, 15, 15, 15, 15].map((weightPct, index) => ({
         name: `Cutoff ${index + 1}`,
         weightPct,
@@ -176,6 +181,7 @@ describe('Grading models on Postgres', () => {
     };
     const updated = await gradingModels.updateDraft(version.id, six, admin);
     expect(updated.version.components).toHaveLength(6);
+    expect(updated.version.riskThreshold).toBe(six.passingGrade);
 
     await publication.publish(version.id, admin);
     const rows = await pool.query(
@@ -222,6 +228,49 @@ describe('Grading models on Postgres', () => {
     await expect(
       prisma.ies.findUniqueOrThrow({ where: { id: ies.id } }),
     ).resolves.toMatchObject({ status: IesStatus.ACTIVE });
+  });
+
+  it('resolves the assigned calendar and isolates the university exception', async () => {
+    const ies = await iesService.create(
+      { name: 'Calendar University', taxId: '900555005-5' },
+      admin,
+    );
+    const period = await createPeriod('INT-2029-1', '2029-01-15', '2029-06-30');
+    const version = await createPublished('M1', 'INT_CALENDAR');
+    await assignments.assign(
+      ies.id,
+      {
+        versionId: version.id,
+        fromPeriodId: period.id,
+        programId: null,
+        reason: null,
+      },
+      admin,
+    );
+    const common = {
+      startDate: period.startDate,
+      endDate: period.endDate,
+      cutoffOrder: 1,
+    };
+    const model = {
+      ...common,
+      modelId: version.gradingModelId,
+      endDate: new Date('2029-03-30'),
+    };
+    const override = {
+      ...model,
+      iesId: ies.id,
+      endDate: new Date('2029-04-01'),
+    };
+    await periods.update(
+      period.id,
+      { gradeCutoffWindows: [common, model, override] },
+      admin,
+    );
+    const stored = await periods.findOne(period.id);
+    const calendars = await periods.calendars(stored, [ies.id, 'unassigned']);
+    expect(calendars.get(ies.id)).toEqual([override]);
+    expect(calendars.get('unassigned')).toEqual([common]);
   });
 
   it('does not start in or cover a period that is closed for the IES', async () => {

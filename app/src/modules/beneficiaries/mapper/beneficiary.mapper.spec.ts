@@ -22,6 +22,7 @@ describe('BeneficiaryMapper', () => {
       documentNumber: '1000000001',
       email: 'student@example.com',
       phone: '3001234567',
+      sex: 'NOT_REPORTED',
       originSchool: 'Test School',
       iesId: 'ies-b',
       programId: 'program-b',

@@ -32,12 +32,12 @@ it('enforces database constraints, triggers, seed idempotency and consolidated v
   };
 
   runPrismaCli(['migrate', 'deploy'], { env: commandEnv });
-  execFileSync(process.execPath, ['prisma/seed.ts'], {
+  execFileSync(process.execPath, ['test/support/database-fixture.ts'], {
     env: commandEnv,
     stdio: 'pipe',
   });
   // Running the seed twice verifies full idempotency across public and tenant schemas.
-  execFileSync(process.execPath, ['prisma/seed.ts'], {
+  execFileSync(process.execPath, ['test/support/database-fixture.ts'], {
     env: commandEnv,
     stdio: 'pipe',
   });
@@ -77,7 +77,7 @@ it('enforces database constraints, triggers, seed idempotency and consolidated v
     await expectQueryError(
       pool,
       `INSERT INTO academic_periods (id, code, start_date, end_date, grade_deadline, updated_at)
-       VALUES ($1, '2028-1', '2028-01-01T00:00:00Z', '2028-06-01T00:00:00Z', '2028-06-15T00:00:00Z', now())`,
+       VALUES ($1, '2028-1', '2028-01-01T00:00:00Z', '2028-06-01T00:00:00Z', '2028-06-01T00:00:00Z', now())`,
       [randomUUID()],
     );
     await expectQueryError(

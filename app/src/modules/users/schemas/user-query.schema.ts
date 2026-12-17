@@ -7,6 +7,7 @@ import {
 } from '../../../common/schemas/text.schema.js';
 
 export const userQuerySchema = paginationSchema.extend({
+  staffOnly: z.literal('true').optional(),
   role: z.enum(Role).optional(),
   status: z.enum(UserStatus).optional(),
   iesId: identifierSchema.optional(),

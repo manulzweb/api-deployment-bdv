@@ -52,7 +52,6 @@ import type { BeneficiaryListResponseDto } from './dto/beneficiary-list-response
 @ApiTags('Beneficiaries')
 @ApiBearerAuth()
 @Controller('beneficiaries')
-@RequirePermission(Permission.STUDENTS_MANAGE)
 @ApiBadRequestResponse({
   description: 'Invalid beneficiary data.',
   standardSchema: beneficiaryValidationErrorSchema,
@@ -64,6 +63,7 @@ import type { BeneficiaryListResponseDto } from './dto/beneficiary-list-response
 export class BeneficiariesController {
   constructor(private readonly beneficiariesService: BeneficiariesService) {}
 
+  @RequirePermission(Permission.STUDENTS_MANAGE)
   @Post()
   @ApiOperation({
     summary: 'Register a beneficiary',
@@ -86,6 +86,7 @@ export class BeneficiariesController {
     );
   }
 
+  @RequirePermission(Permission.STUDENTS_VIEW)
   @Get()
   @ApiOperation({
     summary: 'List beneficiaries',
@@ -122,6 +123,11 @@ export class BeneficiariesController {
     },
   })
   @ApiQuery({
+    name: 'sex',
+    required: false,
+    enum: ['FEMALE', 'MALE', 'OTHER', 'NOT_REPORTED'],
+  })
+  @ApiQuery({
     name: 'page',
     required: false,
     schema: {
@@ -155,6 +161,7 @@ export class BeneficiariesController {
     );
   }
 
+  @RequirePermission(Permission.STUDENTS_VIEW)
   @Get(':id')
   @ApiOperation({
     summary: 'Get a beneficiary by ID',
@@ -178,6 +185,7 @@ export class BeneficiariesController {
     );
   }
 
+  @RequirePermission(Permission.STUDENTS_MANAGE)
   @Patch(':id')
   @ApiOperation({
     summary: 'Update a beneficiary',
@@ -205,6 +213,7 @@ export class BeneficiariesController {
     );
   }
 
+  @RequirePermission(Permission.STUDENTS_MANAGE)
   @Patch(':id/status')
   @ApiOperation({
     summary: 'Update beneficiary status',

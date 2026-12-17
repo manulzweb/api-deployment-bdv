@@ -20,6 +20,7 @@ export const BeneficiaryMapper = {
       documentNumber: beneficiary.documentNumber,
       email: beneficiary.email,
       phone: beneficiary.phone,
+      sex: beneficiary.sex ?? 'NOT_REPORTED',
       originSchool: beneficiary.originSchool,
       iesId: beneficiary.iesId,
       programId: beneficiary.programId,

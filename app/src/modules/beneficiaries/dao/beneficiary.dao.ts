@@ -16,7 +16,7 @@ export type NewBeneficiary = Omit<Beneficiary, keyof BaseEntity> & {
 export type BeneficiaryChanges = Partial<
   Pick<
     Beneficiary,
-    'fullName' | 'email' | 'phone' | 'originSchool' | 'admissionDate'
+    'fullName' | 'email' | 'phone' | 'sex' | 'originSchool' | 'admissionDate'
   >
 >;
 

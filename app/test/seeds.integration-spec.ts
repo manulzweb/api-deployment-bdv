@@ -15,8 +15,8 @@ const prismaCli = createRequire(import.meta.url).resolve(
   'prisma/build/index.js',
 );
 
-/** 300 beneficiaries in each of the four simulated and demo IES. */
-const SIMULATED = 1200;
+const SIMULATED = 183;
+const ACTIVE = 112;
 
 describe('Development seed (integration)', () => {
   let container: StartedTestContainer;
@@ -91,31 +91,38 @@ describe('Development seed (integration)', () => {
     run(['scripts/migrate-tenants.ts']);
     runSql('02-tenant.sql');
 
-    // The demo schemas do not exist in ies yet: only seed.ts creates those IES.
-    expect(await count('v_beneficiaries')).toBe(SIMULATED / 2);
+    expect(await count('v_beneficiaries')).toBe(SIMULATED);
     expect(await count('"user"')).toBe(0);
     expect(await count('v_tracking_records')).toBe(0);
     expect(await count(`academic_periods WHERE status = 'CLOSED'`)).toBe(0);
   });
 
   it('completes the data once the users exist', async () => {
-    runSql('01-public.sql');
     run(['prisma/seed.ts']);
-    runSql('02-tenant.sql');
 
     expect(await count(`v_beneficiaries WHERE id LIKE 'sim-%'`)).toBe(
       SIMULATED,
     );
-    expect(await count('v_tracking_records')).toBe(SIMULATED * 3);
+    expect(await count('v_tracking_records')).toBe(SIMULATED * 2 + ACTIVE);
     expect(await count(`v_tracking_records WHERE status = 'CLOSED'`)).toBe(
       SIMULATED * 2,
     );
-    expect(await count('v_cutoff_grades')).toBe(SIMULATED * (3 + 3 + 2));
+    expect(await count('v_cutoff_grades')).toBe(
+      SIMULATED * 6 + 41 * 2 + ACTIVE * 2,
+    );
     expect(
       await count(`v_tracking_records
         WHERE academic_status <> 'PASSED' AND observations IS NULL`),
     ).toBe(0);
     expect(await count(`academic_periods WHERE status = 'CLOSED'`)).toBe(2);
+    expect(await count('ies')).toBe(4);
+    expect(await count(`ies WHERE tax_id ~ '^[0-9]{9}-[0-9]$'`)).toBe(4);
+    expect(await count(`"user" WHERE status = 'INACTIVE'`)).toBe(71);
+    expect(await count('ies_grading_models')).toBe(4);
+    expect(await count('programs WHERE active')).toBe(12);
+    expect(await count('programs WHERE NOT active')).toBe(8);
+    expect(await count(`"user" WHERE role = 'IES_OPERATOR'`)).toBe(4);
+    expect(await count(`v_beneficiaries WHERE status = 'ACTIVE'`)).toBe(ACTIVE);
     expect(await count('v_evidences')).toBeGreaterThan(0);
     expect(await count('v_tasks')).toBeGreaterThan(0);
   });
@@ -123,9 +130,7 @@ describe('Development seed (integration)', () => {
   it('changes nothing when it runs again, as on every restart', async () => {
     const before = await totals();
 
-    runSql('01-public.sql');
     run(['prisma/seed.ts']);
-    runSql('02-tenant.sql');
 
     expect(await totals()).toEqual(before);
   });

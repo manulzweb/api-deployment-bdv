@@ -68,6 +68,12 @@ export class InMemoryIesDao extends IesDao {
 }
 
 export class InMemoryAcademicPeriodDao extends AcademicPeriodDao {
+  async hasCalendarTargets() {
+    return true;
+  }
+  async calendarModels() {
+    return [];
+  }
   private readonly store = new InMemoryStore<AcademicPeriod>();
   async create(data: NewPeriod): Promise<AcademicPeriod> {
     return this.store.insert(data);

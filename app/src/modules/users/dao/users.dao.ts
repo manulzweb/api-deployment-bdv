@@ -14,6 +14,7 @@ export interface NewUser {
 }
 
 export interface UserFilter {
+  staffOnly?: 'true';
   role?: Role;
   status?: UserStatus;
   iesId?: string;

@@ -599,6 +599,11 @@
                     "type": "string",
                     "pattern": "^\\+?[0-9]{7,15}$"
                   },
+                  "sex": {
+                    "default": "NOT_REPORTED",
+                    "type": "string",
+                    "enum": ["FEMALE", "MALE", "OTHER", "NOT_REPORTED"]
+                  },
                   "originSchool": {
                     "type": "string",
                     "minLength": 1,
@@ -673,6 +678,11 @@
                       "type": "string",
                       "pattern": "^\\+?[0-9]{7,15}$"
                     },
+                    "sex": {
+                      "default": "NOT_REPORTED",
+                      "type": "string",
+                      "enum": ["FEMALE", "MALE", "OTHER", "NOT_REPORTED"]
+                    },
                     "originSchool": {
                       "type": "string",
                       "minLength": 1,
@@ -733,6 +743,7 @@
                     "documentNumber",
                     "email",
                     "phone",
+                    "sex",
                     "originSchool",
                     "iesId",
                     "programId",
@@ -849,6 +860,33 @@
             }
           },
           {
+            "name": "inactiveOnly",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["true"]
+            }
+          },
+          {
+            "name": "sortBy",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["institution", "program", "semester", "cohortYear"]
+            }
+          },
+          {
+            "name": "direction",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["asc", "desc"]
+            }
+          },
+          {
             "name": "status",
             "required": false,
             "in": "query",
@@ -862,6 +900,15 @@
                 "GRADUATED",
                 "CONDONED"
               ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "sex",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": ["FEMALE", "MALE", "OTHER", "NOT_REPORTED"],
               "type": "string"
             }
           },
@@ -931,6 +978,11 @@
                             "type": "string",
                             "pattern": "^\\+?[0-9]{7,15}$"
                           },
+                          "sex": {
+                            "default": "NOT_REPORTED",
+                            "type": "string",
+                            "enum": ["FEMALE", "MALE", "OTHER", "NOT_REPORTED"]
+                          },
                           "originSchool": {
                             "type": "string",
                             "minLength": 1,
@@ -991,6 +1043,7 @@
                           "documentNumber",
                           "email",
                           "phone",
+                          "sex",
                           "originSchool",
                           "iesId",
                           "programId",
@@ -1073,7 +1126,7 @@
             }
           },
           "403": {
-            "description": "Requires one of these permissions: students:manage.",
+            "description": "Requires one of these permissions: students:view.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1145,6 +1198,11 @@
                       "type": "string",
                       "pattern": "^\\+?[0-9]{7,15}$"
                     },
+                    "sex": {
+                      "default": "NOT_REPORTED",
+                      "type": "string",
+                      "enum": ["FEMALE", "MALE", "OTHER", "NOT_REPORTED"]
+                    },
                     "originSchool": {
                       "type": "string",
                       "minLength": 1,
@@ -1205,6 +1263,7 @@
                     "documentNumber",
                     "email",
                     "phone",
+                    "sex",
                     "originSchool",
                     "iesId",
                     "programId",
@@ -1242,7 +1301,7 @@
             }
           },
           "403": {
-            "description": "Requires one of these permissions: students:manage.",
+            "description": "Requires one of these permissions: students:view.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1306,6 +1365,10 @@
                     "type": "string",
                     "pattern": "^\\+?[0-9]{7,15}$"
                   },
+                  "sex": {
+                    "type": "string",
+                    "enum": ["FEMALE", "MALE", "OTHER", "NOT_REPORTED"]
+                  },
                   "originSchool": {
                     "type": "string",
                     "minLength": 1,
@@ -1349,6 +1412,11 @@
                     "phone": {
                       "type": "string",
                       "pattern": "^\\+?[0-9]{7,15}$"
+                    },
+                    "sex": {
+                      "default": "NOT_REPORTED",
+                      "type": "string",
+                      "enum": ["FEMALE", "MALE", "OTHER", "NOT_REPORTED"]
                     },
                     "originSchool": {
                       "type": "string",
@@ -1410,6 +1478,7 @@
                     "documentNumber",
                     "email",
                     "phone",
+                    "sex",
                     "originSchool",
                     "iesId",
                     "programId",
@@ -1555,6 +1624,11 @@
                       "type": "string",
                       "pattern": "^\\+?[0-9]{7,15}$"
                     },
+                    "sex": {
+                      "default": "NOT_REPORTED",
+                      "type": "string",
+                      "enum": ["FEMALE", "MALE", "OTHER", "NOT_REPORTED"]
+                    },
                     "originSchool": {
                       "type": "string",
                       "minLength": 1,
@@ -1615,6 +1689,7 @@
                     "documentNumber",
                     "email",
                     "phone",
+                    "sex",
                     "originSchool",
                     "iesId",
                     "programId",
@@ -3951,6 +4026,15 @@
             }
           },
           {
+            "name": "staffOnly",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["true"]
+            }
+          },
+          {
             "name": "role",
             "required": false,
             "in": "query",
@@ -4668,6 +4752,16 @@
                           "minLength": 1,
                           "maxLength": 150
                         },
+                        "modelId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "iesId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
                         "cutoffOrder": {
                           "type": "integer",
                           "minimum": 1,
@@ -4715,6 +4809,16 @@
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 150
+                        },
+                        "modelId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "iesId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
                         },
                         "cutoffOrder": {
                           "type": "integer",
@@ -4803,6 +4907,16 @@
                             "minLength": 1,
                             "maxLength": 150
                           },
+                          "modelId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "iesId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
                           "cutoffOrder": {
                             "type": "integer",
                             "minimum": 1,
@@ -4832,6 +4946,16 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 150
+                          },
+                          "modelId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "iesId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
                           },
                           "cutoffOrder": {
                             "type": "integer",
@@ -5035,6 +5159,16 @@
                                   "minLength": 1,
                                   "maxLength": 150
                                 },
+                                "modelId": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
+                                },
+                                "iesId": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
+                                },
                                 "cutoffOrder": {
                                   "type": "integer",
                                   "minimum": 1,
@@ -5064,6 +5198,16 @@
                                   "type": "string",
                                   "minLength": 1,
                                   "maxLength": 150
+                                },
+                                "modelId": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
+                                },
+                                "iesId": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
                                 },
                                 "cutoffOrder": {
                                   "type": "integer",
@@ -5260,6 +5404,16 @@
                             "minLength": 1,
                             "maxLength": 150
                           },
+                          "modelId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "iesId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
                           "cutoffOrder": {
                             "type": "integer",
                             "minimum": 1,
@@ -5289,6 +5443,16 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 150
+                          },
+                          "modelId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "iesId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
                           },
                           "cutoffOrder": {
                             "type": "integer",
@@ -5471,6 +5635,16 @@
                           "minLength": 1,
                           "maxLength": 150
                         },
+                        "modelId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "iesId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
                         "cutoffOrder": {
                           "type": "integer",
                           "minimum": 1,
@@ -5518,6 +5692,16 @@
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 150
+                        },
+                        "modelId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "iesId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
                         },
                         "cutoffOrder": {
                           "type": "integer",
@@ -5611,6 +5795,16 @@
                             "minLength": 1,
                             "maxLength": 150
                           },
+                          "modelId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "iesId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
                           "cutoffOrder": {
                             "type": "integer",
                             "minimum": 1,
@@ -5640,6 +5834,16 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 150
+                          },
+                          "modelId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "iesId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
                           },
                           "cutoffOrder": {
                             "type": "integer",
@@ -6204,6 +6408,16 @@
                             "minLength": 1,
                             "maxLength": 150
                           },
+                          "modelId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "iesId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
                           "cutoffOrder": {
                             "type": "integer",
                             "minimum": 1,
@@ -6233,6 +6447,16 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 150
+                          },
+                          "modelId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "iesId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
                           },
                           "cutoffOrder": {
                             "type": "integer",
@@ -6424,6 +6648,16 @@
                             "minLength": 1,
                             "maxLength": 150
                           },
+                          "modelId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "iesId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
                           "cutoffOrder": {
                             "type": "integer",
                             "minimum": 1,
@@ -6453,6 +6687,16 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 150
+                          },
+                          "modelId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "iesId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
                           },
                           "cutoffOrder": {
                             "type": "integer",
@@ -6671,6 +6915,16 @@
                             "minLength": 1,
                             "maxLength": 150
                           },
+                          "modelId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "iesId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
                           "cutoffOrder": {
                             "type": "integer",
                             "minimum": 1,
@@ -6700,6 +6954,16 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 150
+                          },
+                          "modelId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "iesId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
                           },
                           "cutoffOrder": {
                             "type": "integer",
@@ -7646,13 +7910,13 @@
                               "scaleMin": {
                                 "type": "number",
                                 "minimum": 0,
-                                "maximum": 999.99,
+                                "maximum": 0,
                                 "example": 0
                               },
                               "scaleMax": {
                                 "type": "number",
-                                "minimum": 0,
-                                "maximum": 999.99,
+                                "minimum": 0.01,
+                                "maximum": 10,
                                 "example": 5
                               },
                               "decimals": {
@@ -7804,7 +8068,7 @@
                               },
                               "promotionRules": {
                                 "default": [],
-                                "maxItems": 20,
+                                "maxItems": 5,
                                 "type": "array",
                                 "items": {
                                   "type": "object",
@@ -7840,7 +8104,7 @@
                               },
                               "riskRules": {
                                 "default": [],
-                                "maxItems": 50,
+                                "maxItems": 5,
                                 "type": "array",
                                 "items": {
                                   "type": "object",
@@ -8049,13 +8313,13 @@
                   "scaleMin": {
                     "type": "number",
                     "minimum": 0,
-                    "maximum": 999.99,
+                    "maximum": 0,
                     "example": 0
                   },
                   "scaleMax": {
                     "type": "number",
-                    "minimum": 0,
-                    "maximum": 999.99,
+                    "minimum": 0.01,
+                    "maximum": 10,
                     "example": 5
                   },
                   "decimals": {
@@ -8190,7 +8454,7 @@
                   },
                   "promotionRules": {
                     "default": [],
-                    "maxItems": 20,
+                    "maxItems": 5,
                     "type": "array",
                     "items": {
                       "type": "object",
@@ -8221,7 +8485,7 @@
                   },
                   "riskRules": {
                     "default": [],
-                    "maxItems": 50,
+                    "maxItems": 5,
                     "type": "array",
                     "items": {
                       "type": "object",
@@ -8884,16 +9148,10 @@
                   "type": "object",
                   "properties": {
                     "scaleMin": {
-                      "type": "number",
-                      "minimum": 0,
-                      "maximum": 999.99,
-                      "example": 0
+                      "type": "number"
                     },
                     "scaleMax": {
-                      "type": "number",
-                      "minimum": 0,
-                      "maximum": 999.99,
-                      "example": 5
+                      "type": "number"
                     },
                     "decimals": {
                       "default": 1,
@@ -9345,13 +9603,13 @@
                   "scaleMin": {
                     "type": "number",
                     "minimum": 0,
-                    "maximum": 999.99,
+                    "maximum": 0,
                     "example": 0
                   },
                   "scaleMax": {
                     "type": "number",
-                    "minimum": 0,
-                    "maximum": 999.99,
+                    "minimum": 0.01,
+                    "maximum": 10,
                     "example": 5
                   },
                   "decimals": {
@@ -9486,7 +9744,7 @@
                   },
                   "promotionRules": {
                     "default": [],
-                    "maxItems": 20,
+                    "maxItems": 5,
                     "type": "array",
                     "items": {
                       "type": "object",
@@ -9517,7 +9775,7 @@
                   },
                   "riskRules": {
                     "default": [],
-                    "maxItems": 50,
+                    "maxItems": 5,
                     "type": "array",
                     "items": {
                       "type": "object",
@@ -9597,16 +9855,10 @@
                   "type": "object",
                   "properties": {
                     "scaleMin": {
-                      "type": "number",
-                      "minimum": 0,
-                      "maximum": 999.99,
-                      "example": 0
+                      "type": "number"
                     },
                     "scaleMax": {
-                      "type": "number",
-                      "minimum": 0,
-                      "maximum": 999.99,
-                      "example": 5
+                      "type": "number"
                     },
                     "decimals": {
                       "default": 1,
@@ -10069,16 +10321,10 @@
                   "type": "object",
                   "properties": {
                     "scaleMin": {
-                      "type": "number",
-                      "minimum": 0,
-                      "maximum": 999.99,
-                      "example": 0
+                      "type": "number"
                     },
                     "scaleMax": {
-                      "type": "number",
-                      "minimum": 0,
-                      "maximum": 999.99,
-                      "example": 5
+                      "type": "number"
                     },
                     "decimals": {
                       "default": 1,
@@ -11020,6 +11266,244 @@
         "summary": "Get a grading model assignment of an IES",
         "tags": ["Grading Models"]
       }
+    },
+    "/api/v1/dashboard/analytics": {
+      "get": {
+        "description": "Aggregated beneficiaries, tracking, risk and condonation plan data, constrained by the authenticated user scope.",
+        "operationId": "DashboardController_getAnalytics_v1",
+        "parameters": [
+          {
+            "name": "periodId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "iesId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "programId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "cohortYear",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1900,
+              "maximum": 9999
+            }
+          },
+          {
+            "name": "sex",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": ["FEMALE", "MALE", "OTHER", "NOT_REPORTED"],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Dashboard aggregates for the selected filters.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "beneficiaries": {
+                      "type": "object",
+                      "properties": {
+                        "total": {
+                          "type": "number"
+                        },
+                        "active": {
+                          "type": "number"
+                        },
+                        "byStatus": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "number"
+                          }
+                        }
+                      },
+                      "required": ["total", "active", "byStatus"],
+                      "additionalProperties": false
+                    },
+                    "tracking": {
+                      "type": "object",
+                      "properties": {
+                        "total": {
+                          "type": "number"
+                        },
+                        "closed": {
+                          "type": "number"
+                        },
+                        "pending": {
+                          "type": "number"
+                        },
+                        "completionPct": {
+                          "type": "number"
+                        },
+                        "normalizedGrade": {
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "attendancePct": {
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "passed": {
+                          "type": "number"
+                        },
+                        "atRisk": {
+                          "type": "number"
+                        },
+                        "failed": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "total",
+                        "closed",
+                        "pending",
+                        "completionPct",
+                        "normalizedGrade",
+                        "attendancePct",
+                        "passed",
+                        "atRisk",
+                        "failed"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "risk": {
+                      "type": "object",
+                      "properties": {
+                        "high": {
+                          "type": "number"
+                        },
+                        "withoutData": {
+                          "type": "number"
+                        },
+                        "byLevel": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "number"
+                          }
+                        },
+                        "byDimension": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "object",
+                            "additionalProperties": {
+                              "type": "number"
+                            }
+                          }
+                        }
+                      },
+                      "required": [
+                        "high",
+                        "withoutData",
+                        "byLevel",
+                        "byDimension"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "plans": {
+                      "type": "object",
+                      "properties": {
+                        "total": {
+                          "type": "number"
+                        },
+                        "inProgress": {
+                          "type": "number"
+                        },
+                        "pendingReview": {
+                          "type": "number"
+                        }
+                      },
+                      "required": ["total", "inProgress", "pendingReview"],
+                      "additionalProperties": false
+                    },
+                    "byInstitution": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "iesId": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "beneficiaries": {
+                            "type": "number"
+                          },
+                          "highRisk": {
+                            "type": "number"
+                          },
+                          "pendingTracking": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "iesId",
+                          "name",
+                          "beneficiaries",
+                          "highRisk",
+                          "pendingTracking"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "beneficiaries",
+                    "tracking",
+                    "risk",
+                    "plans",
+                    "byInstitution"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Dashboard analytics",
+        "tags": ["Dashboard"]
+      }
     }
   },
   "info": {
@@ -11056,6 +11540,10 @@
     {
       "name": "Audit",
       "description": "Audit log"
+    },
+    {
+      "name": "Dashboard",
+      "description": "Program analytics"
     },
     {
       "name": "Health",

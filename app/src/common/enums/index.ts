@@ -20,6 +20,7 @@ export enum Role {
 export enum Permission {
   IES_CONFIGURE = 'ies:configure',
   GRADING_MODEL_CONFIGURE = 'grading-model:configure',
+  STUDENTS_VIEW = 'students:view',
   STUDENTS_MANAGE = 'students:manage',
   TRACKING_RECORD_CREATE = 'tracking-record:create',
   TRACKING_RECORD_REVIEW = 'tracking-record:review',
@@ -44,6 +45,7 @@ export const PERMISSIONS_BY_ROLE: Record<Role, Permission[]> = {
   [Role.ADMIN]: [
     Permission.IES_CONFIGURE,
     Permission.GRADING_MODEL_CONFIGURE,
+    Permission.STUDENTS_VIEW,
     Permission.STUDENTS_MANAGE,
     Permission.TRACKING_RECORD_REVIEW,
     Permission.PERIOD_CLOSURE_APPROVE,
@@ -59,12 +61,14 @@ export const PERMISSIONS_BY_ROLE: Record<Role, Permission[]> = {
   ],
   // Section 3.1: approves or rejects plans, reviews risk, views and exports reports.
   [Role.SUPERVISOR]: [
+    Permission.STUDENTS_VIEW,
     Permission.PLAN_APPROVE,
     Permission.REPORTS_VIEW, // includes the risk review
     Permission.EXPORT,
   ],
   [Role.IES_OPERATOR]: [
     Permission.GRADING_MODEL_CONFIGURE, // only if its IES delegates it (see access.policy.ts)
+    Permission.STUDENTS_VIEW,
     Permission.STUDENTS_MANAGE,
     Permission.TRACKING_RECORD_CREATE,
     Permission.PERIOD_CLOSURE_REQUEST,

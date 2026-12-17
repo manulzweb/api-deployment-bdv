@@ -1,5 +1,6 @@
 import type { BaseEntity } from '../../common/entities/base.entity.js';
 import type { BeneficiaryStatus } from '../../common/enums/index.js';
+import type { BeneficiarySex } from '../../generated/prisma-tenant/client.js';
 import type { ImportRejectionDto } from './dto/beneficiary-import-response.dto.js';
 
 /**
@@ -20,6 +21,7 @@ export interface Beneficiary extends BaseEntity {
   documentNumber: string;
   email: string;
   phone: string;
+  sex?: BeneficiarySex;
   originSchool: string;
   programId: string;
   currentSemester: number;

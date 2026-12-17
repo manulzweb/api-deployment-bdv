@@ -9,6 +9,7 @@ export const IMPORT_COLUMNS = [
   'documentNumber',
   'email',
   'phone',
+  'sex',
   'originSchool',
   'iesId',
   'programId',
@@ -31,6 +32,7 @@ export const COLUMN_KINDS: Readonly<Record<ImportColumn, ColumnKind>> = {
   documentNumber: 'text',
   email: 'text',
   phone: 'text',
+  sex: 'text',
   originSchool: 'text',
   iesId: 'text',
   programId: 'text',
@@ -55,7 +57,7 @@ export const IMPORT_LIMITS = {
   maxZipEntries: 256,
   /** Bytes actually inflated from the parts that are read. */
   maxUncompressedBytes: 8 * 1024 * 1024,
-  /** Columns a cell may use (A to AX); the template needs 10. */
+  /** Columns a cell may use (A to AX); the template needs 11. */
   maxColumns: 50,
   /** `<c>` elements of the worksheet, empty ones included. */
   maxCells: 100_000,

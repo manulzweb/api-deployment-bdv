@@ -48,6 +48,9 @@ export const gradingModelListResponseSchema = pageResponseSchema(
 
 /** Full version: the content of the form plus the ids of its child rows. */
 export const versionResponseSchema = versionContentSchema.extend({
+  // Published historical scales remain readable.
+  scaleMin: z.number(),
+  scaleMax: z.number(),
   id: z.string(),
   model: gradingModelHeaderSchema,
   version: z.int(),

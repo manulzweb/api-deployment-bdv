@@ -188,7 +188,7 @@ describe('Database rules (migrations, seed and direct SQL)', () => {
       SEED_PASSWORD: randomBytes(16).toString('hex'),
     };
     run(PRISMA_CLI, 'migrate', 'deploy');
-    run('prisma/seed.ts');
+    run('test/support/database-fixture.ts');
     pool = new pg.Pool({ connectionString: url });
   }, SETUP_TIMEOUT);
 
@@ -208,7 +208,7 @@ describe('Database rules (migrations, seed and direct SQL)', () => {
   });
 
   it('runs the seed again without duplicating rows', async () => {
-    run('prisma/seed.ts');
+    run('test/support/database-fixture.ts');
     const { rows } = await db.query<{ models: number; students: number }>(
       `SELECT (SELECT count(*)::int FROM public.grading_models) AS models,
               (SELECT count(*)::int FROM public.v_beneficiaries) AS students`,

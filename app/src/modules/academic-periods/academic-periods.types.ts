@@ -3,6 +3,8 @@ import type { PeriodStatus } from '../../common/enums/index.js';
 
 export interface DateWindow {
   name?: string;
+  modelId?: string;
+  iesId?: string;
   cutoffOrder?: number;
   startDate: Date;
   endDate: Date;

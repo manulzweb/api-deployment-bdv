@@ -45,7 +45,7 @@ describe('Grading models (e2e)', () => {
       .post('/academic-periods', {
         code,
         startDate: '2027-01-15',
-        endDate: '2027-06-30',
+        endDate: '2027-06-10',
         gradeDeadline: '2027-06-15',
       })
       .expect(201);
