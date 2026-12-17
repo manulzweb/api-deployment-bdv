@@ -2,6 +2,8 @@
 
 ## 1. Estilo
 
+El código vive en `app/`; las rutas de este documento (`src/…`, `test/…`) son relativas a esa carpeta.
+
 Arquitectura por capas con módulos de NestJS. Cada módulo encapsula un dominio de negocio.
 
 ## 2. Estructura del proyecto

@@ -1,6 +1,6 @@
 # Requisitos de Beca de tu Vida
 
-Fuente: `docs/diseno-funcional-v1.0.md`. Estado: ✅ hecho, 🟡 parcial, ⬜ pendiente.
+Fuente: `docs/diseno-funcional/diseno-funcional-v1.0.md`. Estado: ✅ hecho, 🟡 parcial, ⬜ pendiente.
 
 ## 1. Autenticación y autorización
 

@@ -3,7 +3,7 @@
 services:
   api:
     build:
-      context: .
+      context: ./app
       dockerfile: Dockerfile
       target: dev
     ports:
@@ -11,12 +11,12 @@ services:
     develop:
       watch:
         - action: sync
-          path: ./src
+          path: ./app/src
           target: /app/src
           ignore:
             - generated/
         - action: rebuild
-          path: ./package-lock.json
+          path: ./app/package-lock.json
     command:
       - sh
       - -ec
@@ -35,17 +35,15 @@ services:
         npm run db:migrate
         case "$${NODE_ENV}" in
           development | test)
-            # Fictitious data, insert only: shared rows, then users (seed.ts also
-            # migrates the schema of every IES), then the rows of each IES.
-            npx --no-install prisma db execute --file prisma/seeds/01-public.sql
             seed_password=$${SEED_PASSWORD:-}
             if [ "$${#seed_password}" -ge 8 ]; then
               node prisma/seed.ts
             else
               echo "SEED_PASSWORD is missing or shorter than 8 characters: no users are seeded."
+              npx --no-install prisma db execute --file prisma/seeds/01-public.sql
               node scripts/migrate-tenants.ts
+              npx --no-install prisma db execute --file prisma/seeds/02-tenant.sql
             fi
-            npx --no-install prisma db execute --file prisma/seeds/02-tenant.sql
             ;;
           *)
             node scripts/migrate-tenants.ts
@@ -70,7 +68,7 @@ services:
       POSTGRES_PORT: ${POSTGRES_INTERNAL_PORT:?}
       POSTGRES_USER: ${POSTGRES_USER:?}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
-      POSTGRES_DB: ${POSTGRES_DB:?}
+      POSTGRES_DB: ${API_POSTGRES_DB:-${POSTGRES_DB:?}}
       REDIS_HOST: redis
       REDIS_PORT: ${REDIS_INTERNAL_PORT:?}
       REDIS_PASSWORD: ${REDIS_PASSWORD:?}

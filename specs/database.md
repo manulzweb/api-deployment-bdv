@@ -81,7 +81,7 @@ Las tablas en `public` y por esquema IES (`ies_<code>`) ya existen en las migrac
 
 ### beneficiaries (en cada esquema `ies_<code>`) y `public.beneficiary_index`
 
-Campos de `docs/hu-06-registro-administracion-beneficiarios.md`: `full_name`, `document_number` (único global vía `public.beneficiary_index` sincronizado por el trigger `trg_beneficiaries_sync_index`), `email`, `phone`, `origin_school`, `program_id`, `current_semester`, `admission_date`, `cohort_year`, `status`.
+Campos de `specs/features/beneficiaries/spec.md`: `full_name`, `document_number` (único global vía `public.beneficiary_index` sincronizado por el trigger `trg_beneficiaries_sync_index`), `email`, `phone`, `origin_school`, `program_id`, `current_semester`, `admission_date`, `cohort_year`, `status`.
 
 ### Autorreportes (HU-14)
 
@@ -91,7 +91,7 @@ Campos de `docs/hu-06-registro-administracion-beneficiarios.md`: `full_name`, `d
 
 ## 4. Reglas de calificación
 
-La base de datos hace cumplir el número de cortes de cada IES (de 1 a 6), los pesos, la escala, el bloqueo de lo publicado o enviado y el cierre. La lista completa, comparada con el diseño funcional, está en `docs/reglas-diseno-base-de-datos.md`.
+La base de datos hace cumplir el número de cortes de cada IES (de 1 a 6), los pesos, la escala, el bloqueo de lo publicado o enviado y el cierre. La lista completa, comparada con el diseño funcional, está en `docs/guides/reglas-diseno-base-de-datos.md`.
 
 ## 5. Migraciones
 

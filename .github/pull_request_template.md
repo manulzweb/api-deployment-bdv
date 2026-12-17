@@ -14,8 +14,8 @@
 
 - [ ] El PR va a `develop` y solo contiene lo que se pidió.
 - [ ] Cada regla de negocio nueva o corregida tiene su prueba.
-- [ ] Pasan los controles de `CONTRIBUTING.md`.
+- [ ] Pasan los controles de `.github/CONTRIBUTING.md`.
 - [ ] Si cambian rutas o esquemas, `docs/openapi.json` está regenerado y el frontend está avisado.
 - [ ] Si cambia la base de datos, incluye su migración de Prisma.
-- [ ] El cambio está anotado en `docs/changelog/`.
+- [ ] El cambio está anotado en `docs/changelog/unreleased/<rama>.md`.
 - [ ] No hay secretos ni datos personales.

@@ -193,7 +193,7 @@ Asignación: `{ "versionId": "…", "fromPeriodId": "…", "programId": null, "r
 | PATCH  | `/beneficiaries/:id`        | `students:manage` | Edición parcial             |
 | PATCH  | `/beneficiaries/:id/status` | `students:manage` | Cambio de estado con motivo |
 
-`POST /beneficiaries/import` (`students:manage`): carga masiva por XLSX, campo `file`; responde `200` con el informe por fila. `POST /beneficiaries/import/validate` (`students:manage`) revisa el mismo archivo con las mismas reglas y responde `200` con las filas que la importación rechazaría, sin guardar nada. Detalle en `docs/hu-06-registro-administracion-beneficiarios.md`.
+`POST /beneficiaries/import` (`students:manage`): carga masiva por XLSX, campo `file`; responde `200` con el informe por fila. `POST /beneficiaries/import/validate` (`students:manage`) revisa el mismo archivo con las mismas reglas y responde `200` con las filas que la importación rechazaría, sin guardar nada. Detalle en `specs/features/beneficiaries/import.md`.
 
 ## 9. Bitácora
 
