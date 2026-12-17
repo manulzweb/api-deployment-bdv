@@ -1,132 +1,75 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Beca de tu Vida — Backend
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+API de la plataforma Beca de tu Vida: instituciones (IES), periodos académicos, beneficiarios, autenticación y bitácora.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+**Tecnologías:** NestJS 12, TypeScript, Prisma 7, PostgreSQL 16, better-auth, Zod y Vitest.
 
-## Description
+## Requisitos
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+- Node.js 22
+- Docker con Docker Compose
 
-## Project setup
+## Correr en local
 
-```bash
-$ npm install
-```
+1. Copia la configuración y completa los valores vacíos de `.env`. `COOKIE_SECRET` y `BETTER_AUTH_SECRET` se generan por separado con `openssl rand -hex 32`.
 
-## Compile and run the project
+   ```sh
+   cp .env.example .env
+   ```
 
-```bash
-# development
-$ npm run start
+2. Levanta la API, PostgreSQL y Redis:
 
-# watch mode
-$ npm run start:dev
+   ```sh
+   docker compose up --build --watch
+   ```
 
-# production mode
-$ npm run start:prod
-```
+Al arrancar, el contenedor `api` aplica las migraciones pendientes: primero las de `public` y
+luego las del esquema de cada IES. Para aplicar una migración nueva, vuelve a ejecutar el comando
+anterior. Para usar Prisma fuera de Compose, define `DATABASE_URL` en `.env` (hay un ejemplo en el
+archivo).
 
-## Run tests
+Con `NODE_ENV` igual a `development` o `test`, el arranque también carga miles de filas
+ficticias con `prisma/seeds/*.sql` y `prisma/seed.ts`: solo inserta lo que falta. Para crear los
+usuarios, define `SEED_PASSWORD` en `.env` (mínimo 8 caracteres; si es más corta se omiten); es la contraseña de todos. Cambiarla
+después no modifica los usuarios existentes. Los archivos se copian en la imagen; si los cambias, usa
+`--build`.
 
-```bash
-# unit tests
-$ npm run test
+| Rol            | Correos de prueba                                                                           |
+| -------------- | ------------------------------------------------------------------------------------------- |
+| `ADMIN`        | `admin@example.com`                                                                         |
+| `SUPERVISOR`   | `supervisor@example.com`                                                                    |
+| `IES_OPERATOR` | `operator.{active,draft,north,south}@example.com`                                           |
+| `STUDENT`      | `student{1,2}@example.com`, `sim.{north,south,demo_active,demo_draft}.{1..300}@example.com` |
 
-# e2e tests
-$ npm run test:e2e
+| Recurso            | Dirección                              |
+| ------------------ | -------------------------------------- |
+| API                | `http://localhost:3002/api/v1`         |
+| Estado             | `http://localhost:3002/health`         |
+| Swagger            | `http://localhost:3002/api/docs`       |
+| Contrato (OpenAPI) | [docs/openapi.json](docs/openapi.json) |
 
-# test coverage
-$ npm run test:cov
-```
+Swagger no se publica con `NODE_ENV=production`.
 
-## Deployment
+## Comandos
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+| Comando                    | Qué hace                                  |
+| -------------------------- | ----------------------------------------- |
+| `npm run start:dev`        | Inicia la API y recarga con cada cambio   |
+| `npm test`                 | Pruebas unitarias                         |
+| `npm run test:e2e`         | Pruebas de los flujos HTTP                |
+| `npm run test:integration` | Pruebas con PostgreSQL real (pide Docker) |
+| `npm run test:cov`         | Pruebas unitarias con cobertura           |
+| `npm run db:migrate:dev`   | Crea y aplica una migración               |
+| `npm run build`            | Compila a `dist/`                         |
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+## Versiones
 
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
-```
+Cada versión se publica en [Releases](https://github.com/Beca-de-tu-vida/bdv-backend/releases) con sus notas. El proceso está en [CONTRIBUTING.md](CONTRIBUTING.md#publicar-una-versión).
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+## Documentación
 
-## Observability
-
-In production applications, observability is essential for understanding how your system behaves, detecting issues early, and maintaining reliable performance.
-
-[NestJS Observe](https://observe.nestjs.com) automatically instruments your NestJS application, giving you deep visibility into your system with minimal setup:
-
-- **Distributed tracing:** Follow requests across services and understand how they flow through your system.
-- **Waterfall analysis:** Visualize request execution and identify slow operations, bottlenecks, and unexpected delays.
-- **Performance analysis:** Analyze application performance in real time and quickly pinpoint areas that need optimization.
-- **Metrics:** Track key application and infrastructure metrics to understand system health and performance trends.
-- **Logging:** Centralize and correlate logs with traces and other telemetry to make debugging easier.
-- **Error tracking:** Detect errors quickly and investigate their root causes with the surrounding context.
-- **SLA monitoring:** Track service-level objectives and identify when your application is approaching or exceeding defined thresholds.
-- **Alarms and alerts:** Set up alerts for critical errors, performance degradation, SLA violations, and other anomalies so your team can react quickly.
-
-To add it to this project, run this and approve the code it prints at [observe.nestjs.com/link](https://observe.nestjs.com/link) - signing up for free if you have no account:
-
-```bash
-$ npx @nestjs/observe link
-```
-
-It installs `@nestjs/observe`, wires it into `AppModule` and `main.ts`, and writes the app key and secret into `.env`, which every `nest start` script (`start`, `start:dev`, `start:debug`) then loads. In production, set `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in the environment instead.
-
-Or do it by hand:
-
-```bash
-$ npm install @nestjs/observe
-```
-
-Then follow the [setup guide](https://docs.nestjs.com/observability/sdk) - it takes a single import and an app key.
-
-The free plan needs no payment details and covers 300,000 events a month. You can also browse the [live demo](https://www.observe-demo.nestjs.com/dashboard) first - the whole dashboard over a busy service's data, with nothing to install.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Auto-instrument your application with [NestJS Observe](https://observe.nestjs.com). Distributed tracing, metrics, and logging made easy. Error tracking and performance monitoring for your NestJS applications.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+- [Cómo contribuir y publicar versiones](CONTRIBUTING.md)
+- [Seguridad](SECURITY.md)
+- [Diseño funcional](docs/diseno-funcional-v1.0.md)
+- [Arquitectura](specs/architecture.md), [API](specs/api.md), [base de datos](specs/database.md) y [estado de los requisitos](specs/requirements.md)
+- [Registro de cambios](docs/changelog/)

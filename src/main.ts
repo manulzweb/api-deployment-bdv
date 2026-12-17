@@ -1,20 +1,28 @@
+// src/main.ts
 
 import { NestFactory } from '@nestjs/core';
-import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { ConfigService } from '@nestjs/config';
 import { AppModule } from './app.module.js';
+import { configureApp, configureSecurity } from './app.setup.js';
+import { mountBetterAuth } from './modules/auth/index.js';
+import { swaggerConfig } from './config/swagger.config.js';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  // better-auth reads the raw body: mountBetterAuth adds the parsers back.
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    bodyParser: false,
+  });
+  const configService = app.get(ConfigService);
+  configureSecurity(app, configService);
+  mountBetterAuth(app, { configureCors: false });
+  configureApp(app);
 
-  const config = new DocumentBuilder()
-    .setTitle('Cats example')
-    .setDescription('The cats API description')
-    .setVersion('1.0')
-    .addTag('cats')
-    .build();
-  const documentFactory = () => SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('api', app, documentFactory);
+  if (configService.get('NODE_ENV') !== 'production') swaggerConfig(app);
 
-  await app.listen(process.env.PORT ?? 3000);
+  app.enableShutdownHooks();
+  const port = configService.getOrThrow<number>('port');
+
+  await app.listen(port, '0.0.0.0');
 }
 await bootstrap();

@@ -1,0 +1,74 @@
+# Especificación de seguridad de Beca de tu Vida
+
+## 1. Autenticación
+
+- Correo y contraseña con better-auth. Las contraseñas se guardan cifradas y nunca se devuelven.
+- El login crea una sesión (cookie). `POST /auth/refresh` emite un JWT EdDSA de 10 minutos.
+- El JWT solo lleva `sub` (usuario) y `sid` (sesión): no lleva el rol.
+- En cada petición se comprueba, en orden:
+  1. Firma Ed25519 con la llave publicada en `/api/auth/jwks` (se rechazan `alg: none`, HS256 y otras llaves).
+  2. Vigencia, emisor (`iss`) y audiencia (`aud`).
+  3. Que la sesión exista, sea del usuario y no haya vencido.
+  4. Que el usuario exista y tenga un rol conocido.
+- Tras un logout, el JWT deja de servir aunque no haya vencido.
+
+## 2. Autorización
+
+Roles:
+
+- `ADMIN`: equipo de la Secretaría con control total.
+- `SUPERVISOR`: Secretaría; aprueba planes, ve reportes y exporta.
+- `IES_OPERATOR`: funcionario de una IES; solo ve su IES.
+- `STUDENT`: becario; solo ve su información.
+
+Mecanismos:
+
+- `@RequirePermission(Permission.X)`: el rol debe tener el permiso (`403` si no).
+- `@Can.Anyone()`: cualquier usuario autenticado.
+- `@Public()`: sin autenticación; debe declararse explícitamente.
+- Una ruta sin declaración responde `403` (denegado por defecto).
+- `ScopeService`: un registro fuera del alcance responde `404`; los listados se filtran con `filterFor`.
+- El esquema de Postgres de una IES sale de la base, nunca de la petición (`docs/adr/ADR-004-one-schema-per-ies.md`, punto 2).
+
+La matriz rol → permisos está en `src/common/enums/index.ts` y sigue la sección 11 del diseño funcional.
+
+## 3. Registro de usuarios
+
+- No hay registro público (`disableSignUp`).
+- `role`, `iesId` y `studentId` son campos `input: false`: ninguna ruta pública los escribe.
+- En desarrollo, los usuarios los crea el seed (`seeders.md`), que se niega a correr en producción porque todos comparten una contraseña.
+- En producción los crea un `ADMIN` con `/users` (HU-21). Ningún script crea el primer `ADMIN` (AUTH-T017).
+
+## 4. Recuperación de contraseña
+
+- El enlace caduca a los 15 minutos y es de un solo uso.
+- La respuesta no revela si el correo está registrado.
+- El restablecimiento queda en la bitácora.
+- Las rutas tienen un límite de peticiones propio.
+
+## 5. Protección HTTP
+
+- Helmet, CORS con `TRUSTED_ORIGINS`, cookies firmadas y CSRF de doble envío con `csrf-csrf` (excepto las rutas de sesión `/api/v1/auth/*` y las de better-auth `/api/auth/*`): el token se pide en `GET /api/v1/csrf-token`, se envía en la cabecera `X-CSRF-Token` y queda ligado a un identificador del navegador en una cookie firmada.
+- Fechas sin hora se leen en la zona del programa (`America/Bogota`, -05:00): el inicio de un periodo es el comienzo del día; fin, plazo de notas y prórrogas, el final del día.
+- `ThrottlerGuard` global: 20 peticiones por minuto.
+
+## 6. Validación de entrada
+
+- Toda entrada pasa por un esquema Zod; los campos desconocidos se rechazan.
+- El cliente no puede fijar campos protegidos (rol, estado calculado, identificadores del sistema).
+
+## 7. Bitácora
+
+- Toda acción sensible (crear, editar, cambiar estado, reabrir periodo) queda registrada con usuario, rol, IES, motivo, IP y cambio.
+- Los valores sensibles se sanean antes de guardarse.
+- La tabla `audit_logs` es de solo inserción.
+
+## 8. Errores
+
+- Los errores de autenticación no indican si existe la cuenta.
+- Los errores internos y los secretos no se exponen.
+
+## 9. Variables de entorno
+
+- Los secretos no se versionan.
+- La aplicación valida al arrancar las variables obligatorias (`BETTER_AUTH_SECRET` de 32 caracteres o más, `DATABASE_URL`, `BETTER_AUTH_URL` en producción).

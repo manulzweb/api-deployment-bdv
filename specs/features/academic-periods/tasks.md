@@ -1,0 +1,18 @@
+# Tareas de periodos académicos
+
+- [x] PER-T001: Esquemas Zod de entrada y respuesta.
+- [x] PER-T002: Reglas de calendario y plazo efectivo.
+- [x] PER-T003: DAO Prisma, y en memoria para las pruebas.
+- [x] PER-T004: Alta, consulta y edición.
+- [x] PER-T005: Transiciones auditadas (abrir, cerrar, reabrir).
+- [x] PER-T006: Ampliación de plazo por IES.
+- [x] PER-T007: Cierre por IES.
+- [x] PER-T008: `canWriteGrades`.
+- [x] PER-T009: Dividir el servicio original de 747 líneas en tres.
+- [x] PER-T010: Rutas y campos en inglés.
+- [x] PER-T011: Pruebas unitarias y e2e.
+- [x] PER-T015: `PeriodMapper` y su prueba.
+- [x] PER-T012: Tablas y DAO Prisma.
+- [x] PER-T016: Correo a los operadores con los plazos al abrir el periodo (alertas en tablero pendientes).
+- [ ] PER-T013: Generar fichas al abrir el periodo.
+- [x] PER-T014: El operador solicita el cierre y el ADMIN lo aprueba o lo rechaza.

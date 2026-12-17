@@ -1,4 +1,4 @@
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 
 export default defineConfig({
   // Resolves the path aliases declared in tsconfig.json, including the ones
@@ -7,6 +7,9 @@ export default defineConfig({
   test: {
     globals: true,
     root: './',
+    // mock/ guarda la copia de referencia del módulo de auth: no se prueba.
+    exclude: [...configDefaults.exclude, 'mock/**', '.claude/**'],
     include: ['**/*.spec.ts'],
+    coverage: { reporter: ['text', 'lcov'] },
   },
 });

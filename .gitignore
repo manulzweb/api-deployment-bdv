@@ -4,7 +4,6 @@
 /build
 /.agents
 /.claude
-AGENTS.md
 CLAUDE.md
 # TypeScript build cache
 *.tsbuildinfo
@@ -61,3 +60,12 @@ pids
 
 # Diagnostic reports (https://nodejs.org/api/report.html)
 report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
+
+# Prisma generated client
+/generated/prisma
+/src/generated/prisma
+/src/generated/prisma-tenant
+
+# Local tool state (project skills stay committable)
+/.omc/*
+!/.omc/skills/
