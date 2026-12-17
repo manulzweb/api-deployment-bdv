@@ -9,7 +9,6 @@ const MAX_FAILED_SUBJECTS = 99;
 const englishRecordInputSchema = z.strictObject({
   applies: z.boolean(),
   grade: gradeInputValueSchema.nullable().optional(),
-  passed: z.boolean().nullable().optional(),
   languageLevel: z.string().trim().min(1).max(10).nullable().optional(),
 });
 

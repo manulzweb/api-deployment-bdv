@@ -9,7 +9,9 @@ import {
   Periodicity,
   SingleGradeMode,
   TrackingRecordStatus,
+  TrackingWarningCode,
 } from '../../../common/enums/index.js';
+import { AuditAction } from '../../../generated/prisma/enums.js';
 import { academicStatusViews } from '../academic-tracking.types.js';
 import { pageResponseSchema } from '../../../common/schemas/page.schema.js';
 
@@ -119,7 +121,7 @@ export const trackingRecordDetailResponseSchema =
   });
 
 const trackingWarningResponseSchema = z.strictObject({
-  code: z.enum(['SHARP_GRADE_DROP', 'LOW_ATTENDANCE']),
+  code: z.enum(TrackingWarningCode),
   message: z.string(),
   componentId: z.string().optional(),
   previousGrade: z.number().optional(),
@@ -146,3 +148,31 @@ const consolidatedTrackingItemSchema = trackingRecordBaseResponseSchema.extend({
 export const consolidatedTrackingListResponseSchema = pageResponseSchema(
   consolidatedTrackingItemSchema,
 );
+
+const cutoffHistorySnapshotResponseSchema = z.strictObject({
+  grade: z.number().nullable(),
+  cumulativeGrade: z.number().nullable(),
+  progressPct: z.number().nullable(),
+  gradedOn: z.string().nullable(),
+  notGraded: z.boolean(),
+  notGradedReason: z.string().nullable(),
+  notes: z.string().nullable(),
+  status: z.enum(CutoffGradeStatus),
+  correctionReason: z.string().nullable(),
+});
+
+const cutoffGradeHistoryEntryResponseSchema = z.strictObject({
+  id: z.string(),
+  action: z.enum(AuditAction),
+  changedById: z.string(),
+  changedByName: z.string().nullable(),
+  changedAt: z.iso.datetime(),
+  reason: z.string().nullable(),
+  previousValue: cutoffHistorySnapshotResponseSchema.nullable(),
+  newValue: cutoffHistorySnapshotResponseSchema.nullable(),
+});
+
+export const cutoffGradeHistoryResponseSchema = z.strictObject({
+  cutoffId: z.string(),
+  entries: z.array(cutoffGradeHistoryEntryResponseSchema),
+});

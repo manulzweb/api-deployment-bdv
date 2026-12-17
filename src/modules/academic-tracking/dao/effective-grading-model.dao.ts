@@ -5,6 +5,16 @@ export interface ActiveModelAssignment {
   programId: string | null;
 }
 
+/** Selects the program override if present, or falls back to the IES-wide assignment. */
+export function pickEffectiveVersionId(
+  assignments: readonly ActiveModelAssignment[],
+  programId: string,
+): string | null {
+  const programMatch = assignments.find((item) => item.programId === programId);
+  if (programMatch) return programMatch.versionId;
+  return assignments.find((item) => item.programId === null)?.versionId ?? null;
+}
+
 /**
  * Resolves the published grading model version in force for an IES (and
  * optionally one of its programs) during a given academic period.

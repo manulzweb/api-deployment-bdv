@@ -1,7 +1,11 @@
 import { Module } from '@nestjs/common';
 import { CommonModule } from '../../common/common.module.js';
+import {
+  PendingRiskEvaluator,
+  RiskEvaluator,
+} from '../../common/ports/risk-evaluator.js';
 import { AcademicPeriodsModule } from '../academic-periods/academic-periods.module.js';
-import { AcademicTrackingController } from './controllers/academic-tracking.controller.js';
+import { AcademicTrackingController } from './academic-tracking.controller.js';
 import { EffectiveGradingModelDao } from './dao/effective-grading-model.dao.js';
 import { PrismaEffectiveGradingModelDao } from './dao/prisma-effective-grading-model.dao.js';
 import { PrismaTrackingRecordDao } from './dao/prisma-tracking-record.dao.js';
@@ -10,17 +14,24 @@ import { TrackingEventsListener } from './listeners/tracking-events.listener.js'
 import {
   GradeCalculator,
   PureGradeCalculator,
-} from './ports/grade-calculator.js';
-import { PendingRiskEvaluator, RiskEvaluator } from './ports/risk-evaluator.js';
+} from './rules/grade-calculator.js';
 import { TrackingConsolidatedService } from './services/tracking-consolidated.service.js';
+import { TrackingContextService } from './services/tracking-context.service.js';
+import { TrackingCutoffGradesService } from './services/tracking-cutoff-grades.service.js';
+import { TrackingMetricsService } from './services/tracking-metrics.service.js';
 import { TrackingRecordsService } from './services/tracking-records.service.js';
+import { TrackingWorkflowService } from './services/tracking-workflow.service.js';
 
 /** Student academic tracking sheets, cutoff capture, calculations and lifecycle. */
 @Module({
   imports: [CommonModule, AcademicPeriodsModule],
   controllers: [AcademicTrackingController],
   providers: [
+    TrackingContextService,
     TrackingRecordsService,
+    TrackingCutoffGradesService,
+    TrackingMetricsService,
+    TrackingWorkflowService,
     TrackingConsolidatedService,
     TrackingEventsListener,
     { provide: TrackingRecordDao, useClass: PrismaTrackingRecordDao },
@@ -31,6 +42,13 @@ import { TrackingRecordsService } from './services/tracking-records.service.js';
     { provide: GradeCalculator, useClass: PureGradeCalculator },
     { provide: RiskEvaluator, useClass: PendingRiskEvaluator },
   ],
-  exports: [TrackingRecordsService, GradeCalculator],
+  exports: [
+    TrackingRecordsService,
+    TrackingCutoffGradesService,
+    TrackingMetricsService,
+    TrackingWorkflowService,
+    TrackingConsolidatedService,
+    GradeCalculator,
+  ],
 })
 export class AcademicTrackingModule {}

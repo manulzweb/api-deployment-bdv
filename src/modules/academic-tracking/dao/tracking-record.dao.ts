@@ -12,6 +12,7 @@ import type {
   CalendarDate,
   ConsolidatedTrackingItem,
   CutoffGrade,
+  CutoffGradeHistoryEntry,
   EnglishRecord,
   TrackingRecord,
 } from '../academic-tracking.types.js';
@@ -155,7 +156,8 @@ export abstract class TrackingRecordDao {
   abstract createManyForPeriod(
     iesId: string,
     records: NewTrackingRecord[],
-  ): Promise<number>;
+    tx?: Transaction,
+  ): Promise<TrackingRecord[]>;
 
   abstract findActiveBeneficiariesByIes(
     iesId: string,
@@ -198,4 +200,8 @@ export abstract class TrackingRecordDao {
     filter: TrackingConsolidatedFilter,
     pagination: PaginationQueryDto,
   ): Promise<PageRows<ConsolidatedTrackingItem>>;
+
+  abstract findCutoffHistory(
+    cutoffId: string,
+  ): Promise<CutoffGradeHistoryEntry[]>;
 }

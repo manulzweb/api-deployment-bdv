@@ -1,6 +1,6 @@
 import { Global, Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   AcademicStatus,
   BeneficiaryStatus,
@@ -229,6 +229,12 @@ describe('Academic tracking (e2e)', () => {
     });
 
     await admin.post(`/academic-periods/${periodId}/open`).expect(200);
+    await vi.waitFor(async () => {
+      const res = await operatorA
+        .get(`/tracking-records?periodId=${periodId}`)
+        .expect(200);
+      expect((res.body as { data: unknown[] }).data).toHaveLength(1);
+    });
   });
 
   afterAll(() => api?.close());
@@ -329,13 +335,43 @@ describe('Academic tracking (e2e)', () => {
       ).trackingRecord.academicStatus,
     ).toBe(AcademicStatus.AT_RISK);
 
-    // Correct cutoff 1 via PATCH with mandatory correctionReason.
+    // Correct cutoff 1 via PATCH with mandatory correctionReason and verify history.
     await operatorA
       .patch(`/tracking-records/${recordId}/cutoff-grades/${firstCutoffId}`, {
         grade: 4.8,
         correctionReason: 'Grading rubric updated',
       })
       .expect(200);
+
+    const historyRes = await operatorA
+      .get(
+        `/tracking-records/${recordId}/cutoff-grades/${firstCutoffId}/history`,
+      )
+      .expect(200);
+    const historyBody = historyRes.body as {
+      cutoffId: string;
+      entries: Array<{
+        action: string;
+        reason: string | null;
+        previousValue: { grade: number | null } | null;
+        newValue: { grade: number | null } | null;
+      }>;
+    };
+    expect(historyBody.cutoffId).toBe(firstCutoffId);
+    expect(historyBody.entries).toHaveLength(2);
+    expect(historyBody.entries[1]).toMatchObject({
+      action: 'UPDATE',
+      reason: 'Grading rubric updated',
+      previousValue: expect.objectContaining({ grade: 4.5 }),
+      newValue: expect.objectContaining({ grade: 4.8 }),
+    });
+
+    // Reject manual calculated `passed` on English input (400).
+    await operatorA
+      .patch(`/tracking-records/${recordId}/metrics`, {
+        englishRecord: { applies: true, grade: 4.2, passed: false },
+      })
+      .expect(400);
 
     // Update metrics + extracurricular English.
     await operatorA
@@ -435,6 +471,11 @@ describe('Academic tracking (e2e)', () => {
       documentNumber: 'DOC-A3',
       programName: 'Systems',
     });
+
+    // Read-only GET never creates a missing record (404).
+    await operatorA
+      .get(`/beneficiaries/${ben3}/tracking-records/${period2Id}`)
+      .expect(404);
 
     const created = await operatorA
       .post('/tracking-records', {

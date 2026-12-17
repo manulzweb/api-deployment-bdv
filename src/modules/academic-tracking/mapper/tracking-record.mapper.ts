@@ -3,6 +3,7 @@ import {
   ACADEMIC_STATUS_IN_PROGRESS,
   type ConsolidatedTrackingItem,
   type CutoffGrade,
+  type CutoffGradeHistoryEntry,
   type EnglishRecord,
   type TrackingMutationResult,
   type TrackingRecord,
@@ -10,6 +11,7 @@ import {
 } from '../academic-tracking.types.js';
 import type {
   ConsolidatedTrackingListResponseDto,
+  CutoffGradeHistoryResponseDto,
   TrackingMutationResponseDto,
   TrackingRecordDetailResponseDto,
 } from '../dto/tracking-record-response.dto.js';
@@ -143,6 +145,25 @@ export const TrackingRecordMapper = {
           : null,
       })),
       meta,
+    };
+  },
+
+  toCutoffHistoryResponse(
+    cutoffId: string,
+    entries: readonly CutoffGradeHistoryEntry[],
+  ): CutoffGradeHistoryResponseDto {
+    return {
+      cutoffId,
+      entries: entries.map((entry) => ({
+        id: entry.id,
+        action: entry.action,
+        changedById: entry.changedById,
+        changedByName: entry.changedByName,
+        changedAt: entry.changedAt.toISOString(),
+        reason: entry.reason,
+        previousValue: entry.previousValue ? { ...entry.previousValue } : null,
+        newValue: entry.newValue ? { ...entry.newValue } : null,
+      })),
     };
   },
 };

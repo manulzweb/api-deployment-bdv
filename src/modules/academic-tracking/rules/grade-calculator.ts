@@ -14,6 +14,10 @@ import type {
   GradingModelVersion,
 } from '../../grading-models/grading-models.types.js';
 import type { CutoffGrade } from '../academic-tracking.types.js';
+import {
+  pickEntryGradeValue,
+  usesCumulativeGrade,
+} from './tracking-model-helpers.js';
 
 type Decimal = Prisma.Decimal;
 const Decimal = Prisma.Decimal;
@@ -34,37 +38,43 @@ export interface GradeCalculationResult {
   academicStatus: AcademicStatus | null;
 }
 
-/**
- * Port for computing period grades and academic status from recorded cutoffs
- * and metrics. Extracted so BDV-009 can share or replace the engine cleanly.
- */
+/** Port for computing period grades and academic status from cutoffs and metrics. */
 export abstract class GradeCalculator {
   abstract calculate(input: GradeCalculationInput): GradeCalculationResult;
+}
+
+type AggregateMode = 'estimated' | 'final';
+
+interface IncludedEntry {
+  position: number;
+  weightPct: Decimal | null;
+  value: Decimal;
+  progressPct: Decimal | null;
+}
+
+interface ResolvedAggregateInputs {
+  included: IncludedEntry[];
+  excludedWeight: Decimal;
+  hasNotGradedZeroFallback: boolean;
 }
 
 /**
  * Pure implementation of section 4.4 of the functional design (M1-M4, AVERAGE).
  *
- * Business rule: every sum, average and normalization is done with `Decimal`,
- * never with binary floats. Grades are ROUNDED half up to the decimals of the
- * model (1 in practice) and the status is decided on that rounded grade:
- * 2.95 -> 3.0 passes, 2.94 -> 2.9 fails (with a passing grade of 3.0).
+ * Uses `Decimal` for all arithmetic and rounds half up to `version.decimals`.
+ * Draft cutoffs (`DRAFT`) never participate in `estimatedGrade`, `finalGrade`,
+ * or `academicStatus`.
  */
 @Injectable()
 export class PureGradeCalculator extends GradeCalculator {
   calculate(input: GradeCalculationInput): GradeCalculationResult {
     const { version, cutoffGrades } = input;
-
-    const estimatedExact = computeAggregateGrade(
-      input,
-      cutoffGrades,
-      'estimated',
-    );
-
     const submitted = cutoffGrades.filter(
       (entry) => entry.status === CutoffGradeStatus.SUBMITTED,
     );
-    const finalExact = areAllCutoffsSubmitted(version, cutoffGrades)
+
+    const estimatedExact = computeAggregateGrade(input, submitted, 'estimated');
+    const finalExact = areAllCutoffsSubmitted(version, submitted)
       ? computeAggregateGrade(input, submitted, 'final')
       : null;
 
@@ -92,71 +102,79 @@ export class PureGradeCalculator extends GradeCalculator {
   }
 }
 
-type Aggregate = 'estimated' | 'final';
-
-interface IncludedEntry {
-  position: number;
-  weightPct: Decimal | null;
-  value: Decimal;
-  progressPct: Decimal | null;
-}
-
-/**
- * There is a final grade only when every cutoff of the model is submitted. A
- * component marked as optional may stay out; if the model marks none as
- * required, all of them are.
- */
+/** Final grade exists only when every component of the model is SUBMITTED. */
 function areAllCutoffsSubmitted(
   version: GradingModelVersion,
-  cutoffGrades: readonly CutoffGrade[],
+  submittedCutoffs: readonly CutoffGrade[],
 ): boolean {
   if (version.components.length === 0) return false;
   const submittedIds = new Set(
-    cutoffGrades
-      .filter((entry) => entry.status === CutoffGradeStatus.SUBMITTED)
-      .map((entry) => entry.componentId),
+    submittedCutoffs.map((entry) => entry.componentId),
   );
-  const required = version.components.filter((component) => component.required);
-  const mustBeSubmitted = required.length > 0 ? required : version.components;
-  return mustBeSubmitted.every((component) => submittedIds.has(component.id));
+  return version.components.every((component) =>
+    submittedIds.has(component.id),
+  );
 }
 
 function computeAggregateGrade(
-  { model, version }: GradeCalculationInput,
-  entries: readonly CutoffGrade[],
-  aggregate: Aggregate,
+  input: GradeCalculationInput,
+  submitted: readonly CutoffGrade[],
+  mode: AggregateMode,
 ): Decimal | null {
+  const { model, version } = input;
+  const resolved = resolveAggregateInputs(model, version, submitted, mode);
+
+  if (usesCumulativeGrade(model, version)) {
+    return computeCumulativeResult(version, resolved, mode);
+  }
+  if (resolved.included.length === 0) return null;
+
+  if (model.modelType === GradingModelType.SINGLE_GRADE) {
+    return computeSingleGrade(version, resolved.included);
+  }
+  return computeWeightedCutoffs(version, resolved, mode);
+}
+
+function resolveAggregateInputs(
+  model: GradingModel,
+  version: GradingModelVersion,
+  submitted: readonly CutoffGrade[],
+  mode: AggregateMode,
+): ResolvedAggregateInputs {
   const policy =
     version.cutoffConfig?.missingCutoffPolicy ?? MissingCutoffPolicy.EXCLUDE;
   const zeroFallback = Decimal.max(0, toDecimal(version.scaleMin));
   const byComponentId = new Map(
-    entries.map((entry) => [entry.componentId, entry]),
+    submitted.map((entry) => [entry.componentId, entry]),
   );
 
   const included: IncludedEntry[] = [];
+  let excludedWeight = new Decimal(0);
+  let hasNotGradedZeroFallback = false;
+
   for (const component of version.components) {
     const weightPct = toNullableDecimal(component.weightPct);
     const entry = byComponentId.get(component.id);
+
     if (!entry || entry.notGraded) {
-      // NE only averages the cutoffs loaded so far (section 4.4): a missing
-      // cutoff stays out of it. When the model says so, a cutoff marked as not
-      // graded, and in NF a missing one, counts as the minimum of the scale;
-      // otherwise it is left out of the weights.
-      const countsAsZero =
-        policy === MissingCutoffPolicy.ZERO &&
-        (entry !== undefined || aggregate === 'final');
-      if (countsAsZero) {
-        included.push({
-          position: component.position,
-          weightPct,
-          value: zeroFallback,
-          progressPct: toNullableDecimal(entry?.progressPct ?? null),
-        });
+      if (entry?.notGraded && policy === MissingCutoffPolicy.EXCLUDE) {
+        excludedWeight = excludedWeight.plus(weightPct ?? 0);
+      }
+      if (shouldCountAsZero(entry, policy, mode)) {
+        hasNotGradedZeroFallback = true;
+        if (!usesCumulativeGrade(model, version)) {
+          included.push({
+            position: component.position,
+            weightPct,
+            value: zeroFallback,
+            progressPct: toNullableDecimal(entry?.progressPct ?? null),
+          });
+        }
       }
       continue;
     }
 
-    const rawValue = resolveEntryGradeValue(model, version, entry);
+    const rawValue = pickEntryGradeValue(model, version, entry);
     if (rawValue === null) continue;
     included.push({
       position: component.position,
@@ -166,25 +184,41 @@ function computeAggregateGrade(
     });
   }
 
-  if (included.length === 0) return null;
-  if (model.modelType === GradingModelType.SINGLE_GRADE) {
-    return computeSingleGrade(version, included);
-  }
-  return computeCutoffsGrade(version, included);
+  return { included, excludedWeight, hasNotGradedZeroFallback };
 }
 
-function resolveEntryGradeValue(
-  model: GradingModel,
+function shouldCountAsZero(
+  entry: CutoffGrade | undefined,
+  policy: MissingCutoffPolicy,
+  mode: AggregateMode,
+): boolean {
+  if (policy !== MissingCutoffPolicy.ZERO) return false;
+  return entry !== undefined || mode === 'final';
+}
+
+function computeCumulativeResult(
   version: GradingModelVersion,
-  entry: CutoffGrade,
-): number | null {
-  const usesCumulative =
-    model.modelType === GradingModelType.CUTOFFS &&
-    (version.cutoffConfig?.gradeType === CutoffGradeType.CUMULATIVE ||
-      version.cutoffConfig?.gradeType === CutoffGradeType.PROGRESS);
-  return usesCumulative
-    ? (entry.cumulativeGrade ?? entry.grade)
-    : (entry.grade ?? entry.cumulativeGrade);
+  resolved: ResolvedAggregateInputs,
+  mode: AggregateMode,
+): Decimal | null {
+  const latest = latestByPosition(resolved.included);
+  if (!latest) {
+    return resolved.hasNotGradedZeroFallback
+      ? Decimal.max(0, toDecimal(version.scaleMin))
+      : null;
+  }
+
+  const config = version.cutoffConfig;
+  if (
+    mode === 'estimated' &&
+    config?.gradeType === CutoffGradeType.PROGRESS &&
+    config.projectProgress === true &&
+    latest.progressPct !== null &&
+    latest.progressPct.greaterThan(0)
+  ) {
+    return latest.value.times(100).dividedBy(latest.progressPct);
+  }
+  return latest.value;
 }
 
 function computeSingleGrade(
@@ -206,45 +240,36 @@ function computeSingleGrade(
   return sum.dividedBy(included.length);
 }
 
-function computeCutoffsGrade(
+function computeWeightedCutoffs(
   version: GradingModelVersion,
-  included: readonly IncludedEntry[],
+  resolved: ResolvedAggregateInputs,
+  mode: AggregateMode,
 ): Decimal | null {
-  const config = version.cutoffConfig;
-  if (!config) return null;
-
-  switch (config.gradeType) {
-    case CutoffGradeType.WEIGHTED:
-      return computeWeightedAverage(included);
-    case CutoffGradeType.CUMULATIVE:
-      return latestByPosition(included)?.value ?? null;
-    case CutoffGradeType.PROGRESS: {
-      const latest = latestByPosition(included);
-      if (!latest) return null;
-      if (
-        config.projectProgress === true &&
-        latest.progressPct !== null &&
-        latest.progressPct.greaterThan(0)
-      ) {
-        return latest.value.times(100).dividedBy(latest.progressPct);
-      }
-      return latest.value;
-    }
+  if (mode === 'estimated') {
+    return computeWeightedAverage(resolved.included);
   }
+  const configuredTotal = version.components.reduce(
+    (sum, item) => sum.plus(item.weightPct ?? 0),
+    new Decimal(0),
+  );
+  const denominator = configuredTotal.minus(resolved.excludedWeight);
+  return computeWeightedAverage(resolved.included, denominator);
 }
 
 function computeWeightedAverage(
   items: readonly IncludedEntry[],
+  denominatorOverride?: Decimal,
 ): Decimal | null {
-  let totalWeight = new Decimal(0);
+  let loadedWeight = new Decimal(0);
   let weightedSum = new Decimal(0);
   for (const item of items) {
     const weight = item.weightPct ?? new Decimal(0);
-    totalWeight = totalWeight.plus(weight);
+    loadedWeight = loadedWeight.plus(weight);
     weightedSum = weightedSum.plus(item.value.times(weight));
   }
-  if (totalWeight.lessThanOrEqualTo(0)) return null;
-  return weightedSum.dividedBy(totalWeight);
+  const denominator = denominatorOverride ?? loadedWeight;
+  if (denominator.lessThanOrEqualTo(0)) return null;
+  return weightedSum.dividedBy(denominator);
 }
 
 function latestByPosition<T extends { position: number }>(
@@ -269,12 +294,10 @@ function normalizeGrade(grade: Decimal, version: GradingModelVersion): Decimal {
   return roundHalfUp(Decimal.min(100, Decimal.max(0, normalized)), 2);
 }
 
-/** Rounds half up on exact decimals: 2.95 -> 3.0, 2.94 -> 2.9. */
 function roundHalfUp(value: Decimal, decimals: number): Decimal {
   return value.toDecimalPlaces(decimals, Decimal.ROUND_HALF_UP);
 }
 
-/** From the shortest text of the number, so 0.08 is exactly 0.08. */
 function toDecimal(value: number): Decimal {
   return new Decimal(value);
 }
@@ -284,12 +307,9 @@ function toNullableDecimal(value: number | null): Decimal | null {
 }
 
 /**
- * Section 4.4, "Estado del periodo", on the rounded grades: with a final grade
- * the period is PASSED when NF >= passing grade and the failed subjects are within the maximum, and
- * FAILED otherwise; the risk threshold never turns a pass into AT_RISK. Without
- * a final grade it is AT_RISK when the estimate is below the threshold (or the
- * passing grade, when the model has none), attendance is low or too many
- * subjects are lost, and "En curso" (null) otherwise.
+ * Section 4.4: with NF, PASSED when NF >= passing grade and failed subjects
+ * <= max, FAILED otherwise. Without NF, AT_RISK when NE < threshold (or
+ * passing grade), low attendance or excess failed subjects; null otherwise.
  */
 function determineAcademicStatus(input: {
   version: GradingModelVersion;
@@ -324,6 +344,7 @@ function determineAcademicStatus(input: {
   const threshold = toDecimal(version.riskThreshold ?? version.passingGrade);
   const lowEstimate =
     estimatedGrade !== null && estimatedGrade.lessThan(threshold);
+
   if (lowEstimate || tooManyFailed || lowAttendance) {
     return AcademicStatus.AT_RISK;
   }

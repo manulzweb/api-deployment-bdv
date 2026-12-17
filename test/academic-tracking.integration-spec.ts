@@ -2,7 +2,11 @@ import { execFileSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
-import type { INestApplicationContext } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  type INestApplicationContext,
+} from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { memoryAdapter } from 'better-auth/adapters/memory';
@@ -19,14 +23,20 @@ import {
   TrackingRecordStatus,
 } from '../src/common/enums/index.js';
 import { CommonModule } from '../src/common/common.module.js';
+import { TenantTransactionRunner } from '../src/common/ports/tenant-transaction-runner.js';
 import { PrismaModule } from '../src/database/prisma.module.js';
 import { AcademicPeriodsModule } from '../src/modules/academic-periods/academic-periods.module.js';
 import { AcademicPeriodsService } from '../src/modules/academic-periods/services/academic-periods.service.js';
 import { PeriodLifecycleService } from '../src/modules/academic-periods/services/period-lifecycle.service.js';
 import { AcademicTrackingModule } from '../src/modules/academic-tracking/academic-tracking.module.js';
-import { AuditModule } from '../src/modules/audit/audit.module.js';
+import { TrackingRecordDao } from '../src/modules/academic-tracking/dao/tracking-record.dao.js';
+import { TrackingEventsListener } from '../src/modules/academic-tracking/listeners/tracking-events.listener.js';
 import { TrackingConsolidatedService } from '../src/modules/academic-tracking/services/tracking-consolidated.service.js';
+import { TrackingCutoffGradesService } from '../src/modules/academic-tracking/services/tracking-cutoff-grades.service.js';
+import { TrackingMetricsService } from '../src/modules/academic-tracking/services/tracking-metrics.service.js';
 import { TrackingRecordsService } from '../src/modules/academic-tracking/services/tracking-records.service.js';
+import { TrackingWorkflowService } from '../src/modules/academic-tracking/services/tracking-workflow.service.js';
+import { AuditModule } from '../src/modules/audit/audit.module.js';
 import type { AuthConfig } from '../src/modules/auth/config/auth.config.js';
 import { createBetterAuth } from '../src/modules/auth/config/better-auth.config.js';
 import { PasswordResetHooks } from '../src/modules/auth/config/password-reset-hooks.js';
@@ -58,7 +68,13 @@ describe('Academic tracking on Postgres (integration)', () => {
   let db: pg.Pool;
   let app: INestApplicationContext;
   let tracking: TrackingRecordsService;
+  let cutoffs: TrackingCutoffGradesService;
+  let metrics: TrackingMetricsService;
+  let workflow: TrackingWorkflowService;
   let consolidated: TrackingConsolidatedService;
+  let listener: TrackingEventsListener;
+  let trackingDao: TrackingRecordDao;
+  let transactions: TenantTransactionRunner;
   let periods: AcademicPeriodsService;
   let lifecycle: PeriodLifecycleService;
   let gradingModels: GradingModelsService;
@@ -168,7 +184,13 @@ describe('Academic tracking on Postgres (integration)', () => {
 
     app = await moduleRef.init();
     tracking = app.get(TrackingRecordsService);
+    cutoffs = app.get(TrackingCutoffGradesService);
+    metrics = app.get(TrackingMetricsService);
+    workflow = app.get(TrackingWorkflowService);
     consolidated = app.get(TrackingConsolidatedService);
+    listener = app.get(TrackingEventsListener);
+    trackingDao = app.get(TrackingRecordDao);
+    transactions = app.get(TenantTransactionRunner);
     periods = app.get(AcademicPeriodsService);
     lifecycle = app.get(PeriodLifecycleService);
     gradingModels = app.get(GradingModelsService);
@@ -182,7 +204,7 @@ describe('Academic tracking on Postgres (integration)', () => {
     await container?.stop();
   });
 
-  it('generates batch records on academic-period.opened, enforces Postgres triggers on cutoff corrections and closure, and queries v_tracking_records', async () => {
+  it('generates batch records on academic-period.opened with audit logs, enforces Postgres triggers, returns history and translates P0001 to 409', async () => {
     const period = await periods.create(
       {
         code: 'INT-2027-1',
@@ -224,8 +246,8 @@ describe('Academic tracking on Postgres (integration)', () => {
       admin,
     );
 
-    // Opening the period fires academic-period.opened -> TrackingEventsListener creates records for ACTIVE only.
     await lifecycle.open(period.id, admin);
+    await listener.waitForPending();
 
     const page = await consolidated.findAll(
       { periodId: period.id, page: 1, limit: 20 },
@@ -235,8 +257,7 @@ describe('Academic tracking on Postgres (integration)', () => {
     const recordId = page.data[0].record.id;
     const [cut1, cut2, cut3] = published.version.components;
 
-    // Submit cutoff 1 (4.5).
-    const c1 = await tracking.upsertCutoffGrade(
+    const c1 = await cutoffs.upsertCutoffGrade(
       recordId,
       {
         componentId: cut1.id,
@@ -249,20 +270,29 @@ describe('Academic tracking on Postgres (integration)', () => {
     );
     expect(c1.cutoffGrade?.status).toBe(CutoffGradeStatus.SUBMITTED);
 
-    // Correct cutoff 1 (triggers 2-step reopen DRAFT -> SUBMITTED in Postgres with correction_reason).
-    const corrected = await tracking.correctCutoffGrade(
+    const firstCutoffId = c1.cutoffGrade?.id ?? '';
+    const corrected = await cutoffs.correctCutoffGrade(
       recordId,
-      c1.cutoffGrade!.id,
+      firstCutoffId,
       { grade: 4.7, correctionReason: 'Lab grade adjustment' },
       operator,
     );
     expect(corrected.cutoffGrade?.grade).toBe(4.7);
-    expect(corrected.cutoffGrade?.correctionReason).toBe(
-      'Lab grade adjustment',
-    );
 
-    // Submit cutoff 2 (2.2 -> drop 2.5 > 1.0 -> sharp drop warning + AT_RISK) with observations.
-    const c2 = await tracking.upsertCutoffGrade(
+    const history = await tracking.getCutoffHistory(
+      recordId,
+      firstCutoffId,
+      operator,
+    );
+    expect(history).toHaveLength(2);
+    expect(history[1]).toMatchObject({
+      changedByName: 'Int Operator',
+      reason: 'Lab grade adjustment',
+      previousValue: expect.objectContaining({ grade: 4.5 }),
+      newValue: expect.objectContaining({ grade: 4.7 }),
+    });
+
+    const c2 = await cutoffs.upsertCutoffGrade(
       recordId,
       {
         componentId: cut2.id,
@@ -276,8 +306,7 @@ describe('Academic tracking on Postgres (integration)', () => {
     );
     expect(c2.warnings[0]?.code).toBe('SHARP_GRADE_DROP');
 
-    // Update extracurricular English + submit cutoff 3.
-    await tracking.updateMetrics(
+    await metrics.updateMetrics(
       recordId,
       {
         attendancePct: 92,
@@ -287,7 +316,7 @@ describe('Academic tracking on Postgres (integration)', () => {
       operator,
     );
 
-    const c3 = await tracking.upsertCutoffGrade(
+    const c3 = await cutoffs.upsertCutoffGrade(
       recordId,
       {
         componentId: cut3.id,
@@ -298,17 +327,27 @@ describe('Academic tracking on Postgres (integration)', () => {
       },
       operator,
     );
-    // (4.7 * 30 + 2.2 * 30 + 4.0 * 40) / 100 = (141 + 66 + 160) / 100 = 3.67 -> rounded to 1 decimal = 3.7
     expect(c3.detail.record.finalGrade).toBe(3.7);
     expect(c3.detail.record.normalizedGrade).toBe(74);
     expect(c3.detail.record.academicStatus).toBe(AcademicStatus.PASSED);
 
-    // Request closure -> Close -> Return for correction -> Re-close (exercises DB triggers).
-    await tracking.requestClosure(recordId, operator);
-    const closed = await tracking.close(recordId, admin);
+    await workflow.requestClosure(recordId, operator);
+    const closed = await workflow.close(recordId, admin);
     expect(closed.record.status).toBe(TrackingRecordStatus.CLOSED);
 
-    const returned = await tracking.returnForCorrection(
+    // Direct DB write violating Postgres trigger bdv_tracking_record_valid (P0001) translates to 409 ConflictException.
+    await expect(
+      transactions.run(IES_ID, (tx) =>
+        trackingDao.updateStatus(
+          IES_ID,
+          recordId,
+          { status: TrackingRecordStatus.OPEN },
+          tx,
+        ),
+      ),
+    ).rejects.toThrow(ConflictException);
+
+    const returned = await workflow.returnForCorrection(
       recordId,
       { reason: 'Verify English certificate' },
       admin,
@@ -317,16 +356,16 @@ describe('Academic tracking on Postgres (integration)', () => {
       TrackingRecordStatus.CORRECTION_PENDING,
     );
 
-    await tracking.requestClosure(recordId, operator);
-    const closedAgain = await tracking.close(recordId, admin);
+    await workflow.requestClosure(recordId, operator);
+    const closedAgain = await workflow.close(recordId, admin);
     expect(closedAgain.record.status).toBe(TrackingRecordStatus.CLOSED);
 
-    // Verify consolidated view & audit logs persisted in Postgres.
     const consolidatedPage = await consolidated.findAll(
       { periodId: period.id, search: 'Active', page: 1, limit: 20 },
       admin,
     );
     expect(consolidatedPage.data).toHaveLength(1);
+    expect(consolidatedPage.meta.total).toBe(1);
     expect(consolidatedPage.data[0].cutoffGrades).toHaveLength(3);
     expect(consolidatedPage.data[0].englishRecord?.passed).toBe(true);
 
@@ -334,10 +373,11 @@ describe('Academic tracking on Postgres (integration)', () => {
       `SELECT count(*)::text AS count FROM public.audit_logs WHERE student_id = $1`,
       [BEN_ACTIVE_ID],
     );
-    expect(Number(auditRows[0]?.count)).toBeGreaterThanOrEqual(8);
+    // Includes batch CREATE + cutoff creates/correction + metrics + English + status changes.
+    expect(Number(auditRows[0]?.count)).toBeGreaterThanOrEqual(9);
   });
 
-  it('supports M3 PROGRESS models with the record opened with the period and enforces increasing progressPct in Postgres', async () => {
+  it('supports M3 PROGRESS models, rejects projections above scaleMax and enforces increasing progressPct', async () => {
     const progPeriod = await periods.create(
       {
         code: 'INT-2027-2',
@@ -370,8 +410,8 @@ describe('Academic tracking on Postgres (integration)', () => {
       admin,
     );
 
-    // Opening the period creates the record; the read only finds it.
     await lifecycle.open(progPeriod.id, admin);
+    await listener.waitForPending();
     const detail = await tracking.findForPeriod(
       BEN_ACTIVE_ID,
       progPeriod.id,
@@ -379,8 +419,24 @@ describe('Academic tracking on Postgres (integration)', () => {
     );
     expect(detail.record.versionId).toBe(published.version.id);
 
-    const [cut1, cut2] = published.version.components;
-    await tracking.upsertCutoffGrade(
+    const [cut1, cut2, cut3] = published.version.components;
+    // Projection 3.8 / 0.60 = 6.33 > scaleMax (5) -> 400.
+    await expect(
+      cutoffs.upsertCutoffGrade(
+        detail.record.id,
+        {
+          componentId: cut1.id,
+          cumulativeGrade: 3.8,
+          progressPct: 60,
+          gradedOn: '2027-09-10',
+          notGraded: false,
+          submit: true,
+        },
+        operator,
+      ),
+    ).rejects.toThrow(BadRequestException);
+
+    await cutoffs.upsertCutoffGrade(
       detail.record.id,
       {
         componentId: cut1.id,
@@ -395,7 +451,7 @@ describe('Academic tracking on Postgres (integration)', () => {
 
     // Same or lower progressPct must be rejected.
     await expect(
-      tracking.upsertCutoffGrade(
+      cutoffs.upsertCutoffGrade(
         detail.record.id,
         {
           componentId: cut2.id,
@@ -407,20 +463,133 @@ describe('Academic tracking on Postgres (integration)', () => {
         },
         operator,
       ),
-    ).rejects.toThrow();
+    ).rejects.toThrow(ConflictException);
 
-    const second = await tracking.upsertCutoffGrade(
+    await cutoffs.upsertCutoffGrade(
       detail.record.id,
       {
         componentId: cut2.id,
-        cumulativeGrade: 3.6,
-        progressPct: 100,
+        cumulativeGrade: 3.2,
+        progressPct: 80,
         gradedOn: '2027-11-10',
         notGraded: false,
         submit: true,
       },
       operator,
     );
-    expect(second.detail.record.estimatedGrade).toBe(3.6);
+
+    const third = await cutoffs.upsertCutoffGrade(
+      detail.record.id,
+      {
+        componentId: cut3.id,
+        cumulativeGrade: 3.6,
+        progressPct: 100,
+        gradedOn: '2027-11-25',
+        notGraded: false,
+        submit: true,
+      },
+      operator,
+    );
+    expect(third.detail.record.estimatedGrade).toBe(3.6);
+    expect(third.detail.record.finalGrade).toBe(3.6);
+  });
+
+  it('serializes concurrent writes on the same tracking record via SELECT ... FOR UPDATE without lost updates', async () => {
+    const concPeriod = await periods.create(
+      {
+        code: 'INT-2028-1',
+        startDate: new Date('2028-01-15T05:00:00Z'),
+        endDate: new Date('2028-06-30T23:59:59-05:00'),
+        gradeDeadline: new Date('2028-06-25T23:59:59-05:00'),
+        gradeCutoffWindows: [],
+        selfReportWindows: [],
+      },
+      admin,
+    );
+
+    const avgTemplate = GRADING_MODEL_TEMPLATES.find(
+      (item) => item.key === 'AVERAGE',
+    );
+    if (!avgTemplate) throw new Error('AVERAGE template missing');
+    const createdModel = await gradingModels.create(
+      {
+        ...structuredClone(avgTemplate.body),
+        code: 'INT_AVG_CONC',
+        tracksAttendance: true,
+        minAttendancePct: 80,
+        components: [
+          { name: 'Grade 1', weightPct: null, required: true },
+          { name: 'Grade 2', weightPct: null, required: true },
+        ],
+      },
+      admin,
+    );
+    const published = await publication.publish(createdModel.version.id, admin);
+    await assignments.assign(
+      IES_ID,
+      {
+        versionId: published.version.id,
+        fromPeriodId: concPeriod.id,
+        programId: PROGRAM_ID,
+        reason: 'Concurrent test assignment',
+      },
+      admin,
+    );
+
+    await lifecycle.open(concPeriod.id, admin);
+    await listener.waitForPending();
+    const detail = await tracking.findForPeriod(
+      BEN_ACTIVE_ID,
+      concPeriod.id,
+      operator,
+    );
+    const [g1, g2] = published.version.components;
+
+    await Promise.all([
+      cutoffs.upsertCutoffGrade(
+        detail.record.id,
+        { componentId: g1.id, grade: 4.0, notGraded: false, submit: true },
+        operator,
+      ),
+      cutoffs.upsertCutoffGrade(
+        detail.record.id,
+        { componentId: g2.id, grade: 4.6, notGraded: false, submit: true },
+        operator,
+      ),
+      metrics.updateMetrics(detail.record.id, { attendancePct: 95 }, operator),
+    ]);
+
+    const reloaded = await tracking.findOne(detail.record.id, operator);
+    expect(reloaded.cutoffGrades).toHaveLength(2);
+    expect(reloaded.record.finalGrade).toBe(4.3);
+    expect(reloaded.record.academicStatus).toBe(AcademicStatus.PASSED);
+    expect(reloaded.record.attendancePct).toBe(95);
+
+    // Concurrent requestClosure vs correctCutoffGrade must serialize safely without 500 or stale validation.
+    const g1Cutoff = reloaded.cutoffGrades.find(
+      (item) => item.componentId === g1.id,
+    );
+    if (!g1Cutoff) throw new Error('Expected g1 cutoff');
+    const race = await Promise.allSettled([
+      workflow.requestClosure(detail.record.id, operator),
+      cutoffs.correctCutoffGrade(
+        detail.record.id,
+        g1Cutoff.id,
+        { grade: 4.4, correctionReason: 'Concurrent grade adjustment' },
+        operator,
+      ),
+    ]);
+    const finalDetail = await tracking.findOne(detail.record.id, operator);
+    expect(finalDetail.record.status).toBe(
+      TrackingRecordStatus.CLOSURE_REQUESTED,
+    );
+    expect(
+      race.filter((r) => r.status === 'fulfilled').length,
+    ).toBeGreaterThanOrEqual(1);
+    for (const r of race) {
+      if (r.status === 'rejected') {
+        expect(r.reason).toBeInstanceOf(ConflictException);
+      }
+    }
   });
 });

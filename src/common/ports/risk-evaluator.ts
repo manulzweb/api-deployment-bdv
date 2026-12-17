@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import type { AcademicStatus } from '../../../common/enums/index.js';
-import type { Transaction } from '../../../common/ports/transaction-runner.js';
+import type { AcademicStatus } from '../enums/index.js';
+import type { Transaction } from './transaction-runner.js';
 
 export interface RiskEvaluationRequest {
   iesId: string;

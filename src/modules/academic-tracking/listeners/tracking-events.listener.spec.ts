@@ -1,18 +1,26 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { BeneficiaryStatus } from '../../../common/enums/index.js';
 import { InProcessEventPublisher } from '../../../common/ports/in-process-event-publisher.js';
+import { AuditAction } from '../../../generated/prisma/enums.js';
 import { ACADEMIC_PERIOD_OPENED_EVENT } from '../../academic-periods/academic-periods.types.js';
 import {
   InMemoryEffectiveGradingModelDao,
   InMemoryTrackingRecordDao,
 } from '../../../../test/support/in-memory-tracking.js';
+import {
+  FakeTenantTransactionRunner,
+  RecordingAuditLogger,
+} from '../../../../test/support/recording-ports.js';
 import { TrackingEventsListener } from './tracking-events.listener.js';
 
 describe('TrackingEventsListener', () => {
-  it('generates empty tracking records in batch on academic-period.opened without duplicates', async () => {
+  function setup() {
     const bus = new InProcessEventPublisher();
     const trackingDao = new InMemoryTrackingRecordDao();
     const effectiveModels = new InMemoryEffectiveGradingModelDao();
+    const transactions = new FakeTenantTransactionRunner();
+    const audit = new RecordingAuditLogger();
+    const canWriteGrades = vi.fn().mockResolvedValue(true);
 
     trackingDao.seedIes({ id: 'ies-1', schemaName: 'ies_1' });
     trackingDao.seedIes({ id: 'ies-2', schemaName: 'ies_2' });
@@ -46,6 +54,16 @@ describe('TrackingEventsListener', () => {
       documentNumber: '1003',
       programName: 'Engineering',
     });
+    trackingDao.seedBeneficiary({
+      id: 'ben-ies2',
+      iesId: 'ies-2',
+      programId: 'prog-3',
+      currentSemester: 1,
+      status: BeneficiaryStatus.ACTIVE,
+      fullName: 'Closed IES Student',
+      documentNumber: '2001',
+      programName: 'Law',
+    });
 
     const periodStart = new Date('2027-02-01T05:00:00Z');
     effectiveModels.registerPeriod('period-1', periodStart);
@@ -63,13 +81,32 @@ describe('TrackingEventsListener', () => {
       fromPeriodId: 'period-1',
       toPeriodId: null,
     });
+    effectiveModels.assign({
+      iesId: 'ies-2',
+      programId: null,
+      versionId: 'ver-ies2',
+      fromPeriodId: 'period-1',
+      toPeriodId: null,
+    });
 
     const listener = new TrackingEventsListener(
       bus,
       trackingDao,
       effectiveModels,
+      { canWriteGrades } as never,
+      transactions,
+      audit,
     );
     listener.onModuleInit();
+
+    return { bus, trackingDao, canWriteGrades, audit, listener };
+  }
+
+  it('generates records asynchronously in background, audits creations, skips closed IES and is idempotent', async () => {
+    const { bus, trackingDao, canWriteGrades, audit, listener } = setup();
+    canWriteGrades.mockImplementation(
+      async ({ iesId }: { iesId: string }) => iesId === 'ies-1',
+    );
 
     const event = {
       periodId: 'period-1',
@@ -78,6 +115,7 @@ describe('TrackingEventsListener', () => {
       openedAt: new Date(),
     };
     await bus.publish(ACADEMIC_PERIOD_OPENED_EVENT, event);
+    await listener.waitForPending();
 
     const first = await trackingDao.findByBeneficiaryAndPeriod(
       'ies-1',
@@ -94,13 +132,45 @@ describe('TrackingEventsListener', () => {
       'ben-deferred',
       'period-1',
     );
+    const closedIesStudent = await trackingDao.findByBeneficiaryAndPeriod(
+      'ies-2',
+      'ben-ies2',
+      'period-1',
+    );
 
     expect(first?.record.versionId).toBe('ver-default');
     expect(second?.record.versionId).toBe('ver-medicine');
     expect(deferred).toBeNull();
+    expect(closedIesStudent).toBeNull();
+    expect(audit.entries).toHaveLength(2);
+    expect(
+      audit.entries.every((entry) => entry.action === AuditAction.CREATE),
+    ).toBe(true);
 
-    // Publishing again is idempotent (skipDuplicates).
+    // Publishing again does not duplicate records or audit entries.
     const duplicateRunCount = await listener.generateForPeriod(event);
     expect(duplicateRunCount).toBe(0);
+    expect(audit.entries).toHaveLength(2);
+  });
+
+  it('does not block event publishing when an IES lookup is slow', async () => {
+    const { bus, trackingDao, listener } = setup();
+    let releaseLookup: (() => void) | undefined;
+    vi.spyOn(trackingDao, 'findAllIesWithSchemas').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          releaseLookup = () => resolve([{ id: 'ies-1', schemaName: 'ies_1' }]);
+        }),
+    );
+
+    await bus.publish(ACADEMIC_PERIOD_OPENED_EVENT, {
+      periodId: 'period-1',
+      code: '2027-1',
+      userId: 'admin-1',
+      openedAt: new Date(),
+    });
+    expect(releaseLookup).toBeDefined();
+    releaseLookup?.();
+    await listener.waitForPending();
   });
 });

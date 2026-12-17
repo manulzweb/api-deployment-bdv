@@ -4,13 +4,15 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  AcademicStatus,
   CutoffGradeStatus,
   CutoffGradeType,
   EnglishMode,
   GradingModelType,
   TrackingRecordStatus,
-  AcademicStatus,
+  TrackingWarningCode,
 } from '../../../common/enums/index.js';
+import { Prisma } from '../../../generated/prisma/client.js';
 import type { AcademicPeriod } from '../../academic-periods/academic-periods.types.js';
 import type {
   GradingModel,
@@ -21,7 +23,13 @@ import type {
   CutoffGrade,
   TrackingWarning,
 } from '../academic-tracking.types.js';
+import type { UpdateTrackingMetricsDto } from '../dto/update-tracking-metrics.dto.js';
+import {
+  pickEntryGradeValue,
+  usesCumulativeGrade,
+} from './tracking-model-helpers.js';
 
+const Decimal = Prisma.Decimal;
 const SHARP_DROP_SCALE_RATIO = 0.2;
 const COLOMBIA_OFFSET_MS = 5 * 60 * 60 * 1000;
 
@@ -38,6 +46,13 @@ export interface CutoffInputValues {
   notes?: string | null;
   observations?: string | null;
   submit?: boolean;
+}
+
+export interface ValidatedCutoffValues {
+  grade: number | null;
+  cumulativeGrade: number | null;
+  progressPct: number | null;
+  notGraded: boolean;
 }
 
 /** Ensures the academic period accepts grade writes for this IES. */
@@ -109,8 +124,8 @@ export function assertCutoffCanBeCorrected(
 }
 
 /**
- * Validates grade values, scale bounds, cutoff dates within period, strict
- * cutoff order and increasing progress percentage.
+ * Validates grade values, model decimals, scale bounds, cutoff dates, strict
+ * cutoff order, increasing progress percentage and M3 projection limits.
  */
 export function validateCutoffInput(params: {
   model: GradingModel;
@@ -120,60 +135,52 @@ export function validateCutoffInput(params: {
   existingCutoffs: readonly CutoffGrade[];
   period: AcademicPeriod;
   forSubmission: boolean;
-}): {
-  grade: number | null;
-  cumulativeGrade: number | null;
-  progressPct: number | null;
-  notGraded: boolean;
-} {
-  const {
-    model,
-    version,
-    component,
-    input,
-    existingCutoffs,
-    period,
-    forSubmission,
-  } = params;
-  const notGraded = input.notGraded ?? false;
+}): ValidatedCutoffValues {
+  assertGradedDateWithinPeriod(params.input.gradedOn, params.period);
+  assertCutoffSequence(params);
 
-  assertGradedDateWithinPeriod(input.gradedOn, period);
-  assertCutoffSequence({
-    model,
-    version,
-    component,
-    existingCutoffs,
-    forSubmission,
-  });
-
-  if (notGraded) {
-    if (
-      (input.grade !== undefined && input.grade !== null) ||
-      (input.cumulativeGrade !== undefined && input.cumulativeGrade !== null)
-    ) {
-      throw new BadRequestException(
-        'A cutoff marked as notGraded cannot include a grade value.',
-      );
-    }
-    if (!input.notGradedReason?.trim()) {
-      throw new BadRequestException(
-        'notGradedReason is required when notGraded is true.',
-      );
-    }
-    return {
-      grade: null,
-      cumulativeGrade: null,
-      progressPct: null,
-      notGraded: true,
-    };
+  if (params.input.notGraded ?? false) {
+    return validateNotGradedCutoff(params.input);
   }
+  return validateGradedCutoff(params);
+}
 
-  const usesCumulative =
-    model.modelType === GradingModelType.CUTOFFS &&
-    (version.cutoffConfig?.gradeType === CutoffGradeType.CUMULATIVE ||
-      version.cutoffConfig?.gradeType === CutoffGradeType.PROGRESS);
+function validateNotGradedCutoff(
+  input: CutoffInputValues,
+): ValidatedCutoffValues {
+  if (
+    (input.grade !== undefined && input.grade !== null) ||
+    (input.cumulativeGrade !== undefined && input.cumulativeGrade !== null)
+  ) {
+    throw new BadRequestException(
+      'A cutoff marked as notGraded cannot include a grade value.',
+    );
+  }
+  if (!input.notGradedReason?.trim()) {
+    throw new BadRequestException(
+      'notGradedReason is required when notGraded is true.',
+    );
+  }
+  return {
+    grade: null,
+    cumulativeGrade: null,
+    progressPct: null,
+    notGraded: true,
+  };
+}
 
-  const numericGrade = usesCumulative
+function validateGradedCutoff(params: {
+  model: GradingModel;
+  version: GradingModelVersion;
+  component: GradingComponent;
+  input: CutoffInputValues;
+  existingCutoffs: readonly CutoffGrade[];
+  forSubmission: boolean;
+}): ValidatedCutoffValues {
+  const { model, version, component, input, existingCutoffs, forSubmission } =
+    params;
+  const cumulative = usesCumulativeGrade(model, version);
+  const numericGrade = cumulative
     ? (input.cumulativeGrade ?? input.grade ?? null)
     : (input.grade ?? input.cumulativeGrade ?? null);
 
@@ -184,6 +191,7 @@ export function validateCutoffInput(params: {
   }
   if (numericGrade !== null) {
     assertGradeInScale(numericGrade, version);
+    assertGradePrecision(numericGrade, version.decimals);
   }
 
   const progressPct = validateProgressPct({
@@ -191,30 +199,31 @@ export function validateCutoffInput(params: {
     version,
     component,
     progressPct: input.progressPct ?? null,
+    numericGrade,
     existingCutoffs,
     forSubmission,
   });
 
-  return usesCumulative
-    ? {
-        grade: null,
-        cumulativeGrade: numericGrade,
-        progressPct,
-        notGraded: false,
-      }
-    : {
-        grade: numericGrade,
-        cumulativeGrade: null,
-        progressPct,
-        notGraded: false,
-      };
+  return {
+    grade: cumulative ? null : numericGrade,
+    cumulativeGrade: cumulative ? numericGrade : null,
+    progressPct,
+    notGraded: false,
+  };
 }
 
-/** Validates that a grade is inside `[scaleMin, scaleMax]`. */
 function assertGradeInScale(value: number, version: GradingModelVersion): void {
   if (value < version.scaleMin || value > version.scaleMax) {
     throw new BadRequestException(
       `Grade ${value} is outside the model scale (${version.scaleMin} to ${version.scaleMax}).`,
+    );
+  }
+}
+
+function assertGradePrecision(value: number, maxDecimals: number): void {
+  if (new Decimal(value).decimalPlaces() > maxDecimals) {
+    throw new BadRequestException(
+      `Grade ${value} exceeds the model precision of ${maxDecimals} decimal place(s).`,
     );
   }
 }
@@ -237,11 +246,7 @@ export function assertObservationsForRiskOrFailure(params: {
   }
 }
 
-/**
- * Enforces that all required components of the model version are SUBMITTED.
- * When the model marks none as required, every component is: the record has no
- * final grade until all its cutoffs are loaded (section 4.4).
- */
+/** Enforces that all required components of the model version are SUBMITTED. */
 export function assertAllRequiredCutoffsSubmitted(
   version: GradingModelVersion,
   cutoffGrades: readonly CutoffGrade[],
@@ -259,12 +264,37 @@ export function assertAllRequiredCutoffsSubmitted(
   if (missing.length > 0) {
     const names = missing.map((item) => item.name).join(', ');
     throw new ConflictException(
-      `Cannot request or approve closure with pending required components: ${names}.`,
+      `Cannot request or approve closure with pending cutoffs: ${names}.`,
     );
   }
 }
 
-/** Validates conditional English module updates against model configuration. */
+/** Rejects metrics that the grading model version does not configure. */
+export function assertMetricsAllowed(
+  version: GradingModelVersion,
+  dto: Pick<
+    UpdateTrackingMetricsDto,
+    'attendancePct' | 'failedSubjects' | 'merits'
+  >,
+): void {
+  if (dto.attendancePct !== undefined && !version.tracksAttendance) {
+    throw new BadRequestException(
+      'Attendance is not tracked by this grading model version.',
+    );
+  }
+  if (dto.failedSubjects !== undefined && !version.tracksFailedSubjects) {
+    throw new BadRequestException(
+      'Failed subjects are not tracked by this grading model version.',
+    );
+  }
+  if (dto.merits !== undefined && !version.tracksMerits) {
+    throw new BadRequestException(
+      'Merits are not tracked by this grading model version.',
+    );
+  }
+}
+
+/** Validates conditional English updates without constraining to the academic scale. */
 export function assertEnglishUpdateAllowed(
   version: GradingModelVersion,
   englishInput: { applies: boolean; grade?: number | null } | undefined,
@@ -278,13 +308,14 @@ export function assertEnglishUpdateAllowed(
   if (
     englishInput.applies &&
     englishInput.grade !== undefined &&
-    englishInput.grade !== null
+    englishInput.grade !== null &&
+    englishInput.grade < 0
   ) {
-    assertGradeInScale(englishInput.grade, version);
+    throw new BadRequestException('English grade must be zero or positive.');
   }
 }
 
-/** Detects a sharp grade drop (> 20% of scale, i.e., > 1.0 on 0-5 scale) vs previous cutoff. */
+/** Emits a warning if a CUTOFFS grade drops > 20% vs the previous SUBMITTED cutoff. */
 export function detectSharpGradeDrop(params: {
   model: GradingModel;
   version: GradingModelVersion;
@@ -301,56 +332,68 @@ export function detectSharpGradeDrop(params: {
     notGraded,
     existingCutoffs,
   } = params;
-  if (notGraded || currentGrade === null || component.position <= 1) {
+  if (
+    model.modelType !== GradingModelType.CUTOFFS ||
+    notGraded ||
+    currentGrade === null ||
+    component.position <= 1
+  ) {
     return [];
   }
 
-  const componentPositions = new Map(
-    version.components.map((item) => [item.id, item.position]),
+  const previous = findPreviousSubmittedCutoff(
+    version,
+    component.position,
+    existingCutoffs,
   );
-  const usesCumulative =
-    model.modelType === GradingModelType.CUTOFFS &&
-    (version.cutoffConfig?.gradeType === CutoffGradeType.CUMULATIVE ||
-      version.cutoffConfig?.gradeType === CutoffGradeType.PROGRESS);
-
-  const previousEntries = existingCutoffs
-    .filter((entry) => {
-      const pos = componentPositions.get(entry.componentId);
-      return pos !== undefined && pos < component.position && !entry.notGraded;
-    })
-    .sort(
-      (a, b) =>
-        (componentPositions.get(a.componentId) ?? 0) -
-        (componentPositions.get(b.componentId) ?? 0),
-    );
-
-  const previous = previousEntries.at(-1);
   if (!previous) return [];
 
-  const previousGrade = usesCumulative
-    ? (previous.cumulativeGrade ?? previous.grade)
-    : (previous.grade ?? previous.cumulativeGrade);
+  const previousGrade = pickEntryGradeValue(model, version, previous);
   if (previousGrade === null) return [];
 
-  const dropCents = toCents(previousGrade) - toCents(currentGrade);
-  const thresholdCents = toCents(
-    SHARP_DROP_SCALE_RATIO * (version.scaleMax - version.scaleMin),
-  );
-  if (dropCents <= thresholdCents) {
-    return [];
-  }
+  const dropDecimal = new Decimal(previousGrade).minus(currentGrade);
+  const threshold = new Decimal(version.scaleMax)
+    .minus(version.scaleMin)
+    .times(SHARP_DROP_SCALE_RATIO);
+  if (dropDecimal.lessThanOrEqualTo(threshold)) return [];
 
-  const drop = dropCents / 100;
+  const drop = dropDecimal.toDecimalPlaces(2).toNumber();
   return [
     {
-      code: 'SHARP_GRADE_DROP',
-      message: `Grade dropped by ${drop} compared to the previous cutoff (${previousGrade} -> ${currentGrade}).`,
+      code: TrackingWarningCode.SHARP_GRADE_DROP,
+      message: `Grade dropped by ${drop} points compared to the previous cutoff (${previousGrade} -> ${currentGrade}).`,
       componentId: component.id,
       previousGrade,
       currentGrade,
       drop,
     },
   ];
+}
+
+function findPreviousSubmittedCutoff(
+  version: GradingModelVersion,
+  currentPosition: number,
+  existingCutoffs: readonly CutoffGrade[],
+): CutoffGrade | undefined {
+  const positions = new Map(
+    version.components.map((item) => [item.id, item.position]),
+  );
+  return existingCutoffs
+    .filter((entry) => {
+      const pos = positions.get(entry.componentId);
+      return (
+        entry.status === CutoffGradeStatus.SUBMITTED &&
+        !entry.notGraded &&
+        pos !== undefined &&
+        pos < currentPosition
+      );
+    })
+    .sort(
+      (a, b) =>
+        (positions.get(a.componentId) ?? 0) -
+        (positions.get(b.componentId) ?? 0),
+    )
+    .at(-1);
 }
 
 /** Emits a non-blocking warning if attendance falls below the model minimum. */
@@ -368,7 +411,7 @@ export function detectLowAttendanceWarning(
   }
   return [
     {
-      code: 'LOW_ATTENDANCE',
+      code: TrackingWarningCode.LOW_ATTENDANCE,
       message: `Attendance (${attendancePct}%) is below the minimum required (${version.minAttendancePct}%).`,
     },
   ];
@@ -462,17 +505,11 @@ function validateProgressPct(params: {
   version: GradingModelVersion;
   component: GradingComponent;
   progressPct: number | null;
+  numericGrade: number | null;
   existingCutoffs: readonly CutoffGrade[];
   forSubmission: boolean;
 }): number | null {
-  const {
-    model,
-    version,
-    component,
-    progressPct,
-    existingCutoffs,
-    forSubmission,
-  } = params;
+  const { model, version, progressPct, numericGrade, forSubmission } = params;
   const isProgressModel =
     model.modelType === GradingModelType.CUTOFFS &&
     version.cutoffConfig?.gradeType === CutoffGradeType.PROGRESS;
@@ -500,6 +537,20 @@ function validateProgressPct(params: {
     );
   }
 
+  assertIncreasingProgress(params);
+  assertProjectedGradeWithinScale(version, numericGrade, progressPct);
+  return progressPct;
+}
+
+function assertIncreasingProgress(params: {
+  version: GradingModelVersion;
+  component: GradingComponent;
+  progressPct: number | null;
+  existingCutoffs: readonly CutoffGrade[];
+}): void {
+  const { version, component, progressPct, existingCutoffs } = params;
+  if (progressPct === null) return;
+
   const positions = new Map(
     version.components.map((item) => [item.id, item.position]),
   );
@@ -520,16 +571,26 @@ function validateProgressPct(params: {
       );
     }
   }
+}
 
-  return progressPct;
+function assertProjectedGradeWithinScale(
+  version: GradingModelVersion,
+  numericGrade: number | null,
+  progressPct: number,
+): void {
+  if (version.cutoffConfig?.projectProgress !== true || numericGrade === null) {
+    return;
+  }
+  const projected = new Decimal(numericGrade).times(100).dividedBy(progressPct);
+  if (projected.greaterThan(version.scaleMax)) {
+    throw new BadRequestException(
+      `Projected grade (${projected.toDecimalPlaces(2).toString()}) exceeds scaleMax (${version.scaleMax}) for ${progressPct}% progress.`,
+    );
+  }
 }
 
 function toColombiaCalendarDate(date: Date): CalendarDate {
   return new Date(date.getTime() - COLOMBIA_OFFSET_MS)
     .toISOString()
     .slice(0, 10);
-}
-
-function toCents(value: number): number {
-  return Math.round(value * 100);
 }

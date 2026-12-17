@@ -6,14 +6,18 @@ import {
   CutoffGradeStatus,
   TrackingRecordStatus,
 } from '../../src/common/enums/index.js';
+import { AuditAction } from '../../src/generated/prisma/enums.js';
 import type {
   ConsolidatedTrackingItem,
   CutoffGrade,
+  CutoffGradeHistoryEntry,
+  CutoffGradeHistorySnapshot,
   EnglishRecord,
   TrackingRecord,
 } from '../../src/modules/academic-tracking/academic-tracking.types.js';
 import {
   EffectiveGradingModelDao,
+  pickEffectiveVersionId,
   type ActiveModelAssignment,
 } from '../../src/modules/academic-tracking/dao/effective-grading-model.dao.js';
 import {
@@ -61,11 +65,7 @@ export class InMemoryEffectiveGradingModelDao extends EffectiveGradingModelDao {
       iesId: params.iesId,
       periodId: params.periodId,
     });
-    const programMatch = active.find(
-      (item) => item.programId === params.programId,
-    );
-    if (programMatch) return programMatch.versionId;
-    return active.find((item) => item.programId === null)?.versionId ?? null;
+    return pickEffectiveVersionId(active, params.programId);
   }
 
   async findEffectiveAssignmentsForIes(params: {
@@ -121,6 +121,7 @@ export class InMemoryTrackingRecordDao extends TrackingRecordDao {
   private readonly records = new Map<string, TrackingRecord>();
   private readonly cutoffs = new Map<string, CutoffGrade>();
   private readonly englishByRecord = new Map<string, EnglishRecord>();
+  private readonly cutoffHistory = new Map<string, CutoffGradeHistoryEntry[]>();
 
   seedIes(target: IesSchemaTarget): void {
     this.iesList.push(target);
@@ -227,8 +228,8 @@ export class InMemoryTrackingRecordDao extends TrackingRecordDao {
   async createManyForPeriod(
     iesId: string,
     records: NewTrackingRecord[],
-  ): Promise<number> {
-    let created = 0;
+  ): Promise<TrackingRecord[]> {
+    const created: TrackingRecord[] = [];
     for (const item of records) {
       const exists = await this.findByBeneficiaryAndPeriod(
         iesId,
@@ -236,8 +237,8 @@ export class InMemoryTrackingRecordDao extends TrackingRecordDao {
         item.periodId,
       );
       if (exists) continue;
-      await this.create(item);
-      created += 1;
+      const bundle = await this.create(item);
+      created.push(bundle.record);
     }
     return created;
   }
@@ -292,6 +293,16 @@ export class InMemoryTrackingRecordDao extends TrackingRecordDao {
       updatedAt: now,
     };
     this.cutoffs.set(saved.id, saved);
+    this.appendHistory(saved.id, {
+      id: randomUUID(),
+      action: existing ? AuditAction.UPDATE : AuditAction.CREATE,
+      changedById: params.registeredById ?? 'system',
+      changedByName: null,
+      changedAt: now,
+      reason: null,
+      previousValue: existing ? toHistorySnapshot(existing) : null,
+      newValue: toHistorySnapshot(saved),
+    });
     return structuredClone(saved);
   }
 
@@ -302,6 +313,7 @@ export class InMemoryTrackingRecordDao extends TrackingRecordDao {
     if (!existing) {
       throw new Error(`CutoffGrade "${params.cutoffGradeId}" missing.`);
     }
+    const now = new Date();
     const updated: CutoffGrade = {
       ...existing,
       grade: params.grade,
@@ -315,10 +327,26 @@ export class InMemoryTrackingRecordDao extends TrackingRecordDao {
       correctionReason: params.correctionReason,
       registeredById: params.registeredById,
       submittedAt: params.submittedAt,
-      updatedAt: new Date(),
+      updatedAt: now,
     };
     this.cutoffs.set(updated.id, updated);
+    this.appendHistory(updated.id, {
+      id: randomUUID(),
+      action: AuditAction.UPDATE,
+      changedById: params.registeredById,
+      changedByName: null,
+      changedAt: now,
+      reason: params.correctionReason,
+      previousValue: toHistorySnapshot(existing),
+      newValue: toHistorySnapshot(updated),
+    });
     return structuredClone(updated);
+  }
+
+  async findCutoffHistory(
+    cutoffId: string,
+  ): Promise<CutoffGradeHistoryEntry[]> {
+    return structuredClone(this.cutoffHistory.get(cutoffId) ?? []);
   }
 
   async updateComputedFields(
@@ -465,6 +493,15 @@ export class InMemoryTrackingRecordDao extends TrackingRecordDao {
     };
   }
 
+  private appendHistory(
+    cutoffId: string,
+    entry: CutoffGradeHistoryEntry,
+  ): void {
+    const entries = this.cutoffHistory.get(cutoffId) ?? [];
+    entries.push(entry);
+    this.cutoffHistory.set(cutoffId, entries);
+  }
+
   private toBundle(record: TrackingRecord): TrackingRecordBundle {
     const cutoffGrades = [...this.cutoffs.values()].filter(
       (item) => item.trackingRecordId === record.id,
@@ -477,4 +514,18 @@ export class InMemoryTrackingRecordDao extends TrackingRecordDao {
       ),
     };
   }
+}
+
+function toHistorySnapshot(cutoff: CutoffGrade): CutoffGradeHistorySnapshot {
+  return {
+    grade: cutoff.grade,
+    cumulativeGrade: cutoff.cumulativeGrade,
+    progressPct: cutoff.progressPct,
+    gradedOn: cutoff.gradedOn,
+    notGraded: cutoff.notGraded,
+    notGradedReason: cutoff.notGradedReason,
+    notes: cutoff.notes,
+    status: cutoff.status,
+    correctionReason: cutoff.correctionReason,
+  };
 }

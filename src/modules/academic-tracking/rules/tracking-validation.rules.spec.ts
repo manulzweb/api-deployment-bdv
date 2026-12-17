@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import {
   AcademicStatus,
+  AverageType,
   CutoffGradeStatus,
   CutoffGradeType,
   EnglishMode,
@@ -10,7 +11,9 @@ import {
   MissingCutoffPolicy,
   PeriodStatus,
   Periodicity,
+  SingleGradeMode,
   TrackingRecordStatus,
+  TrackingWarningCode,
 } from '../../../common/enums/index.js';
 import type { AcademicPeriod } from '../../academic-periods/academic-periods.types.js';
 import type {
@@ -23,6 +26,7 @@ import {
   assertCutoffNotSubmitted,
   assertEditableRecordStatus,
   assertEnglishUpdateAllowed,
+  assertMetricsAllowed,
   assertObservationsForRiskOrFailure,
   assertTrackingStatusTransition,
   assertWritablePeriod,
@@ -136,13 +140,13 @@ describe('tracking-validation.rules', () => {
     ).not.toThrow();
   });
 
-  it('rejects grades outside scale and dates outside the period', () => {
-    const version = makeVersion();
+  it('rejects grades outside scale, exceeding model decimals, and dates outside period', () => {
+    const oneDecimalVersion = makeVersion({ decimals: 1 });
     expect(() =>
       validateCutoffInput({
         model,
-        version,
-        component: version.components[0],
+        version: oneDecimalVersion,
+        component: oneDecimalVersion.components[0],
         input: { componentId: 'c1', grade: 5.1, gradedOn: '2026-09-01' },
         existingCutoffs: [],
         period,
@@ -153,8 +157,20 @@ describe('tracking-validation.rules', () => {
     expect(() =>
       validateCutoffInput({
         model,
-        version,
-        component: version.components[0],
+        version: oneDecimalVersion,
+        component: oneDecimalVersion.components[0],
+        input: { componentId: 'c1', grade: 3.45, gradedOn: '2026-09-01' },
+        existingCutoffs: [],
+        period,
+        forSubmission: true,
+      }),
+    ).toThrow(BadRequestException);
+
+    expect(() =>
+      validateCutoffInput({
+        model,
+        version: oneDecimalVersion,
+        component: oneDecimalVersion.components[0],
         input: { componentId: 'c1', grade: 4.0, gradedOn: '2026-07-31' },
         existingCutoffs: [],
         period,
@@ -163,7 +179,7 @@ describe('tracking-validation.rules', () => {
     ).toThrow(BadRequestException);
   });
 
-  it('rejects skipping cutoffs and enforces strictly increasing progressPct', () => {
+  it('rejects skipping cutoffs, non-increasing progressPct, and M3 projections above scaleMax', () => {
     const version = makeVersion({
       cutoffConfig: {
         gradeType: CutoffGradeType.PROGRESS,
@@ -183,6 +199,19 @@ describe('tracking-validation.rules', () => {
         forSubmission: true,
       }),
     ).toThrow(ConflictException);
+
+    // Projected 3.8 / 0.60 = 6.33 > scaleMax (5) -> 400.
+    expect(() =>
+      validateCutoffInput({
+        model,
+        version,
+        component: version.components[0],
+        input: { componentId: 'c1', cumulativeGrade: 3.8, progressPct: 60 },
+        existingCutoffs: [],
+        period,
+        forSubmission: true,
+      }),
+    ).toThrow(BadRequestException);
 
     const existing = [
       makeCutoff({
@@ -205,10 +234,18 @@ describe('tracking-validation.rules', () => {
     ).toThrow(ConflictException);
   });
 
-  it('locks submitted cutoffs and detects sharp drops > 20% of scale', () => {
+  it('locks submitted cutoffs and detects sharp drops only on CUTOFFS against SUBMITTED cutoffs', () => {
     const version = makeVersion();
-    const first = makeCutoff({ componentId: 'c1', grade: 4.5 });
-    expect(() => assertCutoffNotSubmitted(first)).toThrow(ConflictException);
+    const firstSubmitted = makeCutoff({ componentId: 'c1', grade: 4.5 });
+    const firstDraft = makeCutoff({
+      componentId: 'c1',
+      grade: 4.5,
+      status: CutoffGradeStatus.DRAFT,
+    });
+
+    expect(() => assertCutoffNotSubmitted(firstSubmitted)).toThrow(
+      ConflictException,
+    );
     expect(() =>
       assertCutoffCanBeCorrected(
         makeCutoff({ correctionReason: 'Typo' }),
@@ -216,15 +253,37 @@ describe('tracking-validation.rules', () => {
       ),
     ).toThrow(ConflictException);
 
-    const exactOnePointDrop = detectSharpGradeDrop({
-      model,
-      version,
-      component: version.components[1],
-      currentGrade: 3.5,
-      notGraded: false,
-      existingCutoffs: [first],
+    // DRAFT prior cutoff never produces a sharp drop warning.
+    expect(
+      detectSharpGradeDrop({
+        model,
+        version,
+        component: version.components[1],
+        currentGrade: 2.0,
+        notGraded: false,
+        existingCutoffs: [firstDraft],
+      }),
+    ).toEqual([]);
+
+    // SINGLE_GRADE models never emit SHARP_GRADE_DROP.
+    const singleModel = { ...model, modelType: GradingModelType.SINGLE_GRADE };
+    const singleVersion = makeVersion({
+      cutoffConfig: null,
+      singleGradeConfig: {
+        mode: SingleGradeMode.AVERAGE,
+        averageType: AverageType.SIMPLE,
+      },
     });
-    expect(exactOnePointDrop).toEqual([]);
+    expect(
+      detectSharpGradeDrop({
+        model: singleModel,
+        version: singleVersion,
+        component: singleVersion.components[1],
+        currentGrade: 1.0,
+        notGraded: false,
+        existingCutoffs: [firstSubmitted],
+      }),
+    ).toEqual([]);
 
     const sharpDrop = detectSharpGradeDrop({
       model,
@@ -232,22 +291,49 @@ describe('tracking-validation.rules', () => {
       component: version.components[1],
       currentGrade: 3.4,
       notGraded: false,
-      existingCutoffs: [first],
+      existingCutoffs: [firstSubmitted],
     });
     expect(sharpDrop).toHaveLength(1);
     expect(sharpDrop[0]).toMatchObject({
-      code: 'SHARP_GRADE_DROP',
+      code: TrackingWarningCode.SHARP_GRADE_DROP,
       previousGrade: 4.5,
       currentGrade: 3.4,
       drop: 1.1,
     });
   });
 
-  it('validates conditional English, mandatory observations and state transitions', () => {
+  it('rejects metrics disabled by the grading model', () => {
+    const version = makeVersion({
+      tracksAttendance: false,
+      tracksFailedSubjects: false,
+      tracksMerits: false,
+    });
+    expect(() => assertMetricsAllowed(version, { attendancePct: 90 })).toThrow(
+      BadRequestException,
+    );
+    expect(() => assertMetricsAllowed(version, { failedSubjects: 1 })).toThrow(
+      BadRequestException,
+    );
+    expect(() =>
+      assertMetricsAllowed(version, { merits: 'Honor roll' }),
+    ).toThrow(BadRequestException);
+  });
+
+  it('allows own English scale when EXTRACURRICULAR, rejects when not, and validates observations & transitions', () => {
     const noEnglish = makeVersion({ englishMode: EnglishMode.CURRICULAR });
     expect(() =>
       assertEnglishUpdateAllowed(noEnglish, { applies: true, grade: 4 }),
     ).toThrow(BadRequestException);
+
+    const ownScaleEnglish = makeVersion({
+      scaleMin: 0,
+      scaleMax: 5,
+      englishMode: EnglishMode.EXTRACURRICULAR,
+      englishPassingGrade: 3.5,
+    });
+    expect(() =>
+      assertEnglishUpdateAllowed(ownScaleEnglish, { applies: true, grade: 85 }),
+    ).not.toThrow();
 
     expect(() =>
       assertObservationsForRiskOrFailure({

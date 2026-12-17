@@ -24,34 +24,39 @@ import {
   CurrentUser,
   RequirePermission,
   type AuthUser,
-} from '../../../common/decorators/index.js';
-import { Permission } from '../../../common/enums/index.js';
-import { identifierSchema } from '../../../common/schemas/text.schema.js';
-import type { CorrectCutoffGradeDto } from '../dto/correct-cutoff-grade.dto.js';
-import type { CreateTrackingRecordDto } from '../dto/create-tracking-record.dto.js';
-import type { ReturnTrackingRecordDto } from '../dto/return-tracking-record.dto.js';
-import type { TrackingConsolidatedQueryDto } from '../dto/tracking-consolidated-query.dto.js';
+} from '../../common/decorators/index.js';
+import { Permission } from '../../common/enums/index.js';
+import { identifierSchema } from '../../common/schemas/text.schema.js';
+import type { CorrectCutoffGradeDto } from './dto/correct-cutoff-grade.dto.js';
+import type { CreateTrackingRecordDto } from './dto/create-tracking-record.dto.js';
+import type { ReturnTrackingRecordDto } from './dto/return-tracking-record.dto.js';
+import type { TrackingConsolidatedQueryDto } from './dto/tracking-consolidated-query.dto.js';
 import type {
   ConsolidatedTrackingListResponseDto,
+  CutoffGradeHistoryResponseDto,
   TrackingMutationResponseDto,
   TrackingRecordDetailResponseDto,
-} from '../dto/tracking-record-response.dto.js';
-import type { UpdateTrackingMetricsDto } from '../dto/update-tracking-metrics.dto.js';
-import type { UpsertCutoffGradeDto } from '../dto/upsert-cutoff-grade.dto.js';
-import { TrackingRecordMapper } from '../mapper/tracking-record.mapper.js';
-import { correctCutoffGradeSchema } from '../schemas/correct-cutoff-grade.schema.js';
-import { createTrackingRecordSchema } from '../schemas/create-tracking-record.schema.js';
-import { returnTrackingRecordSchema } from '../schemas/return-tracking-record.schema.js';
-import { trackingConsolidatedQuerySchema } from '../schemas/tracking-consolidated-query.schema.js';
+} from './dto/tracking-record-response.dto.js';
+import type { UpdateTrackingMetricsDto } from './dto/update-tracking-metrics.dto.js';
+import type { UpsertCutoffGradeDto } from './dto/upsert-cutoff-grade.dto.js';
+import { TrackingRecordMapper } from './mapper/tracking-record.mapper.js';
+import { correctCutoffGradeSchema } from './schemas/correct-cutoff-grade.schema.js';
+import { createTrackingRecordSchema } from './schemas/create-tracking-record.schema.js';
+import { returnTrackingRecordSchema } from './schemas/return-tracking-record.schema.js';
+import { trackingConsolidatedQuerySchema } from './schemas/tracking-consolidated-query.schema.js';
 import {
   consolidatedTrackingListResponseSchema,
+  cutoffGradeHistoryResponseSchema,
   trackingMutationResponseSchema,
   trackingRecordDetailResponseSchema,
-} from '../schemas/tracking-record-response.schema.js';
-import { updateTrackingMetricsSchema } from '../schemas/update-tracking-metrics.schema.js';
-import { upsertCutoffGradeSchema } from '../schemas/upsert-cutoff-grade.schema.js';
-import { TrackingConsolidatedService } from '../services/tracking-consolidated.service.js';
-import { TrackingRecordsService } from '../services/tracking-records.service.js';
+} from './schemas/tracking-record-response.schema.js';
+import { updateTrackingMetricsSchema } from './schemas/update-tracking-metrics.schema.js';
+import { upsertCutoffGradeSchema } from './schemas/upsert-cutoff-grade.schema.js';
+import { TrackingConsolidatedService } from './services/tracking-consolidated.service.js';
+import { TrackingCutoffGradesService } from './services/tracking-cutoff-grades.service.js';
+import { TrackingMetricsService } from './services/tracking-metrics.service.js';
+import { TrackingRecordsService } from './services/tracking-records.service.js';
+import { TrackingWorkflowService } from './services/tracking-workflow.service.js';
 
 @ApiTags('Academic Tracking')
 @ApiBearerAuth()
@@ -60,6 +65,9 @@ import { TrackingRecordsService } from '../services/tracking-records.service.js'
 export class AcademicTrackingController {
   constructor(
     private readonly records: TrackingRecordsService,
+    private readonly cutoffs: TrackingCutoffGradesService,
+    private readonly metrics: TrackingMetricsService,
+    private readonly workflow: TrackingWorkflowService,
     private readonly consolidated: TrackingConsolidatedService,
   ) {}
 
@@ -200,7 +208,7 @@ export class AcademicTrackingController {
     @CurrentUser() user: AuthUser,
   ): Promise<TrackingMutationResponseDto> {
     return TrackingRecordMapper.toMutationResponse(
-      await this.records.upsertCutoffGrade(id, dto, user),
+      await this.cutoffs.upsertCutoffGrade(id, dto, user),
     );
   }
 
@@ -231,7 +239,38 @@ export class AcademicTrackingController {
     @CurrentUser() user: AuthUser,
   ): Promise<TrackingMutationResponseDto> {
     return TrackingRecordMapper.toMutationResponse(
-      await this.records.correctCutoffGrade(id, cutoffId, dto, user),
+      await this.cutoffs.correctCutoffGrade(id, cutoffId, dto, user),
+    );
+  }
+
+  @Get('tracking-records/:id/cutoff-grades/:cutoffId/history')
+  @RequirePermission(
+    Permission.TRACKING_RECORD_CREATE,
+    Permission.TRACKING_RECORD_REVIEW,
+    Permission.REPORTS_VIEW,
+  )
+  @ApiOperation({
+    summary: 'Get audit history for a cutoff grade',
+    description:
+      'Returns the chronological creation and correction history for a cutoff grade, including user, timestamp, reason and previous values.',
+  })
+  @ApiParam({ name: 'id', type: String })
+  @ApiParam({ name: 'cutoffId', type: String })
+  @ApiOkResponse({
+    description: 'Chronological cutoff grade history.',
+    standardSchema: cutoffGradeHistoryResponseSchema,
+  })
+  @ApiNotFoundResponse({
+    description: 'Tracking record or cutoff grade not found, or outside scope.',
+  })
+  async getCutoffHistory(
+    @Param('id', { schema: identifierSchema }) id: string,
+    @Param('cutoffId', { schema: identifierSchema }) cutoffId: string,
+    @CurrentUser() user: AuthUser,
+  ): Promise<CutoffGradeHistoryResponseDto> {
+    return TrackingRecordMapper.toCutoffHistoryResponse(
+      cutoffId,
+      await this.records.getCutoffHistory(id, cutoffId, user),
     );
   }
 
@@ -260,7 +299,7 @@ export class AcademicTrackingController {
     @CurrentUser() user: AuthUser,
   ): Promise<TrackingMutationResponseDto> {
     return TrackingRecordMapper.toMutationResponse(
-      await this.records.updateMetrics(id, dto, user),
+      await this.metrics.updateMetrics(id, dto, user),
     );
   }
 
@@ -288,7 +327,7 @@ export class AcademicTrackingController {
     @CurrentUser() user: AuthUser,
   ): Promise<TrackingRecordDetailResponseDto> {
     return TrackingRecordMapper.toDetailResponse(
-      await this.records.requestClosure(id, user),
+      await this.workflow.requestClosure(id, user),
     );
   }
 
@@ -316,7 +355,7 @@ export class AcademicTrackingController {
     @CurrentUser() user: AuthUser,
   ): Promise<TrackingRecordDetailResponseDto> {
     return TrackingRecordMapper.toDetailResponse(
-      await this.records.close(id, user),
+      await this.workflow.close(id, user),
     );
   }
 
@@ -345,7 +384,7 @@ export class AcademicTrackingController {
     @CurrentUser() user: AuthUser,
   ): Promise<TrackingRecordDetailResponseDto> {
     return TrackingRecordMapper.toDetailResponse(
-      await this.records.returnForCorrection(id, dto, user),
+      await this.workflow.returnForCorrection(id, dto, user),
     );
   }
 }

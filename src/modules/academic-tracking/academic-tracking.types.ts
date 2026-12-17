@@ -1,9 +1,11 @@
 import type { BaseEntity } from '../../common/entities/base.entity.js';
 import {
   AcademicStatus,
+  TrackingWarningCode,
   type CutoffGradeStatus,
   type TrackingRecordStatus,
 } from '../../common/enums/index.js';
+import type { AuditAction } from '../../generated/prisma/enums.js';
 import type {
   GradingModel,
   GradingModelVersion,
@@ -74,12 +76,37 @@ export interface EnglishRecord extends BaseEntity {
 
 /** Non-blocking quality warning returned after saving grades or metrics. */
 export interface TrackingWarning {
-  code: 'SHARP_GRADE_DROP' | 'LOW_ATTENDANCE';
+  code: TrackingWarningCode;
   message: string;
   componentId?: string;
   previousGrade?: number;
   currentGrade?: number;
   drop?: number;
+}
+
+/** Snapshot of cutoff grade values stored in the audit history. */
+export interface CutoffGradeHistorySnapshot {
+  grade: number | null;
+  cumulativeGrade: number | null;
+  progressPct: number | null;
+  gradedOn: CalendarDate | null;
+  notGraded: boolean;
+  notGradedReason: string | null;
+  notes: string | null;
+  status: CutoffGradeStatus;
+  correctionReason: string | null;
+}
+
+/** Chronological audit history entry for a cutoff grade (F4 #7, section 13). */
+export interface CutoffGradeHistoryEntry {
+  id: string;
+  action: AuditAction;
+  changedById: string;
+  changedByName: string | null;
+  changedAt: Date;
+  reason: string | null;
+  previousValue: CutoffGradeHistorySnapshot | null;
+  newValue: CutoffGradeHistorySnapshot | null;
 }
 
 /** Tracking record enriched with its grading model structure and child rows. */

@@ -222,3 +222,9 @@ export enum AcademicStatus {
   FAILED = 'FAILED',
   AT_RISK = 'AT_RISK',
 }
+
+/** Non-blocking quality warnings emitted when saving grades or metrics. */
+export enum TrackingWarningCode {
+  SHARP_GRADE_DROP = 'SHARP_GRADE_DROP',
+  LOW_ATTENDANCE = 'LOW_ATTENDANCE',
+}

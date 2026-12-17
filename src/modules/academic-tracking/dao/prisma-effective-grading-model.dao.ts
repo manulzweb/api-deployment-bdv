@@ -5,6 +5,7 @@ import { PrismaService } from '../../../database/prisma.service.js';
 import { transactionClient } from '../../../database/transaction-client.js';
 import {
   EffectiveGradingModelDao,
+  pickEffectiveVersionId,
   type ActiveModelAssignment,
 } from './effective-grading-model.dao.js';
 
@@ -30,14 +31,7 @@ export class PrismaEffectiveGradingModelDao extends EffectiveGradingModelDao {
       { iesId: params.iesId, periodId: params.periodId },
       tx,
     );
-    const programMatch = assignments.find(
-      (item) => item.programId === params.programId,
-    );
-    if (programMatch) return programMatch.versionId;
-
-    return (
-      assignments.find((item) => item.programId === null)?.versionId ?? null
-    );
+    return pickEffectiveVersionId(assignments, params.programId);
   }
 
   async findEffectiveAssignmentsForIes(

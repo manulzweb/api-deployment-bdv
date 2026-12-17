@@ -1,4 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import {
+  Injectable,
+  InternalServerErrorException,
+  Logger,
+} from '@nestjs/common';
+import { z } from 'zod';
 import type { PageRows } from '../../../common/dto/page.js';
 import type { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
 import {
@@ -6,6 +11,7 @@ import {
   CutoffGradeStatus,
 } from '../../../common/enums/index.js';
 import type { Transaction } from '../../../common/ports/transaction-runner.js';
+import { conflictOnDatabaseRule } from '../../../database/database-rule-conflict.js';
 import { PrismaService } from '../../../database/prisma.service.js';
 import { TenantPrismaService } from '../../../database/tenant-prisma.service.js';
 import { Prisma } from '../../../generated/prisma/client.js';
@@ -17,8 +23,11 @@ import {
 } from '../../../generated/prisma-tenant/client.js';
 import {
   ACADEMIC_STATUS_IN_PROGRESS,
+  CUTOFF_GRADE_AUDIT_ENTITY,
   type ConsolidatedTrackingItem,
   type CutoffGrade,
+  type CutoffGradeHistoryEntry,
+  type CutoffGradeHistorySnapshot,
   type TrackingRecord,
 } from '../academic-tracking.types.js';
 import { calendarDateToUtcDate } from './calendar-date.js';
@@ -49,7 +58,7 @@ import {
   type ConsolidatedEnglishRow,
   type ConsolidatedViewRow,
   type TenantClient,
-} from './tracking-view.mapper.js';
+} from './tracking-row.js';
 
 interface ComponentMetaRow {
   id: string;
@@ -60,12 +69,26 @@ interface ComponentMetaRow {
   required: boolean;
 }
 
+const cutoffHistorySnapshotSchema = z.object({
+  grade: z.number().nullable().default(null),
+  cumulativeGrade: z.number().nullable().default(null),
+  progressPct: z.number().nullable().default(null),
+  gradedOn: z.string().nullable().default(null),
+  notGraded: z.boolean().default(false),
+  notGradedReason: z.string().nullable().default(null),
+  notes: z.string().nullable().default(null),
+  status: z.enum(CutoffGradeStatus),
+  correctionReason: z.string().nullable().default(null),
+});
+
 /**
  * Persists student tracking records in each IES schema (`TenantPrismaService`)
  * and queries consolidated views in `public` (`v_tracking_records`, etc.).
  */
 @Injectable()
 export class PrismaTrackingRecordDao extends TrackingRecordDao {
+  private readonly logger = new Logger(PrismaTrackingRecordDao.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly tenants: TenantPrismaService,
@@ -119,8 +142,7 @@ export class PrismaTrackingRecordDao extends TrackingRecordDao {
   ): Promise<TrackingRecordBundle | null> {
     const client = tx as TenantClient;
     const schema = await this.tenants.schemaOf(iesId);
-    // The schema name is checked by TenantPrismaService; raw SQL is not
-    // qualified by the adapter, so it is written here.
+    // Schema name is validated by TenantPrismaService; raw SQL locks the row.
     await client.$queryRaw(
       TenantPrisma.sql`SELECT 1 FROM ${TenantPrisma.raw(`"${schema}"`)}."tracking_records" WHERE "id" = ${id} FOR UPDATE`,
     );
@@ -152,16 +174,18 @@ export class PrismaTrackingRecordDao extends TrackingRecordDao {
   ): Promise<TrackingRecordBundle> {
     return this.onTenant(data.iesId, tx, async (client) => {
       try {
-        const created = await client.trackingRecord.create({
-          data: {
-            beneficiaryId: data.beneficiaryId,
-            periodId: data.periodId,
-            programId: data.programId,
-            semester: data.semester,
-            versionId: data.versionId,
-          },
-          include: { cutoffGrades: true, englishRecord: true },
-        });
+        const created = await conflictOnDatabaseRule(
+          client.trackingRecord.create({
+            data: {
+              beneficiaryId: data.beneficiaryId,
+              periodId: data.periodId,
+              programId: data.programId,
+              semester: data.semester,
+              versionId: data.versionId,
+            },
+            include: { cutoffGrades: true, englishRecord: true },
+          }),
+        );
         return toBundle(data.iesId, created);
       } catch (error) {
         if (isUniqueViolation(error)) {
@@ -178,20 +202,24 @@ export class PrismaTrackingRecordDao extends TrackingRecordDao {
   async createManyForPeriod(
     iesId: string,
     records: NewTrackingRecord[],
-  ): Promise<number> {
-    if (records.length === 0) return 0;
-    const client = await this.tenants.forIes(iesId);
-    const result = await client.trackingRecord.createMany({
-      data: records.map((item) => ({
-        beneficiaryId: item.beneficiaryId,
-        periodId: item.periodId,
-        programId: item.programId,
-        semester: item.semester,
-        versionId: item.versionId,
-      })),
-      skipDuplicates: true,
+    tx?: Transaction,
+  ): Promise<TrackingRecord[]> {
+    if (records.length === 0) return [];
+    return this.onTenant(iesId, tx, async (client) => {
+      const rows = await conflictOnDatabaseRule(
+        client.trackingRecord.createManyAndReturn({
+          data: records.map((item) => ({
+            beneficiaryId: item.beneficiaryId,
+            periodId: item.periodId,
+            programId: item.programId,
+            semester: item.semester,
+            versionId: item.versionId,
+          })),
+          skipDuplicates: true,
+        }),
+      );
+      return rows.map((row) => toTrackingRecord(iesId, row));
     });
-    return result.count;
   }
 
   async findActiveBeneficiariesByIes(
@@ -233,40 +261,42 @@ export class PrismaTrackingRecordDao extends TrackingRecordDao {
     const gradedOn = params.gradedOn
       ? calendarDateToUtcDate(params.gradedOn)
       : null;
-    const row = await (tx as TenantClient).cutoffGrade.upsert({
-      where: {
-        trackingRecordId_componentId: {
+    const row = await conflictOnDatabaseRule(
+      (tx as TenantClient).cutoffGrade.upsert({
+        where: {
+          trackingRecordId_componentId: {
+            trackingRecordId: params.trackingRecordId,
+            componentId: params.componentId,
+          },
+        },
+        create: {
           trackingRecordId: params.trackingRecordId,
           componentId: params.componentId,
+          grade: params.grade,
+          cumulativeGrade: params.cumulativeGrade,
+          progressPct: params.progressPct,
+          gradedOn,
+          notGraded: params.notGraded,
+          notGradedReason: params.notGradedReason,
+          notes: params.notes,
+          status: params.status as TenantCutoffStatus,
+          registeredById: params.registeredById,
+          submittedAt: params.submittedAt,
         },
-      },
-      create: {
-        trackingRecordId: params.trackingRecordId,
-        componentId: params.componentId,
-        grade: params.grade,
-        cumulativeGrade: params.cumulativeGrade,
-        progressPct: params.progressPct,
-        gradedOn,
-        notGraded: params.notGraded,
-        notGradedReason: params.notGradedReason,
-        notes: params.notes,
-        status: params.status as TenantCutoffStatus,
-        registeredById: params.registeredById,
-        submittedAt: params.submittedAt,
-      },
-      update: {
-        grade: params.grade,
-        cumulativeGrade: params.cumulativeGrade,
-        progressPct: params.progressPct,
-        gradedOn,
-        notGraded: params.notGraded,
-        notGradedReason: params.notGradedReason,
-        notes: params.notes,
-        status: params.status as TenantCutoffStatus,
-        registeredById: params.registeredById,
-        submittedAt: params.submittedAt,
-      },
-    });
+        update: {
+          grade: params.grade,
+          cumulativeGrade: params.cumulativeGrade,
+          progressPct: params.progressPct,
+          gradedOn,
+          notGraded: params.notGraded,
+          notGradedReason: params.notGradedReason,
+          notes: params.notes,
+          status: params.status as TenantCutoffStatus,
+          registeredById: params.registeredById,
+          submittedAt: params.submittedAt,
+        },
+      }),
+    );
     return toCutoffGrade(row);
   }
 
@@ -277,30 +307,34 @@ export class PrismaTrackingRecordDao extends TrackingRecordDao {
     const client = tx as TenantClient;
     // PostgreSQL trigger requires reopening SUBMITTED -> DRAFT with a new
     // correction_reason before updating values and re-submitting.
-    await client.cutoffGrade.update({
-      where: { id: params.cutoffGradeId },
-      data: {
-        status: CutoffGradeStatus.DRAFT as TenantCutoffStatus,
-        correctionReason: params.correctionReason,
-      },
-    });
-    const updated = await client.cutoffGrade.update({
-      where: { id: params.cutoffGradeId },
-      data: {
-        grade: params.grade,
-        cumulativeGrade: params.cumulativeGrade,
-        progressPct: params.progressPct,
-        gradedOn: params.gradedOn
-          ? calendarDateToUtcDate(params.gradedOn)
-          : null,
-        notGraded: params.notGraded,
-        notGradedReason: params.notGradedReason,
-        notes: params.notes,
-        status: CutoffGradeStatus.SUBMITTED as TenantCutoffStatus,
-        registeredById: params.registeredById,
-        submittedAt: params.submittedAt,
-      },
-    });
+    await conflictOnDatabaseRule(
+      client.cutoffGrade.update({
+        where: { id: params.cutoffGradeId },
+        data: {
+          status: CutoffGradeStatus.DRAFT as TenantCutoffStatus,
+          correctionReason: params.correctionReason,
+        },
+      }),
+    );
+    const updated = await conflictOnDatabaseRule(
+      client.cutoffGrade.update({
+        where: { id: params.cutoffGradeId },
+        data: {
+          grade: params.grade,
+          cumulativeGrade: params.cumulativeGrade,
+          progressPct: params.progressPct,
+          gradedOn: params.gradedOn
+            ? calendarDateToUtcDate(params.gradedOn)
+            : null,
+          notGraded: params.notGraded,
+          notGradedReason: params.notGradedReason,
+          notes: params.notes,
+          status: CutoffGradeStatus.SUBMITTED as TenantCutoffStatus,
+          registeredById: params.registeredById,
+          submittedAt: params.submittedAt,
+        },
+      }),
+    );
     return toCutoffGrade(updated);
   }
 
@@ -310,18 +344,20 @@ export class PrismaTrackingRecordDao extends TrackingRecordDao {
     data: ComputedTrackingUpdate,
     tx: Transaction,
   ): Promise<TrackingRecord> {
-    const updated = await (tx as TenantClient).trackingRecord.update({
-      where: { id },
-      data: {
-        estimatedGrade: data.estimatedGrade,
-        finalGrade: data.finalGrade,
-        normalizedGrade: data.normalizedGrade,
-        academicStatus: data.academicStatus as TenantAcademicStatus | null,
-        ...(data.observations !== undefined && {
-          observations: data.observations,
-        }),
-      },
-    });
+    const updated = await conflictOnDatabaseRule(
+      (tx as TenantClient).trackingRecord.update({
+        where: { id },
+        data: {
+          estimatedGrade: data.estimatedGrade,
+          finalGrade: data.finalGrade,
+          normalizedGrade: data.normalizedGrade,
+          academicStatus: data.academicStatus as TenantAcademicStatus | null,
+          ...(data.observations !== undefined && {
+            observations: data.observations,
+          }),
+        },
+      }),
+    );
     return toTrackingRecord(iesId, updated);
   }
 
@@ -332,43 +368,47 @@ export class PrismaTrackingRecordDao extends TrackingRecordDao {
     tx: Transaction,
   ): Promise<TrackingRecordBundle> {
     const client = tx as TenantClient;
-    await client.trackingRecord.update({
-      where: { id },
-      data: {
-        ...(data.attendancePct !== undefined && {
-          attendancePct: data.attendancePct,
-        }),
-        ...(data.failedSubjects !== undefined && {
-          failedSubjects: data.failedSubjects,
-        }),
-        ...(data.merits !== undefined && { merits: data.merits }),
-        ...(data.observations !== undefined && {
-          observations: data.observations,
-        }),
-        ...(data.recommendations !== undefined && {
-          recommendations: data.recommendations,
-        }),
-        academicStatus: data.academicStatus as TenantAcademicStatus | null,
-      },
-    });
+    await conflictOnDatabaseRule(
+      client.trackingRecord.update({
+        where: { id },
+        data: {
+          ...(data.attendancePct !== undefined && {
+            attendancePct: data.attendancePct,
+          }),
+          ...(data.failedSubjects !== undefined && {
+            failedSubjects: data.failedSubjects,
+          }),
+          ...(data.merits !== undefined && { merits: data.merits }),
+          ...(data.observations !== undefined && {
+            observations: data.observations,
+          }),
+          ...(data.recommendations !== undefined && {
+            recommendations: data.recommendations,
+          }),
+          academicStatus: data.academicStatus as TenantAcademicStatus | null,
+        },
+      }),
+    );
 
     if (data.englishRecord !== undefined) {
-      await client.englishRecord.upsert({
-        where: { trackingRecordId: id },
-        create: {
-          trackingRecordId: id,
-          applies: data.englishRecord.applies,
-          grade: data.englishRecord.grade,
-          passed: data.englishRecord.passed,
-          languageLevel: data.englishRecord.languageLevel,
-        },
-        update: {
-          applies: data.englishRecord.applies,
-          grade: data.englishRecord.grade,
-          passed: data.englishRecord.passed,
-          languageLevel: data.englishRecord.languageLevel,
-        },
-      });
+      await conflictOnDatabaseRule(
+        client.englishRecord.upsert({
+          where: { trackingRecordId: id },
+          create: {
+            trackingRecordId: id,
+            applies: data.englishRecord.applies,
+            grade: data.englishRecord.grade,
+            passed: data.englishRecord.passed,
+            languageLevel: data.englishRecord.languageLevel,
+          },
+          update: {
+            applies: data.englishRecord.applies,
+            grade: data.englishRecord.grade,
+            passed: data.englishRecord.passed,
+            languageLevel: data.englishRecord.languageLevel,
+          },
+        }),
+      );
     }
 
     const refreshed = await client.trackingRecord.findUniqueOrThrow({
@@ -384,16 +424,18 @@ export class PrismaTrackingRecordDao extends TrackingRecordDao {
     data: StatusUpdate,
     tx: Transaction,
   ): Promise<TrackingRecord> {
-    const updated = await (tx as TenantClient).trackingRecord.update({
-      where: { id },
-      data: {
-        status: data.status as TenantRecordStatus,
-        ...(data.returnComment !== undefined && {
-          returnComment: data.returnComment,
-        }),
-        ...(data.closedAt !== undefined && { closedAt: data.closedAt }),
-      },
-    });
+    const updated = await conflictOnDatabaseRule(
+      (tx as TenantClient).trackingRecord.update({
+        where: { id },
+        data: {
+          status: data.status as TenantRecordStatus,
+          ...(data.returnComment !== undefined && {
+            returnComment: data.returnComment,
+          }),
+          ...(data.closedAt !== undefined && { closedAt: data.closedAt }),
+        },
+      }),
+    );
     return toTrackingRecord(iesId, updated);
   }
 
@@ -401,10 +443,14 @@ export class PrismaTrackingRecordDao extends TrackingRecordDao {
     filter: TrackingConsolidatedFilter,
     { page, limit }: PaginationQueryDto,
   ): Promise<PageRows<ConsolidatedTrackingItem>> {
-    if (!(await this.hasConsolidatedView())) {
-      return { data: [], total: 0 };
-    }
+    await this.assertConsolidatedViewsExist();
 
+    const from = Prisma.sql`
+      FROM public.v_tracking_records tr
+      JOIN public.v_beneficiaries b ON b.id = tr.beneficiary_id
+      JOIN public.academic_periods ap ON ap.id = tr.period_id
+      JOIN public.programs p ON p.id = tr.program_id
+    `;
     const where = buildConsolidatedWhere(filter);
     const [rows, totals] = await Promise.all([
       this.prisma.$queryRaw<ConsolidatedViewRow[]>(Prisma.sql`
@@ -413,17 +459,13 @@ export class PrismaTrackingRecordDao extends TrackingRecordDao {
                b.document_number,
                ap.code AS period_code,
                p.name AS program_name
-          FROM public.v_tracking_records tr
-          JOIN public.v_beneficiaries b ON b.id = tr.beneficiary_id
-          JOIN public.academic_periods ap ON ap.id = tr.period_id
-          JOIN public.programs p ON p.id = tr.program_id
+          ${from}
           ${where}
          ORDER BY ap.start_date DESC, b.full_name ASC, tr.id ASC
          LIMIT ${limit} OFFSET ${(page - 1) * limit}`),
       this.prisma.$queryRaw<{ count: bigint }[]>(Prisma.sql`
         SELECT COUNT(*)::bigint AS count
-          FROM public.v_tracking_records tr
-          JOIN public.v_beneficiaries b ON b.id = tr.beneficiary_id
+          ${from}
           ${where}`),
     ]);
 
@@ -433,6 +475,34 @@ export class PrismaTrackingRecordDao extends TrackingRecordDao {
 
     const data = await this.enrichConsolidatedRows(rows);
     return { data, total: Number(totals[0]?.count ?? 0) };
+  }
+
+  async findCutoffHistory(
+    cutoffId: string,
+  ): Promise<CutoffGradeHistoryEntry[]> {
+    const rows = await this.prisma.auditLog.findMany({
+      where: { entity: CUTOFF_GRADE_AUDIT_ENTITY, entityId: cutoffId },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    if (rows.length === 0) return [];
+
+    const userIds = [...new Set(rows.map((row) => row.userId))];
+    const users = await this.prisma.user.findMany({
+      where: { id: { in: userIds } },
+      select: { id: true, name: true },
+    });
+    const namesById = new Map(users.map((user) => [user.id, user.name]));
+
+    return rows.map((row) => ({
+      id: row.id,
+      action: row.action,
+      changedById: row.userId,
+      changedByName: namesById.get(row.userId) ?? null,
+      changedAt: row.createdAt,
+      reason: row.reason,
+      previousValue: parseCutoffSnapshot(row.oldValue),
+      newValue: parseCutoffSnapshot(row.newValue),
+    }));
   }
 
   private async enrichConsolidatedRows(
@@ -495,16 +565,23 @@ export class PrismaTrackingRecordDao extends TrackingRecordDao {
   }
 
   private async findIesIdOfRecord(id: string): Promise<string | null> {
-    if (!(await this.hasConsolidatedView())) return null;
+    await this.assertConsolidatedViewsExist();
     const rows = await this.prisma.$queryRaw<{ ies_id: string }[]>(Prisma.sql`
       SELECT ies_id FROM public.v_tracking_records WHERE id = ${id} LIMIT 1`);
     return rows[0]?.ies_id ?? null;
   }
 
-  private async hasConsolidatedView(): Promise<boolean> {
+  private async assertConsolidatedViewsExist(): Promise<void> {
     const [{ found }] = await this.prisma.$queryRaw<{ found: boolean }[]>`
       SELECT to_regclass('public.v_tracking_records') IS NOT NULL AS found`;
-    return found;
+    if (!found) {
+      this.logger.error(
+        'Consolidated view public.v_tracking_records is missing; cannot query tracking records across IES schemas.',
+      );
+      throw new InternalServerErrorException(
+        'Consolidated tracking views are not available.',
+      );
+    }
   }
 
   private async onTenant<T>(
@@ -516,6 +593,14 @@ export class PrismaTrackingRecordDao extends TrackingRecordDao {
     const client = await this.tenants.forIes(iesId);
     return client.$transaction((tenantTx) => work(tenantTx));
   }
+}
+
+function parseCutoffSnapshot(
+  value: unknown,
+): CutoffGradeHistorySnapshot | null {
+  if (value === null || value === undefined) return null;
+  const parsed = cutoffHistorySnapshotSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
 }
 
 function toComponentMeta(row: ComponentMetaRow) {

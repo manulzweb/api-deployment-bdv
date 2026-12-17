@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 import type {
   consolidatedTrackingListResponseSchema,
+  cutoffGradeHistoryResponseSchema,
   trackingMutationResponseSchema,
   trackingRecordDetailResponseSchema,
 } from '../schemas/tracking-record-response.schema.js';
@@ -13,4 +14,7 @@ export type TrackingMutationResponseDto = z.infer<
 >;
 export type ConsolidatedTrackingListResponseDto = z.infer<
   typeof consolidatedTrackingListResponseSchema
+>;
+export type CutoffGradeHistoryResponseDto = z.infer<
+  typeof cutoffGradeHistoryResponseSchema
 >;
