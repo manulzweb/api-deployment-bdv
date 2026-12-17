@@ -151,7 +151,7 @@ describe('Users (e2e)', () => {
       });
       expect(JSON.stringify(response.body)).not.toMatch(/password|token/i);
 
-      const token = sentLinks[0]?.split('/reset-password/')[1]?.split('?')[0];
+      const token = new URL(sentLinks[0]).searchParams.get('token');
       expect(token).toBeTruthy();
       await api
         .request()
@@ -171,7 +171,7 @@ describe('Users (e2e)', () => {
           201,
         );
         const link = sentLinks.pop() ?? '';
-        return link.split('/reset-password/')[1]?.split('?')[0] ?? '';
+        return new URL(link).searchParams.get('token') ?? '';
       };
       const reset = (token: string) =>
         api

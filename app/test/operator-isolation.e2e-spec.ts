@@ -83,9 +83,9 @@ describe('Operator isolation (e2e)', () => {
   it('restricts operators and uses the current database scope for an existing token', async () => {
     const operatorId = await createOperator('operator.a@example.com', iesA);
     await createOperator('operator.b@example.com', iesB);
-    const invitationToken = invitationLinks[0]
-      ?.split('/reset-password/')[1]
-      ?.split('?')[0];
+    const invitationToken = new URL(invitationLinks[0]).searchParams.get(
+      'token',
+    );
     await api
       .request()
       .post('/api/v1/auth/reset-password')

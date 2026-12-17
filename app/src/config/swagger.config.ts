@@ -22,6 +22,7 @@ export function createOpenApiDocument(app: INestApplication): OpenAPIObject {
       'Grading models, their versions and the IES using them',
     )
     .addTag('Audit', 'Audit log')
+    .addTag('Dashboard', 'Program analytics')
     .addTag('Health', 'Liveness check')
     .addTag('Users', 'User accounts, roles and access (administrators only)')
     .addBearerAuth()

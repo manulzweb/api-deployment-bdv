@@ -1366,7 +1366,6 @@
                     "pattern": "^\\+?[0-9]{7,15}$"
                   },
                   "sex": {
-                    "default": "NOT_REPORTED",
                     "type": "string",
                     "enum": ["FEMALE", "MALE", "OTHER", "NOT_REPORTED"]
                   },
@@ -11541,6 +11540,10 @@
     {
       "name": "Audit",
       "description": "Audit log"
+    },
+    {
+      "name": "Dashboard",
+      "description": "Program analytics"
     },
     {
       "name": "Health",

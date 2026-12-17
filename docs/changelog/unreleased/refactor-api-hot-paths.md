@@ -6,3 +6,5 @@
 - Los modelos nuevos y editados usan mínimo cero, máximo hasta diez, umbral igual a la nota aprobatoria y hasta cinco reglas de cada tipo.
 
 - El supervisor puede consultar Estudiantes, Beneficiarios, fichas y estadísticas de todas las IES. No puede registrar, editar, cambiar estados, validar Excel ni importar beneficiarios. Conserva sus otros permisos. GET de listado y ficha usan `students:view`. Las escrituras mantienen `students:manage`.
+
+- Se documentó la etiqueta del dashboard en OpenAPI y se actualizaron las pruebas de invitación para leer el token de la URL enviada por correo.
