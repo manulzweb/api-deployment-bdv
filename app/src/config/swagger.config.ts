@@ -22,6 +22,10 @@ export function createOpenApiDocument(app: INestApplication): OpenAPIObject {
       'Grading models, their versions and the IES using them',
     )
     .addTag(
+      'Academic Tracking',
+      'Student tracking records, cutoff grades, metrics and consolidated views',
+    )
+    .addTag(
       'Self-report configuration',
       'Question bank and form versions of the self-reports (administrators only)',
     )

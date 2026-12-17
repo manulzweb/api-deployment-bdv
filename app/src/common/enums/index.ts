@@ -207,3 +207,30 @@ export enum RuleOperator {
   EQ = '=',
   NEQ = '!=',
 }
+
+/** Lifecycle status of a student's tracking record for an academic period. */
+export enum TrackingRecordStatus {
+  OPEN = 'OPEN',
+  CLOSURE_REQUESTED = 'CLOSURE_REQUESTED',
+  CORRECTION_PENDING = 'CORRECTION_PENDING',
+  CLOSED = 'CLOSED',
+}
+
+/** Lifecycle status of a cutoff or component grade inside a tracking record. */
+export enum CutoffGradeStatus {
+  DRAFT = 'DRAFT',
+  SUBMITTED = 'SUBMITTED',
+}
+
+/** Calculated academic outcome of a tracking record. */
+export enum AcademicStatus {
+  PASSED = 'PASSED',
+  FAILED = 'FAILED',
+  AT_RISK = 'AT_RISK',
+}
+
+/** Non-blocking quality warnings emitted when saving grades or metrics. */
+export enum TrackingWarningCode {
+  SHARP_GRADE_DROP = 'SHARP_GRADE_DROP',
+  LOW_ATTENDANCE = 'LOW_ATTENDANCE',
+}

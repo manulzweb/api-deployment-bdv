@@ -47,6 +47,31 @@ export class TenantPrismaService implements OnModuleDestroy {
     const hit = known && this.clients.get(known);
     if (hit) return hit;
 
+    const schemaName = await this.schemaOf(iesId);
+
+    const cached = this.clients.get(schemaName);
+    if (cached) {
+      this.schemaByIes.set(iesId, schemaName);
+      return cached;
+    }
+    // The API stores schema_name; the migration job creates the schema later.
+    if (!(await this.schemaExists(schemaName))) {
+      throw new IesSchemaNotFoundError(iesId, 'has no schema yet');
+    }
+
+    const client = this.clientForSchema(schemaName);
+    this.schemaByIes.set(iesId, schemaName);
+    return client;
+  }
+
+  /**
+   * Checked name of the schema of the IES, for raw SQL that Prisma does not
+   * qualify by itself (such as `SELECT ... FOR UPDATE`).
+   */
+  async schemaOf(iesId: string): Promise<string> {
+    const known = this.schemaByIes.get(iesId);
+    if (known) return known;
+
     const ies = await this.prisma.ies.findUnique({
       where: { id: iesId },
       select: { schemaName: true },
@@ -59,19 +84,7 @@ export class TenantPrismaService implements OnModuleDestroy {
       throw new Error(`IES ${iesId} has an invalid schema name.`);
     }
 
-    const cached = this.clients.get(ies.schemaName);
-    if (cached) {
-      this.schemaByIes.set(iesId, ies.schemaName);
-      return cached;
-    }
-    // The API stores schema_name; the migration job creates the schema later.
-    if (!(await this.schemaExists(ies.schemaName))) {
-      throw new IesSchemaNotFoundError(iesId, 'has no schema yet');
-    }
-
-    const client = this.clientForSchema(ies.schemaName);
-    this.schemaByIes.set(iesId, ies.schemaName);
-    return client;
+    return ies.schemaName;
   }
 
   /** IES of a beneficiary, from public.beneficiary_index; null if unknown. */

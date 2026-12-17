@@ -5,6 +5,7 @@ import { ConfigModule } from '@nestjs/config';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { RateLimitModule } from './config/throttle.js';
 import { AcademicPeriodsModule } from './modules/academic-periods/academic-periods.module.js';
+import { AcademicTrackingModule } from './modules/academic-tracking/academic-tracking.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
 import { AuditInterceptor } from './common/interceptors/audit.interceptor.js';
 import { AuthModule } from './modules/auth/index.js';
@@ -45,6 +46,7 @@ import { DashboardModule } from './modules/dashboard/dashboard.module.js';
     ProgramsModule,
     NotificationsModule,
     GradingModelsModule,
+    AcademicTrackingModule,
     SelfReportsModule,
     DashboardModule,
   ],

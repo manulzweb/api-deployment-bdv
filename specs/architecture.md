@@ -27,6 +27,7 @@ src/
     ├── programs/           programas académicos de cada IES
     ├── academic-periods/   periodos académicos y plazos por IES
     ├── grading-models/     modelos de calificación, versiones y su vigencia por IES
+    ├── academic-tracking/  fichas de seguimiento, cortes, cálculo de notas y consolidado
     └── beneficiaries/      beneficiarios
 prisma/      esquema y migraciones
 scripts/     check-structure.sh y migraciones de los esquemas de IES
