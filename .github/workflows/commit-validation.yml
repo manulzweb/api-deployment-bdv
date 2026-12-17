@@ -35,6 +35,9 @@ jobs:
           esac
           [[ -n "${BODY//[[:space:]]/}" ]]
   commitlint:
+    defaults:
+      run:
+        working-directory: app
     name: Conventional Commits
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -47,6 +50,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: app/package-lock.json
       - id: install
         run: npm ci
       - name: Validate all PR commits

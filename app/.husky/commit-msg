@@ -1,0 +1,4 @@
+# .husky/commit-msg
+
+msg="$(pwd)/$1"
+cd app && npx --no-install commitlint --edit "$msg"

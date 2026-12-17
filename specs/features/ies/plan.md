@@ -3,7 +3,7 @@
 ## Componentes
 
 - `IesController`, `IesService`, `IesModule`.
-- `IesDao` (abstracta) e `InMemoryIesDao`.
+- `IesDao` (abstracta) y `PrismaIesDao`; la de memoria vive en `test/support/`.
 - `IesMapper` (entidad → `IesResponseDto`).
 - Esquemas `create-ies`, `update-ies`, `ies-query`, `ies-response`.
 - `GradingModelAvailability` (puerto hacia el módulo de modelos de calificación).
@@ -16,4 +16,3 @@
 4. Manejador de `grading-model.published`.
 5. Controlador documentado.
 6. Pruebas unitarias y e2e.
-7. Tabla `ies` y DAO Prisma (pendiente).

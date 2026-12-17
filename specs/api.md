@@ -193,7 +193,7 @@ Asignación: `{ "versionId": "…", "fromPeriodId": "…", "programId": null, "r
 | PATCH  | `/beneficiaries/:id`        | `students:manage` | Edición parcial             |
 | PATCH  | `/beneficiaries/:id/status` | `students:manage` | Cambio de estado con motivo |
 
-`POST /beneficiaries/import` (`students:manage`): carga masiva por XLSX, campo `file`; responde `200` con el informe por fila. `POST /beneficiaries/import/validate` (`students:manage`) revisa el mismo archivo con las mismas reglas y responde `200` con las filas que la importación rechazaría, sin guardar nada. Detalle en `docs/hu-06-registro-administracion-beneficiarios.md`.
+`POST /beneficiaries/import` (`students:manage`): carga masiva por XLSX, campo `file`; responde `200` con el informe por fila. `POST /beneficiaries/import/validate` (`students:manage`) revisa el mismo archivo con las mismas reglas y responde `200` con las filas que la importación rechazaría, sin guardar nada. Detalle en `specs/features/beneficiaries/import.md`.
 
 ## 9. Seguimiento académico
 
@@ -202,7 +202,7 @@ Asignación: `{ "versionId": "…", "fromPeriodId": "…", "programId": null, "r
 | GET    | `/tracking-records`                                        | `tracking-record:create`, `tracking-record:review` o `reports:view` | Consolidado paginado (una fila por estudiante/periodo); filtros `periodId`, `iesId`, `programId`, `beneficiaryId`, `status`, `academicStatus`, `search` |
 | POST   | `/tracking-records`                                        | `tracking-record:create`                                            | Crea la ficha en `OPEN` para un beneficiario `ACTIVE`; `201` con `Location`                                                                             |
 | GET    | `/tracking-records/:id`                                    | `tracking-record:create`, `tracking-record:review` o `reports:view` | Detalle de la ficha con modelo vigente, cortes e inglés; `404` fuera del alcance                                                                        |
-| GET    | `/beneficiaries/:beneficiaryId/tracking-records/:periodId` | `tracking-record:create`, `tracking-record:review` o `reports:view` | Obtiene la ficha del periodo; solo consulta (404 si no existe, se crea con `POST /tracking-records`)                                                    |
+| GET    | `/beneficiaries/:beneficiaryId/tracking-records/:periodId` | `tracking-record:create`, `tracking-record:review` o `reports:view` | Obtiene la ficha del periodo; solo consulta (`404` si no existe, se crea con `POST /tracking-records`)                                                  |
 | POST   | `/tracking-records/:id/cutoff-grades`                      | `tracking-record:create`                                            | Registra o actualiza un corte (`DRAFT` o `SUBMITTED`), recalcula notas y devuelve `warnings`                                                            |
 | PATCH  | `/tracking-records/:id/cutoff-grades/:cutoffId`            | `tracking-record:create`                                            | Corrige un corte `SUBMITTED` con `correctionReason` obligatorio; guarda bitácora y recalcula                                                            |
 | GET    | `/tracking-records/:id/cutoff-grades/:cutoffId/history`    | `tracking-record:create`, `tracking-record:review` o `reports:view` | Historial cronológico de creación y correcciones del corte (usuario, fecha, motivo y valor anterior/nuevo)                                              |

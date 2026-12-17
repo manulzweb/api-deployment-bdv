@@ -1,0 +1,36 @@
+# .dockerignore
+
+# Local and generated files.
+.git
+.gitignore
+node_modules
+coverage
+dist
+build
+.env
+.env.*
+*.log
+*.tsbuildinfo
+src/generated
+.agents
+.aws
+.codex
+.claude/**
+.tmp
+.omc
+
+# Development tooling: never part of an image.
+Dockerfile
+dockerfile
+.husky
+test
+**/*.spec.ts
+vitest.config*.ts
+eslint.config.mjs
+.oxlintrc.json
+.prettierrc
+.prettierignore
+.spectral.yaml
+commitlint.config.mjs
+cspell.json
+knip.jsonc
