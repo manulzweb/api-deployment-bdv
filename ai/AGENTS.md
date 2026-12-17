@@ -16,6 +16,8 @@ Reglas para cualquier persona o agente de IA que trabaje en este repositorio. El
 
 ## 3. Estructura (como fleet-core-api)
 
+La raíz solo tiene infraestructura y documentación (`docker-compose.yml`, `.github/`, `docs/`, `specs/`, `ai/`). El proyecto Node está en `app/`: `package.json`, configuraciones, `src/`, `test/`, `prisma/` y `scripts/`. En `ai/`, `docs/` y `specs/`, las rutas de código (`src/…`, `test/…`, `prisma/…`, `scripts/…`) son relativas a `app/`.
+
 ```text
 src/
 ├── common/      piezas compartidas, por tipo: decorators/, dto/, entities/, enums/,
@@ -161,6 +163,8 @@ return buildUser(session); // camino normal
 - Cada regla de negocio nueva o corregida lleva su prueba.
 
 ## 10. Antes de hacer commit
+
+Desde `app/`, donde viven `package.json` y todo el código.
 
 Todo esto debe pasar:
 

@@ -11,11 +11,14 @@
  * public.v_* (Secretariat reports) that read IES tables are dropped first. The
  * views are rebuilt at the end, even when an IES fails.
  */
-import 'dotenv/config';
+import { config } from 'dotenv';
 import { execFileSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import pg from 'pg';
+
+// docker compose reads .env at the repository root; an app/.env, if any, wins.
+config({ path: ['.env', '../.env'], quiet: true });
 
 const SCHEMA_NAME = /^ies_[a-z0-9_]{2,40}$/;
 // Relative to the working directory, like prisma.tenant.config.ts.

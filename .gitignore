@@ -1,7 +1,7 @@
 # compiled output
-/dist
-/node_modules
-/build
+/app/dist
+/app/node_modules
+/app/build
 /.agents
 /.claude
 CLAUDE.md
@@ -21,8 +21,8 @@ lerna-debug.log*
 .DS_Store
 
 # Tests
-/coverage
-/.nyc_output
+/app/coverage
+/app/.nyc_output
 
 # IDEs and editors
 /.idea
@@ -62,10 +62,10 @@ pids
 report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 
 # Prisma generated client
-/generated/prisma
-/src/generated/prisma
-/src/generated/prisma-tenant
+/app/generated/prisma
+/app/src/generated/prisma
+/app/src/generated/prisma-tenant
 
 # Local tool state (project skills stay committable)
-/.omc/*
+**/.omc/*
 !/.omc/skills/

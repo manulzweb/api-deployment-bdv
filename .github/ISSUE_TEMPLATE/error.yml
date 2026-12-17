@@ -5,7 +5,7 @@ labels: [bug]
 body:
   - type: markdown
     attributes:
-      value: No pegues contraseñas, tokens ni datos personales. Si es un fallo de seguridad, sigue `SECURITY.md`.
+      value: No pegues contraseñas, tokens ni datos personales. Si es un fallo de seguridad, sigue `.github/SECURITY.md`.
   - type: textarea
     id: actual
     attributes:

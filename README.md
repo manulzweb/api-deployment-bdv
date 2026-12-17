@@ -52,6 +52,8 @@ Swagger no se publica con `NODE_ENV=production`.
 
 ## Comandos
 
+El proyecto Node vive en `app/`: los comandos se ejecutan desde ahí (`cd app` y `npm install` la primera vez). `.env` sigue en la raíz, junto a `docker-compose.yml`.
+
 | Comando                    | Qué hace                                  |
 | -------------------------- | ----------------------------------------- |
 | `npm run start:dev`        | Inicia la API y recarga con cada cambio   |
@@ -64,12 +66,12 @@ Swagger no se publica con `NODE_ENV=production`.
 
 ## Versiones
 
-Cada versión se publica en [Releases](https://github.com/Beca-de-tu-vida/bdv-backend/releases) con sus notas. El proceso está en [CONTRIBUTING.md](CONTRIBUTING.md#publicar-una-versión).
+Cada versión se publica en [Releases](https://github.com/Beca-de-tu-vida/bdv-backend/releases) con sus notas. El proceso está en [CONTRIBUTING.md](.github/CONTRIBUTING.md#publicar-una-versión).
 
 ## Documentación
 
-- [Cómo contribuir y publicar versiones](CONTRIBUTING.md)
-- [Seguridad](SECURITY.md)
+- [Cómo contribuir y publicar versiones](.github/CONTRIBUTING.md)
+- [Seguridad](.github/SECURITY.md)
 - [Diseño funcional](docs/diseno-funcional/diseno-funcional-v1.0.md) ([PDF](docs/diseno-funcional/diseno-funcional-v1.0.pdf))
 - [Arquitectura](specs/architecture.md), [API](specs/api.md), [base de datos](specs/database.md) y [estado de los requisitos](specs/requirements.md)
 - Historias: `specs/features/<funcionalidad>/` (requisitos en `spec.md`, componentes en `plan.md`, pendientes en `tasks.md`)

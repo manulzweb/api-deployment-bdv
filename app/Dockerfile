@@ -34,8 +34,12 @@ WORKDIR /app
 ENV NODE_ENV=production
 COPY package*.json ./
 # Package managers are not needed at runtime and bring their own CVEs.
+# vitest and typescript arrive as optional peers of better-auth and
+# @nestjs/swagger; the compiled app never loads them.
 RUN npm ci --omit=dev --ignore-scripts \
   && npm cache clean --force \
+  && rm -rf node_modules/vitest node_modules/@vitest node_modules/typescript \
+    node_modules/@commitlint node_modules/@cspell node_modules/@eslint \
   && rm -rf /usr/local/lib/node_modules /opt/yarn-* \
     /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/yarn \
     /usr/local/bin/yarnpkg /usr/local/bin/corepack

@@ -3,7 +3,7 @@
 services:
   api:
     build:
-      context: .
+      context: ./app
       dockerfile: Dockerfile
       target: dev
     ports:
@@ -11,12 +11,12 @@ services:
     develop:
       watch:
         - action: sync
-          path: ./src
+          path: ./app/src
           target: /app/src
           ignore:
             - generated/
         - action: rebuild
-          path: ./package-lock.json
+          path: ./app/package-lock.json
     command:
       - sh
       - -ec
