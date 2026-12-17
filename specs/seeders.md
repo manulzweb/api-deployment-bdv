@@ -36,3 +36,9 @@ Para probar cada rol y cada estado sin crear datos a mano, el seed deja al menos
 - `test/seeds.integration-spec.ts` ejecuta los `.sql` contra un PostgreSQL real.
 - Todo `iesId` y `studentId` apunta a un registro existente, y los datos respetan las restricciones de la base.
 - El seed no escribe en `audit_logs`: la bitácora registra acciones de personas, y un trigger impide borrar las filas falsas.
+
+## 4. Autorreportes (HU-14)
+
+- `01-public.sql` pone una escala de **DEMOSTRACIÓN** (0 a 4, Q17 inversa) solo en las opciones con `score` nulo, así que nunca pisa una escala aprobada. También crea la versión `sim-form-2` (las 26 preguntas con su copia de textos, opciones y puntajes, y bandas de demostración); `sim-form-1` queda como versión antigua.
+- `02-tenant.sql` guarda los autorreportes de los periodos cerrados en el formato antiguo (JSON) y los del periodo abierto (`sim-period-2026-2`) con una fila por respuesta en `sim-form-2`, con respuestas sintéticas y la tendencia calculada como la API, con los puntajes de la copia de `sim-form-2`. Solo pone tendencia a sus reportes `sim-track-…` que no la tienen: volver a ejecutarlo no cambia tendencias guardadas.
+- La escala y las bandas de demostración no son las oficiales: están pendientes de aprobación (`docs/hu-14-autorreportes-estudiantes.md`, sección 12).
