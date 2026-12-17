@@ -10,52 +10,79 @@ export const SELF_REPORT_TRENDS = [
 
 export type SelfReportTrend = (typeof SELF_REPORT_TRENDS)[number];
 
-/** Frequency scale of section F8.2 (Always, Frequently, Sometimes, Never). */
-export const FREQUENCY_OPTIONS = [
-  'ALWAYS',
-  'FREQUENTLY',
-  'SOMETIMES',
-  'NEVER',
+/** How a question of the bank is answered (enum `SelfReportResponseType`). */
+export const SELF_REPORT_RESPONSE_TYPES = [
+  'FREQUENCY',
+  'INTENSITY',
+  'BINARY',
+  'OPEN_TEXT',
 ] as const;
 
-/**
- * Five emoji levels of section F8.2. They are labels, not scores: their order
- * and their weight in the trend are pending a functional decision.
- */
-export const EMOJI_LEVELS = [
-  'LEVEL_1',
-  'LEVEL_2',
-  'LEVEL_3',
-  'LEVEL_4',
-  'LEVEL_5',
-] as const;
+export type SelfReportResponseType =
+  (typeof SELF_REPORT_RESPONSE_TYPES)[number];
 
-/** Answer scale of a question (proposed format, pending approval). */
-type QuestionScale = 'FREQUENCY' | 'EMOJI';
+/** Length of `self_report_answers.answer_text`. */
+export const MAX_OPEN_ANSWER_LENGTH = 1000;
 
-export type AnswerValue =
-  (typeof FREQUENCY_OPTIONS)[number] | (typeof EMOJI_LEVELS)[number];
-
-/** One question of a form version (proposed format of `self_report_forms.questions`). */
-export interface SelfReportQuestion {
+/** One option of a closed question. `score` is null until a scoring is approved. */
+export interface SelfReportOption {
   id: string;
-  text: string;
-  scale: QuestionScale;
-  required: boolean;
+  questionId: string;
+  label: string;
+  value: string;
+  score: number | null;
+  displayOrder: number;
 }
 
-/** A version of the questionnaire (`public.self_report_forms`). */
+/** A preset question of the bank (`public.self_report_questions`). */
+export interface SelfReportQuestion {
+  id: string;
+  code: string;
+  text: string;
+  responseType: SelfReportResponseType;
+  /** Default for the versions that include it. */
+  required: boolean;
+  /** Whether its answer counts in the average. */
+  scored: boolean;
+  displayOrder: number;
+  /** The question is shown only when this option (of another question) is chosen. */
+  conditionOptionId: string | null;
+  options: SelfReportOption[];
+}
+
+/** A trend and the lowest average that gets it. */
+export interface TrendBand {
+  trend: SelfReportTrend;
+  minimum: number;
+}
+
+/**
+ * A question as a version keeps it: the copy of the bank question taken when
+ * the version was published (text, options, scores, order, `required`,
+ * `scored` and condition). Later changes to the bank never reach it.
+ */
+export type SelfReportFormQuestion = SelfReportQuestion;
+
+/**
+ * A stored version of the questionnaire (`public.self_report_forms`), with
+ * the questions it was published with. `legacy` marks a version of the old
+ * JSON format: it can be read but not answered, and has no questions.
+ */
 export interface SelfReportForm {
   id: string;
   version: number;
-  questions: SelfReportQuestion[];
   active: boolean;
   createdAt: Date;
+  trendBands: TrendBand[] | null;
+  legacy: boolean;
+  questions: SelfReportFormQuestion[];
 }
 
+/** One answer as stored: the option chosen, or the text written. */
 export interface SelfReportAnswer {
   questionId: string;
-  value: AnswerValue;
+  optionId: string | null;
+  answerText: string | null;
 }
 
 /**
@@ -69,30 +96,50 @@ export interface SelfReport {
   periodId: string;
   windowName: string;
   formId: string;
-  answers: SelfReportAnswer[];
-  /** Nullable in the database; every report submitted through the API has one. */
+  /** Null when no answer counts in the average (or in rows of old seeds). */
   trend: SelfReportTrend | null;
   submittedAt: Date;
 }
 
-/**
- * A report as one user may see it. `answers` is null when they are withheld
- * (provisional privacy policy: only the student who answered sees them).
- */
-export interface SelfReportView extends Omit<SelfReport, 'answers'> {
-  answers: SelfReportAnswer[] | null;
-}
-
-export type NewSelfReport = Omit<SelfReport, 'id' | 'submittedAt'> & {
-  trend: SelfReportTrend;
-  submittedAt: Date;
+export type NewSelfReport = Omit<SelfReport, 'id'> & {
+  answers: SelfReportAnswer[];
 };
 
-/** Row of the administrative list: no answers, plus the beneficiary data to filter on. */
-export interface SelfReportSummary extends Omit<SelfReport, 'answers'> {
+/** Data of the beneficiary and its IES that the list, detail and export show. */
+export interface SelfReportStudentProfile {
   documentNumber: string;
   fullName: string;
   programId: string;
+  /** Null only if the IES or the program row no longer exists. */
+  iesName: string | null;
+  programName: string | null;
+}
+
+/**
+ * Row of the list and the export. The program and IES are the CURRENT ones
+ * of the beneficiary: the ones at the time of the submission are not stored.
+ */
+export type SelfReportSummary = SelfReport & SelfReportStudentProfile;
+
+/**
+ * A stored report with its answers. `legacyAnswers` marks a row of the old
+ * JSON format: its answers are kept in that column and are not itemized.
+ */
+export interface SelfReportDetail extends SelfReportSummary {
+  answers: SelfReportAnswer[];
+  legacyAnswers: boolean;
+}
+
+/**
+ * A report as one user may see it. `form` and `answers` are null when the
+ * answers are withheld from that user (see `canSeeAnswers`); `showScores`
+ * says whether the form travels with its scores (see `canSeeScores`).
+ */
+export interface SelfReportView extends SelfReportSummary {
+  legacyAnswers: boolean;
+  form: SelfReportForm | null;
+  answers: SelfReportAnswer[] | null;
+  showScores: boolean;
 }
 
 /** The window of a period that is open now. */
@@ -112,15 +159,22 @@ export interface SelfReportBeneficiary {
 
 /** Why a student can or cannot submit now. */
 type SelfReportAvailabilityStatus =
-  'AVAILABLE' | 'NO_OPEN_WINDOW' | 'ALREADY_SUBMITTED' | 'NOT_ELIGIBLE';
+  | 'AVAILABLE'
+  | 'NO_OPEN_WINDOW'
+  | 'ALREADY_SUBMITTED'
+  | 'NOT_ELIGIBLE'
+  | 'FORM_NOT_READY';
 
 export interface SelfReportAvailability {
   status: SelfReportAvailabilityStatus;
   window: OpenSelfReportWindow | null;
+  /** The form to answer, only when AVAILABLE. */
+  form: SelfReportForm | null;
   submission: SelfReport | null;
 }
 
 export const SELF_REPORT_AUDIT_ENTITY = 'self_reports';
+export const SELF_REPORT_FORM_AUDIT_ENTITY = 'self_report_forms';
 
 /** Published after a self-report is stored, for the risk and alert modules (F8.4, F11.1). */
 export const SELF_REPORT_SUBMITTED_EVENT = 'self-report.submitted';
@@ -131,6 +185,6 @@ export interface SelfReportSubmittedEvent {
   iesId: string;
   periodId: string;
   windowName: string;
-  trend: SelfReportTrend;
+  trend: SelfReportTrend | null;
   submittedAt: Date;
 }

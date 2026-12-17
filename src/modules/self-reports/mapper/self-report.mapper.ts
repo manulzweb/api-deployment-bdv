@@ -1,16 +1,17 @@
 import type { Page } from '../../../common/dto/page.js';
 import type {
   SelfReportAvailabilityResponseDto,
-  SelfReportFormResponseDto,
+  SelfReportDetailResponseDto,
   SelfReportPageResponseDto,
   SelfReportResponseDto,
-  SelfReportSummaryResponseDto,
 } from '../dto/self-report-response.dto.js';
-import { SCALE_OPTIONS } from '../schemas/self-report-form.schema.js';
 import type {
   OpenSelfReportWindow,
+  SelfReport,
+  SelfReportAnswer,
   SelfReportAvailability,
   SelfReportForm,
+  SelfReportFormQuestion,
   SelfReportSummary,
   SelfReportView,
 } from '../self-reports.types.js';
@@ -22,26 +23,79 @@ const toWindowResponse = (window: OpenSelfReportWindow) => ({
   endDate: window.endDate.toISOString(),
 });
 
-const toSummaryResponse = (
-  report: SelfReportSummary,
-): SelfReportSummaryResponseDto => ({
+const toAnswers = (answers: SelfReportAnswer[]) =>
+  answers.map(({ questionId, optionId, answerText }) => ({
+    questionId,
+    optionId,
+    answerText,
+  }));
+
+const toQuestionFields = (question: SelfReportFormQuestion) => ({
+  id: question.id,
+  code: question.code,
+  text: question.text,
+  responseType: question.responseType,
+  required: question.required,
+  conditionOptionId: question.conditionOptionId,
+});
+
+/** The questions as the student sees them: options without scores. */
+const toStudentForm = (form: SelfReportForm) => ({
+  id: form.id,
+  version: form.version,
+  questions: form.questions.map((question) => ({
+    ...toQuestionFields(question),
+    options: question.options.map(({ id, label, value }) => ({
+      id,
+      label,
+      value,
+    })),
+  })),
+});
+
+/** The version answered, as the administrator sees it (with scores). */
+const toAnsweredForm = (form: SelfReportForm) => ({
+  id: form.id,
+  version: form.version,
+  questions: form.questions.map((question) => ({
+    ...toQuestionFields(question),
+    scored: question.scored,
+    options: question.options.map(({ id, label, value, score }) => ({
+      id,
+      label,
+      value,
+      score,
+    })),
+  })),
+});
+
+const toDetailForm = ({ form, showScores }: SelfReportView) => {
+  if (!form) return null;
+  return showScores ? toAnsweredForm(form) : toStudentForm(form);
+};
+
+const toSummaryResponse = (report: SelfReportSummary) => ({
   id: report.id,
-  iesId: report.iesId,
+  submittedAt: report.submittedAt.toISOString(),
   beneficiaryId: report.beneficiaryId,
-  documentNumber: report.documentNumber,
   fullName: report.fullName,
+  documentNumber: report.documentNumber,
+  trend: report.trend,
+  iesId: report.iesId,
+  iesName: report.iesName,
   programId: report.programId,
+  programName: report.programName,
   periodId: report.periodId,
   windowName: report.windowName,
   formId: report.formId,
-  trend: report.trend,
-  submittedAt: report.submittedAt.toISOString(),
 });
 
-/** Maps self-reports, their forms and the availability to response DTOs. */
+/** Maps self-reports and the availability to response DTOs. */
 export const SelfReportMapper = {
-  /** `answers` stays null when the service withheld them. */
-  toResponse(report: SelfReportView): SelfReportResponseDto {
+  /** The report just submitted, with the student's own answers. */
+  toResponse(
+    report: SelfReport & { answers: SelfReportAnswer[] },
+  ): SelfReportResponseDto {
     return {
       id: report.id,
       iesId: report.iesId,
@@ -49,13 +103,22 @@ export const SelfReportMapper = {
       periodId: report.periodId,
       windowName: report.windowName,
       formId: report.formId,
-      answers:
-        report.answers?.map(({ questionId, value }) => ({
-          questionId,
-          value,
-        })) ?? null,
       trend: report.trend,
       submittedAt: report.submittedAt.toISOString(),
+      answers: toAnswers(report.answers),
+    };
+  },
+
+  /**
+   * `form` and `answers` stay null when the service withheld them; the form
+   * carries scores only when the service allowed them (`showScores`).
+   */
+  toDetailResponse(report: SelfReportView): SelfReportDetailResponseDto {
+    return {
+      ...toSummaryResponse(report),
+      legacyAnswers: report.legacyAnswers,
+      form: toDetailForm(report),
+      answers: report.answers ? toAnswers(report.answers) : null,
     };
   },
 
@@ -64,14 +127,18 @@ export const SelfReportMapper = {
     return { data: page.data.map(toSummaryResponse), meta: { ...page.meta } };
   },
 
-  /** The previous submission shows only its result, as F8.2 asks. */
+  /**
+   * The form travels only when the student may answer it; a previous
+   * submission shows only its result, as F8.2 asks.
+   */
   toAvailabilityResponse(
     availability: SelfReportAvailability,
   ): SelfReportAvailabilityResponseDto {
-    const { status, window, submission } = availability;
+    const { status, window, form, submission } = availability;
     return {
       status,
       window: window ? toWindowResponse(window) : null,
+      form: form ? toStudentForm(form) : null,
       submission: submission
         ? {
             id: submission.id,
@@ -79,24 +146,6 @@ export const SelfReportMapper = {
             submittedAt: submission.submittedAt.toISOString(),
           }
         : null,
-    };
-  },
-
-  toFormResponse(
-    form: SelfReportForm,
-    window: OpenSelfReportWindow,
-  ): SelfReportFormResponseDto {
-    return {
-      id: form.id,
-      version: form.version,
-      window: toWindowResponse(window),
-      questions: form.questions.map((question) => ({
-        id: question.id,
-        text: question.text,
-        scale: question.scale,
-        required: question.required,
-        options: [...SCALE_OPTIONS[question.scale]],
-      })),
     };
   },
 };

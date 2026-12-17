@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { selfReportQuerySchema } from './self-report-query.schema.js';
+import {
+  selfReportExportQuerySchema,
+  selfReportQuerySchema,
+} from './self-report-query.schema.js';
 
 describe('selfReportQuerySchema', () => {
   it('applies the default pagination', () => {
@@ -37,5 +40,41 @@ describe('selfReportQuerySchema', () => {
     ['an empty IES id', { iesId: '' }],
   ])('rejects %s', (_case, query) => {
     expect(selfReportQuerySchema.safeParse(query).success).toBe(false);
+  });
+});
+
+describe('selfReportExportQuerySchema', () => {
+  it('takes the five filters together', () => {
+    expect(
+      selfReportExportQuerySchema.parse({
+        dateFrom: '2027-03-01',
+        dateTo: '2027-03-31',
+        documentNumber: ' 0012345 ',
+        iesId: 'ies-a',
+        programId: 'prog-1',
+      }),
+    ).toEqual({
+      dateFrom: new Date('2027-03-01T05:00:00.000Z'),
+      dateTo: new Date('2027-04-01T04:59:59.999Z'),
+      documentNumber: '0012345',
+      iesId: 'ies-a',
+      programId: 'prog-1',
+      format: 'SUMMARY',
+    });
+  });
+
+  it('takes the DETAILED format', () => {
+    expect(selfReportExportQuerySchema.parse({ format: 'DETAILED' })).toEqual({
+      format: 'DETAILED',
+    });
+  });
+
+  it.each([
+    ['an unknown format', { format: 'FULL' }],
+    ['pagination, since it exports every match', { page: '2' }],
+    ['dateFrom after dateTo', { dateFrom: '2027-04-01', dateTo: '2027-03-01' }],
+    ['a column name', { sort: 'full_name' }],
+  ])('rejects %s', (_case, query) => {
+    expect(selfReportExportQuerySchema.safeParse(query).success).toBe(false);
   });
 });

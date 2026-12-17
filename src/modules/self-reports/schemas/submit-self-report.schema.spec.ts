@@ -19,22 +19,46 @@ describe('submitSelfReportSchema', () => {
     ['windowName'],
     ['trend'],
     ['score'],
+    ['average'],
     ['submittedAt'],
   ])('rejects a client-provided %s', (field) => {
     expect(parse({ ...body, [field]: 'x' })).toBe(false);
+  });
+
+  it('accepts an open answer as a trimmed text', () => {
+    const parsed = submitSelfReportSchema.parse({
+      ...body,
+      answers: [{ questionId: 'sq-4', text: '  Tutoring  ' }],
+    });
+
+    expect(parsed.answers).toEqual([{ questionId: 'sq-4', text: 'Tutoring' }]);
   });
 
   it.each([
     ['no answers', { ...body, answers: [] }],
     ['no form id', { answers: body.answers }],
     [
-      'an answer with an unknown value',
-      { ...body, answers: [{ questionId: 'q1', value: 'OFTEN' }] },
+      'the value of an option instead of its id',
+      { ...body, answers: [{ questionId: 'q1', value: 'ALWAYS' }] },
     ],
-    ['a numeric value', { ...body, answers: [{ questionId: 'q1', value: 3 }] }],
     [
-      'an answer with extra fields',
-      { ...body, answers: [{ questionId: 'q1', value: 'NEVER', score: 1 }] },
+      'a numeric option',
+      { ...body, answers: [{ questionId: 'q1', optionId: 3 }] },
+    ],
+    [
+      'an empty text',
+      { ...body, answers: [{ questionId: 'q1', text: '   ' }] },
+    ],
+    [
+      'a text longer than 1000 characters',
+      { ...body, answers: [{ questionId: 'q1', text: 'a'.repeat(1001) }] },
+    ],
+    [
+      'an answer with a score',
+      {
+        ...body,
+        answers: [{ questionId: 'q1', optionId: 'q1-yes', score: 1 }],
+      },
     ],
     [
       'more than 100 answers',
@@ -42,7 +66,7 @@ describe('submitSelfReportSchema', () => {
         ...body,
         answers: Array.from({ length: 101 }, (_, i) => ({
           questionId: `q${i}`,
-          value: 'NEVER',
+          optionId: 'x',
         })),
       },
     ],

@@ -10,21 +10,18 @@ import { PeriodStatus } from '../../../common/enums/index.js';
 import type { AcademicPeriod } from '../../academic-periods/academic-periods.types.js';
 import { AcademicPeriodsService } from '../../academic-periods/services/academic-periods.service.js';
 import { SelfReportBeneficiaryLookup } from '../beneficiary-lookup.js';
-import {
-  InvalidSelfReportFormError,
-  SelfReportFormDao,
-} from '../dao/self-report-form.dao.js';
-import { selectApplicableForm } from '../rules/form-selection.js';
 import { findOpenWindow } from '../rules/self-report-window.js';
 import {
   studentIdentityOf,
   type StudentIdentity,
 } from '../rules/student-identity.js';
+import { isScoringComplete } from '../rules/trend-scoring.js';
 import type {
   OpenSelfReportWindow,
   SelfReportBeneficiary,
   SelfReportForm,
 } from '../self-reports.types.js';
+import { SelfReportFormCatalog } from './self-report-form-catalog.service.js';
 
 /** Largest page the periods list accepts (`paginationSchema`). */
 const PERIOD_PAGE_SIZE = 100;
@@ -36,7 +33,7 @@ export class SelfReportContextService {
 
   constructor(
     private readonly periods: AcademicPeriodsService,
-    private readonly forms: SelfReportFormDao,
+    private readonly forms: SelfReportFormCatalog,
     private readonly beneficiaries: SelfReportBeneficiaryLookup,
   ) {}
 
@@ -83,22 +80,25 @@ export class SelfReportContextService {
   }
 
   /**
-   * The single active form version. A malformed stored version answers 409,
-   * like a missing or duplicated one: the administrator must fix the forms.
+   * The version students answer now, or null when it cannot be answered:
+   * there is none, it is in the old format, or its scoring is incomplete
+   * (no approved scores or bands). Never a default trend instead.
    */
-  async applicableForm(): Promise<SelfReportForm> {
-    return selectApplicableForm(await this.activeForms());
+  async answerableForm(): Promise<SelfReportForm | null> {
+    const form = await this.forms.current();
+    if (!form || form.legacy || !isScoringComplete(form)) return null;
+    return form;
   }
 
-  private async activeForms(): Promise<SelfReportForm[]> {
-    try {
-      return await this.forms.findActive();
-    } catch (error) {
-      if (!(error instanceof InvalidSelfReportFormError)) throw error;
-      // The form id is configuration, not personal data; the questions are not logged.
-      this.logger.error(error.message);
-      throw new ConflictException('The active self-report form is not valid.');
+  /** Like {@link answerableForm}, but answers 409 when there is none. */
+  async requireAnswerableForm(): Promise<SelfReportForm> {
+    const form = await this.answerableForm();
+    if (!form) {
+      throw new ConflictException(
+        'The self-report form is not ready: it needs an approved scoring.',
+      );
     }
+    return form;
   }
 
   /**

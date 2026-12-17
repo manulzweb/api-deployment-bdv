@@ -1,48 +1,77 @@
 import { z } from 'zod';
-import { EMOJI_LEVELS, FREQUENCY_OPTIONS } from '../self-reports.types.js';
+import { paginationSchema } from '../../../common/schemas/pagination.schema.js';
+import { identifierSchema } from '../../../common/schemas/text.schema.js';
+import {
+  SELF_REPORT_RESPONSE_TYPES,
+  SELF_REPORT_TRENDS,
+} from '../self-reports.types.js';
 
-/**
- * PROPOSED format of `self_report_forms.questions`; no official format exists
- * yet. The limits keep the stored JSON bounded.
- */
-const MAX_QUESTIONS = 100;
-const MAX_QUESTION_ID_LENGTH = 50;
-const MAX_QUESTION_TEXT_LENGTH = 500;
-const QUESTION_ID_PATTERN = /^[A-Za-z0-9_-]+$/;
+/** The bank has 26 questions; the bound keeps the stored JSON small. */
+const MAX_FORM_QUESTIONS = 100;
 
-export const questionIdSchema = z
-  .string()
-  .min(1)
-  .max(MAX_QUESTION_ID_LENGTH)
-  .regex(QUESTION_ID_PATTERN, 'Use letters, digits, "_" or "-".');
+/** Options of one question: the bank's are at most five. */
+const MAX_QUESTION_OPTIONS = 20;
 
-const questionScaleSchema = z.enum(['FREQUENCY', 'EMOJI']);
-
-export const answerValueSchema = z.enum([
-  ...FREQUENCY_OPTIONS,
-  ...EMOJI_LEVELS,
-]);
-
-export const selfReportQuestionSchema = z.strictObject({
-  id: questionIdSchema,
-  text: z.string().trim().min(1).max(MAX_QUESTION_TEXT_LENGTH),
-  scale: questionScaleSchema,
-  required: z.boolean(),
+const storedOptionSchema = z.strictObject({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  value: z.string().min(1),
+  score: z.number().finite().nullable(),
+  displayOrder: z.number().int(),
 });
 
-/** Questions of a form version: at least one, with unique identifiers. */
-export const selfReportQuestionsSchema = z
-  .array(selfReportQuestionSchema)
+/**
+ * `self_report_forms.questions` of a version saved by the API: the copy of
+ * each bank question as it was when the version was published.
+ */
+export const storedFormQuestionsSchema = z
+  .array(
+    z.strictObject({
+      questionId: z.string().min(1),
+      code: z.string().min(1),
+      text: z.string().min(1),
+      responseType: z.enum(SELF_REPORT_RESPONSE_TYPES),
+      required: z.boolean(),
+      scored: z.boolean(),
+      displayOrder: z.number().int(),
+      conditionOptionId: z.string().min(1).nullable(),
+      options: z.array(storedOptionSchema).max(MAX_QUESTION_OPTIONS),
+    }),
+  )
   .min(1)
-  .max(MAX_QUESTIONS)
-  .refine(
-    (questions) =>
-      new Set(questions.map(({ id }) => id)).size === questions.length,
-    { message: 'Question identifiers must be unique.' },
-  );
+  .max(MAX_FORM_QUESTIONS);
 
-/** Values each scale accepts. */
-export const SCALE_OPTIONS = {
-  FREQUENCY: FREQUENCY_OPTIONS,
-  EMOJI: EMOJI_LEVELS,
-} as const;
+export type StoredFormQuestion = z.infer<
+  typeof storedFormQuestionsSchema
+>[number];
+
+/** `self_report_forms.trend_bands`. */
+export const trendBandsSchema = z.array(
+  z.strictObject({
+    trend: z.enum(SELF_REPORT_TRENDS),
+    minimum: z.number().finite(),
+  }),
+);
+
+/**
+ * The questions of the bank the administrator enables in a new version: any
+ * subset, at least one, without repetitions. The version copies them from
+ * the bank as they are, with their order and `required`.
+ */
+export const createSelfReportFormSchema = z.strictObject({
+  questionIds: z
+    .array(identifierSchema)
+    .min(1)
+    .max(MAX_FORM_QUESTIONS)
+    .refine((ids) => new Set(ids).size === ids.length, {
+      message: 'Each question can be enabled only once.',
+    }),
+});
+
+/** Versions, newest first; `active=true` gives the current one. */
+export const selfReportFormQuerySchema = paginationSchema.extend({
+  active: z
+    .enum(['true', 'false'])
+    .transform((value) => value === 'true')
+    .optional(),
+});

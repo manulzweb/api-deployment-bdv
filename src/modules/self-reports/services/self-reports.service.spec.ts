@@ -4,12 +4,13 @@ import {
   ForbiddenException,
   InternalServerErrorException,
   NotFoundException,
-  NotImplementedException,
 } from '@nestjs/common';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  optionId,
   studentUser,
   syntheticAnswers,
+  syntheticBank,
   syntheticForm,
 } from '../../../../test/fixtures/self-reports.js';
 import {
@@ -25,7 +26,6 @@ import { toPage } from '../../../common/utils/to-page.js';
 import type { AcademicPeriod } from '../../academic-periods/academic-periods.types.js';
 import { FakeSelfReportBeneficiaryLookup } from '../../../../test/support/self-report-fakes.js';
 import { InvalidSelfReportFormError } from '../dao/self-report-form.dao.js';
-import { PendingSelfReportTrendCalculator } from '../trend-calculator.js';
 import { SELF_REPORT_SUBMITTED_EVENT } from '../self-reports.types.js';
 
 const MARCH_NOW = new Date('2027-03-10T15:00:00.000Z');
@@ -70,7 +70,6 @@ describe('SelfReportsService', () => {
         ]),
       ]),
     );
-    ctx.forms.forms = [syntheticForm()];
     ctx.beneficiaries.beneficiaries.push(
       { id: 'b1', iesId: 'ies-a', status: BeneficiaryStatus.ACTIVE },
       { id: 'b2', iesId: 'ies-a', status: BeneficiaryStatus.ACTIVE },
@@ -141,6 +140,7 @@ describe('SelfReportsService', () => {
       ).resolves.toEqual({
         status: 'NO_OPEN_WINDOW',
         window: null,
+        form: null,
         submission: null,
       });
     });
@@ -154,14 +154,63 @@ describe('SelfReportsService', () => {
       });
     });
 
-    it('is AVAILABLE in an open window before submitting', async () => {
+    it('is AVAILABLE in an open window, with the current form', async () => {
       await expect(
         ctx.selfReports.availability(student, MARCH_NOW),
       ).resolves.toMatchObject({
         status: 'AVAILABLE',
         window: { periodId: 'p1', windowName: 'March' },
+        form: { id: 'form-v1', version: 1, legacy: false },
         submission: null,
       });
+    });
+
+    it('offers the newest active version', async () => {
+      ctx.forms.versions.push(
+        syntheticForm({
+          id: 'form-v2',
+          version: 2,
+          questions: syntheticBank().slice(0, 1),
+        }),
+      );
+
+      const availability = await ctx.selfReports.availability(
+        student,
+        MARCH_NOW,
+      );
+
+      expect(availability.form?.id).toBe('form-v2');
+      expect(availability.form?.questions.map(({ id }) => id)).toEqual([
+        'sq-1',
+      ]);
+    });
+
+    it.each([
+      ['no version is active', () => (ctx.forms.versions = [])],
+      [
+        'the version has no bands',
+        () => (ctx.forms.versions = [syntheticForm({ trendBands: null })]),
+      ],
+      [
+        'the version kept options without approved scores',
+        () =>
+          (ctx.forms.versions = [
+            syntheticForm({ questions: syntheticBank({ scored: false }) }),
+          ]),
+      ],
+      [
+        'the version is in the old format',
+        () =>
+          (ctx.forms.versions = [
+            syntheticForm({ legacy: true, questions: [] }),
+          ]),
+      ],
+    ])('is FORM_NOT_READY when %s, never a default', async (_case, arrange) => {
+      arrange();
+
+      await expect(
+        ctx.selfReports.availability(student, MARCH_NOW),
+      ).resolves.toMatchObject({ status: 'FORM_NOT_READY', form: null });
     });
 
     it('returns the stored result once submitted', async () => {
@@ -172,7 +221,11 @@ describe('SelfReportsService', () => {
       ).resolves.toEqual({
         status: 'ALREADY_SUBMITTED',
         window: expect.objectContaining({ windowName: 'March' }),
-        submission: report,
+        form: null,
+        submission: expect.objectContaining({
+          id: report.id,
+          trend: report.trend,
+        }),
       });
     });
 
@@ -194,7 +247,7 @@ describe('SelfReportsService', () => {
         ctx.selfReports.availability(student, MARCH_NOW),
       ).resolves.toMatchObject({
         status: 'ALREADY_SUBMITTED',
-        submission: report,
+        submission: { id: report.id },
       });
       await expect(
         ctx.selfReports.submit(student, body, MARCH_NOW),
@@ -202,66 +255,23 @@ describe('SelfReportsService', () => {
     });
   });
 
-  describe('currentForm', () => {
-    it('returns the active form with the open window', async () => {
-      await expect(
-        ctx.selfReports.currentForm(student, MARCH_NOW),
-      ).resolves.toEqual({
-        form: syntheticForm(),
-        window: expect.objectContaining({ windowName: 'March' }),
-      });
-    });
-
-    it('answers 409 outside the windows', async () => {
-      await expect(
-        ctx.selfReports.currentForm(student, OUTSIDE_NOW),
-      ).rejects.toThrow(ConflictException);
-    });
-
-    it('answers 409 to an ineligible beneficiary (provisional rule)', async () => {
-      await expect(
-        ctx.selfReports.currentForm(studentUser('b3', 'ies-a'), MARCH_NOW),
-      ).rejects.toThrow(ConflictException);
-    });
-
-    it('answers 404 when the student record is missing', async () => {
-      await expect(
-        ctx.selfReports.currentForm(studentUser('missing', 'ies-a'), MARCH_NOW),
-      ).rejects.toThrow(NotFoundException);
-    });
-
-    it('answers 409 once the window was answered', async () => {
-      await ctx.selfReports.submit(student, body, MARCH_NOW);
-
-      await expect(
-        ctx.selfReports.currentForm(student, MARCH_NOW),
-      ).rejects.toThrow(ConflictException);
-    });
-
-    it('answers 409, without the stored questions, when the active form is malformed', async () => {
+  describe('a stored form that cannot be read', () => {
+    it('answers a generic 500, without the stored configuration', async () => {
       ctx.forms.failWith = new InvalidSelfReportFormError('form-v1');
 
-      const failure = ctx.selfReports.currentForm(student, MARCH_NOW);
-      await expect(failure).rejects.toThrow(ConflictException);
+      const failure = ctx.selfReports.availability(student, MARCH_NOW);
+      await expect(failure).rejects.toThrow(InternalServerErrorException);
       await expect(failure).rejects.toThrow(
-        'The active self-report form is not valid.',
+        'The stored self-report form could not be read.',
       );
     });
 
-    it('does not turn other form failures into 409', async () => {
+    it('does not hide other failures', async () => {
       ctx.forms.failWith = new Error('connection lost');
 
       await expect(
-        ctx.selfReports.currentForm(student, MARCH_NOW),
+        ctx.selfReports.availability(student, MARCH_NOW),
       ).rejects.toThrow('connection lost');
-    });
-
-    it('serves the form although the trend formula is still missing', async () => {
-      await setUp({ trends: new PendingSelfReportTrendCalculator() });
-
-      await expect(
-        ctx.selfReports.currentForm(student, MARCH_NOW),
-      ).resolves.toMatchObject({ form: { id: 'form-v1' } });
     });
   });
 
@@ -288,34 +298,8 @@ describe('SelfReportsService', () => {
     );
   });
 
-  describe('stored answers in an unknown format', () => {
-    const storeUnreadable = async () => {
-      const report = await ctx.selfReports.submit(student, body, MARCH_NOW);
-      ctx.reports.unreadableIds.add(report.id);
-    };
-
-    it('answers a generic 500 on availability', async () => {
-      await storeUnreadable();
-
-      await expect(
-        ctx.selfReports.availability(student, MARCH_NOW),
-      ).rejects.toThrow(InternalServerErrorException);
-    });
-
-    it('still counts the report, so the window is not answered twice', async () => {
-      await storeUnreadable();
-
-      await expect(
-        ctx.selfReports.submit(student, body, MARCH_NOW),
-      ).rejects.toThrow(ConflictException);
-      expect(ctx.reports.reports).toHaveLength(1);
-    });
-  });
-
   describe('submit', () => {
     it('stores the report with the server identity, window, date and trend', async () => {
-      ctx.trends.trend = 'VERY_POSITIVE';
-
       const report = await ctx.selfReports.submit(student, body, MARCH_NOW);
 
       expect(report).toMatchObject({
@@ -324,11 +308,63 @@ describe('SelfReportsService', () => {
         periodId: 'p1',
         windowName: 'March',
         formId: 'form-v1',
-        answers: body.answers,
+        // Synthetic scoring: 4 + 4 + 4 + 4 = 16 / 4 = 4.
         trend: 'VERY_POSITIVE',
         submittedAt: MARCH_NOW,
       });
-      expect(ctx.trends.calls).toEqual([body.answers]);
+    });
+
+    it('stores one answer per question, an option or a text', async () => {
+      const answers = [
+        ...syntheticAnswers().filter(({ questionId }) => questionId !== 'sq-3'),
+        { questionId: 'sq-3', optionId: optionId('sq-3', 'YES') },
+        { questionId: 'sq-4', text: 'Tutoring' },
+      ];
+
+      const report = await ctx.selfReports.submit(
+        student,
+        { formId: 'form-v1', answers },
+        MARCH_NOW,
+      );
+
+      expect(ctx.reports.reports[0]?.answers).toHaveLength(5);
+      expect(report.answers).toContainEqual({
+        questionId: 'sq-4',
+        optionId: null,
+        answerText: 'Tutoring',
+      });
+      // sq-3 YES is reversed (0): (4 + 4 + 0 + 4) / 4 = 3, POSITIVE.
+      expect(report.trend).toBe('POSITIVE');
+    });
+
+    it('calculates the trend from the scores of the version', async () => {
+      const report = await ctx.selfReports.submit(
+        student,
+        {
+          formId: 'form-v1',
+          answers: syntheticAnswers({
+            frequency: 'RARELY',
+            intensity: 'FAIR',
+            reverse: 'ALWAYS',
+          }),
+        },
+        MARCH_NOW,
+      );
+
+      // 1 + 1 + 4 (NO, reversed) + 0 (ALWAYS, reversed) = 6 / 4 = 1.5.
+      expect(report.trend).toBe('NEUTRAL');
+    });
+
+    it('answers 409, not a default trend, when the scoring is incomplete', async () => {
+      ctx.forms.versions = [
+        syntheticForm({ questions: syntheticBank({ scored: false }) }),
+      ];
+
+      await expect(
+        ctx.selfReports.submit(student, body, MARCH_NOW),
+      ).rejects.toThrow('The self-report form is not ready');
+      expect(ctx.reports.reports).toEqual([]);
+      expect(ctx.events.events).toEqual([]);
     });
 
     it('audits in the same transaction without answers or trend', async () => {
@@ -342,7 +378,12 @@ describe('SelfReportsService', () => {
           entityId: report.id,
           iesId: 'ies-a',
           studentId: 'b1',
-          newValue: { periodId: 'p1', windowName: 'March', formId: 'form-v1' },
+          newValue: {
+            periodId: 'p1',
+            windowName: 'March',
+            formId: 'form-v1',
+            answerCount: 4,
+          },
         },
       ]);
       expect(ctx.audit.transactions).toEqual([ctx.transactions.tx]);
@@ -365,8 +406,6 @@ describe('SelfReportsService', () => {
     });
 
     it('publishes one event with the trend and no answers', async () => {
-      ctx.trends.trend = 'ON_ALERT';
-
       const report = await ctx.selfReports.submit(student, body, MARCH_NOW);
 
       expect(ctx.events.events).toEqual([
@@ -378,11 +417,12 @@ describe('SelfReportsService', () => {
             iesId: 'ies-a',
             periodId: 'p1',
             windowName: 'March',
-            trend: 'ON_ALERT',
+            trend: 'VERY_POSITIVE',
             submittedAt: MARCH_NOW,
           },
         },
       ]);
+      expect(JSON.stringify(ctx.events.events)).not.toContain('sq-1');
     });
 
     it('answers 409 to a second submission in the same window', async () => {
@@ -392,21 +432,19 @@ describe('SelfReportsService', () => {
         ctx.selfReports.submit(student, body, MARCH_NOW),
       ).rejects.toThrow(ConflictException);
       expect(ctx.reports.reports).toHaveLength(1);
-      expect(ctx.trends.calls).toHaveLength(1);
       expect(ctx.events.events).toHaveLength(1);
     });
 
     it('answers 409 when a concurrent submission wins the unique key', async () => {
       ctx.reports.beforeCreate = () => {
         ctx.reports.beforeCreate = null;
-        ctx.reports.reports.push({
+        ctx.reports.seed({
           id: 'winner',
           iesId: 'ies-a',
           beneficiaryId: 'b1',
           periodId: 'p1',
           windowName: 'March',
           formId: 'form-v1',
-          answers: body.answers,
           trend: 'POSITIVE',
           submittedAt: MARCH_NOW,
         });
@@ -431,7 +469,7 @@ describe('SelfReportsService', () => {
 
     it('keeps the uniqueness by window even with another form version', async () => {
       await ctx.selfReports.submit(student, body, MARCH_NOW);
-      ctx.forms.forms = [syntheticForm({ id: 'form-v2', version: 2 })];
+      ctx.forms.versions = [syntheticForm({ id: 'form-v2', version: 2 })];
 
       await expect(
         ctx.selfReports.submit(
@@ -489,7 +527,7 @@ describe('SelfReportsService', () => {
           student,
           {
             formId: 'form-v1',
-            answers: [{ questionId: 'q-emoji', value: 'NEVER' }],
+            answers: [{ questionId: 'sq-1', optionId: 'sq-2-a-lot' }],
           },
           MARCH_NOW,
         ),
@@ -518,26 +556,6 @@ describe('SelfReportsService', () => {
       await expect(
         ctx.selfReports.submit(student, body, MARCH_NOW),
       ).rejects.toThrow(ConflictException);
-    });
-  });
-
-  describe('with the pending adapters bound in production', () => {
-    it('answers 501 when the trend formula is missing and stores nothing', async () => {
-      await setUp({ trends: new PendingSelfReportTrendCalculator() });
-
-      await expect(
-        ctx.selfReports.submit(student, body, MARCH_NOW),
-      ).rejects.toThrow(NotImplementedException);
-      expect(ctx.reports.reports).toEqual([]);
-      expect(ctx.events.events).toEqual([]);
-    });
-
-    it('still answers the availability while the trend formula is missing', async () => {
-      await setUp({ trends: new PendingSelfReportTrendCalculator() });
-
-      await expect(
-        ctx.selfReports.availability(student, MARCH_NOW),
-      ).resolves.toMatchObject({ status: 'AVAILABLE' });
     });
   });
 });

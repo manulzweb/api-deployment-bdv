@@ -21,6 +21,14 @@ export function createOpenApiDocument(app: INestApplication): OpenAPIObject {
       'Grading Models',
       'Grading models, their versions and the IES using them',
     )
+    .addTag(
+      'Self-report configuration',
+      'Question bank and form versions of the self-reports (administrators only)',
+    )
+    .addTag(
+      'Self-reports',
+      'Student self-reports: availability, submission, queries and export',
+    )
     .addTag('Audit', 'Audit log')
     .addTag('Health', 'Liveness check')
     .addTag('Users', 'User accounts, roles and access (administrators only)')

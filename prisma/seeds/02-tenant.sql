@@ -154,6 +154,7 @@ BEGIN
       AND t.id IN (SELECT id FROM seed_new_records);
     v_seeded := true;
 
+    -- Self-reports of the closed periods: the old JSON format, kept as history.
     INSERT INTO self_reports (id, beneficiary_id, period_id, window_name, form_id, answers, trend)
     SELECT t.id || '-report', t.beneficiary_id, t.period_id, w.name, f.id,
            '{"mood": "Simulated answer"}',
@@ -162,8 +163,82 @@ BEGIN
     JOIN public.self_report_forms f ON f.id = 'sim-form-1'
     JOIN public.academic_periods ap ON ap.id = t.period_id
     CROSS JOIN LATERAL (SELECT ap.self_report_windows -> 0 ->> 'name' AS name) w
-    WHERE t.id LIKE 'sim-track-%'
+    WHERE t.id LIKE 'sim-track-%' AND t.period_id <> 'sim-period-2026-2'
     ON CONFLICT DO NOTHING;
+
+    -- Self-reports of the open period with one row per answer (HU-14), on the
+    -- DEMO version sim-form-2. SYNTHETIC answers: a student who passed picks
+    -- the best scored option of each question of that version, the rest the
+    -- worst one; the open question Q18 is answered only when Q17 is YES.
+    -- Options and scores come from the copy the version keeps, not the bank.
+    WITH new_reports AS (
+      INSERT INTO self_reports (id, beneficiary_id, period_id, window_name, form_id, submitted_at)
+      SELECT t.id || '-report', t.beneficiary_id, t.period_id, w.name, f.id,
+             w.start_date + interval '2 days'
+      FROM tracking_records t
+      JOIN public.self_report_forms f ON f.id = 'sim-form-2'
+      JOIN public.academic_periods ap ON ap.id = t.period_id
+      CROSS JOIN LATERAL (
+        SELECT ap.self_report_windows -> 0 ->> 'name' AS name,
+               (ap.self_report_windows -> 0 ->> 'startDate')::timestamptz AS start_date
+      ) w
+      WHERE t.id LIKE 'sim-track-%' AND t.period_id = 'sim-period-2026-2'
+      ON CONFLICT DO NOTHING
+      RETURNING id, beneficiary_id, period_id
+    ), passed AS (
+      SELECT r.id, coalesce(t.academic_status = 'PASSED', false) AS passed
+      FROM new_reports r
+      LEFT JOIN tracking_records t
+        ON t.beneficiary_id = r.beneficiary_id AND t.period_id = r.period_id
+    ), form_options AS (
+      SELECT q ->> 'questionId' AS question_id, o ->> 'id' AS option_id,
+             (o ->> 'score')::numeric AS score, (o ->> 'displayOrder')::int AS display_order
+      FROM public.self_report_forms f
+      CROSS JOIN LATERAL jsonb_array_elements(f.questions) q
+      CROSS JOIN LATERAL jsonb_array_elements(q -> 'options') o
+      WHERE f.id = 'sim-form-2'
+    ), chosen AS (
+      SELECT DISTINCT ON (p.id, fo.question_id)
+             p.id AS report_id, fo.question_id, fo.option_id
+      FROM passed p
+      CROSS JOIN form_options fo
+      ORDER BY p.id, fo.question_id,
+               CASE WHEN p.passed THEN -fo.score ELSE fo.score END, fo.display_order
+    )
+    INSERT INTO self_report_answers (id, self_report_id, question_id, option_id, answer_text)
+    SELECT report_id || '-' || question_id, report_id, question_id, option_id, NULL
+    FROM chosen
+    UNION ALL
+    SELECT c.report_id || '-srq-18', c.report_id, 'srq-18', NULL, 'Simulated answer: tutoring support'
+    FROM chosen c
+    WHERE c.question_id = 'srq-17' AND c.option_id = 'srq-17-yes'
+    ON CONFLICT DO NOTHING;
+
+    -- Their trend, as the API calculates it: the average of the scores of the
+    -- scored answers, classified by the bands of the version. Scores come from
+    -- the copy of the version. Only rows still without a trend are touched,
+    -- so a new run never changes a trend already stored.
+    UPDATE self_reports r
+    SET trend = (
+      SELECT (band ->> 'trend')::"SelfReportTrend"
+      FROM jsonb_array_elements(f.trend_bands) band
+      WHERE (band ->> 'minimum')::numeric <= s.average
+      ORDER BY (band ->> 'minimum')::numeric DESC
+      LIMIT 1
+    )
+    FROM (
+      SELECT a.self_report_id, avg((o ->> 'score')::numeric) AS average
+      FROM self_report_answers a
+      JOIN self_reports answered ON answered.id = a.self_report_id
+      JOIN public.self_report_forms af ON af.id = answered.form_id
+      CROSS JOIN LATERAL jsonb_array_elements(af.questions) q
+      CROSS JOIN LATERAL jsonb_array_elements(q -> 'options') o
+      WHERE q ->> 'questionId' = a.question_id AND (q ->> 'scored')::boolean
+        AND o ->> 'id' = a.option_id
+      GROUP BY a.self_report_id
+    ) s, public.self_report_forms f
+    WHERE r.id = s.self_report_id AND f.id = r.form_id AND r.form_id = 'sim-form-2'
+      AND r.trend IS NULL AND r.id LIKE 'sim-track-%';
 
     INSERT INTO risk_assessments (id, beneficiary_id, period_id, dimension, level, applied_rules)
     SELECT id || '-risk', beneficiary_id, period_id, 'ACADEMIC',

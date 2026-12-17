@@ -1,67 +1,125 @@
 import { Test } from '@nestjs/testing';
 import { describe, expect, it, vi } from 'vitest';
 import { syntheticForm } from '../../../../test/fixtures/self-reports.js';
+import type { Transaction } from '../../../common/ports/transaction-runner.js';
 import { PrismaService } from '../../../database/prisma.service.js';
 import { PrismaSelfReportFormDao } from './prisma-self-report-form.dao.js';
 import { InvalidSelfReportFormError } from './self-report-form.dao.js';
 
-const row = (questions: unknown, id = 'form-v1') => ({
-  id,
+const form = syntheticForm();
+
+/** The copy of the synthetic questions, as the column stores it. */
+const storedQuestions = form.questions.map(({ id, options, ...question }) => ({
+  questionId: id,
+  ...question,
+  options: options.map(({ questionId: _owner, ...option }) => option),
+}));
+
+const row = (
+  overrides: { questions?: unknown; trendBands?: unknown } = {},
+) => ({
+  id: 'form-v1',
   version: 1,
-  questions,
   active: true,
-  createdAt: new Date('2027-01-01T00:00:00.000Z'),
+  createdAt: form.createdAt,
+  questions: storedQuestions,
+  trendBands: form.trendBands,
+  ...overrides,
 });
 
-async function daoReturning(rows: unknown[]) {
-  const findMany = vi.fn().mockResolvedValue(rows);
+async function daoReturning(found: unknown) {
+  const findFirst = vi.fn().mockResolvedValue(found);
   const moduleRef = await Test.createTestingModule({
     providers: [
       PrismaSelfReportFormDao,
-      { provide: PrismaService, useValue: { selfReportForm: { findMany } } },
+      { provide: PrismaService, useValue: { selfReportForm: { findFirst } } },
     ],
   }).compile();
-  return { dao: moduleRef.get(PrismaSelfReportFormDao), findMany };
+  return { dao: moduleRef.get(PrismaSelfReportFormDao), findFirst };
 }
 
 describe('PrismaSelfReportFormDao (unit, Prisma replaced)', () => {
-  it('asks for the active versions, lowest first, and parses the questions', async () => {
-    const { questions } = syntheticForm();
-    const { dao, findMany } = await daoReturning([row(questions)]);
+  it('takes the active version with the highest number as the current one', async () => {
+    const { dao, findFirst } = await daoReturning(row());
 
-    await expect(dao.findActive()).resolves.toEqual([syntheticForm()]);
-    expect(findMany).toHaveBeenCalledWith({
+    await expect(dao.findCurrent()).resolves.toEqual(form);
+    expect(findFirst).toHaveBeenCalledWith({
       where: { active: true },
-      orderBy: { version: 'asc' },
+      orderBy: { version: 'desc' },
     });
   });
 
-  it('returns every active version, so the service can refuse to pick one', async () => {
-    const { questions } = syntheticForm();
-    const { dao } = await daoReturning([
-      row(questions, 'form-v1'),
-      row(questions, 'form-v2'),
-    ]);
+  it('answers null when no version is active', async () => {
+    const { dao } = await daoReturning(null);
 
-    await expect(dao.findActive()).resolves.toHaveLength(2);
+    await expect(dao.findCurrent()).resolves.toBeNull();
   });
 
   it.each([
-    ['an unknown question shape', [{ id: 'q1', secret: 'free text' }]],
     [
       'the format of the simulated seed',
       [{ id: 'mood', text: 'Q', type: 'text' }],
     ],
     ['no questions', []],
     ['an object instead of a list', { q1: 'free text' }],
-  ])(
-    'rejects %s without copying the questions into the error',
-    async (_case, questions) => {
-      const { dao } = await daoReturning([row(questions)]);
+    ['ids and required only', [{ questionId: 'sq-1', required: true }]],
+  ])('reads %s as a legacy version', async (_case, questions) => {
+    const { dao } = await daoReturning(row({ questions }));
 
-      const failure = dao.findActive();
+    await expect(dao.findCurrent()).resolves.toMatchObject({
+      legacy: true,
+      questions: [],
+    });
+  });
+
+  it('reads a version without bands as having no scoring (bands null)', async () => {
+    const { dao } = await daoReturning(row({ trendBands: null }));
+
+    await expect(dao.findCurrent()).resolves.toMatchObject({
+      trendBands: null,
+    });
+  });
+
+  it.each([
+    ['an unknown trend', [{ trend: 'GREAT', minimum: 1 }]],
+    ['a missing minimum', [{ trend: 'POSITIVE' }]],
+    ['an object instead of a list', { secret: 'free text' }],
+  ])(
+    'rejects bands with %s without copying them into the error',
+    async (_case, trendBands) => {
+      const { dao } = await daoReturning(row({ trendBands }));
+
+      const failure = dao.findCurrent();
       await expect(failure).rejects.toThrow(InvalidSelfReportFormError);
       await expect(failure).rejects.not.toThrow(/free text/);
     },
   );
+
+  it('stores the copy of the questions and reads it back unchanged', async () => {
+    const create = vi.fn(({ data }: { data: object }) =>
+      Promise.resolve({ ...row(), ...data, id: 'form-v2' }),
+    );
+    const tx = {
+      selfReportForm: {
+        aggregate: vi.fn().mockResolvedValue({ _max: { version: 1 } }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+        create,
+      },
+    };
+    const { dao } = await daoReturning(null);
+
+    const created = await dao.create(
+      { questions: form.questions, trendBands: form.trendBands },
+      tx as unknown as Transaction,
+    );
+
+    expect(create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        version: 2,
+        active: true,
+        questions: storedQuestions,
+      }),
+    });
+    expect(created.questions).toEqual(form.questions);
+  });
 });

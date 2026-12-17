@@ -7,7 +7,6 @@ import type { Transaction } from '../../../common/ports/transaction-runner.js';
 import {
   DuplicateSelfReportError,
   SelfReportDao,
-  UnreadableSelfReportError,
   type SelfReportWindowKey,
 } from '../dao/self-report.dao.js';
 import type { SubmitSelfReportDto } from '../dto/submit-self-report.dto.js';
@@ -15,19 +14,26 @@ import { assertAnsweredCurrentForm } from '../rules/form-selection.js';
 import { assertValidAnswers } from '../rules/self-report-answers.js';
 import { isEligibleToSubmit } from '../rules/self-report-eligibility.js';
 import {
+  SelfReportScoringIncompleteError,
+  calculateTrend,
+} from '../rules/trend-scoring.js';
+import {
   SELF_REPORT_AUDIT_ENTITY,
   SELF_REPORT_SUBMITTED_EVENT,
   type NewSelfReport,
   type OpenSelfReportWindow,
   type SelfReport,
+  type SelfReportAnswer,
   type SelfReportAvailability,
   type SelfReportForm,
   type SelfReportSubmittedEvent,
+  type SelfReportTrend,
 } from '../self-reports.types.js';
-import { SelfReportTrendCalculator } from '../trend-calculator.js';
 import type { StudentIdentity } from '../rules/student-identity.js';
 import { SelfReportContextService } from './self-report-context.service.js';
-import { readStoredReport } from './stored-report.js';
+
+/** A report just stored, with the answers it was stored with. */
+export type SubmittedSelfReport = SelfReport & { answers: SelfReportAnswer[] };
 
 /** The student's side of the self-reports: availability, form and submission. */
 @Injectable()
@@ -35,14 +41,13 @@ export class SelfReportsService {
   constructor(
     private readonly context: SelfReportContextService,
     private readonly reports: SelfReportDao,
-    private readonly trends: SelfReportTrendCalculator,
     private readonly transactions: TenantTransactionRunner,
     private readonly audit: AuditLogger,
     private readonly events: EventPublisher,
   ) {}
 
   /**
-   * Whether the student may answer now, or the report already sent (F8.1,
+   * Whether the student may answer now, with the form to answer (F8.1,
    * F8.2). A stored report is shown before the status is checked, so a
    * beneficiary whose status changed after submitting still sees the result.
    */
@@ -52,76 +57,59 @@ export class SelfReportsService {
   ): Promise<SelfReportAvailability> {
     const student = this.context.studentOf(user);
     const window = await this.context.openWindow(now);
-    if (!window) {
-      return { status: 'NO_OPEN_WINDOW', window: null, submission: null };
-    }
+    if (!window) return unavailable('NO_OPEN_WINDOW', null);
 
     const beneficiary = await this.context.beneficiaryOf(user, student);
-    const submission = await readStoredReport(
-      this.reports.findByWindow(keyOf(student, window)),
-    );
+    const submission = await this.reports.findByWindow(keyOf(student, window));
     if (submission) {
-      return { status: 'ALREADY_SUBMITTED', window, submission };
+      return { status: 'ALREADY_SUBMITTED', window, form: null, submission };
     }
     if (!isEligibleToSubmit(beneficiary.status)) {
-      return { status: 'NOT_ELIGIBLE', window, submission: null };
+      return unavailable('NOT_ELIGIBLE', window);
     }
-    return { status: 'AVAILABLE', window, submission: null };
+    const form = await this.context.answerableForm();
+    if (!form) return unavailable('FORM_NOT_READY', window);
+    return { status: 'AVAILABLE', window, form, submission: null };
   }
 
   /**
-   * The form version to answer in the open window. Same checks as the
-   * submission: an ineligible or already answered student gets 409.
-   */
-  async currentForm(
-    user: AuthUser,
-    now = new Date(),
-  ): Promise<{ form: SelfReportForm; window: OpenSelfReportWindow }> {
-    const student = this.context.studentOf(user);
-    const window = await this.context.requireOpenWindow(now);
-    await this.assertMayAnswer(user, keyOf(student, window));
-    return { form: await this.context.applicableForm(), window };
-  }
-
-  /**
-   * Stores the answers of the open window once per student. Identity, IES,
-   * window, date and trend come from the server, never from the body.
+   * Stores the answers of the open window once per student, one row per
+   * answer. Identity, IES, window, date and trend come from the server,
+   * never from the body; the trend from the scoring of the version.
    */
   async submit(
     user: AuthUser,
     dto: SubmitSelfReportDto,
     now = new Date(),
-  ): Promise<SelfReport> {
+  ): Promise<SubmittedSelfReport> {
     const student = this.context.studentOf(user);
     const window = await this.context.requireOpenWindow(now);
-    const form = await this.context.applicableForm();
+    const form = await this.context.requireAnswerableForm();
     assertAnsweredCurrentForm(form, dto.formId);
-    assertValidAnswers(form.questions, dto.answers);
+    const answers = assertValidAnswers(form, dto.answers);
     const key = keyOf(student, window);
     await this.assertMayAnswer(user, key);
 
-    const trend = this.trends.calculate(form, dto.answers);
-    const data = {
+    const data: NewSelfReport = {
       ...key,
       formId: form.id,
-      answers: dto.answers,
-      trend,
+      answers,
+      trend: trendOf(form, answers),
       submittedAt: now,
     };
 
-    // The report and its audit row commit together in the schema of the IES.
+    // The report, its answers and its audit row commit together in the
+    // schema of the IES.
     const report = await this.transactions.run(key.iesId, (tx) =>
       this.store(data, user, tx),
     );
-    // Published after the commit, never inside the transaction. The bus is
-    // InProcessEventPublisher: in memory, no retries, no outbox. It logs and
-    // swallows a failing handler, so a stored report is never answered as an
-    // error; an event lost on a failure or a restart is not recovered.
-    await this.events.publish(
-      SELF_REPORT_SUBMITTED_EVENT,
-      toEvent(report, data),
-    );
-    return report;
+    // Published after the commit, never inside the transaction, and without
+    // the answers. The bus is InProcessEventPublisher: in memory, no
+    // retries, no outbox. It logs and swallows a failing handler, so a
+    // stored report is never answered as an error; an event lost on a
+    // failure or a restart is not recovered.
+    await this.events.publish(SELF_REPORT_SUBMITTED_EVENT, toEvent(report));
+    return { ...report, answers };
   }
 
   /** 404 without a student record; 409 when ineligible or already submitted. */
@@ -135,24 +123,13 @@ export class SelfReportsService {
         'The beneficiary status does not allow submitting self-reports.',
       );
     }
-    if (await this.hasReport(key)) {
-      throw alreadySubmitted();
-    }
-  }
-
-  /** A stored report counts even when its answers cannot be read. */
-  private async hasReport(key: SelfReportWindowKey): Promise<boolean> {
-    try {
-      return (await this.reports.findByWindow(key)) !== null;
-    } catch (error) {
-      if (error instanceof UnreadableSelfReportError) return true;
-      throw error;
-    }
+    if (await this.reports.findByWindow(key)) throw alreadySubmitted();
   }
 
   /**
    * Inserts and audits in one transaction. The audit keeps no answers and no
-   * trend: they are well-being data and no audit rule asks for them.
+   * trend: they are well-being data and no audit rule asks for them; it
+   * keeps how many answers were stored.
    */
   private async store(
     data: NewSelfReport,
@@ -172,6 +149,7 @@ export class SelfReportsService {
           periodId: report.periodId,
           windowName: report.windowName,
           formId: report.formId,
+          answerCount: data.answers.length,
         },
       },
       tx,
@@ -213,17 +191,39 @@ function alreadySubmitted(): ConflictException {
   );
 }
 
-function toEvent(
-  report: SelfReport,
-  data: NewSelfReport,
-): SelfReportSubmittedEvent {
+function unavailable(
+  status: 'NO_OPEN_WINDOW' | 'NOT_ELIGIBLE' | 'FORM_NOT_READY',
+  window: OpenSelfReportWindow | null,
+): SelfReportAvailability {
+  return { status, window, form: null, submission: null };
+}
+
+/**
+ * The form was checked as answerable just before; an incomplete scoring
+ * here means it changed in between, which is a conflict, not a default.
+ */
+function trendOf(
+  form: SelfReportForm,
+  answers: SelfReportAnswer[],
+): SelfReportTrend | null {
+  try {
+    return calculateTrend(form, answers);
+  } catch (error) {
+    if (!(error instanceof SelfReportScoringIncompleteError)) throw error;
+    throw new ConflictException(
+      'The self-report form is not ready: it needs an approved scoring.',
+    );
+  }
+}
+
+function toEvent(report: SelfReport): SelfReportSubmittedEvent {
   return {
     selfReportId: report.id,
     beneficiaryId: report.beneficiaryId,
     iesId: report.iesId,
     periodId: report.periodId,
     windowName: report.windowName,
-    trend: data.trend,
+    trend: report.trend,
     submittedAt: report.submittedAt,
   };
 }

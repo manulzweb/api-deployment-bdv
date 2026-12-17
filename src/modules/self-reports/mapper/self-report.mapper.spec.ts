@@ -1,34 +1,48 @@
 import { describe, expect, it } from 'vitest';
-import {
-  syntheticAnswers,
-  syntheticForm,
-} from '../../../../test/fixtures/self-reports.js';
+import { syntheticForm } from '../../../../test/fixtures/self-reports.js';
 import { toPage } from '../../../common/utils/to-page.js';
 import {
   selfReportAvailabilityResponseSchema,
-  selfReportFormResponseSchema,
+  selfReportDetailResponseSchema,
   selfReportPageResponseSchema,
   selfReportResponseSchema,
 } from '../schemas/self-report-response.schema.js';
-import type { SelfReport, SelfReportSummary } from '../self-reports.types.js';
+import type {
+  SelfReport,
+  SelfReportAnswer,
+  SelfReportSummary,
+  SelfReportView,
+} from '../self-reports.types.js';
 import { SelfReportMapper } from './self-report.mapper.js';
 
-const withoutAnswers = {
+const report: SelfReport = {
   id: 'r1',
   iesId: 'ies-a',
   beneficiaryId: 'b1',
   periodId: 'p1',
   windowName: 'March',
   formId: 'form-v1',
-  trend: 'NEUTRAL' as const,
+  trend: 'NEUTRAL',
   submittedAt: new Date('2027-03-10T15:00:00.000Z'),
 };
-const report: SelfReport = { ...withoutAnswers, answers: syntheticAnswers() };
+const answers: SelfReportAnswer[] = [
+  { questionId: 'sq-1', optionId: 'sq-1-always', answerText: null },
+  { questionId: 'sq-4', optionId: null, answerText: 'Tutoring' },
+];
 const summary: SelfReportSummary = {
-  ...withoutAnswers,
+  ...report,
   documentNumber: '1000000001',
   fullName: 'Synthetic Student',
   programId: 'program-a',
+  iesName: 'Synthetic IES',
+  programName: 'Synthetic Program',
+};
+const detail: SelfReportView = {
+  ...summary,
+  legacyAnswers: false,
+  answers,
+  form: syntheticForm(),
+  showScores: true,
 };
 const window = {
   periodId: 'p1',
@@ -38,123 +52,131 @@ const window = {
 };
 
 describe('SelfReportMapper', () => {
-  it('maps a report with ISO dates and answers', () => {
-    const response = SelfReportMapper.toResponse(report);
+  it('maps the report just submitted with ISO dates and its answers', () => {
+    const response = SelfReportMapper.toResponse({ ...report, answers });
 
-    expect(response).toEqual({
-      ...withoutAnswers,
-      answers: syntheticAnswers(),
+    expect(response).toMatchObject({
+      id: 'r1',
+      trend: 'NEUTRAL',
       submittedAt: '2027-03-10T15:00:00.000Z',
+      answers,
     });
     expect(selfReportResponseSchema.safeParse(response).success).toBe(true);
   });
 
-  it('keeps a null trend of an old row as null', () => {
-    const response = SelfReportMapper.toResponse({ ...report, trend: null });
-    expect(response.trend).toBeNull();
-    expect(selfReportResponseSchema.safeParse(response).success).toBe(true);
-  });
-
-  it('keeps withheld answers as null', () => {
-    const response = SelfReportMapper.toResponse({ ...report, answers: null });
-    expect(response.answers).toBeNull();
-    expect(response.trend).toBe('NEUTRAL');
-    expect(selfReportResponseSchema.safeParse(response).success).toBe(true);
-  });
-
-  it('drops fields that are not part of the response', () => {
+  it('keeps a null trend null', () => {
     const response = SelfReportMapper.toResponse({
       ...report,
-      internal: 'x',
-    } as SelfReport);
-    expect(response).not.toHaveProperty('internal');
+      trend: null,
+      answers: [],
+    });
+
+    expect(response.trend).toBeNull();
   });
 
-  it('maps list pages without answers, empty or not', () => {
-    const page = SelfReportMapper.toPageResponse(
+  it('maps the detail with the version answered and its scores for the administrator', () => {
+    const response = SelfReportMapper.toDetailResponse(detail);
+
+    expect(response.answers).toEqual(answers);
+    expect(response.legacyAnswers).toBe(false);
+    expect(response.form?.questions[0]).toMatchObject({
+      id: 'sq-1',
+      code: 'S1',
+      scored: true,
+      options: expect.arrayContaining([
+        { id: 'sq-1-always', label: 'Siempre', value: 'ALWAYS', score: 4 },
+      ]),
+    });
+    expect(selfReportDetailResponseSchema.safeParse(response).success).toBe(
+      true,
+    );
+  });
+
+  it('maps the detail for the student without any score or band', () => {
+    const response = SelfReportMapper.toDetailResponse({
+      ...detail,
+      showScores: false,
+    });
+
+    expect(response.answers).toEqual(answers);
+    expect(response.form?.questions).toHaveLength(5);
+    expect(response.form?.questions[0]?.options[0]).toEqual({
+      id: 'sq-1-always',
+      label: 'Siempre',
+      value: 'ALWAYS',
+    });
+    expect(JSON.stringify(response)).not.toMatch(/score|scored|trendBands/);
+    expect(selfReportDetailResponseSchema.safeParse(response).success).toBe(
+      true,
+    );
+  });
+
+  it('keeps withheld answers and form null', () => {
+    const response = SelfReportMapper.toDetailResponse({
+      ...detail,
+      answers: null,
+      form: null,
+    });
+
+    expect(response).toMatchObject({ answers: null, form: null });
+    expect(selfReportDetailResponseSchema.safeParse(response).success).toBe(
+      true,
+    );
+  });
+
+  it('maps a page of list rows without answers', () => {
+    const response = SelfReportMapper.toPageResponse(
       toPage([summary], 1, { page: 1, limit: 20 }),
     );
-    const empty = SelfReportMapper.toPageResponse(
-      toPage([], 0, { page: 1, limit: 20 }),
-    );
 
-    expect(page.data[0]).not.toHaveProperty('answers');
-    expect(page.data[0]?.submittedAt).toBe('2027-03-10T15:00:00.000Z');
-    expect(selfReportPageResponseSchema.safeParse(page).success).toBe(true);
-    expect(empty).toEqual({
-      data: [],
-      meta: {
-        page: 1,
-        limit: 20,
-        total: 0,
-        totalPages: 0,
-        hasNext: false,
-        hasPrev: false,
-      },
-    });
-    expect(selfReportPageResponseSchema.safeParse(empty).success).toBe(true);
+    expect(response.data[0]).not.toHaveProperty('answers');
+    expect(selfReportPageResponseSchema.safeParse(response).success).toBe(true);
   });
 
-  it('shows only the result of a previous submission in the availability', () => {
+  it('sends the form to answer without any score', () => {
+    const response = SelfReportMapper.toAvailabilityResponse({
+      status: 'AVAILABLE',
+      window,
+      form: syntheticForm(),
+      submission: null,
+    });
+
+    expect(response.form?.questions).toHaveLength(5);
+    expect(JSON.stringify(response)).not.toMatch(/score|scored|trendBands/);
+    expect(
+      selfReportAvailabilityResponseSchema.safeParse(response).success,
+    ).toBe(true);
+  });
+
+  it('shows only the result of a previous submission', () => {
     const response = SelfReportMapper.toAvailabilityResponse({
       status: 'ALREADY_SUBMITTED',
       window,
+      form: null,
       submission: report,
     });
 
-    expect(response).toEqual({
-      status: 'ALREADY_SUBMITTED',
-      window: {
-        periodId: 'p1',
-        windowName: 'March',
-        startDate: '2027-03-01T05:00:00.000Z',
-        endDate: '2027-04-01T04:59:59.999Z',
-      },
-      submission: {
-        id: 'r1',
-        trend: 'NEUTRAL',
-        submittedAt: '2027-03-10T15:00:00.000Z',
-      },
+    expect(response.submission).toEqual({
+      id: 'r1',
+      trend: 'NEUTRAL',
+      submittedAt: '2027-03-10T15:00:00.000Z',
     });
-    expect(
-      selfReportAvailabilityResponseSchema.safeParse(response).success,
-    ).toBe(true);
+    expect(response.form).toBeNull();
   });
 
-  it('maps a closed availability with nulls', () => {
+  it('maps an availability without a window', () => {
     const response = SelfReportMapper.toAvailabilityResponse({
       status: 'NO_OPEN_WINDOW',
       window: null,
+      form: null,
       submission: null,
     });
+
     expect(response).toEqual({
       status: 'NO_OPEN_WINDOW',
       window: null,
+      form: null,
       submission: null,
     });
-    expect(
-      selfReportAvailabilityResponseSchema.safeParse(response).success,
-    ).toBe(true);
-  });
-
-  it('maps the form with the options of each scale and no internal fields', () => {
-    const response = SelfReportMapper.toFormResponse(syntheticForm(), window);
-
-    expect(response.questions[0]?.options).toEqual([
-      'ALWAYS',
-      'FREQUENTLY',
-      'SOMETIMES',
-      'NEVER',
-    ]);
-    expect(response.questions[1]?.options).toEqual([
-      'LEVEL_1',
-      'LEVEL_2',
-      'LEVEL_3',
-      'LEVEL_4',
-      'LEVEL_5',
-    ]);
-    expect(response).not.toHaveProperty('active');
-    expect(response).not.toHaveProperty('createdAt');
-    expect(selfReportFormResponseSchema.safeParse(response).success).toBe(true);
   });
 });
