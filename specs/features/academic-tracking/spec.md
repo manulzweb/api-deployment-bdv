@@ -32,7 +32,7 @@ Fuente: Diseño funcional v1.0 (secciones 4.4, 11, 12, F4 y F5) y especificació
 
 ## Alcance acotado a otras historias del MVP
 
-- **Nivel de riesgo al cerrar (`F5 #2`):** `RiskEvaluator` usa por defecto el adaptador no-op `PendingRiskEvaluator` en `src/common/ports/risk-evaluator.ts`; la evaluación real del semáforo de riesgo corresponde a **BDV-010** (módulo de riesgo).
+- **Nivel de riesgo al cerrar (`F5 #2`)**. El [motor de riesgo](../risk/spec.md) evalúa la ficha por medio de `RiskEvaluator`. Los cambios de métricas y cortes también actualizan el semáforo.
 - **Cambio de versión con periodo abierto (`§4.6`):** la regeneración o migración de fichas al cambiar asignaciones con periodo abierto se coordina con el versionado de modelos en **BDV-004**.
 - **Adjuntar soporte oficial (`F4 #6`):** la carga y almacenamiento de archivos sobre la tabla `evidences` corresponde al módulo transversal de evidencias.
 - **Exportación institucional XLSX (`F4 #9`, §14.2):** pendiente en el bloque de exportaciones institucionales (requiere librería y plantilla oficial de exportación).

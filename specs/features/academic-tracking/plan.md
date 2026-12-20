@@ -12,7 +12,7 @@
   - `TrackingConsolidatedService` (`tracking-consolidated.service.ts`): consulta paginada y filtrada sobre `public.v_tracking_records`.
 - `TrackingEventsListener` (`listeners/tracking-events.listener.ts`): suscriptor en segundo plano a `academic-period.opened` con auditoría y verificación de periodo abierto por IES.
 - `GradeCalculator` / `PureGradeCalculator` (`rules/grade-calculator.ts`): cálculo puro con `Decimal` y sin redondeo: el estado se decide con la nota exacta y las notas se truncan a 2 decimales antes de guardarse.
-- `RiskEvaluator` / `PendingRiskEvaluator` (`src/common/ports/risk-evaluator.ts`): puerto compartido para integrar el motor de riesgo en BDV-010.
+- `RiskEvaluator` (`src/common/ports/risk-evaluator.ts`) conecta el seguimiento con el [motor de riesgo](../risk/plan.md) dentro de la transacción de la ficha.
 - `TrackingRecordDao` / `PrismaTrackingRecordDao`, `tracking-row.ts` y `EffectiveGradingModelDao` / `PrismaEffectiveGradingModelDao` (`dao/`).
 - `TrackingRecordMapper` (`mapper/tracking-record.mapper.ts`) y reglas puras (`rules/tracking-validation.rules.ts`, `rules/tracking-model-helpers.ts`).
 
