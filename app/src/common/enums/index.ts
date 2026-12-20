@@ -198,6 +198,17 @@ export enum RiskLevel {
   HIGH = 'HIGH',
 }
 
+export enum RiskTrend {
+  IMPROVING = 'IMPROVING',
+  STABLE = 'STABLE',
+  WORSENING = 'WORSENING',
+}
+
+export enum RiskAggregation {
+  WORST = 'WORST',
+  WEIGHTED = 'WEIGHTED',
+}
+
 /** Comparison of a promotion or risk rule. */
 export enum RuleOperator {
   LT = '<',

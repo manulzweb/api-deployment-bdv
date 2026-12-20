@@ -45,6 +45,16 @@ export class DashboardService {
       AND (${scoped.studentId ?? null}::text IS NULL OR b.id = ${scoped.studentId ?? null})`;
     const periodFilter = Prisma.sql`AND (${query.periodId ?? null}::text IS NULL OR t.period_id = ${query.periodId ?? null})`;
     const riskPeriodFilter = Prisma.sql`AND (${query.periodId ?? null}::text IS NULL OR r.period_id = ${query.periodId ?? null})`;
+    // One current row per student and dimension for every dashboard aggregate.
+    const latestRisk = Prisma.sql`(
+      SELECT DISTINCT ON (r.ies_id, r.beneficiary_id, r.dimension)
+        r.ies_id, r.beneficiary_id, r.dimension, r.level
+      FROM public.v_risk_assessments r
+      JOIN public.academic_periods p ON p.id = r.period_id
+      WHERE true ${riskPeriodFilter}
+      ORDER BY r.ies_id, r.beneficiary_id, r.dimension, p.start_date DESC,
+        r.calculated_at DESC, r.id DESC
+    )`;
     const planPeriodFilter = Prisma.sql`AND (${query.periodId ?? null}::text IS NULL OR p.period_id = ${query.periodId ?? null})`;
 
     const [
@@ -79,23 +89,13 @@ export class DashboardService {
         ${beneficiaryFilter} ${periodFilter} GROUP BY t.academic_status`),
       this.prisma.$queryRaw<CountRow[]>(Prisma.sql`
         SELECT r.level::text AS key, COUNT(DISTINCT r.beneficiary_id)::bigint AS count
-        FROM public.v_risk_assessments r JOIN public.v_beneficiaries b ON b.id = r.beneficiary_id AND b.ies_id = r.ies_id
-        ${beneficiaryFilter} ${riskPeriodFilter} AND r.dimension = 'OVERALL'
-          AND (${query.periodId ?? null}::text IS NOT NULL OR r.period_id = (SELECT r3.period_id FROM public.v_risk_assessments r3
-            WHERE r3.ies_id = r.ies_id AND r3.beneficiary_id = r.beneficiary_id AND r3.dimension = 'OVERALL'
-            ORDER BY r3.calculated_at DESC LIMIT 1))
-          AND r.calculated_at = (SELECT MAX(r2.calculated_at) FROM public.v_risk_assessments r2
-            WHERE r2.ies_id = r.ies_id AND r2.beneficiary_id = r.beneficiary_id AND r2.period_id = r.period_id AND r2.dimension = r.dimension)
+        FROM ${latestRisk} r JOIN public.v_beneficiaries b ON b.id = r.beneficiary_id AND b.ies_id = r.ies_id
+        ${beneficiaryFilter} AND r.dimension = 'OVERALL'
         GROUP BY r.level`),
       this.prisma.$queryRaw<DimensionRow[]>(Prisma.sql`
-        SELECT r.dimension::text AS dimension, r.level::text AS level, COUNT(DISTINCT r.beneficiary_id)::bigint AS count
-        FROM public.v_risk_assessments r JOIN public.v_beneficiaries b ON b.id = r.beneficiary_id AND b.ies_id = r.ies_id
-        ${beneficiaryFilter} ${riskPeriodFilter}
-          AND r.calculated_at = (SELECT MAX(r2.calculated_at) FROM public.v_risk_assessments r2
-            WHERE r2.ies_id = r.ies_id AND r2.beneficiary_id = r.beneficiary_id AND r2.period_id = r.period_id AND r2.dimension = r.dimension)
-          AND (${query.periodId ?? null}::text IS NOT NULL OR r.period_id = (SELECT r3.period_id FROM public.v_risk_assessments r3
-            WHERE r3.ies_id = r.ies_id AND r3.beneficiary_id = r.beneficiary_id AND r3.dimension = r.dimension
-            ORDER BY r3.calculated_at DESC LIMIT 1))
+        SELECT r.dimension::text AS dimension, r.level::text AS level, COUNT(*)::bigint AS count
+        FROM ${latestRisk} r JOIN public.v_beneficiaries b ON b.id = r.beneficiary_id AND b.ies_id = r.ies_id
+        ${beneficiaryFilter}
         GROUP BY r.dimension, r.level`),
       this.prisma.$queryRaw<CountRow[]>(Prisma.sql`
         SELECT p.status::text AS key, COUNT(*)::bigint AS count
@@ -103,12 +103,9 @@ export class DashboardService {
         ${beneficiaryFilter} ${planPeriodFilter} GROUP BY p.status`),
       this.prisma.$queryRaw<InstitutionRow[]>(Prisma.sql`
         WITH selected AS (SELECT * FROM public.v_beneficiaries b ${beneficiaryFilter}),
-        high AS (SELECT r.ies_id, COUNT(DISTINCT r.beneficiary_id)::bigint AS n FROM public.v_risk_assessments r
+        high AS (SELECT r.ies_id, COUNT(*)::bigint AS n FROM ${latestRisk} r
           JOIN selected b ON b.id = r.beneficiary_id AND b.ies_id = r.ies_id
-          WHERE r.level = 'HIGH' AND r.dimension = 'OVERALL' ${riskPeriodFilter}
-            AND (${query.periodId ?? null}::text IS NOT NULL OR r.period_id = (SELECT r3.period_id FROM public.v_risk_assessments r3
-              WHERE r3.ies_id = r.ies_id AND r3.beneficiary_id = r.beneficiary_id AND r3.dimension = 'OVERALL'
-              ORDER BY r3.calculated_at DESC LIMIT 1)) GROUP BY r.ies_id),
+          WHERE r.level = 'HIGH' AND r.dimension = 'OVERALL' GROUP BY r.ies_id),
         pending AS (SELECT t.ies_id, COUNT(*)::bigint AS n FROM public.v_tracking_records t
           JOIN selected b ON b.id = t.beneficiary_id AND b.ies_id = t.ies_id
           WHERE t.status <> 'CLOSED' ${periodFilter} GROUP BY t.ies_id)
@@ -158,7 +155,8 @@ export class DashboardService {
         high: riskMap.HIGH ?? 0,
         withoutData: Math.max(
           0,
-          totalBeneficiaries -
+          totalBeneficiaries +
+            (riskMap.NO_DATA ?? 0) -
             Object.values(riskMap).reduce((a, b) => a + b, 0),
         ),
         byLevel: riskMap,

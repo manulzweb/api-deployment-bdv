@@ -23,6 +23,7 @@
     "db:migrate": "prisma migrate deploy",
     "db:migrate:dev": "prisma migrate dev",
     "db:migrate:tenants": "node scripts/migrate-tenants.ts",
+    "risk:policy": "node dist/risk-policy.js",
     "seed": "prisma db seed",
     "prepare": "cd .. && husky app/.husky",
     "format:check": "prettier --check --config .prettierrc . ../docs ../specs ../ai ../.github ../README.md ../AGENTS.md ../docker-compose.yml",

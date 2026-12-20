@@ -11,7 +11,6 @@ import {
   Periodicity,
   TrackingRecordStatus,
 } from '../../../common/enums/index.js';
-import { PendingRiskEvaluator } from '../../../common/ports/risk-evaluator.js';
 import { AuditAction } from '../../../generated/prisma/enums.js';
 import type { AcademicPeriod } from '../../academic-periods/academic-periods.types.js';
 import type {
@@ -158,7 +157,7 @@ describe('TrackingRecordsService', () => {
       { findVersion: async () => ({ model, version }) } as never,
       { findOne: async () => period } as never,
       { canWriteGrades } as never,
-      new PendingRiskEvaluator(),
+      { evaluateAcademicRisk: vi.fn() },
       scope as never,
       transactions,
       events,

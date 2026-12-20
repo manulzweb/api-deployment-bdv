@@ -1,3 +1,12 @@
+import { RiskDao } from '../src/modules/risk/dao/risk.dao.js';
+import { RiskService } from '../src/modules/risk/services/risk.service.js';
+import { RiskWorker } from '../src/modules/risk/services/risk-worker.service.js';
+import { RiskPolicyModule } from '../src/modules/risk/risk-policy.module.js';
+import { RiskPolicyService } from '../src/modules/risk/services/risk-policy.service.js';
+import { initialPolicy } from '../src/modules/risk/rules/risk-defaults.js';
+import { RiskEngine } from '../src/modules/risk/services/risk-engine.service.js';
+import { DashboardModule } from '../src/modules/dashboard/dashboard.module.js';
+import { DashboardService } from '../src/modules/dashboard/dashboard.service.js';
 import { execFileSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -20,6 +29,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   AcademicStatus,
   CutoffGradeStatus,
+  RiskDimension,
   TrackingRecordStatus,
 } from '../src/common/enums/index.js';
 import { CommonModule } from '../src/common/common.module.js';
@@ -179,9 +189,13 @@ describe('Academic tracking on Postgres (integration)', () => {
         AcademicPeriodsModule,
         GradingModelsModule,
         AcademicTrackingModule,
+        DashboardModule,
+        RiskPolicyModule,
       ],
     }).compile();
 
+    // Drain explicitly after each write, without racing the polling timer.
+    moduleRef.get(RiskWorker).onApplicationBootstrap = () => undefined;
     app = await moduleRef.init();
     tracking = app.get(TrackingRecordsService);
     cutoffs = app.get(TrackingCutoffGradesService);
@@ -332,6 +346,142 @@ describe('Academic tracking on Postgres (integration)', () => {
     expect(c3.detail.record.normalizedGrade).toBe(73.4);
     expect(c3.detail.record.academicStatus).toBe(AcademicStatus.PASSED);
 
+    const target = {
+      iesId: IES_ID,
+      beneficiaryId: BEN_ACTIVE_ID,
+      periodId: period.id,
+    };
+    const engine = app.get(RiskEngine);
+    const snapshot = await engine.recalculate(target);
+    expect(snapshot).toHaveLength(5);
+    expect(snapshot).toContainEqual(
+      expect.objectContaining({ dimension: 'OVERALL', level: 'MODERATE' }),
+    );
+    const fresh = await engine.recalculate(target);
+    const risk = app.get(RiskService);
+    const manual = await risk.recalculate(
+      BEN_ACTIVE_ID,
+      period.id,
+      'Review student risk',
+      operator,
+    );
+    expect(manual).toHaveLength(5);
+    const riskHistory = await risk.history(
+      BEN_ACTIVE_ID,
+      {
+        page: 1,
+        limit: 1,
+        periodId: period.id,
+        dimension: RiskDimension.OVERALL,
+      },
+      operator,
+    );
+    expect(riskHistory.data[0]).toMatchObject({
+      dimension: 'OVERALL',
+      level: 'MODERATE',
+      score: 66.67,
+    });
+    expect(riskHistory.meta.total).toBeGreaterThanOrEqual(1);
+    expect(fresh?.map((row) => row.id).sort()).toEqual(
+      snapshot?.map((row) => row.id).sort(),
+    );
+
+    await db.query(
+      `INSERT INTO ${IES_SCHEMA}.wellbeing_indicators (id, tracking_record_id, dimension, indicator, value, updated_at)
+       VALUES ('wellbeing-test', $1, 'WELLBEING', 'EMOTIONAL_SOCIAL', 'LOW', now())`,
+      [recordId],
+    );
+    const worker = app.get(RiskWorker);
+    const riskDao = app.get(RiskDao);
+    const [leased] = await riskDao.pending();
+    expect(leased).toMatchObject(target);
+    await db.query(
+      `UPDATE ${IES_SCHEMA}.wellbeing_indicators SET value='1' WHERE id='wellbeing-test'`,
+    );
+    await engine.process(leased);
+    const pending = await db.query(
+      'SELECT revision FROM public.risk_jobs WHERE ies_id=$1 AND beneficiary_id=$2 AND period_id=$3',
+      [IES_ID, BEN_ACTIVE_ID, period.id],
+    );
+    expect(pending.rows).toHaveLength(1);
+    expect(pending.rows[0].revision).not.toBe(leased.revision);
+    await worker.drain();
+    const dashboard = app.get(DashboardService);
+    const high = await dashboard.analytics({ periodId: period.id }, operator);
+    expect(high.risk.high).toBe(1);
+    expect(high.byInstitution[0].highRisk).toBe(1);
+    await db.query(
+      `UPDATE ${IES_SCHEMA}.wellbeing_indicators SET value='HIGH' WHERE id='wellbeing-test'`,
+    );
+    await worker.drain();
+    const improved = await dashboard.analytics(
+      { periodId: period.id },
+      operator,
+    );
+    expect(improved.risk.high).toBe(0);
+    expect(improved.byInstitution[0].highRisk).toBe(0);
+    expect(
+      (await engine.recalculate(target))?.find((r) => r.dimension === 'OVERALL')
+        ?.trend,
+    ).toBe('IMPROVING');
+
+    const policies = app.get(RiskPolicyService);
+    const policy = {
+      ...initialPolicy,
+      rules: [
+        {
+          dimension: 'ACADEMIC',
+          indicator: 'normalized_grade',
+          operator: '<',
+          value: 60,
+          level: 'HIGH',
+        },
+      ],
+    };
+    await policies.configure(IES_ID, policy, 'Test IES override');
+    await worker.drain();
+    const reassessed = await dashboard.analytics(
+      { periodId: period.id },
+      operator,
+    );
+    expect(reassessed.risk.byLevel.MINIMAL).toBe(1);
+    const alerts = await db.query(
+      `SELECT status FROM ${IES_SCHEMA}.alerts WHERE beneficiary_id=$1 AND alert_type='RISK_ESCALATION'`,
+      [BEN_ACTIVE_ID],
+    );
+    expect(alerts.rows).toEqual([{ status: 'CLOSED' }]);
+    expect((await policies.read(IES_ID)).local).toEqual(policy);
+    await db.query(
+      `INSERT INTO public.self_report_forms (id,version,questions) VALUES ('risk-form',1,'[]')`,
+    );
+    await db.query(
+      `INSERT INTO ${IES_SCHEMA}.self_reports
+      (id,beneficiary_id,period_id,form_id,window_name,trend)
+      VALUES ('risk-report',$1,$2,'risk-form','March','ON_ALERT')`,
+      [BEN_ACTIVE_ID, period.id],
+    );
+    await worker.drain();
+    const reported = await dashboard.analytics(
+      { periodId: period.id },
+      operator,
+    );
+    expect(reported.risk.byDimension.WELLBEING.HIGH).toBe(1);
+    expect(reported.risk.high).toBe(1);
+    await db.query(
+      `INSERT INTO ${IES_SCHEMA}.condonation_plans
+      (id,beneficiary_id,period_id,modality,year,objectives,duration_value,duration_unit,
+       start_date,end_date,status,review_notes,created_by_id,updated_at)
+       VALUES ('risk-plan',$1,$2,'Service',2027,'Support',20,'HOURS',
+       '2027-02-10','2027-03-10','REJECTED','Missing documentation',$3,now())`,
+      [BEN_ACTIVE_ID, period.id, operator.id],
+    );
+    await worker.drain();
+    const rejected = await dashboard.analytics(
+      { periodId: period.id },
+      operator,
+    );
+    expect(rejected.risk.byDimension.CONDONATION.HIGH).toBe(1);
+    expect(rejected.risk.high).toBe(1);
     await workflow.requestClosure(recordId, operator);
     const closed = await workflow.close(recordId, admin);
     expect(closed.record.status).toBe(TrackingRecordStatus.CLOSED);
@@ -376,6 +526,23 @@ describe('Academic tracking on Postgres (integration)', () => {
     );
     // Includes batch CREATE + cutoff creates/correction + metrics + English + status changes.
     expect(Number(auditRows[0]?.count)).toBeGreaterThanOrEqual(9);
+
+    // A submission immediately before period closure must not be lost.
+    await db.query(
+      `UPDATE ${IES_SCHEMA}.self_reports SET trend='VERY_POSITIVE' WHERE id='risk-report'`,
+    );
+    await lifecycle.close(period.id, { reason: 'End of term' }, admin);
+    expect(await engine.recalculate(target)).toBeNull();
+    await worker.drain();
+    const final = await dashboard.analytics({ periodId: period.id }, operator);
+    expect(final.risk.byDimension.WELLBEING.MINIMAL).toBe(1);
+    expect(await risk.current(BEN_ACTIVE_ID, period.id, operator)).toHaveLength(
+      5,
+    );
+    await expect(
+      risk.recalculate(BEN_ACTIVE_ID, period.id, 'After closure', operator),
+    ).rejects.toThrow(ConflictException);
+    expect(await engine.recalculate(target)).toBeNull();
   });
 
   it('supports M3 PROGRESS models, rejects projections above scaleMax and enforces increasing progressPct', async () => {
@@ -493,6 +660,30 @@ describe('Academic tracking on Postgres (integration)', () => {
     );
     expect(third.detail.record.estimatedGrade).toBe(3.6);
     expect(third.detail.record.finalGrade).toBe(3.6);
+
+    await db.query(
+      `INSERT INTO ${IES_SCHEMA}.wellbeing_indicators (id, tracking_record_id, dimension, indicator, value, updated_at)
+       VALUES ('life-test', $1, 'LIFE_PROJECT', 'ACTION_PLAN', 'LOW', now())`,
+      [detail.record.id],
+    );
+    await db.query(
+      `INSERT INTO public.period_ies_configs (id, period_id, ies_id, closed, closed_at, updated_at)
+       VALUES ('close-ies-risk', $1, $2, true, now(), now())
+       ON CONFLICT (period_id, ies_id) DO UPDATE SET closed=true, closed_at=now()`,
+      [progPeriod.id, IES_ID],
+    );
+    await app.get(RiskWorker).drain();
+    const final = await app
+      .get(DashboardService)
+      .analytics({ periodId: progPeriod.id }, operator);
+    expect(final.risk.byDimension.LIFE_PROJECT.HIGH).toBe(1);
+    expect(
+      await app.get(RiskEngine).recalculate({
+        periodId: progPeriod.id,
+        iesId: IES_ID,
+        beneficiaryId: BEN_ACTIVE_ID,
+      }),
+    ).toBeNull();
   });
 
   it('serializes concurrent writes on the same tracking record via SELECT ... FOR UPDATE without lost updates', async () => {
