@@ -1,5 +1,5 @@
 /** Request and login limits. Each can be changed with its environment variable. */
-export const LOGIN_WINDOW_SECONDS = 300;
+export const LOGIN_WINDOW_SECONDS = 900;
 
 const read = (name: string, fallback: number): number =>
   Number(process.env[name]) || fallback;

@@ -1,5 +1,20 @@
 # docker-compose.yml
 
+# Both Redis instances are only reachable inside the network: no published port.
+x-redis: &redis
+  image: redis:7.4-alpine
+  healthcheck:
+    test: ['CMD-SHELL', 'redis-cli --user bdv ping | grep -qx PONG']
+    interval: 5s
+    timeout: 5s
+    retries: 10
+  deploy:
+    resources:
+      limits:
+        memory: ${REDIS_MEM_LIMIT:-192M}
+  networks:
+    - backend
+
 services:
   api:
     volumes:
@@ -66,7 +81,9 @@ services:
     depends_on:
       db:
         condition: service_healthy
-      redis:
+      redis-cache:
+        condition: service_healthy
+      redis-security:
         condition: service_healthy
     env_file:
       - ./.env
@@ -84,9 +101,8 @@ services:
       POSTGRES_DB: ${API_POSTGRES_DB:-${POSTGRES_DB:?}}
       DB_APP_USER: ${DB_APP_USER:-bdv_app}
       DB_APP_PASSWORD: ${DB_APP_PASSWORD:-bdv_app_dev_password}
-      REDIS_HOST: redis
-      REDIS_PORT: ${REDIS_INTERNAL_PORT:?}
-      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
+      REDIS_CACHE_URL: redis://bdv:${REDIS_PASSWORD:?}@redis-cache:6379
+      REDIS_SECURITY_URL: redis://bdv:${REDIS_PASSWORD:?}@redis-security:6379
     deploy:
       resources:
         limits:
@@ -168,26 +184,37 @@ services:
     networks:
       - backend
 
-  redis:
-    image: redis:7-alpine
+  redis-cache:
+    <<: *redis
     command:
       - sh
       - -ec
-      - exec redis-server --port "$$REDIS_PORT" --requirepass "$$REDISCLI_AUTH" --appendonly yes
+      # The API user runs no administrative nor destructive command (-@dangerous).
+      - |
+        exec redis-server --user default off \
+          --user bdv on ">$$REDISCLI_AUTH" '~bdv:*' +@all -@dangerous \
+          --maxmemory "$$REDIS_MAXMEMORY" --maxmemory-policy allkeys-lfu \
+          --save '' --appendonly no
     environment:
-      REDIS_PORT: ${REDIS_INTERNAL_PORT:?}
       REDISCLI_AUTH: ${REDIS_PASSWORD:?}
-    ports:
-      - '127.0.0.1:${REDIS_PORT:?}:${REDIS_INTERNAL_PORT:?}'
+      REDIS_MAXMEMORY: ${REDIS_CACHE_MAXMEMORY:-128mb}
+
+  redis-security:
+    <<: *redis
+    command:
+      - sh
+      - -ec
+      # The API user runs no administrative nor destructive command (-@dangerous).
+      - |
+        exec redis-server --user default off \
+          --user bdv on ">$$REDISCLI_AUTH" '~bdv:*' +@all -@dangerous \
+          --maxmemory "$$REDIS_MAXMEMORY" --maxmemory-policy noeviction \
+          --appendonly yes --appendfsync everysec
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?}
+      REDIS_MAXMEMORY: ${REDIS_SECURITY_MAXMEMORY:-128mb}
     volumes:
       - redisdata:/data
-    healthcheck:
-      test: ['CMD-SHELL', 'redis-cli -p "$$REDIS_PORT" ping | grep -qx PONG']
-      interval: 5s
-      timeout: 5s
-      retries: 10
-    networks:
-      - backend
 
 volumes:
   evidence_data:

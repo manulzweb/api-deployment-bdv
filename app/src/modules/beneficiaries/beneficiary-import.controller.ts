@@ -1,4 +1,9 @@
-import { Get, StreamableFile } from '@nestjs/common';
+import {
+  ImportIdempotencyService,
+  type ImportCheckpoint,
+} from './services/import-idempotency.service.js';
+import { z } from 'zod';
+import { Get, StreamableFile, Headers } from '@nestjs/common';
 import { XLSX_CONTENT_TYPE } from '../../common/utils/xlsx-writer.js';
 import { template } from './import/spanish-template.js';
 // cspell:words originalname
@@ -24,6 +29,9 @@ import {
   ApiTags,
   ApiTooManyRequestsResponse,
   ApiUnauthorizedResponse,
+  ApiHeader,
+  ApiUnprocessableEntityResponse,
+  ApiConflictResponse,
 } from '@nestjs/swagger';
 import {
   CurrentUser,
@@ -75,6 +83,8 @@ const TooManyUploads = () =>
   });
 
 /** Bulk import of beneficiaries (functional design, section 13). */
+const idempotencyKeySchema = z.uuid().optional();
+
 @ApiTags('Beneficiaries')
 @ApiBearerAuth()
 @Controller('beneficiaries')
@@ -82,6 +92,7 @@ const TooManyUploads = () =>
 export class BeneficiaryImportController {
   constructor(
     private readonly beneficiaryImportService: BeneficiaryImportService,
+    private readonly idempotency: ImportIdempotencyService,
   ) {}
 
   @Get('import/template')
@@ -210,20 +221,44 @@ export class BeneficiaryImportController {
     description: 'The file exceeds 2 MiB.',
     standardSchema: httpErrorSchema,
   })
+  @ApiHeader({
+    name: 'Idempotency-Key',
+    required: false,
+    description:
+      'UUID created once per import and repeated on its retries. A repeated key answers the first result without importing again.',
+  })
+  @ApiConflictResponse({ description: 'That key is still being processed.' })
+  @ApiUnprocessableEntityResponse({
+    description: 'That key was used with a different file.',
+  })
   @TooManyUploads()
   async importWorkbook(
     @UploadedFile() file: UploadedWorkbook | undefined,
     @CurrentUser() user: AuthUser,
+    @Headers('idempotency-key') header?: string,
   ): Promise<BeneficiaryImportResponseDto> {
     if (!file) {
       throw new BadRequestException(
         `An XLSX file is required in the "${IMPORT_FILE_FIELD}" field.`,
       );
     }
-    const result = await this.beneficiaryImportService.importWorkbook(
-      { content: file.buffer, fileName: file.originalname },
-      user,
+    const key = idempotencyKeySchema.safeParse(header);
+    if (!key.success) {
+      throw new BadRequestException('Idempotency-Key must be a UUID.');
+    }
+    const upload = { content: file.buffer, fileName: file.originalname };
+    const execute = async (checkpoint?: ImportCheckpoint) =>
+      BeneficiaryMapper.toImportResponse(
+        await this.beneficiaryImportService.importWorkbook(
+          upload,
+          user,
+          checkpoint,
+        ),
+      );
+    if (!key.data) return execute();
+    return this.idempotency.run(
+      { key: key.data, user, content: upload.content },
+      execute,
     );
-    return BeneficiaryMapper.toImportResponse(result);
   }
 }

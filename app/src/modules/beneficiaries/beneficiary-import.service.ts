@@ -1,3 +1,4 @@
+import type { ImportCheckpoint } from './services/import-idempotency.service.js';
 import { IesService } from '../ies/ies.service.js';
 import { ProgramsService } from '../programs/programs.service.js';
 import { normalized } from './import/spanish-template.js';
@@ -57,15 +58,28 @@ export class BeneficiaryImportService {
   async importWorkbook(
     file: ImportFile,
     user: AuthUser,
+    checkpoint?: ImportCheckpoint,
   ): Promise<BeneficiaryImport> {
     const validation = await this.review(file, user);
     const imported: BeneficiaryImport['imported'] = [];
-    const rejected = [...validation.rejectedRows];
+    const rejected = validation.rejectedRows.filter(
+      ({ row }) => !checkpoint?.done[String(row)],
+    );
 
     for (const { row, data } of validation.validRows) {
+      const earlier = checkpoint?.done[String(row)];
+      if (earlier) {
+        const beneficiary = await this.beneficiaries.findOne(earlier, user);
+        imported.push({ row, beneficiary });
+        continue;
+      }
       const outcome = await this.register(row, data, user);
       if ('beneficiary' in outcome) imported.push(outcome);
       else rejected.push(outcome);
+      await checkpoint?.record(
+        row,
+        'beneficiary' in outcome ? outcome.beneficiary.id : null,
+      );
     }
 
     return {

@@ -16,9 +16,9 @@
 
 ### 1. Autenticación y protección contra fuerza bruta
 
-- Fallos por correo normalizado: 3 cada 5 minutos; un ingreso correcto reinicia ese contador.
-- Fallos por IP: 30 cada 5 minutos; activan un retardo progresivo, no bloquean a toda la universidad.
-- Peticiones de login por IP: 300 cada 5 minutos. Peticiones autenticadas: 120 por minuto y usuario.
+- Fallos por correo normalizado: 3 cada 15 minutos; un ingreso correcto reinicia ese contador.
+- Fallos por IP: 30 cada 15 minutos; activan un retardo progresivo, no bloquean a toda la universidad.
+- Peticiones de login por IP: 300 cada 15 minutos. Peticiones autenticadas: 120 por minuto y usuario.
 - Los ingresos correctos no suman fallos; los intentos simultáneos se cuentan de forma atómica.
 - Umbrales configurables, ajustados con pruebas de carga.
 - Aplicar la misma política a todas las rutas de autenticación, incluyendo `/api/auth/sign-in/email` y sus equivalentes bajo el prefijo configurado.
@@ -439,9 +439,9 @@ Mantener H-08 pendiente hasta que el administrador de la organización habilite 
 
 | Recurso                                   |         TTL | Estrategia                 |
 | ----------------------------------------- | ----------: | -------------------------- |
-| Fallos de login por correo (3)            |   5 minutos | Sliding window log         |
-| Fallos de login por IP (30)               |   5 minutos | Sliding window log         |
-| Peticiones de login por IP (300)          |   5 minutos | Sliding window counter     |
+| Fallos de login por correo (3)            |  15 minutos | Sliding window log         |
+| Fallos de login por IP (30)               |  15 minutos | Sliding window log         |
+| Peticiones de login por IP (300)          |  15 minutos | Sliding window counter     |
 | Peticiones por usuario (120)              | 60 segundos | Sliding window counter     |
 | Dashboard                                 | 60 segundos | Cache-aside                |
 | Catálogos                                 |  15 minutos | Cache-aside + invalidación |

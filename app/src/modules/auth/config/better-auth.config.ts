@@ -4,7 +4,8 @@ import {
   type BetterAuthOptions,
   type GenericEndpointContext,
 } from 'better-auth';
-import { createAuthMiddleware } from 'better-auth/api';
+import { createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
+import { SessionChangeHooks } from './session-change-hooks.js';
 import { jwt, openAPI } from 'better-auth/plugins';
 import { CLIENT_IP_HEADER } from '../../../common/utils/client-ip.js';
 import { LoginThrottle, type LoginAttempt } from './login-throttle.js';
@@ -37,6 +38,7 @@ export function createBetterAuth(
   database?: BetterAuthOptions['database'],
   passwordReset = new PasswordResetHooks(),
   loginThrottle = new LoginThrottle(config.secret),
+  sessionChanges = new SessionChangeHooks(),
 ) {
   return betterAuth({
     baseURL: config.baseURL,
@@ -68,6 +70,8 @@ export function createBetterAuth(
       before: createAuthMiddleware(async (ctx) => {
         const attempt = loginAttempt(ctx);
         if (attempt) await loginThrottle.assertAllowed(attempt);
+        const userId = await userLosingSessions(ctx);
+        if (userId) await sessionChanges.changing(userId);
       }),
       after: createAuthMiddleware(async (ctx) => {
         const attempt = loginAttempt(ctx);
@@ -139,6 +143,31 @@ export function createBetterAuth(
       ...(process.env.NODE_ENV === 'production' ? [] : [openAPI()]),
     ],
   });
+}
+
+const SESSION_ENDING_PATHS = [
+  '/sign-out',
+  '/revoke-session',
+  '/revoke-sessions',
+  '/revoke-other-sessions',
+  '/change-password',
+];
+
+/** The user whose sessions the route is about to end; null for any other route. */
+async function userLosingSessions(
+  ctx: GenericEndpointContext & { body?: unknown },
+): Promise<string | null> {
+  if (ctx.path === '/reset-password') {
+    const token = (ctx.body as { token?: unknown } | undefined)?.token;
+    if (typeof token !== 'string') return null;
+    const found = await ctx.context.internalAdapter.findVerificationValue(
+      `reset-password:${token}`,
+    );
+    return found?.value ?? null;
+  }
+  if (!SESSION_ENDING_PATHS.includes(ctx.path ?? '')) return null;
+  const session = await getSessionFromCtx(ctx);
+  return session?.user.id ?? null;
 }
 
 /** The account and IP of an email sign-in; null for any other route. */

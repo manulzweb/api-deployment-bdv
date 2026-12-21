@@ -1,3 +1,6 @@
+import { ImportOperationDao } from './dao/import-operation.dao.js';
+import { PrismaImportOperationDao } from './dao/prisma-import-operation.dao.js';
+import { ImportIdempotencyService } from './services/import-idempotency.service.js';
 import { Module } from '@nestjs/common';
 import { CommonModule } from '../../common/common.module.js';
 import { TenantTransactionRunner } from '../../common/ports/tenant-transaction-runner.js';
@@ -24,6 +27,8 @@ import {
   imports: [CommonModule, IesModule, ProgramsModule, UsersModule],
   controllers: [BeneficiariesController, BeneficiaryImportController],
   providers: [
+    ImportIdempotencyService,
+    { provide: ImportOperationDao, useClass: PrismaImportOperationDao },
     BeneficiariesService,
     BeneficiaryImportService,
     { provide: BeneficiaryDao, useClass: PrismaBeneficiaryDao },

@@ -1,9 +1,12 @@
+import { AuthContextCache } from '../../common/ports/auth-context-cache.js';
+import { NoAuthContextCache } from '../../common/utils/pass-through-caches.js';
 import {
   ConflictException,
   ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import type { AuthUser } from '../../common/decorators/index.js';
 import type { Page } from '../../common/dto/page.js';
@@ -81,6 +84,8 @@ export class BeneficiariesService {
     private readonly programs: ProgramDirectory,
     private readonly studentAccounts: StudentAccountDao,
     private readonly invitation: AccountInvitation,
+    @Optional()
+    private readonly sessions: AuthContextCache = new NoAuthContextCache(),
   ) {}
 
   /** Registers an ACTIVE beneficiary in an IES within the user's scope. */
@@ -198,6 +203,7 @@ export class BeneficiariesService {
       // A link or session obtained through the old email must not survive
       // the change; it is undone with the edit if anything below fails.
       if (account?.emailChanged) {
+        await this.sessions.changing(account.id);
         await this.studentAccounts.revokeCredentials(account.id, tx);
       }
 

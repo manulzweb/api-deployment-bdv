@@ -1,4 +1,6 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ReadCache } from '../../common/ports/read-cache.js';
+import { PassThroughReadCache } from '../../common/utils/pass-through-caches.js';
+import { Injectable, NotFoundException, Optional } from '@nestjs/common';
 import type { AuthUser } from '../../common/decorators/index.js';
 import { ScopeService } from '../auth/index.js';
 import { DashboardDao, type CountRow } from './dao/dashboard.dao.js';
@@ -9,6 +11,8 @@ export class DashboardService {
   constructor(
     private readonly dashboard: DashboardDao,
     private readonly scope: ScopeService,
+    @Optional()
+    private readonly cache: ReadCache = new PassThroughReadCache(),
   ) {}
 
   async analytics(
@@ -35,11 +39,26 @@ export class DashboardService {
       dimensions,
       plans,
       byInstitution,
-    } = await this.dashboard.aggregate({
-      ...query,
-      iesId,
-      studentId: scoped.studentId,
-    });
+    } = await this.cache.getOrLoad(
+      {
+        namespace: 'dashboard',
+        // The scope is part of the key: no user can read another's figures.
+        key: JSON.stringify([
+          user.id,
+          user.role,
+          iesId,
+          scoped.studentId,
+          query,
+        ]),
+        ttlSeconds: 60,
+      },
+      () =>
+        this.dashboard.aggregate({
+          ...query,
+          iesId,
+          studentId: scoped.studentId,
+        }),
+    );
     const count = (rows: CountRow[], key: string) =>
       Number(rows.find((r) => r.key === key)?.count ?? 0);
     const statusMap = Object.fromEntries(

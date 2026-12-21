@@ -167,6 +167,7 @@ function corsOptions(origins: string[], production: boolean): CorsOptions {
       'Authorization',
       'X-CSRF-Token',
       'X-API-Key',
+      'Idempotency-Key',
     ],
     maxAge: 600,
     optionsSuccessStatus: 204,

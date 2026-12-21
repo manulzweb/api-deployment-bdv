@@ -14,6 +14,8 @@ const SECRETS = [
   'DATABASE_URL',
   'DB_APP_PASSWORD',
   'REDIS_PASSWORD',
+  'REDIS_CACHE_URL',
+  'REDIS_SECURITY_URL',
   'SMTP_PASS',
 ] as const;
 
@@ -32,6 +34,8 @@ const envSchema = z
     RATE_LIMIT_USER_PER_MINUTE: positive,
     BETTER_AUTH_URL: z.url().optional(),
     FRONTEND_URL: z.url().optional(),
+    REDIS_CACHE_URL: z.url().optional(),
+    REDIS_SECURITY_URL: z.url().optional(),
   })
   .superRefine((env, context) => {
     if (env.NODE_ENV !== 'production') return;

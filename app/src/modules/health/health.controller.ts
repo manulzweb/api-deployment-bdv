@@ -37,7 +37,8 @@ export class HealthController {
   @Public()
   @ApiOperation({
     summary: 'Check that the API can serve requests',
-    description: 'Public readiness check. It queries PostgreSQL.',
+    description:
+      'Public readiness check. It queries PostgreSQL and reports Redis, which never makes it fail.',
   })
   @ApiOkResponse({
     description: 'The API and its database answer.',

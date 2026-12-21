@@ -1,4 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import {
+  invalidatingAfter,
+  ReadCache,
+} from '../../../common/ports/read-cache.js';
+import { PassThroughReadCache } from '../../../common/utils/pass-through-caches.js';
+import { Injectable, Optional } from '@nestjs/common';
 import type { AuthUser } from '../../../common/decorators/index.js';
 import { GradingModelVersionStatus } from '../../../common/enums/index.js';
 import { AuditLogger } from '../../../common/ports/audit-logger.js';
@@ -16,6 +21,8 @@ import {
 } from './grading-models.service.js';
 
 /** Publication of a DRAFT version (HU-BE-03.3). */
+const GRADING_CACHE = 'grading-models';
+
 @Injectable()
 export class GradingModelPublicationService {
   constructor(
@@ -23,6 +30,8 @@ export class GradingModelPublicationService {
     private readonly gradingModelDao: GradingModelDao,
     private readonly transactions: TransactionRunner,
     private readonly audit: AuditLogger,
+    @Optional()
+    private readonly cache: ReadCache = new PassThroughReadCache(),
   ) {}
 
   /**
@@ -32,32 +41,36 @@ export class GradingModelPublicationService {
   async publish(id: string, user: AuthUser): Promise<GradingModelVersionView> {
     assertCatalogEditor(user);
 
-    return this.transactions.run(async (tx) => {
-      const current = await this.gradingModels.findVersion(id, tx);
-      assertIsDraft(current);
-      assertPublishable(current.model.modelType, current.version);
+    return invalidatingAfter(
+      this.cache,
+      GRADING_CACHE,
+      this.transactions.run(async (tx) => {
+        const current = await this.gradingModels.findVersion(id, tx);
+        assertIsDraft(current);
+        assertPublishable(current.model.modelType, current.version);
 
-      const version = await this.gradingModelDao.changeStatus(
-        id,
-        {
-          status: GradingModelVersionStatus.PUBLISHED,
-          publishedById: user.id,
-          publishedAt: new Date(),
-        },
-        tx,
-      );
-      await this.audit.record(
-        {
-          userId: user.id,
-          action: 'STATUS_CHANGE',
-          entity: GRADING_MODEL_VERSION_AUDIT_ENTITY,
-          entityId: id,
-          oldValue: current.version,
-          newValue: version,
-        },
-        tx,
-      );
-      return { model: current.model, version };
-    });
+        const version = await this.gradingModelDao.changeStatus(
+          id,
+          {
+            status: GradingModelVersionStatus.PUBLISHED,
+            publishedById: user.id,
+            publishedAt: new Date(),
+          },
+          tx,
+        );
+        await this.audit.record(
+          {
+            userId: user.id,
+            action: 'STATUS_CHANGE',
+            entity: GRADING_MODEL_VERSION_AUDIT_ENTITY,
+            entityId: id,
+            oldValue: current.version,
+            newValue: version,
+          },
+          tx,
+        );
+        return { model: current.model, version };
+      }),
+    );
   }
 }

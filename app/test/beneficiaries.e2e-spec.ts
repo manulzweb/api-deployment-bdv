@@ -46,6 +46,9 @@ import {
   FakeTenantTransactionRunner,
   RecordingAuditLogger,
 } from './support/recording-ports.js';
+import { ImportOperationDao } from '../src/modules/beneficiaries/dao/import-operation.dao.js';
+import { ImportIdempotencyService } from '../src/modules/beneficiaries/services/import-idempotency.service.js';
+import { InMemoryImportOperationDao } from './support/in-memory-import-operations.js';
 import { TestApi, type ApiSession } from './support/test-api.js';
 import { buildXlsx, type CellInput } from './support/xlsx-builder.js';
 
@@ -69,6 +72,8 @@ const invitation = {
   providers: [
     BeneficiariesService,
     BeneficiaryImportService,
+    ImportIdempotencyService,
+    { provide: ImportOperationDao, useClass: InMemoryImportOperationDao },
     { provide: ProgramsService, useValue: {} },
     { provide: BeneficiaryDao, useValue: dao },
     { provide: TenantTransactionRunner, useValue: transactions },

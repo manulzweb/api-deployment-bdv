@@ -1,8 +1,11 @@
+import { AuthContextCache } from '../../common/ports/auth-context-cache.js';
+import { NoAuthContextCache } from '../../common/utils/pass-through-caches.js';
 import {
   BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import type { AuthUser } from '../../common/decorators/index.js';
 import type { Page } from '../../common/dto/page.js';
@@ -27,6 +30,8 @@ export class UsersService {
     private readonly users: UsersDao,
     private readonly ies: IesService,
     private readonly invitation: AccountInvitation,
+    @Optional()
+    private readonly sessions: AuthContextCache = new NoAuthContextCache(),
   ) {}
 
   /** Creates an active account without a password and emails the setup link. */
@@ -58,7 +63,8 @@ export class UsersService {
   }
 
   /** Changes the name, the role or the IES of a Secretariat or operator account. */
-  update(id: string, dto: UpdateUserDto, actor: AuthUser): Promise<User> {
+  async update(id: string, dto: UpdateUserDto, actor: AuthUser): Promise<User> {
+    await this.sessions.changing(id);
     // Only a role change can take the last administrator away.
     if (dto.role === undefined) return this.applyUpdate(id, dto, actor);
     return this.users.withAdminsLocked((tx) =>
@@ -67,7 +73,12 @@ export class UsersService {
   }
 
   /** Moves the account to `status`, with the rules of each direction. */
-  changeStatus(id: string, status: UserStatus, actor: AuthUser): Promise<User> {
+  async changeStatus(
+    id: string,
+    status: UserStatus,
+    actor: AuthUser,
+  ): Promise<User> {
+    await this.sessions.changing(id);
     switch (status) {
       case UserStatus.ACTIVE:
         return this.activate(id, actor);
