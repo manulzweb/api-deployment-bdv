@@ -1,4 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { AuthContextCache } from '../../../common/ports/auth-context-cache.js';
+import { NoAuthContextCache } from '../../../common/utils/pass-through-caches.js';
 import { AuthenticationError } from '@nestjs/authentication';
 import {
   PERMISSIONS_BY_ROLE,
@@ -34,9 +36,14 @@ export class AuthenticatedUserService {
   constructor(
     private readonly sessions: SessionDao,
     private readonly users: UserDao,
+    @Optional()
+    private readonly cache: AuthContextCache = new NoAuthContextCache(),
   ) {}
 
   async find(userId: string, sessionId: string): Promise<AuthUser | null> {
+    const cached = await this.cache.lookup(userId, sessionId);
+    if (cached.user) return cached.user;
+
     // Layers 3 and 4 read independent rows: fetch them in one round trip.
     const [session, record] = await Promise.all([
       this.sessions.findById(sessionId),
@@ -68,7 +75,7 @@ export class AuthenticatedUserService {
     }
     const user = validated.data;
 
-    return {
+    const authUser: AuthUser = {
       id: user.id,
       sessionId: session.id,
       email: user.email,
@@ -77,6 +84,8 @@ export class AuthenticatedUserService {
       scope: scopeFor(user),
       permissions: PERMISSIONS_BY_ROLE[user.role],
     };
+    await cached.store(authUser, session.expiresAt);
+    return authUser;
   }
 }
 

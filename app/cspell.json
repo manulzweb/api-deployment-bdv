@@ -70,7 +70,17 @@
     "telefono",
     "testcontainers",
     "thallesp",
-    "tipado"
+    "tipado",
+    "cjson",
+    "ctid",
+    "pexpire",
+    "ratelimit",
+    "tonumber",
+    "withscores",
+    "zadd",
+    "zcard",
+    "zrange",
+    "zremrangebyscore"
   ],
   "import": ["@cspell/dict-es-es/cspell-ext.json"],
   "ignorePaths": ["src/generated/**"]

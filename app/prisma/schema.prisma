@@ -684,3 +684,33 @@ model ReportExport {
   @@index([status, availableAt], map: "report_exports_pending")
   @@map("report_exports")
 }
+
+/// Attempts of the sign-in limit while Redis is down.
+model LoginAttempt {
+  key String
+  at  DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([key, at])
+  @@ignore
+  @@map("login_attempts")
+}
+
+model IdempotencyKey {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  scope        String
+  userId       String   @map("user_id")
+  operation    String
+  key          String   @db.Uuid
+  requestHash  String   @map("request_hash")
+  status       String   @default("PROCESSING")
+  responseCode Int?     @map("response_code")
+  response     Json?
+  progress     Json     @default("{}")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+  expiresAt    DateTime @map("expires_at") @db.Timestamptz(3)
+
+  @@unique([scope, userId, operation, key])
+  @@index([expiresAt])
+  @@map("idempotency_keys")
+}

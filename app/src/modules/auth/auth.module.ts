@@ -8,6 +8,9 @@ import {
   type BetterAuth,
 } from './config/better-auth.config.js';
 import { PasswordResetHooks } from './config/password-reset-hooks.js';
+import { LoginThrottle } from './config/login-throttle.js';
+import { SessionChangeHooks } from './config/session-change-hooks.js';
+import { AuthRedisWiring } from './services/auth-redis-wiring.js';
 import { AUTH_CONFIG, BETTER_AUTH } from './constants/auth.tokens.js';
 import { AccessPolicy } from '../../common/guards/access.policy.js';
 import { JwtSignatureProvider } from './providers/jwt-signature.provider.js';
@@ -43,8 +46,17 @@ export class AuthModule {
     const config = options.config ?? readAuthConfig();
     const passwordResetHooks =
       options.passwordResetHooks ?? new PasswordResetHooks();
+    const loginThrottle = new LoginThrottle(config.secret);
+    const sessionChanges = new SessionChangeHooks();
     const auth =
-      options.auth ?? createBetterAuth(config, undefined, passwordResetHooks);
+      options.auth ??
+      createBetterAuth(
+        config,
+        undefined,
+        passwordResetHooks,
+        loginThrottle,
+        sessionChanges,
+      );
 
     return {
       module: AuthModule,
@@ -61,6 +73,9 @@ export class AuthModule {
         { provide: AUTH_CONFIG, useValue: config },
         { provide: BETTER_AUTH, useValue: auth },
         { provide: PasswordResetHooks, useValue: passwordResetHooks },
+        { provide: LoginThrottle, useValue: loginThrottle },
+        { provide: SessionChangeHooks, useValue: sessionChanges },
+        AuthRedisWiring,
         // Data layer
         SessionDao,
         UserDao,
@@ -75,6 +90,7 @@ export class AuthModule {
         AUTH_CONFIG,
         BETTER_AUTH,
         PasswordResetHooks,
+        LoginThrottle,
         AccessPolicy,
         ScopeService,
       ],

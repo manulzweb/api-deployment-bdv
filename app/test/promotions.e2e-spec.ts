@@ -17,6 +17,8 @@ import { AcademicTrackingModule } from '../src/modules/academic-tracking/academi
 import { EffectiveGradingModelDao } from '../src/modules/academic-tracking/dao/effective-grading-model.dao.js';
 import { TrackingRecordDao } from '../src/modules/academic-tracking/dao/tracking-record.dao.js';
 import { BeneficiariesModule } from '../src/modules/beneficiaries/beneficiaries.module.js';
+import { ImportOperationDao } from '../src/modules/beneficiaries/dao/import-operation.dao.js';
+import { InMemoryImportOperationDao } from './support/in-memory-import-operations.js';
 import { BeneficiaryDao } from '../src/modules/beneficiaries/dao/beneficiary.dao.js';
 import { StudentAccountDao } from '../src/modules/beneficiaries/dao/student-account.dao.js';
 import { IesDirectory } from '../src/modules/beneficiaries/ies-directory.js';
@@ -142,6 +144,8 @@ describe('Promotions (e2e)', () => {
           .useValue(riskDao.policies)
           .overrideProvider(AuditLogger)
           .useValue(audit)
+          .overrideProvider(ImportOperationDao)
+          .useClass(InMemoryImportOperationDao)
           .overrideProvider(TrackingRecordDao)
           .useValue(trackingDao)
           .overrideProvider(EffectiveGradingModelDao)

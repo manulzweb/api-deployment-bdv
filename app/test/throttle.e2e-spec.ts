@@ -31,21 +31,21 @@ describe('rate limiting behind a shared proxy', () => {
     },
   );
 
-  it('separates accounts, rejects request 101 and restores the quota after one second', async () => {
+  it('separates accounts, rejects request 121 and restores the quota after one minute', async () => {
     const api = await TestApi.start([RateLimitModule]);
     try {
       const first = await api.signInAs(Role.ADMIN);
       const second = await api.signInAs(Role.ADMIN);
       vi.useFakeTimers({ toFake: ['Date'] });
-      for (let i = 0; i < 100; i++) {
+      for (let i = 0; i < 120; i++) {
         await first.get('/auth/me').expect(200);
       }
       await first.get('/auth/me').expect(429);
       await second
         .get('/auth/me')
         .expect(200)
-        .expect('X-RateLimit-Remaining', '99');
-      vi.advanceTimersByTime(1001);
+        .expect('X-RateLimit-Remaining', '119');
+      vi.advanceTimersByTime(60_001);
       await first.get('/auth/me').expect(200);
     } finally {
       await api.close();

@@ -1,9 +1,15 @@
+import {
+  invalidatingAfter,
+  ReadCache,
+} from '../../../common/ports/read-cache.js';
+import { PassThroughReadCache } from '../../../common/utils/pass-through-caches.js';
 import type { CreateVersionDto } from '../schemas/create-version.schema.js';
 import {
   ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import type { AuthUser } from '../../../common/decorators/index.js';
 import type { Page } from '../../../common/dto/page.js';
@@ -53,12 +59,16 @@ export function assertCatalogEditor(user: AuthUser): void {
 }
 
 /** Templates, registration, queries and editing of DRAFT versions. */
+const GRADING_CACHE = 'grading-models';
+
 @Injectable()
 export class GradingModelsService {
   constructor(
     private readonly gradingModelDao: GradingModelDao,
     private readonly transactions: TransactionRunner,
     private readonly audit: AuditLogger,
+    @Optional()
+    private readonly cache: ReadCache = new PassThroughReadCache(),
   ) {}
 
   /** Registers a model with its version 1 as a DRAFT. */
@@ -71,37 +81,41 @@ export class GradingModelsService {
     const content = toContentInput(dto);
     assertValidDraft(modelType, content);
 
-    return this.transactions.run(async (tx) => {
-      await this.assertCodeIsAvailable(code, tx);
+    return invalidatingAfter(
+      this.cache,
+      GRADING_CACHE,
+      this.transactions.run(async (tx) => {
+        await this.assertCodeIsAvailable(code, tx);
 
-      const model = await this.gradingModelDao.createModel(
-        { code: code.toUpperCase(), name, modelType, active: true },
-        tx,
-      );
-      const version = await this.gradingModelDao.createVersion(
-        {
-          ...content,
-          gradingModelId: model.id,
-          version: FIRST_VERSION,
-          sourceVersionId: null,
-          status: GradingModelVersionStatus.DRAFT,
-          publishedById: null,
-          publishedAt: null,
-        },
-        tx,
-      );
-      await this.audit.record(
-        {
-          userId: user.id,
-          action: 'CREATE',
-          entity: GRADING_MODEL_AUDIT_ENTITY,
-          entityId: model.id,
-          newValue: { model, version },
-        },
-        tx,
-      );
-      return { model, version };
-    });
+        const model = await this.gradingModelDao.createModel(
+          { code: code.toUpperCase(), name, modelType, active: true },
+          tx,
+        );
+        const version = await this.gradingModelDao.createVersion(
+          {
+            ...content,
+            gradingModelId: model.id,
+            version: FIRST_VERSION,
+            sourceVersionId: null,
+            status: GradingModelVersionStatus.DRAFT,
+            publishedById: null,
+            publishedAt: null,
+          },
+          tx,
+        );
+        await this.audit.record(
+          {
+            userId: user.id,
+            action: 'CREATE',
+            entity: GRADING_MODEL_AUDIT_ENTITY,
+            entityId: model.id,
+            newValue: { model, version },
+          },
+          tx,
+        );
+        return { model, version };
+      }),
+    );
   }
 
   /** A revision never replaces the published version in place. */
@@ -110,56 +124,71 @@ export class GradingModelsService {
     user: AuthUser,
   ): Promise<GradingModelVersionView> {
     assertCatalogEditor(user);
-    return this.transactions.run(async (tx) => {
-      const { model, version: source } = await this.findVersion(
-        dto.sourceVersionId,
-        tx,
-      );
-      const versions = await this.gradingModelDao.findVersionsByModel(
-        model.id,
-        tx,
-      );
-      if (
-        source.status !== GradingModelVersionStatus.PUBLISHED ||
-        versions.some((row) => row.version > source.version)
-      ) {
-        throw new ConflictException(
-          'Only the latest published version can be revised.',
+    return invalidatingAfter(
+      this.cache,
+      GRADING_CACHE,
+      this.transactions.run(async (tx) => {
+        const { model, version: source } = await this.findVersion(
+          dto.sourceVersionId,
+          tx,
         );
-      }
-      const { id, components, promotionRules, riskRules, ...content } =
-        withoutTimestamps(source);
-      const version = await this.gradingModelDao.createVersion(
-        {
-          ...content,
-          components: components.map(({ id: _id, ...item }) => item),
-          promotionRules: promotionRules.map(({ id: _id, ...item }) => item),
-          riskRules: riskRules.map(({ id: _id, ...item }) => item),
-          version: source.version + 1,
-          sourceVersionId: id,
-          status: GradingModelVersionStatus.DRAFT,
-          publishedAt: null,
-          publishedById: null,
-        },
-        tx,
-      );
-      await this.audit.record(
-        {
-          userId: user.id,
-          action: 'CREATE',
-          entity: GRADING_MODEL_VERSION_AUDIT_ENTITY,
-          entityId: version.id,
-          newValue: version,
-          reason: dto.reason,
-        },
-        tx,
-      );
-      return { model, version };
-    });
+        const versions = await this.gradingModelDao.findVersionsByModel(
+          model.id,
+          tx,
+        );
+        if (
+          source.status !== GradingModelVersionStatus.PUBLISHED ||
+          versions.some((row) => row.version > source.version)
+        ) {
+          throw new ConflictException(
+            'Only the latest published version can be revised.',
+          );
+        }
+        const { id, components, promotionRules, riskRules, ...content } =
+          withoutTimestamps(source);
+        const version = await this.gradingModelDao.createVersion(
+          {
+            ...content,
+            components: components.map(({ id: _id, ...item }) => item),
+            promotionRules: promotionRules.map(({ id: _id, ...item }) => item),
+            riskRules: riskRules.map(({ id: _id, ...item }) => item),
+            version: source.version + 1,
+            sourceVersionId: id,
+            status: GradingModelVersionStatus.DRAFT,
+            publishedAt: null,
+            publishedById: null,
+          },
+          tx,
+        );
+        await this.audit.record(
+          {
+            userId: user.id,
+            action: 'CREATE',
+            entity: GRADING_MODEL_VERSION_AUDIT_ENTITY,
+            entityId: version.id,
+            newValue: version,
+            reason: dto.reason,
+          },
+          tx,
+        );
+        return { model, version };
+      }),
+    );
   }
 
   /** One page of the catalog, each model with its versions. */
-  async findAll({
+  findAll(query: GradingModelQueryDto): Promise<Page<GradingModelView>> {
+    return this.cache.getOrLoad(
+      {
+        namespace: GRADING_CACHE,
+        key: JSON.stringify(['list', query]),
+        ttlSeconds: 600,
+      },
+      () => this.loadAll(query),
+    );
+  }
+
+  private async loadAll({
     page,
     limit,
     ...filter
@@ -234,29 +263,33 @@ export class GradingModelsService {
     assertCatalogEditor(user);
     const content = toContentInput(dto);
 
-    return this.transactions.run(async (tx) => {
-      const current = await this.findVersion(id, tx);
-      assertIsDraft(current);
-      assertValidDraft(current.model.modelType, content);
+    return invalidatingAfter(
+      this.cache,
+      GRADING_CACHE,
+      this.transactions.run(async (tx) => {
+        const current = await this.findVersion(id, tx);
+        assertIsDraft(current);
+        assertValidDraft(current.model.modelType, content);
 
-      const version = await this.gradingModelDao.replaceContent(
-        id,
-        content,
-        tx,
-      );
-      await this.audit.record(
-        {
-          userId: user.id,
-          action: 'UPDATE',
-          entity: GRADING_MODEL_VERSION_AUDIT_ENTITY,
-          entityId: id,
-          oldValue: current.version,
-          newValue: version,
-        },
-        tx,
-      );
-      return { model: current.model, version };
-    });
+        const version = await this.gradingModelDao.replaceContent(
+          id,
+          content,
+          tx,
+        );
+        await this.audit.record(
+          {
+            userId: user.id,
+            action: 'UPDATE',
+            entity: GRADING_MODEL_VERSION_AUDIT_ENTITY,
+            entityId: id,
+            oldValue: current.version,
+            newValue: version,
+          },
+          tx,
+        );
+        return { model: current.model, version };
+      }),
+    );
   }
 
   private async withVersions(model: GradingModel): Promise<GradingModelView> {

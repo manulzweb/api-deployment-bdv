@@ -13,6 +13,7 @@ import { AuthModule } from './modules/auth/index.js';
 import { BeneficiariesModule } from './modules/beneficiaries/beneficiaries.module.js';
 import { CondonationPlansModule } from './modules/condonation-plans/condonation-plans.module.js';
 import configuration from './config/configuration.js';
+import { validateEnv } from './config/env.schema.js';
 import { GradingModelsModule } from './modules/grading-models/grading-models.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { IesModule } from './modules/ies/ies.module.js';
@@ -26,6 +27,7 @@ import { SelfReportsModule } from './modules/self-reports/self-reports.module.js
 import { EvidencesModule } from './modules/evidences/evidences.module.js';
 import { WellbeingModule } from './modules/wellbeing/wellbeing.module.js';
 import { PrismaModule } from './database/prisma.module.js';
+import { RedisModule } from './database/redis/redis.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { AlertSweepModule } from './modules/notifications/alert-sweep.module.js';
 import { DashboardModule } from './modules/dashboard/dashboard.module.js';
@@ -36,10 +38,12 @@ import { RiskOverviewModule } from './modules/risk/risk-overview.module.js';
     ConfigModule.forRoot({
       isGlobal: true,
       load: [configuration],
+      validate: validateEnv,
       // docker compose reads .env at the repository root; an app/.env, if any, wins.
       envFilePath: ['.env', '../.env'],
     }),
     PrismaModule,
+    RedisModule,
     HealthModule,
     MailModule,
     AuditModule,
