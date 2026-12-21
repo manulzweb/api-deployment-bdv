@@ -12,6 +12,8 @@ export const EvidenceMapper = {
       id: evidence.id,
       beneficiaryId: evidence.beneficiaryId,
       planId: evidence.planId ?? null,
+      interviewId: evidence.interviewId ?? null,
+      trackingRecordId: evidence.trackingRecordId ?? null,
       previousEvidenceId: evidence.previousEvidenceId ?? null,
       reviewComment: evidence.reviewComment ?? null,
       reviewedAt: evidence.reviewedAt?.toISOString() ?? null,

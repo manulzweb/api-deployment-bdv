@@ -23,6 +23,8 @@ enum AuditAction {
   PERIOD_REOPEN
   EVIDENCE_UPLOAD
   REPORT_EXPORT
+  /// Download of an evidence file: who read which personal document.
+  EVIDENCE_DOWNLOAD
 }
 
 // Audit log. Insert and read only: the migration adds a trigger that

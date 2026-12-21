@@ -1,9 +1,13 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { Readable } from 'node:stream';
+import { buffer } from 'node:stream/consumers';
 import {
   BadRequestException,
   Injectable,
+  InternalServerErrorException,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import type { AuthUser } from '../../common/decorators/index.js';
 import type { Page } from '../../common/dto/page.js';
@@ -14,6 +18,10 @@ import {
   StoredFileNotFoundError,
   type StoredFileRef,
 } from '../../common/ports/file-storage.js';
+import {
+  MalwareScanner,
+  MalwareScannerUnavailableError,
+} from '../../common/ports/malware-scanner.js';
 import { TenantTransactionRunner } from '../../common/ports/tenant-transaction-runner.js';
 import type { Transaction } from '../../common/ports/transaction-runner.js';
 import { toPage } from '../../common/utils/to-page.js';
@@ -26,8 +34,7 @@ import { IesFolderDirectory } from './ies-folder-directory.js';
 import { PeriodDirectory } from './period-directory.js';
 import {
   checkEvidenceFile,
-  EVIDENCE_EXTENSIONS,
-  EVIDENCE_MIME_TYPES,
+  storedFileType,
   type UploadedEvidenceFile,
 } from './rules/evidence-file.js';
 
@@ -58,11 +65,13 @@ export class EvidencesService {
     private readonly beneficiaries: BeneficiaryDirectory,
     private readonly periods: PeriodDirectory,
     private readonly iesFolders: IesFolderDirectory,
+    private readonly scanner: MalwareScanner,
   ) {}
 
   /**
-   * Stores the file first and then its record. If the record fails, the file
-   * is deleted again, so a file never stays without its evidence.
+   * Checks the file (type, content and malware) before anything is written,
+   * then stores the file and its record. If the record fails, the file is
+   * deleted again, so a file never stays without its evidence.
    */
   async upload(
     { beneficiaryId, dto, file }: EvidenceUpload,
@@ -71,13 +80,14 @@ export class EvidencesService {
     // The scope goes first: only a user who reaches the beneficiary gets
     // the content of the file parsed.
     const owner = await this.beneficiaries.findAccessible(beneficiaryId, user);
-    const format = assertAllowedFile(file);
+    const { format, storedExtension } = assertAllowedFile(file);
     await this.periods.assertExists(dto.periodId);
+    await this.assertNoMalware(file.content, beneficiaryId, user);
 
     const id = randomUUID();
     const stored: StoredFileRef = {
       folder: await this.iesFolders.folderOf(owner.iesId),
-      name: `${id}.${EVIDENCE_EXTENSIONS[format]}`,
+      name: `${id}.${storedExtension}`,
     };
     await this.storage.write(stored, file.content);
 
@@ -134,7 +144,7 @@ export class EvidencesService {
     beneficiaryId: string,
     evidenceId: string,
     status: 'ACCEPTED' | 'REJECTED',
-    comment: string,
+    comment: string | null,
     user: AuthUser,
   ): Promise<Evidence> {
     const owner = await this.beneficiaries.findAccessible(beneficiaryId, user);
@@ -174,14 +184,81 @@ export class EvidencesService {
     user: AuthUser,
   ): Promise<EvidenceDownload> {
     const evidence = await this.findOne(beneficiaryId, evidenceId, user);
-    const extension = EVIDENCE_EXTENSIONS[evidence.fileFormat];
+    const { extension, mimeType } = storedFileType(
+      toStoredFile(evidence.filePath).name,
+      evidence.fileFormat,
+    );
+    const content = await this.readVerified(evidence);
+
+    // Who read which personal document stays in the audit log.
+    await this.transactions.run(evidence.iesId, (tx) =>
+      this.audit.record(
+        {
+          userId: user.id,
+          action: 'EVIDENCE_DOWNLOAD',
+          entity: AUDIT_ENTITY,
+          entityId: evidence.id,
+          iesId: evidence.iesId,
+          studentId: evidence.beneficiaryId,
+          newValue: { version: evidence.version, fileHash: evidence.fileHash },
+        },
+        tx,
+      ),
+    );
 
     return {
       evidence,
       fileName: `evidence-${evidence.id}.${extension}`,
-      mimeType: EVIDENCE_MIME_TYPES[evidence.fileFormat],
-      content: await this.openFile(evidence),
+      mimeType,
+      content: Readable.from([content]),
     };
+  }
+
+  /**
+   * Refuses an infected file (400) and, when the scanner cannot answer, any
+   * file (503): nothing is stored without a clean verdict.
+   */
+  private async assertNoMalware(
+    content: Buffer,
+    beneficiaryId: string,
+    user: AuthUser,
+  ): Promise<void> {
+    let verdict;
+    try {
+      verdict = await this.scanner.scan(content);
+    } catch (error) {
+      if (!(error instanceof MalwareScannerUnavailableError)) throw error;
+      this.logger.error(error.message);
+      throw new ServiceUnavailableException(
+        'Files cannot be checked for malware right now; try again later.',
+      );
+    }
+    if (!verdict.clean) {
+      this.logger.warn(
+        `Malware "${verdict.signature}" refused in an upload of user ${user.id} for beneficiary ${beneficiaryId}.`,
+      );
+      throw new BadRequestException(
+        'The file contains malware and was not stored.',
+      );
+    }
+  }
+
+  /**
+   * Reads the stored file and checks it against the SHA-256 saved at the
+   * upload: a file changed on the disk is never served.
+   */
+  private async readVerified(evidence: Evidence): Promise<Buffer> {
+    const content = await buffer(await this.openFile(evidence));
+    const hash = createHash('sha256').update(content).digest('hex');
+    if (hash !== evidence.fileHash) {
+      this.logger.error(
+        `The file of evidence ${evidence.id} does not match its SHA-256.`,
+      );
+      throw new InternalServerErrorException(
+        'The stored file failed its integrity check.',
+      );
+    }
+    return content;
   }
 
   private async insert(
@@ -204,6 +281,8 @@ export class EvidencesService {
         beneficiaryId,
         iesId,
         planId: dto.planId ?? null,
+        interviewId: dto.interviewId ?? null,
+        trackingRecordId: dto.trackingRecordId ?? null,
         previousEvidenceId: dto.previousEvidenceId ?? null,
         periodId: dto.periodId,
         evidenceType: dto.evidenceType,
@@ -258,10 +337,13 @@ export class EvidencesService {
   }
 }
 
-function assertAllowedFile(file: UploadedEvidenceFile): EvidenceFileFormat {
+function assertAllowedFile(file: UploadedEvidenceFile): {
+  format: EvidenceFileFormat;
+  storedExtension: string;
+} {
   const check = checkEvidenceFile(file);
   if (!check.valid) throw new BadRequestException(check.problem);
-  return check.format;
+  return check;
 }
 
 function evidenceNotFound(id: string): NotFoundException {
@@ -277,11 +359,19 @@ function toStoredFile(filePath: string): StoredFileRef {
   return { folder, name };
 }
 
-/** The audit log keeps the file data, not its content nor its path. */
+/**
+ * The audit log keeps the file data and what it is attached to, not its
+ * content nor its path. A new version shows its number and the one it replaces.
+ */
 function auditedUpload(evidence: Evidence): object {
   return {
     id: evidence.id,
     periodId: evidence.periodId,
+    planId: evidence.planId ?? null,
+    interviewId: evidence.interviewId ?? null,
+    trackingRecordId: evidence.trackingRecordId ?? null,
+    previousEvidenceId: evidence.previousEvidenceId ?? null,
+    version: evidence.version,
     evidenceType: evidence.evidenceType,
     fileFormat: evidence.fileFormat,
     sizeBytes: evidence.sizeBytes,

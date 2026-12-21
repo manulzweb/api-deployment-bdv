@@ -74,6 +74,10 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: ${REDIS_INTERNAL_PORT:?}
       REDIS_PASSWORD: ${REDIS_PASSWORD:?}
+      # Every evidence upload is scanned; while clamd is not ready, uploads
+      # answer 503 and nothing is stored.
+      CLAMAV_HOST: clamav
+      CLAMAV_PORT: 3310
     deploy:
       resources:
         limits:
@@ -176,7 +180,31 @@ services:
     networks:
       - backend
 
+  # Malware scanner of the evidence uploads. Only the API reaches it, on the
+  # internal network; freshclam inside the image keeps the signatures up to
+  # date. The first start downloads them and takes a few minutes.
+  clamav:
+    image: clamav/clamav:1.4
+    volumes:
+      - clamav_db:/var/lib/clamav
+    healthcheck:
+      test: ['CMD', 'clamdcheck.sh']
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 5m
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: '${CLAMAV_CPU_LIMIT:-1}'
+          # clamd holds the signatures twice while it reloads them.
+          memory: ${CLAMAV_MEM_LIMIT:-3G}
+    networks:
+      - backend
+
 volumes:
+  clamav_db:
   evidence_data:
   redisdata:
   pgdata:

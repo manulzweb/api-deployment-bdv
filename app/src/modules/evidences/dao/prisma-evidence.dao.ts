@@ -7,16 +7,18 @@ import {
 import type { PageRows } from '../../../common/dto/page.js';
 import type { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
 import type {
+  CondonationPlanStatus,
   EvidenceFileFormat,
   EvidenceStatus,
 } from '../../../common/enums/index.js';
 import type { Transaction } from '../../../common/ports/transaction-runner.js';
 import { TenantPrismaService } from '../../../database/tenant-prisma.service.js';
-import type {
-  Evidence as EvidenceRow,
+import {
   Prisma as TenantPrisma,
+  type Evidence as EvidenceRow,
 } from '../../../generated/prisma-tenant/client.js';
 import type { Evidence } from '../evidences.types.js';
+import { assertPlanAcceptsEvidence } from '../rules/plan-evidence.js';
 import {
   EvidenceDao,
   type EvidenceFilter,
@@ -37,7 +39,7 @@ export class PrismaEvidenceDao extends EvidenceDao {
     id: string,
     beneficiaryId: string,
     status: 'ACCEPTED' | 'REJECTED',
-    comment: string,
+    comment: string | null,
     userId: string,
     tx: Transaction,
   ): Promise<Evidence | null> {
@@ -73,31 +75,74 @@ export class PrismaEvidenceDao extends EvidenceDao {
         throw new ConflictException(
           'The beneficiary has completed condonation.',
         );
-      const plan = await client.condonationPlan.findFirst({
-        where: {
-          id: fields.planId,
-          beneficiaryId: fields.beneficiaryId,
-          periodId: fields.periodId,
-        },
-        select: { id: true },
-      });
+      // FOR SHARE holds the status until the commit: a status change of the
+      // plan (a compare-and-set UPDATE) waits for the upload, or the upload
+      // reads the status it left.
+      const schema = TenantPrisma.raw(
+        '"' + (await this.tenants.schemaOf(iesId)) + '"',
+      );
+      const [plan] = await client.$queryRaw<
+        { status: CondonationPlanStatus }[]
+      >`
+        SELECT status FROM ${schema}.condonation_plans
+        WHERE id = ${fields.planId}
+          AND beneficiary_id = ${fields.beneficiaryId}
+          AND period_id = ${fields.periodId}
+        FOR SHARE`;
       if (!plan)
         throw new NotFoundException(
           'Plan not found for this beneficiary and period.',
         );
+      assertPlanAcceptsEvidence(plan.status);
     }
+    const owned = {
+      beneficiaryId: fields.beneficiaryId,
+      periodId: fields.periodId,
+    };
+    if (
+      fields.interviewId &&
+      !(await client.interview.findFirst({
+        where: { id: fields.interviewId, ...owned },
+        select: { id: true },
+      }))
+    )
+      throw new NotFoundException(
+        'Interview not found for this beneficiary and period.',
+      );
+    if (
+      fields.trackingRecordId &&
+      !(await client.trackingRecord.findFirst({
+        where: { id: fields.trackingRecordId, ...owned },
+        select: { id: true },
+      }))
+    )
+      throw new NotFoundException(
+        'Tracking record not found for this beneficiary and period.',
+      );
     if (fields.previousEvidenceId) {
+      // A new version belongs to the same evidence: same owner, period,
+      // attachments and type.
       const previous = await client.evidence.findFirst({
         where: {
           id: fields.previousEvidenceId,
-          beneficiaryId: fields.beneficiaryId,
-          periodId: fields.periodId,
+          ...owned,
           planId: fields.planId ?? null,
+          interviewId: fields.interviewId ?? null,
+          trackingRecordId: fields.trackingRecordId ?? null,
           evidenceType: fields.evidenceType,
         },
       });
       if (!previous)
         throw new NotFoundException('Previous evidence not found.');
+      // Only the latest version is replaced: two versions never share a number.
+      const newer = await client.evidence.findFirst({
+        where: { previousEvidenceId: previous.id },
+        select: { id: true },
+      });
+      if (newer)
+        throw new ConflictException(
+          'The previous evidence already has a newer version; replace the latest one.',
+        );
       const row = await client.evidence.create({
         data: { ...fields, version: previous.version + 1 },
       });
@@ -139,6 +184,8 @@ function toEvidence(iesId: string, row: EvidenceRow): Evidence {
     iesId,
     periodId: row.periodId,
     planId: row.planId,
+    interviewId: row.interviewId,
+    trackingRecordId: row.trackingRecordId,
     previousEvidenceId: row.previousEvidenceId,
     reviewComment: row.reviewComment,
     reviewedAt: row.reviewedAt,

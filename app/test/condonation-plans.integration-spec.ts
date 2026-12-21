@@ -19,6 +19,7 @@ import {
   BeneficiaryStatus,
   CondonationPlanStatus as Status,
   DurationUnit,
+  EvidenceFileFormat,
   PlanReviewDecision,
   Role,
 } from '../src/common/enums/index.js';
@@ -31,6 +32,8 @@ import { PrismaService } from '../src/database/prisma.service.js';
 import { TenantPrismaService } from '../src/database/tenant-prisma.service.js';
 import { ScopeService } from '../src/modules/auth/index.js';
 import { PrismaBeneficiaryDao } from '../src/modules/beneficiaries/dao/prisma-beneficiary.dao.js';
+import type { NewEvidence } from '../src/modules/evidences/dao/evidence.dao.js';
+import { PrismaEvidenceDao } from '../src/modules/evidences/dao/prisma-evidence.dao.js';
 import { ActivityCatalogDao } from '../src/modules/condonation-plans/dao/activity-catalog.dao.js';
 import { ActivityExecutionDao } from '../src/modules/condonation-plans/dao/activity-execution.dao.js';
 import { CondonationPlanDao } from '../src/modules/condonation-plans/dao/condonation-plan.dao.js';
@@ -240,7 +243,34 @@ describe('Condonation plans on Postgres (integration)', () => {
       { id: plan.id, iesId: IES, intensityHours: 40.25, trafficLight: null },
     ]);
 
+    const evidenceDao = new PrismaEvidenceDao(app.get(TenantPrismaService));
+    const tenantTx = app.get(TenantTransactionRunner);
+    const planEvidence = (id: string, periodId = PERIOD): NewEvidence => ({
+      id,
+      beneficiaryId,
+      iesId: IES,
+      planId: plan.id,
+      previousEvidenceId: null,
+      periodId,
+      evidenceType: 'REPORT',
+      description: null,
+      filePath: `x/${id}.pdf`,
+      fileFormat: EvidenceFileFormat.PDF,
+      sizeBytes: 10,
+      fileHash: '0'.repeat(64),
+      uploadedById: operator.id,
+      reviewComment: null,
+      reviewedAt: null,
+      reviewedById: null,
+    });
+    const uploadToPlan = (evidence: NewEvidence) =>
+      tenantTx.run(IES, (tx) => evidenceDao.create(evidence, tx));
+
     await workflow.submit(plan.id, operator);
+    // A plan in review does not take evidences (F10).
+    await expect(
+      uploadToPlan(planEvidence('ev-in-review')),
+    ).rejects.toMatchObject({ status: 409 });
     await workflow.review(
       plan.id,
       { decision: PlanReviewDecision.REJECT, observations: 'Fix the dates.' },
@@ -311,7 +341,44 @@ describe('Condonation plans on Postgres (integration)', () => {
       },
       operator,
     );
+    await expect(uploadToPlan(planEvidence('ev-run'))).resolves.toMatchObject({
+      planId: plan.id,
+    });
+    await expect(
+      uploadToPlan(planEvidence('ev-other-period', 'period-elsewhere')),
+    ).rejects.toMatchObject({ status: 404 });
+    // A new version keeps the previous row; only the latest is replaced.
+    await expect(
+      uploadToPlan({
+        ...planEvidence('ev-run-2'),
+        previousEvidenceId: 'ev-run',
+      }),
+    ).resolves.toMatchObject({ version: 2, previousEvidenceId: 'ev-run' });
+    await expect(
+      uploadToPlan({
+        ...planEvidence('ev-run-3'),
+        previousEvidenceId: 'ev-run',
+      }),
+    ).rejects.toMatchObject({ status: 409 });
+    const { rows: storedVersions } = await db.query<{
+      id: string;
+      version: number;
+    }>(
+      `SELECT id, version FROM ${SCHEMA}.evidences WHERE id LIKE 'ev-run%' ORDER BY version`,
+    );
+    expect(storedVersions).toEqual([
+      { id: 'ev-run', version: 1 },
+      { id: 'ev-run-2', version: 2 },
+    ]);
+    await db.query(
+      `DELETE FROM ${SCHEMA}.evidences WHERE id IN ('ev-run-2', 'ev-run')`,
+    );
+
     await workflow.submitReport(plan.id, operator);
+    // The submitted report locks the plan for new evidences (F10).
+    await expect(uploadToPlan(planEvidence('ev-late'))).rejects.toMatchObject({
+      status: 409,
+    });
     const evaluated = await workflow.evaluate(
       plan.id,
       { result: Status.COMPLETED },
@@ -321,6 +388,9 @@ describe('Condonation plans on Postgres (integration)', () => {
       status: Status.COMPLETED,
       trafficLight: 'GREEN',
     });
+    await expect(
+      uploadToPlan(planEvidence('ev-evaluated')),
+    ).rejects.toMatchObject({ status: 409 });
 
     const { rows } = await db.query<{ action: string }>(
       `SELECT action FROM public.audit_logs WHERE entity_id = $1 ORDER BY created_at, id`,

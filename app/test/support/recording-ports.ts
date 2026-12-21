@@ -14,6 +14,11 @@ import {
   type AuditRecordInput,
 } from '../../src/common/ports/audit-log-writer.js';
 import { EventPublisher } from '../../src/common/ports/event-publisher.js';
+import {
+  MalwareScanner,
+  MalwareScannerUnavailableError,
+  type MalwareScanResult,
+} from '../../src/common/ports/malware-scanner.js';
 import { TenantTransactionRunner } from '../../src/common/ports/tenant-transaction-runner.js';
 import {
   TransactionRunner,
@@ -95,5 +100,26 @@ export class RecordingAuditLogWriter extends AuditLogWriter {
   async record(input: AuditRecordInput, tx?: Transaction): Promise<void> {
     this.records.push(input);
     this.transactions.push(tx);
+  }
+}
+
+/** The EICAR test string: every antivirus reports it as a virus. */
+export const EICAR =
+  'X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*';
+
+/**
+ * A scanner that finds the EICAR string anywhere in the content, and that can
+ * be put out of service to test the uploads while it is down.
+ */
+export class FakeMalwareScanner extends MalwareScanner {
+  down = false;
+  readonly scanned: Buffer[] = [];
+
+  async scan(content: Buffer): Promise<MalwareScanResult> {
+    if (this.down) throw new MalwareScannerUnavailableError('test outage');
+    this.scanned.push(content);
+    return content.includes(EICAR)
+      ? { clean: false, signature: 'Eicar-Test-Signature' }
+      : { clean: true };
   }
 }
