@@ -1022,4 +1022,44 @@ describe('Wellbeing indicators on Postgres (integration)', () => {
       expect(rows[0]).toEqual({ value: 'MEDIUM' });
     });
   });
+  it('persists a second monthly cycle without overwriting the first', async () => {
+    const target = await openPeriodWithRecord(
+      'WB-INT-2031-1',
+      '2031-01-15',
+      '2031-06-30',
+    );
+    const body = level(
+      WellbeingDimension.WELLBEING,
+      'PHYSICAL_HEALTH',
+      WellbeingLevel.MEDIUM,
+    );
+    try {
+      vi.setSystemTime(new Date('2031-01-20T12:00:00-05:00'));
+      await wellbeing.configureFrequency(
+        target.recordId,
+        { months: 1, reason: 'Monthly follow-up' },
+        admin,
+      );
+      await wellbeing.register(target.recordId, body, operator);
+      await expect(
+        wellbeing.configureFrequency(
+          target.recordId,
+          { months: 2, reason: 'Change after first reading' },
+          admin,
+        ),
+      ).rejects.toThrow(ConflictException);
+      vi.setSystemTime(new Date('2031-02-01T00:00:00-05:00'));
+      await wellbeing.register(target.recordId, body, operator);
+      await expect(
+        wellbeing.register(target.recordId, body, operator),
+      ).rejects.toThrow(ConflictException);
+      const { rows } = await db.query(
+        `SELECT cycle FROM ${IES_SCHEMA}.wellbeing_indicators WHERE tracking_record_id = $1 ORDER BY cycle`,
+        [target.recordId],
+      );
+      expect(rows).toEqual([{ cycle: 1 }, { cycle: 2 }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
