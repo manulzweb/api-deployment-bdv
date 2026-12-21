@@ -47,6 +47,10 @@ export function createOpenApiDocument(app: INestApplication): OpenAPIObject {
     )
     .addTag('Audit', 'Audit log')
     .addTag('Dashboard', 'Program analytics')
+    .addTag(
+      'Reports',
+      'Institutional report exports generated in the background',
+    )
     .addTag('Risk', 'Beneficiary risk assessments and institutional policies')
     .addTag('Health', 'Liveness check')
     .addTag('Users', 'User accounts, roles and access (administrators only)')
