@@ -9,7 +9,8 @@ services:
       dockerfile: Dockerfile
       target: dev
     ports:
-      - '${APP_PORT:?}:${APP_INTERNAL_PORT:?}'
+      # Loopback only: in production a reverse proxy faces the network.
+      - '127.0.0.1:${APP_PORT:?}:${APP_INTERNAL_PORT:?}'
     develop:
       watch:
         - action: sync
@@ -51,6 +52,16 @@ services:
             node scripts/migrate-tenants.ts
             ;;
         esac
+        # From here on the API runs without DDL rights.
+        node scripts/grant-app-role.ts
+        DATABASE_URL=$$(node -e '
+          const url = new URL(process.env.DATABASE_URL);
+          url.username = encodeURIComponent(process.env.DB_APP_USER);
+          url.password = encodeURIComponent(process.env.DB_APP_PASSWORD);
+          console.log(url.href);
+        ')
+        export DATABASE_URL
+        unset POSTGRES_PASSWORD
         exec npm run start:dev
     depends_on:
       db:
@@ -71,6 +82,8 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:?}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
       POSTGRES_DB: ${API_POSTGRES_DB:-${POSTGRES_DB:?}}
+      DB_APP_USER: ${DB_APP_USER:-bdv_app}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:-bdv_app_dev_password}
       REDIS_HOST: redis
       REDIS_PORT: ${REDIS_INTERNAL_PORT:?}
       REDIS_PASSWORD: ${REDIS_PASSWORD:?}

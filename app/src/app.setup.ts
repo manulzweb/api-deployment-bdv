@@ -45,7 +45,10 @@ export function configureApp(app: NestExpressApplication, proxyHops = 0): void {
   // Every route lives under /api/v1 except the health check, which load
   // balancers and Docker call without knowing the API version.
   app.setGlobalPrefix('api', {
-    exclude: [{ path: 'health', method: RequestMethod.GET }],
+    exclude: [
+      { path: 'health', method: RequestMethod.GET },
+      { path: 'health/ready', method: RequestMethod.GET },
+    ],
   });
 
   // Version routes in the URL, using v1 by default.

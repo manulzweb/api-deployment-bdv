@@ -1,6 +1,10 @@
 import type { INestApplication } from '@nestjs/common';
 import { toNodeHandler } from 'better-auth/node';
 import express from 'express';
+import {
+  CLIENT_IP_HEADER,
+  normalizeIp,
+} from '../../../common/utils/client-ip.js';
 import type { AuthConfig } from '../config/auth.config.js';
 import type { BetterAuth } from '../config/better-auth.config.js';
 import { AUTH_CONFIG, BETTER_AUTH } from '../constants/auth.tokens.js';
@@ -26,7 +30,12 @@ export function mountBetterAuth(
   }
 
   // 1) better-auth routes: login, logout, token, jwks…
-  server.all('/api/auth/*splat', toNodeHandler(auth));
+  const handler = toNodeHandler(auth);
+  server.all('/api/auth/*splat', (req, res) => {
+    // req.ip honors the trusted proxy hops; X-Forwarded-For alone is not trusted.
+    req.headers[CLIENT_IP_HEADER] = normalizeIp(req.ip);
+    return handler(req, res);
+  });
 
   // 2) Body parsers for the rest of the API.
   app.use(express.json());

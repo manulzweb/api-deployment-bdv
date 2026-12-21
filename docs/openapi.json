@@ -30,6 +30,38 @@
         "tags": ["Health"]
       }
     },
+    "/health/ready": {
+      "get": {
+        "description": "Public readiness check. It queries PostgreSQL.",
+        "operationId": "HealthController_ready",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The API and its database answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": ["ok"]
+                    }
+                  },
+                  "required": ["status"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "PostgreSQL does not answer."
+          }
+        },
+        "summary": "Check that the API can serve requests",
+        "tags": ["Health"]
+      }
+    },
     "/api/v1/audit-entries": {
       "get": {
         "description": "Audit records within the scope of the user.",
@@ -371,6 +403,26 @@
           },
           "401": {
             "description": "Wrong email or password.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many failed attempts for the account, or too many requests from the IP. Retry after the seconds in Retry-After.",
             "content": {
               "application/json": {
                 "schema": {

@@ -22,6 +22,7 @@ it('serves the API from the production image', async () => {
       BETTER_AUTH_SECRET: randomBytes(32).toString('hex'),
       DATABASE_URL: `postgres://postgres:${password}@${database.getIpAddress(network.getName())}:5432/postgres`,
       TRUSTED_ORIGINS: 'http://localhost:5173',
+      FRONTEND_URL: 'http://localhost:5173',
       // Production requires a mail server; nothing is sent in this test.
       SMTP_HOST: 'smtp.example.invalid',
     })

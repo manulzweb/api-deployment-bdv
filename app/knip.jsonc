@@ -6,6 +6,8 @@
     // Executed by Node in the database constraint tests.
     "test/support/database-fixture.ts",
     "src/generate-openapi.ts",
+    // Executed by Node when docker compose starts.
+    "scripts/grant-app-role.ts",
     "src/risk-policy.ts",
     // Run by the tenant-migrator service of docker-compose.yml.
     "scripts/watch-tenants.ts",

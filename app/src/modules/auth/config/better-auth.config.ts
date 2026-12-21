@@ -4,7 +4,10 @@ import {
   type BetterAuthOptions,
   type GenericEndpointContext,
 } from 'better-auth';
+import { createAuthMiddleware } from 'better-auth/api';
 import { jwt, openAPI } from 'better-auth/plugins';
+import { CLIENT_IP_HEADER } from '../../../common/utils/client-ip.js';
+import { LoginThrottle, type LoginAttempt } from './login-throttle.js';
 import pg from 'pg';
 import { poolLimits } from '../../../database/database-pool.js';
 import { Role, UserStatus } from '../../../common/enums/index.js';
@@ -33,6 +36,7 @@ export function createBetterAuth(
   config: AuthConfig,
   database?: BetterAuthOptions['database'],
   passwordReset = new PasswordResetHooks(),
+  loginThrottle = new LoginThrottle(config.secret),
 ) {
   return betterAuth({
     baseURL: config.baseURL,
@@ -50,6 +54,8 @@ export function createBetterAuth(
       enabled: true,
       // No self sign-up: nobody can create an account with an arbitrary role.
       disableSignUp: true,
+      // A new password closes every session, also a stolen one.
+      revokeSessionsOnPasswordReset: true,
       // The recovery link is short-lived and single-use.
       resetPasswordTokenExpiresIn: RESET_LINK_TTL_MINUTES * 60,
       sendResetPassword: ({ user, url }) =>
@@ -57,6 +63,29 @@ export function createBetterAuth(
       onPasswordReset: ({ user }) =>
         passwordReset.onPasswordReset({ user: toResetUser(user) }),
     },
+
+    hooks: {
+      before: createAuthMiddleware(async (ctx) => {
+        const attempt = loginAttempt(ctx);
+        if (attempt) await loginThrottle.assertAllowed(attempt);
+      }),
+      after: createAuthMiddleware(async (ctx) => {
+        const attempt = loginAttempt(ctx);
+        if (!attempt) return;
+        if (ctx.context.returned instanceof APIError) {
+          loginThrottle.failed(attempt);
+          return;
+        }
+        await loginThrottle.succeeded(attempt);
+      }),
+    },
+
+    // The client IP comes only from the header the API itself sets.
+    advanced: { ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] } },
+    // LoginThrottle replaces the per-IP limit, which would block a whole campus.
+    rateLimit: { customRules: { '/sign-in/email': false } },
+    // Accounts are changed only by user management (HU-21).
+    disabledPaths: ['/update-user'],
 
     databaseHooks: {
       session: {
@@ -110,6 +139,21 @@ export function createBetterAuth(
       ...(process.env.NODE_ENV === 'production' ? [] : [openAPI()]),
     ],
   });
+}
+
+/** The account and IP of an email sign-in; null for any other route. */
+function loginAttempt({
+  path,
+  body,
+  headers,
+}: {
+  path?: string;
+  body?: unknown;
+  headers?: Headers;
+}): LoginAttempt | null {
+  const email = (body as { email?: unknown } | undefined)?.email;
+  if (path !== '/sign-in/email' || typeof email !== 'string') return null;
+  return { email, ip: headers?.get(CLIENT_IP_HEADER) ?? 'unknown' };
 }
 
 /**

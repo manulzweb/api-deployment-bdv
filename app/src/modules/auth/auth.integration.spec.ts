@@ -222,13 +222,13 @@ describe('Auth module: signature plus role from the database', () => {
       await withToken('/students/s2').expect(404);
     });
 
-    it('nobody changes its role through /api/auth/update-user → 400', async () => {
+    it('/api/auth/update-user is disabled, so nobody changes its role → 404', async () => {
       await request(server())
         .post('/api/auth/update-user')
         .set('Origin', BASE)
         .set('Cookie', cookie)
         .send({ role: 'ADMIN', iesId: 'ies-b' })
-        .expect(400);
+        .expect(404);
       const res = await withToken('/profile').expect(200);
       expect(res.body.role).toBe(Role.IES_OPERATOR);
     });

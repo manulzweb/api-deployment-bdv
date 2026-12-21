@@ -1,6 +1,11 @@
 import { Controller, Get, VERSION_NEUTRAL } from '@nestjs/common';
 import { SkipThrottle } from '@nestjs/throttler';
-import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiOkResponse,
+  ApiOperation,
+  ApiServiceUnavailableResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import { Public } from '../../common/decorators/index.js';
 import type { HealthResponseDto } from './dto/health-response.dto.js';
 import { HealthService } from './health.service.js';
@@ -26,5 +31,20 @@ export class HealthController {
   })
   check(): HealthResponseDto {
     return this.healthService.check();
+  }
+
+  @Get('ready')
+  @Public()
+  @ApiOperation({
+    summary: 'Check that the API can serve requests',
+    description: 'Public readiness check. It queries PostgreSQL.',
+  })
+  @ApiOkResponse({
+    description: 'The API and its database answer.',
+    standardSchema: healthResponseSchema,
+  })
+  @ApiServiceUnavailableResponse({ description: 'PostgreSQL does not answer.' })
+  ready(): Promise<HealthResponseDto> {
+    return this.healthService.ready();
   }
 }

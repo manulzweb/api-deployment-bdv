@@ -7,6 +7,7 @@ import {
   Inject,
   Post,
   Req,
+  UnsupportedMediaTypeException,
   StandardSchemaValidationPipe,
 } from '@nestjs/common';
 import {
@@ -16,16 +17,32 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiTags,
+  ApiTooManyRequestsResponse,
+  ApiUnsupportedMediaTypeResponse,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import { CurrentUser, Public } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
+import { APIError } from 'better-auth';
 import { fromNodeHeaders } from 'better-auth/node';
 import type { Request } from 'express';
+import {
+  CLIENT_IP_HEADER,
+  normalizeIp,
+} from '../../../common/utils/client-ip.js';
 import type { BetterAuth } from '../config/better-auth.config.js';
 import { BETTER_AUTH } from '../constants/auth.tokens.js';
 import type { AuthUser } from '../../../common/decorators/auth-user.js';
 import { loginSchema, type LoginInput } from '../schemas/login.schema.js';
+
+/** better-auth throws the errors of its hooks instead of answering them. */
+function toResponse(error: unknown): Response {
+  if (!(error instanceof APIError)) throw error;
+  return Response.json(error.body, {
+    status: error.statusCode,
+    headers: new Headers(error.headers),
+  });
+}
 
 /**
  * Session routes documented in Swagger.
@@ -50,16 +67,25 @@ export class AuthController {
   })
   @ApiBadRequestResponse({ description: 'Invalid body (email, password).' })
   @ApiUnauthorizedResponse({ description: 'Wrong email or password.' })
+  @ApiUnsupportedMediaTypeResponse({ description: 'The body is not JSON.' })
+  @ApiTooManyRequestsResponse({
+    description:
+      'Too many failed attempts for the account, or too many requests from the IP. Retry after the seconds in Retry-After.',
+  })
   login(
     @Body({ schema: loginSchema, pipes: [StandardSchemaValidationPipe] })
     credentials: LoginInput,
     @Req() req: Request,
   ): Promise<Response> {
-    return this.auth.api.signInEmail({
-      body: credentials,
-      headers: fromNodeHeaders(req.headers),
-      asResponse: true,
-    });
+    // A cross-site form cannot send JSON without a preflight.
+    if (!req.is('application/json')) {
+      throw new UnsupportedMediaTypeException('Sign in with a JSON body.');
+    }
+    const headers = fromNodeHeaders(req.headers);
+    headers.set(CLIENT_IP_HEADER, normalizeIp(req.ip));
+    return this.auth.api
+      .signInEmail({ body: credentials, headers, asResponse: true })
+      .catch(toResponse);
   }
 
   @Post('refresh')
