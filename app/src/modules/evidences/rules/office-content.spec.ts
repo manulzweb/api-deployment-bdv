@@ -1,14 +1,12 @@
-// cspell:words fflate instr DDEAUTO embeddings activeX aFChunk BIFF
+// cspell:words fflate instr DDEAUTO embeddings activeX aFChunk
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import {
   buildCompoundFile,
-  legacyExcelFile,
   legacyWordFile,
   wordDocumentStream,
-  workbookStream,
 } from '../../../../test/support/compound-file-builder.js';
 import { checkLegacyOffice, checkOpenXml } from './office-content.js';
 
@@ -44,15 +42,6 @@ function docx(document = '<w:document/>', extra: Record<string, string> = {}) {
   });
 }
 
-function xlsx(sheet = '<worksheet/>', extra: Record<string, string> = {}) {
-  return zip({
-    '[Content_Types].xml': CONTENT_TYPES,
-    'xl/workbook.xml': '<workbook/>',
-    'xl/worksheets/sheet1.xml': sheet,
-    ...extra,
-  });
-}
-
 function relationship(type: string, target: string, external = false) {
   return `<Relationships><Relationship Id="r1" Type="${RELS_NS}/${type}" Target="${target}"${external ? ' TargetMode="External"' : ''}/></Relationships>`;
 }
@@ -83,19 +72,15 @@ describe('checkOpenXml', () => {
             true,
           ),
         }),
-        'word',
       ),
-    ).toEqual(ok);
-    expect(
-      checkOpenXml(xlsx('<worksheet><f>SUM(A1:A2)</f></worksheet>'), 'excel'),
     ).toEqual(ok);
   });
 
   it('refuses a ZIP of another kind', () => {
-    expect(checkOpenXml(xlsx(), 'word')).toMatchObject(
+    expect(checkOpenXml(zip({ 'a.txt': 'x' }))).toMatchObject(
       refusedWith(/does not match/),
     );
-    expect(checkOpenXml(Buffer.from('PK'), 'word')).toMatchObject(
+    expect(checkOpenXml(Buffer.from('PK'))).toMatchObject(
       refusedWith(/does not match/),
     );
   });
@@ -106,24 +91,9 @@ describe('checkOpenXml', () => {
     ['word/embeddings/package.zip', /embedded objects/],
     ['word/activeX/activeX1.xml', /ActiveX/],
   ])('refuses a document with %s', (part, problem) => {
-    expect(
-      checkOpenXml(docx(undefined, { [part]: 'x' }), 'word'),
-    ).toMatchObject(refusedWith(problem));
-  });
-
-  it('refuses workbooks with links to other workbooks or macro sheets', () => {
-    expect(
-      checkOpenXml(
-        xlsx(undefined, { 'xl/externalLinks/externalLink1.xml': '<ddeLink/>' }),
-        'excel',
-      ),
-    ).toMatchObject(refusedWith(/links to other workbooks/));
-    expect(
-      checkOpenXml(
-        xlsx(undefined, { 'xl/macrosheets/sheet1.xml': '<xm/>' }),
-        'excel',
-      ),
-    ).toMatchObject(refusedWith(/Excel 4.0 macros/));
+    expect(checkOpenXml(docx(undefined, { [part]: 'x' }))).toMatchObject(
+      refusedWith(problem),
+    );
   });
 
   it('refuses a macro-enabled package renamed as .docx', () => {
@@ -133,9 +103,7 @@ describe('checkOpenXml', () => {
       'word/document.xml': '<w:document/>',
     });
 
-    expect(checkOpenXml(macroEnabled, 'word')).toMatchObject(
-      refusedWith(/macros/),
-    );
+    expect(checkOpenXml(macroEnabled)).toMatchObject(refusedWith(/macros/));
   });
 
   it('refuses a remote template and an attached document', () => {
@@ -148,7 +116,6 @@ describe('checkOpenXml', () => {
             true,
           ),
         }),
-        'word',
       ),
     ).toMatchObject(refusedWith(/external references/));
     expect(
@@ -156,7 +123,6 @@ describe('checkOpenXml', () => {
         docx(undefined, {
           'word/_rels/document.xml.rels': relationship('aFChunk', 'chunk.mht'),
         }),
-        'word',
       ),
     ).toMatchObject(refusedWith(/attached documents/));
   });
@@ -176,18 +142,9 @@ describe('checkOpenXml', () => {
       '<w:document><w:fldSimple w:instr=" DDE cmd /c calc "/></w:document>',
     ],
   ])('refuses %s', (_case, document) => {
-    expect(checkOpenXml(docx(document), 'word')).toMatchObject(
+    expect(checkOpenXml(docx(document))).toMatchObject(
       refusedWith(/DDE fields/),
     );
-  });
-
-  it('refuses a DDE formula', () => {
-    expect(
-      checkOpenXml(
-        xlsx(`<worksheet><f>cmd|' /C calc'!A0</f></worksheet>`),
-        'excel',
-      ),
-    ).toMatchObject(refusedWith(/DDE formulas/));
   });
 
   it('refuses a part too large to inspect', () => {
@@ -195,24 +152,20 @@ describe('checkOpenXml', () => {
       `<w:document>${' '.repeat(17 * 1024 * 1024)}</w:document>`,
     );
 
-    expect(checkOpenXml(large, 'word')).toMatchObject(refusedWith(/too large/));
+    expect(checkOpenXml(large)).toMatchObject(refusedWith(/too large/));
   });
 });
 
 describe('checkLegacyOffice', () => {
   it('accepts clean documents and real files', () => {
-    expect(checkLegacyOffice(legacyWordFile(), 'word')).toEqual(ok);
-    expect(checkLegacyOffice(legacyExcelFile([0, 0x02]), 'excel')).toEqual(ok);
+    expect(checkLegacyOffice(legacyWordFile())).toEqual(ok);
     expect(
-      checkLegacyOffice(readFileSync(resolve(FIXTURES, 'note.doc')), 'word'),
-    ).toEqual(ok);
-    expect(
-      checkLegacyOffice(readFileSync(resolve(FIXTURES, 'sheet.xls')), 'excel'),
+      checkLegacyOffice(readFileSync(resolve(FIXTURES, 'note.doc'))),
     ).toEqual(ok);
   });
 
   it('refuses a compound file of another kind or without a Word header', () => {
-    expect(checkLegacyOffice(legacyExcelFile(), 'word')).toMatchObject(
+    expect(checkLegacyOffice(buildCompoundFile(['Other']))).toMatchObject(
       refusedWith(/does not match/),
     );
     expect(
@@ -220,7 +173,6 @@ describe('checkLegacyOffice', () => {
         buildCompoundFile([
           { name: 'WordDocument', content: Buffer.alloc(64) },
         ]),
-        'word',
       ),
     ).toMatchObject(refusedWith(/does not match/));
   });
@@ -236,26 +188,12 @@ describe('checkLegacyOffice', () => {
       entry,
     ]);
 
-    expect(checkLegacyOffice(file, 'word')).toMatchObject(refusedWith(problem));
-  });
-
-  it('refuses an embedded object in a workbook', () => {
-    const file = buildCompoundFile([
-      { name: 'Workbook', content: workbookStream() },
-      'MBD0001A2B3',
-    ]);
-
-    expect(checkLegacyOffice(file, 'excel')).toMatchObject(
-      refusedWith(/embedded objects/),
-    );
+    expect(checkLegacyOffice(file)).toMatchObject(refusedWith(problem));
   });
 
   it('refuses DDE fields in 8-bit and in UTF-16 text', () => {
     expect(
-      checkLegacyOffice(
-        legacyWordFile('Hi \u0013 DDEAUTO cmd \u0014x\u0015'),
-        'word',
-      ),
+      checkLegacyOffice(legacyWordFile('Hi \u0013 DDEAUTO cmd \u0014x\u0015')),
     ).toMatchObject(refusedWith(/DDE fields/));
     const utf16 = Buffer.concat([
       wordDocumentStream(''),
@@ -264,36 +202,17 @@ describe('checkLegacyOffice', () => {
     expect(
       checkLegacyOffice(
         buildCompoundFile([{ name: 'WordDocument', content: utf16 }]),
-        'word',
       ),
     ).toMatchObject(refusedWith(/DDE fields/));
   });
 
-  it('refuses encrypted documents and workbooks', () => {
+  it('refuses encrypted documents', () => {
     expect(
       checkLegacyOffice(
         buildCompoundFile([
           { name: 'WordDocument', content: wordDocumentStream('x', true) },
         ]),
-        'word',
       ),
     ).toMatchObject(refusedWith(/Encrypted/));
-    expect(
-      checkLegacyOffice(
-        buildCompoundFile([
-          { name: 'Workbook', content: workbookStream([0], true) },
-        ]),
-        'excel',
-      ),
-    ).toMatchObject(refusedWith(/Encrypted/));
-  });
-
-  it.each([
-    [0x01, 'an Excel 4.0 macro sheet'],
-    [0x06, 'a VBA module sheet'],
-  ])('refuses a workbook with sheet type %i (%s)', (type) => {
-    expect(
-      checkLegacyOffice(legacyExcelFile([0, type]), 'excel'),
-    ).toMatchObject(refusedWith(/Excel 4.0 macros/));
   });
 });

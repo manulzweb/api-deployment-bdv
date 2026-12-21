@@ -30519,7 +30519,7 @@
                     },
                     "fileFormat": {
                       "type": "string",
-                      "enum": ["PDF", "WORD", "EXCEL", "PNG", "JPG"]
+                      "enum": ["PDF", "WORD", "PNG", "JPG"]
                     },
                     "sizeBytes": {
                       "type": "integer",
@@ -30618,7 +30618,7 @@
     },
     "/api/v1/beneficiaries/{beneficiaryId}/evidences": {
       "post": {
-        "description": "Stores a file of a beneficiary in the folder of its IES. Allowed files: .pdf, .doc, .docx, .xls, .xlsx, .png, .jpg, .jpeg, at most 10 MiB. The extension, the declared content type and the content itself must agree; Every file is scanned for malware, and PDF or Office files with active content (scripts, macros, embedded objects or files, external references, DDE) or that cannot be inspected are refused. A plan, interview or tracking record must be of the same beneficiary and period. A new version (`previousEvidenceId`) replaces the latest version of the same evidence and keeps the previous ones.",
+        "description": "Stores a file of a beneficiary in the folder of its IES. Allowed files: .pdf, .doc, .docx, .png, .jpg, .jpeg, at most 10 MiB. The extension, the declared content type and the content itself must agree; Every file is scanned for malware, and PDF or Office files with active content (scripts, macros, embedded objects or files, external references, DDE) or that cannot be inspected are refused. A plan, interview or tracking record must be of the same beneficiary and period. A new version (`previousEvidenceId`) replaces the latest version of the same evidence and keeps the previous ones.",
         "operationId": "EvidencesController_upload_v1",
         "parameters": [
           {
@@ -30743,7 +30743,7 @@
                     },
                     "fileFormat": {
                       "type": "string",
-                      "enum": ["PDF", "WORD", "EXCEL", "PNG", "JPG"]
+                      "enum": ["PDF", "WORD", "PNG", "JPG"]
                     },
                     "sizeBytes": {
                       "type": "integer",
@@ -31010,7 +31010,7 @@
                           },
                           "fileFormat": {
                             "type": "string",
-                            "enum": ["PDF", "WORD", "EXCEL", "PNG", "JPG"]
+                            "enum": ["PDF", "WORD", "PNG", "JPG"]
                           },
                           "sizeBytes": {
                             "type": "integer",
@@ -31239,7 +31239,7 @@
                     },
                     "fileFormat": {
                       "type": "string",
-                      "enum": ["PDF", "WORD", "EXCEL", "PNG", "JPG"]
+                      "enum": ["PDF", "WORD", "PNG", "JPG"]
                     },
                     "sizeBytes": {
                       "type": "integer",
@@ -31379,18 +31379,6 @@
                 }
               },
               "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              },
-              "application/vnd.ms-excel": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              },
-              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
                 "schema": {
                   "type": "string",
                   "format": "binary"

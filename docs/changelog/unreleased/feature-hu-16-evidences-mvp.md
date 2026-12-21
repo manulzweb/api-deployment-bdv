@@ -1,6 +1,6 @@
 # feature/hu-16-evidences-mvp
 
-- Evidencias por estudiante y periodo (PDF, DOC, DOCX, XLS, XLSX, JPG, JPEG y PNG): carga, descarga, versiones y revisión, con archivos en el volumen `evidence_data`.
+- Evidencias por estudiante y periodo (PDF, DOC, DOCX, JPG, JPEG y PNG): carga, descarga, versiones y revisión, con archivos en el volumen `evidence_data`.
 - Acta de cierre de la condonación y planes de mejora cuando no hay promoción.
 - Versiones del modelo de calificación y frecuencia del seguimiento de bienestar.
 - Reportes institucionales en Excel generados en segundo plano (`/report-exports`) y desglose de riesgo en el dashboard.
@@ -14,13 +14,14 @@
 - El plan de condonación deja de pedir `objectives`, y su texto libre `description` pasa a llamarse `observations` (opcional). La migración `20261221180000_drop_plan_objectives` elimina la columna `objectives` y antes copia su texto a las observaciones de cada plan, así que no se pierde.
 - `scripts/new-tenant-migration.sh` vuelve a funcionar tras mover el código a `app/`.
 - Una evidencia ya no se puede asociar a un plan en revisión, con el informe presentado o evaluado (`409`); antes se aceptaba en cualquier estado.
-- Las evidencias vuelven a aceptar Excel (`.xls`, `.xlsx`) y aceptan Word antiguo (`.doc`), con validación del contenido y rechazo de macros y archivos cifrados. La descarga usa la extensión real del archivo.
+- Las evidencias aceptan Word antiguo (`.doc`) y no aceptan Excel, con validación del contenido y rechazo de macros y archivos cifrados. La descarga usa la extensión real del archivo.
 - Una evidencia puede asociarse a una entrevista (`interviewId`) o a una ficha de seguimiento (`trackingRecordId`) del mismo estudiante y periodo; la respuesta incluye ambos campos.
 - La revisión de evidencias pasa de `ies:configure` a `plan:approve`: la hace también el supervisor. El comentario solo es obligatorio para rechazar.
 - Una nueva versión solo puede reemplazar la última (`409` si no); antes, reemplazar dos veces la misma versión repetía el número.
 - La bitácora de la carga incluye la versión, la evidencia reemplazada y las asociaciones.
 - Antivirus en la carga de evidencias: ClamAV (servicio `clamav` de Docker Compose, variables `CLAMAV_HOST` y `CLAMAV_PORT`). Un archivo con malware responde `400`; con el antivirus caído, `503` y no se guarda nada. En producción la API no arranca sin `CLAMAV_HOST`.
-- Se rechazan los PDF y Office con contenido activo: scripts, acciones de lanzamiento, archivos incrustados, formularios XFA, objetos OLE, ActiveX, plantillas remotas, campos y fórmulas DDE, y macros de Excel 4.0.
-- Corregido: un `.doc` o `.xls` manipulado podía hacer que el servidor usara cientos de veces el tamaño del archivo en memoria.
+- Se rechazan los PDF y Office con contenido activo: scripts, acciones de lanzamiento, archivos incrustados, formularios XFA, objetos OLE, ActiveX, plantillas remotas y campos DDE.
+- Corregido: un `.doc` manipulado podía hacer que el servidor usara cientos de veces el tamaño del archivo en memoria.
 - Límite de 8 cargas de evidencias simultáneas por instancia (`429`).
 - La descarga de una evidencia verifica su SHA-256 y queda en la bitácora (acción nueva `EVIDENCE_DOWNLOAD`, migración `20261221190000_evidence_download_audit`).
+- Migración `20261221200000_drop_excel_file_format`: quita `EXCEL` del enum `FileFormat` de cada IES.

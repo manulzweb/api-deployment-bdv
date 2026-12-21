@@ -1,7 +1,7 @@
-// cspell:words difat BOUNDSHEET FILEPASS
+// cspell:words difat
 /**
  * Writes a minimal Compound File Binary (OLE2) with 512-byte sectors whose
- * directory holds the given entries, as legacy .doc and .xls files do. An
+ * directory holds the given entries, as legacy .doc files do. An
  * entry given by name only is an empty stream. The mini stream cutoff is 0, so
  * every stream lives in regular sectors.
  */
@@ -134,40 +134,8 @@ export function wordDocumentStream(
   return Buffer.concat([fib, Buffer.from(text, 'latin1')]);
 }
 
-/** A workbook stream with one BOUNDSHEET record per sheet type given. */
-export function workbookStream(
-  sheetTypes: number[] = [0],
-  encrypted = false,
-): Buffer {
-  const record = (type: number, data: Buffer) => {
-    const head = Buffer.alloc(4);
-    head.writeUInt16LE(type, 0);
-    head.writeUInt16LE(data.length, 2);
-    return Buffer.concat([head, data]);
-  };
-  const bof = record(0x0809, Buffer.alloc(16));
-  const filepass = encrypted ? [record(0x002f, Buffer.alloc(6))] : [];
-  const sheets = sheetTypes.map((type) => {
-    const data = Buffer.alloc(8);
-    data[5] = type;
-    return record(0x0085, data);
-  });
-  return Buffer.concat([
-    bof,
-    ...filepass,
-    ...sheets,
-    record(0x000a, Buffer.alloc(0)),
-  ]);
-}
-
 /** A minimal valid legacy Word document. */
 export const legacyWordFile = (text?: string): Buffer =>
   buildCompoundFile([
     { name: 'WordDocument', content: wordDocumentStream(text) },
-  ]);
-
-/** A minimal valid legacy Excel workbook. */
-export const legacyExcelFile = (sheetTypes?: number[]): Buffer =>
-  buildCompoundFile([
-    { name: 'Workbook', content: workbookStream(sheetTypes) },
   ]);

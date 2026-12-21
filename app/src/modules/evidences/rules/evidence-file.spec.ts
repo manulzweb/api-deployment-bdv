@@ -5,9 +5,7 @@ import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import {
   buildCompoundFile,
-  legacyExcelFile,
   legacyWordFile,
-  workbookStream,
 } from '../../../../test/support/compound-file-builder.js';
 import { EvidenceFileFormat } from '../../../common/enums/index.js';
 import { checkEvidenceFile, storedFileType } from './evidence-file.js';
@@ -25,7 +23,6 @@ const FIXTURES = resolve(
   '../../../../test/fixtures/evidences',
 );
 const realDoc = readFileSync(resolve(FIXTURES, 'note.doc'));
-const realXls = readFileSync(resolve(FIXTURES, 'sheet.xls'));
 
 const pdf = Buffer.from('%PDF-1.7\n...');
 const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]);
@@ -38,9 +35,7 @@ function zip(entries: string[]): Buffer {
 }
 
 const docx = zip(['[Content_Types].xml', 'word/document.xml']);
-const xlsx = zip(['[Content_Types].xml', 'xl/workbook.xml']);
 const doc = legacyWordFile();
-const xls = legacyExcelFile();
 
 describe('checkEvidenceFile', () => {
   it.each([
@@ -52,23 +47,6 @@ describe('checkEvidenceFile', () => {
     ['photo.jpeg', 'image/jpeg', jpeg, EvidenceFileFormat.JPG],
     ['old.doc', DOC_MIME, doc, EvidenceFileFormat.WORD],
     ['note.doc', DOC_MIME, realDoc, EvidenceFileFormat.WORD],
-    ['grades.xlsx', XLSX_MIME, xlsx, EvidenceFileFormat.EXCEL],
-    ['old.xls', XLS_MIME, xls, EvidenceFileFormat.EXCEL],
-    ['sheet.xls', XLS_MIME, realXls, EvidenceFileFormat.EXCEL],
-    [
-      'old97.xls',
-      XLS_MIME,
-      buildCompoundFile([{ name: 'Book', content: workbookStream() }]),
-      EvidenceFileFormat.EXCEL,
-    ],
-    [
-      'large.xls',
-      XLS_MIME,
-      buildCompoundFile([{ name: 'Workbook', content: workbookStream() }], {
-        fatSectors: 110,
-      }),
-      EvidenceFileFormat.EXCEL,
-    ],
   ])('accepts %s sent as %s', (originalName, mimeType, content, format) => {
     expect(checkEvidenceFile({ originalName, mimeType, content })).toEqual({
       valid: true,
@@ -83,41 +61,13 @@ describe('checkEvidenceFile', () => {
   it.each([
     ['an extension outside the list', 'run.exe', 'application/pdf', pdf],
     ['a PDF named as a legacy Word document', 'old.doc', DOC_MIME, pdf],
-    ['a workbook named as a Word document', 'a.doc', DOC_MIME, xls],
-    ['a Word document named as a workbook', 'a.xls', XLS_MIME, doc],
-    ['a legacy workbook named as XLSX', 'a.xlsx', XLSX_MIME, xls],
-    ['a ZIP that is not a workbook', 'a.xlsx', XLSX_MIME, docx],
     [
       'a legacy Word document with macros',
       'a.doc',
       DOC_MIME,
       buildCompoundFile(['WordDocument', 'Macros', 'VBA', '_VBA_PROJECT']),
     ],
-    [
-      'a legacy workbook with macros',
-      'a.xls',
-      XLS_MIME,
-      buildCompoundFile(['Workbook', '_VBA_PROJECT_CUR', 'VBA']),
-    ],
-    [
-      'an encrypted package',
-      'a.xls',
-      XLS_MIME,
-      buildCompoundFile(['Workbook', 'EncryptedPackage']),
-    ],
-    [
-      'a workbook with macros',
-      'a.xlsx',
-      XLSX_MIME,
-      zip(['[Content_Types].xml', 'xl/workbook.xml', 'xl/vbaProject.bin']),
-    ],
     ['a truncated compound file', 'a.doc', DOC_MIME, doc.subarray(0, 600)],
-    [
-      'a text file named as a workbook',
-      'a.xls',
-      XLS_MIME,
-      Buffer.from('a,b\n'),
-    ],
     ['a file without extension', 'report', 'application/pdf', pdf],
     ['a double extension', 'report.pdf.html', 'text/html', pdf],
     ['a MIME type of another extension', 'report.pdf', 'image/png', pdf],
@@ -164,12 +114,21 @@ describe('checkEvidenceFile', () => {
   });
 });
 
+describe('spreadsheets', () => {
+  it.each([
+    ['grades.xlsx', XLSX_MIME],
+    ['grades.xls', XLS_MIME],
+  ])('rejects %s', (originalName, mimeType) => {
+    expect(
+      checkEvidenceFile({ originalName, mimeType, content: docx }),
+    ).toMatchObject({ valid: false });
+  });
+});
+
 describe('storedFileType', () => {
   it.each([
     ['id.doc', EvidenceFileFormat.WORD, 'doc', DOC_MIME],
     ['id.docx', EvidenceFileFormat.WORD, 'docx', DOCX_MIME],
-    ['id.xls', EvidenceFileFormat.EXCEL, 'xls', XLS_MIME],
-    ['id.xlsx', EvidenceFileFormat.EXCEL, 'xlsx', XLSX_MIME],
     ['id.jpg', EvidenceFileFormat.JPG, 'jpg', 'image/jpeg'],
     // A name without a known extension falls back to its format.
     ['id', EvidenceFileFormat.WORD, 'docx', DOCX_MIME],

@@ -42,28 +42,14 @@ const DOCX: AllowedType = {
   storedExtension: 'docx',
   mimeType:
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  inspect: (content) => checkOpenXml(content, 'word'),
+  inspect: checkOpenXml,
 };
 
 const DOC: AllowedType = {
   format: EvidenceFileFormat.WORD,
   storedExtension: 'doc',
   mimeType: 'application/msword',
-  inspect: (content) => checkLegacyOffice(content, 'word'),
-};
-
-const XLSX: AllowedType = {
-  format: EvidenceFileFormat.EXCEL,
-  storedExtension: 'xlsx',
-  mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  inspect: (content) => checkOpenXml(content, 'excel'),
-};
-
-const XLS: AllowedType = {
-  format: EvidenceFileFormat.EXCEL,
-  storedExtension: 'xls',
-  mimeType: 'application/vnd.ms-excel',
-  inspect: (content) => checkLegacyOffice(content, 'excel'),
+  inspect: checkLegacyOffice,
 };
 
 const PNG: AllowedType = {
@@ -85,8 +71,6 @@ const ALLOWED_TYPES: Readonly<Record<string, AllowedType>> = {
   pdf: PDF,
   doc: DOC,
   docx: DOCX,
-  xls: XLS,
-  xlsx: XLSX,
   png: PNG,
   jpg: JPEG,
   jpeg: JPEG,
@@ -106,7 +90,6 @@ const DEFAULT_TYPE_BY_FORMAT: Readonly<
 > = {
   [EvidenceFileFormat.PDF]: PDF,
   [EvidenceFileFormat.WORD]: DOCX,
-  [EvidenceFileFormat.EXCEL]: XLSX,
   [EvidenceFileFormat.PNG]: PNG,
   [EvidenceFileFormat.JPG]: JPEG,
 };

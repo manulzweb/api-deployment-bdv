@@ -1,7 +1,7 @@
 // cspell:words difat
 /**
  * Minimal reader of the Compound File Binary format (OLE2), the container of
- * the legacy Word (.doc) and Excel (.xls) documents. It lists the directory
+ * the legacy Word (.doc) documents. It lists the directory
  * entries and reads a stream by name. Every chain of sectors is checked
  * against loops and the size of the file, so a crafted file never makes the
  * reader use more memory than the file itself.

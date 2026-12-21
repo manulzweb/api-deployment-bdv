@@ -42,9 +42,9 @@ describe('openCompoundFile', () => {
   });
 
   it('follows the DIFAT chain of a large file', () => {
-    expect(names(buildCompoundFile(['Workbook'], { fatSectors: 110 }))).toEqual(
-      new Set(['Root Entry', 'Workbook']),
-    );
+    expect(
+      names(buildCompoundFile(['WordDocument'], { fatSectors: 110 })),
+    ).toEqual(new Set(['Root Entry', 'WordDocument']));
   });
 
   it('refuses a FAT that repeats a sector, without amplifying memory', () => {
@@ -56,14 +56,14 @@ describe('openCompoundFile', () => {
   });
 
   it('refuses a header that claims more FAT sectors than the file has', () => {
-    const file = buildCompoundFile(['Workbook']);
+    const file = buildCompoundFile(['WordDocument']);
     file.writeUInt32LE(0xffffffff, 0x2c);
 
     expect(names(file)).toBeNull();
   });
 
   it('refuses a directory chain that loops', () => {
-    const file = buildCompoundFile(['Workbook']);
+    const file = buildCompoundFile(['WordDocument']);
     // Sector 1 (the directory) points back to itself in the FAT.
     file.writeUInt32LE(1, 512 + 4);
 
@@ -87,10 +87,8 @@ describe('openCompoundFile', () => {
 
   it('reads the streams of real files, also from the mini stream', () => {
     const doc = openCompoundFile(readFileSync(resolve(FIXTURES, 'note.doc')));
-    const xls = openCompoundFile(readFileSync(resolve(FIXTURES, 'sheet.xls')));
 
-    // The FIB of Word starts with 0xA5EC; a BIFF8 workbook, with BOF.
+    // The FIB of Word starts with 0xA5EC.
     expect(doc?.readStream('WordDocument')?.readUInt16LE(0)).toBe(0xa5ec);
-    expect(xls?.readStream('Workbook')?.readUInt16LE(0)).toBe(0x0809);
   });
 });

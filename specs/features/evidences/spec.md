@@ -10,11 +10,11 @@ Fuente: diseño funcional, F10 y secciones 7, 11 y 14.4.
 
 ## Reglas
 
-- Formatos (14.2): PDF, Word (`.doc`, `.docx`), Excel (`.xls`, `.xlsx`), PNG, JPG y JPEG, de máximo 10 MiB (`413` si se pasa). La extensión, el tipo declarado y el contenido deben coincidir (`400` si no). El Excel se reincorporó el 21/12/2026.
+- Formatos (14.2, sin Excel por instrucción del líder técnico): PDF, Word (`.doc`, `.docx`), PNG, JPG y JPEG, de máximo 10 MiB (`413` si se pasa). La extensión, el tipo declarado y el contenido deben coincidir (`400` si no).
 - Contenido activo (`400`), revisado antes de guardar nada:
   - PDF: se rechazan `/JavaScript`, `/JS`, `/Launch`, `/EmbeddedFile(s)`, `/RichMedia`, `/XFA`, `/SubmitForm`, `/ImportData`, `/GoToE` y `/GoToR`, también escritos con escapes `#xx` o dentro de object streams comprimidos (se descomprimen hasta 32 MiB). Un object stream con otro filtro, dañado o que pasa del límite no se puede revisar y se rechaza. Un PDF cifrado se acepta (sus diccionarios no se cifran) salvo que tenga object streams.
-  - `.docx`/`.xlsx`: ZIP con sus partes, sin macros (`vbaProject.bin`, `vbaData.xml`, tipo `macroEnabled`), objetos incrustados (`embeddings/`, `oleObject*.bin`), ActiveX, vínculos a otros libros, hojas de macros, documentos adjuntos (`aFChunk`), referencias externas que no sean hipervínculos (plantillas remotas) ni campos o fórmulas DDE. Las partes revisadas se descomprimen hasta 16 MiB cada una y 32 MiB en total.
-  - `.doc`/`.xls`: archivo OLE con su stream principal (`WordDocument`, o `Workbook`/`Book`), sin macros VBA, objetos incrustados (`ObjectPool`, `Ole10Native`, `MBD…`), cifrado, campos DDE (Word) ni hojas de macros de Excel 4.0 o módulos VBA (registro `BOUNDSHEET` del libro).
+  - `.docx`: ZIP con sus partes, sin macros (`vbaProject.bin`, `vbaData.xml`, tipo `macroEnabled`), objetos incrustados (`embeddings/`, `oleObject*.bin`), ActiveX, documentos adjuntos (`aFChunk`), referencias externas que no sean hipervínculos (plantillas remotas) ni campos o fórmulas DDE. Las partes revisadas se descomprimen hasta 16 MiB cada una y 32 MiB en total.
+  - `.doc`: archivo OLE con su stream principal (`WordDocument`), sin macros VBA, objetos incrustados (`ObjectPool`, `Ole10Native`), cifrado ni campos DDE.
   - El lector de ZIP y de OLE nunca usa más memoria que el tamaño del archivo (cadenas de sectores sin repetidos, tamaños declarados acotados).
 - Antivirus: cada archivo se analiza con ClamAV (`clamd`, comando `INSTREAM`) antes de guardarse. Con malware responde `400`; si el antivirus no responde, `503` y no se guarda nada. En producción la API no arranca sin `CLAMAV_HOST`; fuera de producción, sin él, los archivos pasan con un aviso en el log. Docker Compose incluye el servicio `clamav`.
 - Como máximo 8 cargas a la vez por instancia; una más responde `429` con `Retry-After` antes de leer el archivo.

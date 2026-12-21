@@ -1,4 +1,4 @@
-// cspell:words fflate instr ddeauto ddelink activex aFChunk embeddings BIFF FILEPASS BOUNDSHEET
+// cspell:words fflate instr ddeauto ddelink activex aFChunk embeddings
 import { unzipSync, strFromU8 } from 'fflate';
 import { openCompoundFile } from './compound-file.js';
 import {
@@ -16,31 +16,14 @@ const OFFICE_MAX_ENTRIES = 1000;
 const MAX_INSPECTED_PART_BYTES = 16 * 1024 * 1024;
 const MAX_INSPECTED_BYTES = 32 * 1024 * 1024;
 
-export type OfficeKind = 'word' | 'excel';
-
-interface OpenXmlKind {
-  required: string[];
-  /** Parts whose text is inspected besides the relationships. */
-  inspected: RegExp;
-  check: (text: string) => string | null;
-}
-
-const OPEN_XML: Record<OfficeKind, OpenXmlKind> = {
-  word: {
-    required: ['[Content_Types].xml', 'word/document.xml'],
-    inspected: /^word\/[^/]+\.xml$/,
-    check: (text) => (hasDdeField(text) ? 'DDE fields' : null),
-  },
-  excel: {
-    required: ['[Content_Types].xml', 'xl/workbook.xml'],
-    inspected: /^xl\/worksheets\/[^/]+\.xml$/,
-    check: (text) => (hasDdeFormula(text) ? 'DDE formulas' : null),
-  },
-};
+/** Parts a Word package must have. */
+const REQUIRED_PARTS = ['[Content_Types].xml', 'word/document.xml'];
+/** Parts whose text is inspected besides the relationships. */
+const INSPECTED_PARTS = /^word\/[^/]+\.xml$/;
 
 /**
  * Parts that carry code or other files: VBA projects, embedded objects and
- * packages, ActiveX controls, and links to other workbooks.
+ * packages and ActiveX controls.
  */
 const ACTIVE_PARTS: [RegExp, string][] = [
   [/(^|\/)vbaProject\.bin$/i, 'macros'],
@@ -48,8 +31,6 @@ const ACTIVE_PARTS: [RegExp, string][] = [
   [/(^|\/)embeddings\//i, 'embedded objects'],
   [/(^|\/)oleObject[^/]*\.bin$/i, 'embedded objects'],
   [/(^|\/)activeX\//i, 'ActiveX controls'],
-  [/^xl\/externalLinks\//i, 'links to other workbooks'],
-  [/^xl\/macrosheets\//i, 'Excel 4.0 macros'],
 ];
 
 /** A relationship element and its attributes. */
@@ -58,15 +39,14 @@ const attribute = (attrs: string, name: string): string | null =>
   new RegExp(`\\b${name}\\s*=\\s*"([^"]*)"`).exec(attrs)?.[1] ?? null;
 
 /**
- * Checks a DOCX or XLSX: a ZIP with the parts of its kind, without macros,
+ * Checks a DOCX: a ZIP with the parts of a Word document, without macros,
  * embedded objects, ActiveX, external links, remote templates or other
  * external relationships (only hyperlinks may point outside), and without
  * DDE. The relationships, the content types and the text parts are inflated
  * with a size limit; a part over the limit is not accepted.
  */
-export function checkOpenXml(content: Buffer, kind: OfficeKind): ContentCheck {
+export function checkOpenXml(content: Buffer): ContentCheck {
   if (!startsWith(content, ZIP_SIGNATURE)) return NOT_MATCHING;
-  const spec = OPEN_XML[kind];
 
   const names = new Set<string>();
   try {
@@ -83,7 +63,7 @@ export function checkOpenXml(content: Buffer, kind: OfficeKind): ContentCheck {
   } catch {
     return NOT_MATCHING;
   }
-  if (!spec.required.every((part) => names.has(part))) return NOT_MATCHING;
+  if (!REQUIRED_PARTS.every((part) => names.has(part))) return NOT_MATCHING;
   for (const [pattern, what] of ACTIVE_PARTS) {
     if ([...names].some((name) => pattern.test(name))) {
       return activeContent(what);
@@ -93,7 +73,7 @@ export function checkOpenXml(content: Buffer, kind: OfficeKind): ContentCheck {
   const wanted = (name: string) =>
     name === '[Content_Types].xml' ||
     name.endsWith('.rels') ||
-    spec.inspected.test(name);
+    INSPECTED_PARTS.test(name);
   let total = 0;
   let tooLarge = false;
   let parts: Record<string, Uint8Array>;
@@ -121,14 +101,13 @@ export function checkOpenXml(content: Buffer, kind: OfficeKind): ContentCheck {
   for (const [name, data] of Object.entries(parts)) {
     const text = strFromU8(data, true);
     if (name === '[Content_Types].xml') {
-      // A .docm or .xlsm renamed: the package declares itself macro-enabled.
+      // A .docm renamed: the package declares itself macro-enabled.
       if (/macroEnabled/i.test(text)) return activeContent('macros');
     } else if (name.endsWith('.rels')) {
       const problem = checkRelationships(text);
       if (problem) return activeContent(problem);
-    } else {
-      const problem = spec.check(text);
-      if (problem) return activeContent(problem);
+    } else if (hasDdeField(text)) {
+      return activeContent('DDE fields');
     }
   }
   return OK;
@@ -168,14 +147,6 @@ function hasDdeField(xml: string): boolean {
   return /(^|[^A-Z])DDE(AUTO)?\b/i.test(decodeXml(codes.join('')).trim());
 }
 
-/** A formula with a DDE reference: application|topic!item. */
-function hasDdeFormula(xml: string): boolean {
-  for (const formula of xml.matchAll(/<f\b[^>]*>([^<]*)<\/f>/g)) {
-    if (/[A-Za-z0-9_.]+\s*\|/.test(decodeXml(formula[1]))) return true;
-  }
-  return false;
-}
-
 function decodeXml(text: string): string {
   return text
     .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) =>
@@ -200,71 +171,28 @@ const LEGACY_MACRO_ENTRIES = [
 ];
 /** Storages and streams of embedded objects and packages. */
 const LEGACY_OBJECT_ENTRIES = ['ObjectPool', '\u0001Ole10Native'];
-/** Embedded objects of a legacy workbook are storages named MBD<hex>. */
-const LEGACY_EXCEL_OBJECT = /^MBD[0-9A-F]{8}$/i;
 const LEGACY_ENCRYPTED_ENTRY = 'EncryptedPackage';
 
 /**
- * Checks a DOC or XLS: a compound file with the main stream of its kind,
- * without VBA macros, embedded objects or encryption. The workbook is read to
- * refuse Excel 4.0 macro sheets; the Word document, to refuse DDE fields.
+ * Checks a DOC: a compound file with the Word stream, without VBA macros,
+ * embedded objects, encryption or DDE fields.
  */
-export function checkLegacyOffice(
-  content: Buffer,
-  kind: OfficeKind,
-): ContentCheck {
+export function checkLegacyOffice(content: Buffer): ContentCheck {
   const file = openCompoundFile(content);
   if (!file) return NOT_MATCHING;
   const { names } = file;
 
-  const main =
-    kind === 'word'
-      ? ['WordDocument'].find((name) => names.has(name))
-      : ['Workbook', 'Book'].find((name) => names.has(name));
-  if (!main) return NOT_MATCHING;
+  if (!names.has('WordDocument')) return NOT_MATCHING;
   if (names.has(LEGACY_ENCRYPTED_ENTRY)) return encrypted();
   if (LEGACY_MACRO_ENTRIES.some((entry) => names.has(entry))) {
     return activeContent('macros');
   }
-  if (
-    LEGACY_OBJECT_ENTRIES.some((entry) => names.has(entry)) ||
-    [...names].some((name) => LEGACY_EXCEL_OBJECT.test(name))
-  ) {
+  if (LEGACY_OBJECT_ENTRIES.some((entry) => names.has(entry))) {
     return activeContent('embedded objects');
   }
 
-  const stream = file.readStream(main);
-  if (!stream) return NOT_MATCHING;
-  return kind === 'word'
-    ? checkWordStream(stream)
-    : checkWorkbookStream(stream);
-}
-
-/** BIFF record types read in a workbook stream. */
-const BIFF_FILEPASS = 0x002f;
-const BIFF_BOUNDSHEET = 0x0085;
-/** Sheet types of BOUNDSHEET that hold code: macro sheet and VBA module. */
-const CODE_SHEET_TYPES = new Set([0x01, 0x06]);
-
-/**
- * Walks the BIFF records of a workbook: an encrypted workbook (FILEPASS)
- * cannot be inspected, and a macro sheet is Excel 4.0 code.
- */
-function checkWorkbookStream(stream: Buffer): ContentCheck {
-  let at = 0;
-  while (at + 4 <= stream.length) {
-    const type = stream.readUInt16LE(at);
-    const length = stream.readUInt16LE(at + 2);
-    const data = stream.subarray(at + 4, at + 4 + length);
-    if (type === BIFF_FILEPASS) return encrypted();
-    if (type === BIFF_BOUNDSHEET && data.length >= 6) {
-      if (CODE_SHEET_TYPES.has(data[5])) {
-        return activeContent('Excel 4.0 macros');
-      }
-    }
-    at += 4 + length;
-  }
-  return OK;
+  const stream = file.readStream('WordDocument');
+  return stream ? checkWordStream(stream) : NOT_MATCHING;
 }
 
 /** First bytes of the Word FIB, the header of the WordDocument stream. */

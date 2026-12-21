@@ -266,7 +266,6 @@ export enum PlanReviewDecision {
 export enum EvidenceFileFormat {
   PDF = 'PDF',
   WORD = 'WORD',
-  EXCEL = 'EXCEL',
   PNG = 'PNG',
   JPG = 'JPG',
 }

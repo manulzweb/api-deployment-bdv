@@ -22,10 +22,7 @@ import { evidenceResponseSchema } from '../src/modules/evidences/schemas/evidenc
 import { IesModule } from '../src/modules/ies/ies.module.js';
 import { StorageModule } from '../src/modules/storage/storage.module.js';
 import { MAX_UPLOAD_FILE_BYTES } from '../src/config/file-storage.js';
-import {
-  buildCompoundFile,
-  legacyExcelFile,
-} from './support/compound-file-builder.js';
+
 import { InMemoryEvidenceDao } from './support/evidence-fakes.js';
 import { MalwareScanner } from '../src/common/ports/malware-scanner.js';
 import {
@@ -37,12 +34,6 @@ import { TestApi, type ApiSession } from './support/test-api.js';
 
 const PERIOD = 'period-2026-1';
 const PDF = Buffer.from('%PDF-1.7\nevidence');
-const XLSX = Buffer.from(
-  zipSync({
-    '[Content_Types].xml': strToU8('<Types/>'),
-    'xl/workbook.xml': strToU8('<workbook/>'),
-  }),
-);
 const XLSX_MIME =
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
@@ -232,37 +223,15 @@ describe('Evidences (e2e)', () => {
     expect(response.headers['access-control-allow-origin']).toBeUndefined();
   });
 
-  it('accepts Excel workbooks, .xlsx and .xls, and serves them back', async () => {
-    const xlsx = await upload(operatorA, XLSX, {
-      name: 'grades.xlsx',
-      contentType: XLSX_MIME,
-    }).expect(201);
-    const xls = await upload(operatorA, legacyExcelFile(), {
-      name: 'grades.xls',
-      contentType: 'application/vnd.ms-excel',
-    }).expect(201);
-    expect(xlsx.body).toMatchObject({ fileFormat: 'EXCEL' });
-    expect(xls.body).toMatchObject({ fileFormat: 'EXCEL' });
-
-    const file = await operatorA
-      .get(
-        `/beneficiaries/b-a/evidences/${(xls.body as { id: string }).id}/file`,
-      )
-      .expect(200);
-    expect(file.headers['content-type']).toBe('application/vnd.ms-excel');
-    expect(file.headers['content-disposition']).toMatch(/\.xls"$/);
-  });
-
-  it('rejects a PDF named as a workbook and a workbook with macros', async () => {
+  it('rejects Excel workbooks, .xlsx and .xls', async () => {
     await upload(operatorA, PDF, {
       name: 'grades.xlsx',
       contentType: XLSX_MIME,
     }).expect(400);
-    await upload(
-      operatorA,
-      buildCompoundFile(['Workbook', '_VBA_PROJECT_CUR', 'VBA']),
-      { name: 'grades.xls', contentType: 'application/vnd.ms-excel' },
-    ).expect(400);
+    await upload(operatorA, PDF, {
+      name: 'grades.xls',
+      contentType: 'application/vnd.ms-excel',
+    }).expect(400);
   });
 
   describe('review', () => {

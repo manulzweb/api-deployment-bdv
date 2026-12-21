@@ -193,7 +193,6 @@ function toEvidence(iesId: string, row: EvidenceRow): Evidence {
     evidenceType: row.evidenceType,
     description: row.description,
     filePath: row.filePath,
-    // The tenant enum also has EXCEL, which this API never stores.
     fileFormat: row.fileFormat as EvidenceFileFormat,
     sizeBytes: row.sizeBytes,
     fileHash: row.fileHash,

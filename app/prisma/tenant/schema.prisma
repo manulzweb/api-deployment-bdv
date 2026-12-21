@@ -560,7 +560,6 @@ model ActivityExecution {
 enum FileFormat {
   PDF
   WORD
-  EXCEL
   JPG
   PNG
 }
