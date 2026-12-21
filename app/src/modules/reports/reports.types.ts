@@ -1,0 +1,62 @@
+import type {
+  ReportExportStatus,
+  Role,
+  UserStatus,
+} from '../../common/enums/index.js';
+import type { ReportExportRequestDto } from './dto/report-export-request.dto.js';
+
+/** The report and the filters the user asked for. */
+export type ReportFilters = ReportExportRequestDto;
+
+/** Entity used in the audit log for every finished export. */
+export const REPORT_EXPORT_AUDIT_ENTITY = 'report_export';
+
+/** One requested export. */
+export interface ReportExport {
+  id: string;
+  status: ReportExportStatus;
+  filters: ReportFilters;
+  rowCount: number | null;
+  createdAt: Date;
+  finishedAt: Date | null;
+}
+
+/** An export a worker is generating, with what it needs to finish it. */
+export interface ReportExportLease extends ReportExport {
+  ownerId: string;
+  /** Role of the owner when the export was requested. */
+  ownerRole: Role;
+  leaseId: string;
+}
+
+/**
+ * Who owns an export: only the same user, with the same role and IES, can
+ * read or download it.
+ */
+export interface ReportOwner {
+  id: string;
+  role: Role;
+  /** IES of an operator; null for a global user. */
+  iesId: string | null;
+}
+
+/** The requester, read again from the database before generating. */
+export interface ReportRequester {
+  name: string;
+  email: string;
+  role: Role;
+  status: UserStatus;
+  iesId: string | null;
+}
+
+/** A finished workbook, ready to be stored. */
+export interface ReportFile {
+  rowCount: number;
+  bytes: Uint8Array;
+}
+
+/** An export with its file, while the file can still be downloaded. */
+export interface ReportExportWithFile {
+  export: ReportExport;
+  bytes: Uint8Array | null;
+}

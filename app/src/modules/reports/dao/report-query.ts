@@ -1,5 +1,6 @@
+import { ReportType } from '../../../common/enums/index.js';
 import { Prisma } from '../../../generated/prisma/client.js';
-import type { RequestFilters } from '../reports.schema.js';
+import type { ReportFilters } from '../reports.types.js';
 const cuts = Prisma.join(
   Array.from(
     { length: 6 },
@@ -18,9 +19,9 @@ const periodKeys = Prisma.sql`SELECT ies_id,beneficiary_id,period_id FROM public
  UNION SELECT ies_id,beneficiary_id,period_id FROM public.v_condonation_plans
  UNION SELECT ies_id,beneficiary_id,period_id FROM public.v_risk_assessments`;
 /** Each result is an ordered JSON array, so column order survives PostgreSQL transport. */
-export function reportQuery(f: RequestFilters) {
-  const plans = f.reportType === 'CONDONATION_PLANS';
-  const compliance = f.reportType === 'COMPLIANCE';
+export function reportQuery(f: ReportFilters) {
+  const plans = f.reportType === ReportType.CONDONATION_PLANS;
+  const compliance = f.reportType === ReportType.COMPLIANCE;
   const extra = plans
     ? Prisma.sql`p.id,p.year,to_char(p.start_date,'YYYY-MM-DD'),to_char(p.end_date,'YYYY-MM-DD'),p.objectives,${plan}`
     : compliance
@@ -31,7 +32,7 @@ export function reportQuery(f: RequestFilters) {
     : Prisma.sql`SELECT k.period_id FROM (${periodKeys}) k WHERE k.ies_id=b.ies_id AND k.beneficiary_id=b.id`;
   const required = plans
     ? Prisma.sql`AND p.id IS NOT NULL`
-    : f.reportType === 'GRADES'
+    : f.reportType === ReportType.GRADES
       ? Prisma.sql`AND t.id IS NOT NULL`
       : Prisma.empty;
   return Prisma.sql`SELECT json_build_array(b.full_name,b.document_number,i.name,g.name,b.cohort_year,b.sex::text,a.code,${extra}) AS cells

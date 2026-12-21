@@ -349,3 +349,20 @@ export enum WellbeingLevel {
   MEDIUM = 'MEDIUM',
   HIGH = 'HIGH',
 }
+
+/** Institutional reports that can be exported (BDV-020, section 9.3). */
+export enum ReportType {
+  COMPLIANCE = 'COMPLIANCE',
+  GRADES = 'GRADES',
+  RISK = 'RISK',
+  CONDONATION_PLANS = 'CONDONATION_PLANS',
+}
+
+/** Lifecycle of a report export, generated in the background (BDV-020). */
+export enum ReportExportStatus {
+  PENDING = 'PENDING',
+  RUNNING = 'RUNNING',
+  READY = 'READY',
+  FAILED = 'FAILED',
+  EXPIRED = 'EXPIRED',
+}

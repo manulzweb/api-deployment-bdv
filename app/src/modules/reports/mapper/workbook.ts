@@ -5,14 +5,16 @@ import {
   buildXlsx,
   toSafeCellText,
 } from '../../../common/utils/xlsx-writer.js';
-import type { RequestFilters } from '../reports.schema.js';
+import { ReportType } from '../../../common/enums/index.js';
+import { REPORT_SHEET_MAX_ROWS } from '../../../config/report-exports.js';
+import type { ReportFilters } from '../reports.types.js';
 import { addLogo, drawing } from './logo.js';
 const xml = (v: string) =>
   toSafeCellText(v)
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;');
-const titles = {
+const titles: Record<ReportType, string> = {
   COMPLIANCE: 'Cumplimiento',
   GRADES: 'Notas',
   RISK: 'Riesgo',
@@ -43,8 +45,8 @@ const plans = [
   'Evidencias',
   'Observaciones',
 ];
-function headings(type: RequestFilters['reportType']) {
-  if (type === 'CONDONATION_PLANS')
+function headings(type: ReportFilters['reportType']) {
+  if (type === ReportType.CONDONATION_PLANS)
     return [
       ...base,
       'Plan',
@@ -54,7 +56,7 @@ function headings(type: RequestFilters['reportType']) {
       'Objetivos',
       ...plans,
     ];
-  if (type === 'COMPLIANCE')
+  if (type === ReportType.COMPLIANCE)
     return [
       ...base,
       ...academic,
@@ -90,9 +92,9 @@ const styles =
   '</cellXfs>';
 /** Compress rows incrementally. Only compressed bytes and one database batch stay in memory. */
 export function workbook(
-  filters: RequestFilters,
+  filters: ReportFilters,
   name: string,
-  sheetLimit = 1048573,
+  sheetLimit = REPORT_SHEET_MAX_ROWS,
 ) {
   const headers = headings(filters.reportType);
   const parts: Buffer[] = [];

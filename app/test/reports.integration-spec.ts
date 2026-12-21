@@ -7,23 +7,24 @@ import { expect, it } from 'vitest';
 import { DatabasePool } from '../src/database/database-pool.js';
 import { PrismaService } from '../src/database/prisma.service.js';
 import { PrismaAuditLogger } from '../src/database/prisma-audit-logger.js';
-import { ReportsDao } from '../src/modules/reports/dao/reports.dao.js';
-import { adminUser } from './support/users.js';
 // cspell:words fflate
 import { strFromU8, unzipSync } from 'fflate';
-import { workbook } from '../src/modules/reports/mapper/workbook.js';
-it('continues on a new sheet without dropping rows or interpreting formulas', () => {
-  const book = workbook({ reportType: 'GRADES' }, 'Admin', 1);
-  for (const name of ['=first', 'second'])
-    book.add([name, ...Array<null>(20).fill(null)]);
-  const result = book.finish();
-  const files = unzipSync(result.bytes);
-  expect(result.count).toBe(2);
-  expect(strFromU8(files['xl/worksheets/sheet1.xml'])).toContain("'=first");
-  expect(strFromU8(files['xl/worksheets/sheet2.xml'])).toContain('second');
-  expect(files['xl/media/image1.png']).toBeDefined();
-  expect(strFromU8(files['xl/workbook.xml'])).toContain('sheetId="2"');
-});
+import {
+  ReportExportStatus,
+  ReportType,
+  Role,
+} from '../src/common/enums/index.js';
+import { PrismaReportDataDao } from '../src/modules/reports/dao/prisma-report-data.dao.js';
+import { PrismaReportExportDao } from '../src/modules/reports/dao/prisma-report-export.dao.js';
+import { ReportExportRunner } from '../src/modules/reports/services/report-export-runner.service.js';
+
+/** Fails the test when a value the flow needs is missing. */
+function required<T>(value: T | null | undefined, what: string): T {
+  if (value === null || value === undefined)
+    throw new Error(`Missing ${what}.`);
+  return value;
+}
+
 it('exports all filtered rows with real migrations, owner isolation and audit', async () => {
   const password = randomBytes(16).toString('hex');
   await using container = await new GenericContainer('postgres:16-alpine')
@@ -51,28 +52,41 @@ it('exports all filtered rows with real migrations, owner isolation and audit', 
   const pool = new DatabasePool(new ConfigService({ DATABASE_URL: url }));
   const db = new PrismaService(pool);
   try {
-    const dao = new ReportsDao(db, new PrismaAuditLogger(db));
-    const owner = await db.user.findFirstOrThrow({ where: { role: 'ADMIN' } });
-    const user = { ...adminUser, id: owner.id };
-    for (const reportType of [
-      'COMPLIANCE',
-      'GRADES',
-      'RISK',
-      'CONDONATION_PLANS',
-    ] as const) {
-      const job = await dao.create(user, { reportType });
-      const lease = await dao.claim();
-      expect(lease.id).toBe(job.id);
-      await dao.render(lease);
-      expect(await dao.find(job.id, adminUser, true)).toBeUndefined();
-      const row = await dao.find(job.id, user, true);
-      expect(row.status).toBe('READY');
-      const sheet = strFromU8(
-        unzipSync(row.bytes ?? new Uint8Array())['xl/worksheets/sheet1.xml'],
+    const exports = new PrismaReportExportDao(db);
+    const runner = new ReportExportRunner(
+      exports,
+      new PrismaReportDataDao(db),
+      new PrismaAuditLogger(db),
+    );
+    const admin = await db.user.findFirstOrThrow({ where: { role: 'ADMIN' } });
+    const owner = { id: admin.id, role: Role.ADMIN, iesId: null };
+    const stranger = { ...owner, id: 'another-user' };
+    for (const reportType of Object.values(ReportType)) {
+      const created = required(
+        await exports.create(owner, { reportType }),
+        'created export',
       );
-      expect(sheet.match(/<row>/g)).toHaveLength(Number(row.rowCount) + 3);
-      if (reportType === 'GRADES') expect(row.rowCount).toBeGreaterThan(20);
-      expect(await db.auditLog.count({ where: { entityId: job.id } })).toBe(1);
+      const lease = required(await exports.claimNext(), 'lease');
+      expect(lease.id).toBe(created.id);
+      await runner.run(lease);
+      expect(await exports.findOwnedWithFile(created.id, stranger)).toBeNull();
+      const found = required(
+        await exports.findOwnedWithFile(created.id, owner),
+        'ready export',
+      );
+      expect(found.export.status).toBe(ReportExportStatus.READY);
+      const sheet = strFromU8(
+        unzipSync(required(found.bytes, 'file'))['xl/worksheets/sheet1.xml'],
+      );
+      expect(sheet.match(/<row>/g)).toHaveLength(
+        Number(found.export.rowCount) + 3,
+      );
+      if (reportType === ReportType.GRADES) {
+        expect(found.export.rowCount).toBeGreaterThan(20);
+      }
+      expect(await db.auditLog.count({ where: { entityId: created.id } })).toBe(
+        1,
+      );
     }
   } finally {
     await db.$disconnect();

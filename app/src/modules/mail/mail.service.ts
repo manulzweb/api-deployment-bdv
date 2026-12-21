@@ -5,6 +5,7 @@ import {
   INVITATION_LINK_TTL_HOURS,
   RESET_LINK_TTL_MINUTES,
 } from '../../config/password-reset.js';
+import { REPORT_FILE_TTL_HOURS } from '../../config/report-exports.js';
 import { formatDeadlineDate } from './deadline-date.formatter.js';
 
 /**
@@ -126,6 +127,30 @@ export class MailService {
          <p>Grade cutoff windows:</p>
          ${cutoffHtml}
          <p>Ordinary grade submission deadline: <strong>${deadline}</strong></p>`,
+      ),
+      attachments: [logoAttachment()],
+    });
+  }
+
+  /** Tells the requester that a report export is ready, with a link to it. */
+  async sendReportReadyEmail(
+    email: string,
+    name: string,
+    link: string,
+  ): Promise<void> {
+    await this.mailerService.sendMail({
+      to: email,
+      subject: 'Beca de tu Vida · Report ready',
+      text: [
+        `Hello, ${name}.`,
+        '',
+        `Sign in and download your report within ${REPORT_FILE_TTL_HOURS} hours: ${link}`,
+      ].join('\n'),
+      html: renderEmailLayout(
+        `<h2 style="margin-top: 0; color: #0f4c81;">Beca de tu Vida</h2>
+         <p>Hello, <strong>${escapeHtml(name)}</strong>.</p>
+         <p>Your report is ready. Sign in and download it within ${REPORT_FILE_TTL_HOURS} hours.</p>
+         <p><a href="${escapeHtml(link)}">Open the report</a></p>`,
       ),
       attachments: [logoAttachment()],
     });
