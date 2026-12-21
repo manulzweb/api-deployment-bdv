@@ -9,6 +9,7 @@ import type {
 
 /** The unique key of `self_reports`, in the schema of `iesId`. */
 export interface SelfReportWindowKey {
+  interval?: { gte: Date; lte: Date };
   iesId: string;
   beneficiaryId: string;
   periodId: string;

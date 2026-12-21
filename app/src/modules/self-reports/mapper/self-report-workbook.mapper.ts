@@ -1,3 +1,4 @@
+import { institutionalWorkbook } from './institutional-workbook.js';
 import { buildXlsx } from '../../../common/utils/xlsx-writer.js';
 import type {
   SelfReportAnswer,
@@ -15,12 +16,12 @@ export const SELF_REPORT_EXPORT_FILE_NAME = 'self-reports.xlsx';
  * version answered and one column per question.
  */
 const SUMMARY_HEADER = [
-  'Submitted at (Colombia)',
-  'Student',
-  'Document',
-  'Trend',
-  'University',
-  'Program',
+  'Fecha de envío (Colombia)',
+  'Estudiante',
+  'Documento',
+  'Tendencia',
+  'Universidad',
+  'Programa',
 ];
 
 /** Dates in Colombia, as `2027-03-10 10:00`, the same for every reader. */
@@ -53,23 +54,35 @@ interface QuestionColumn {
 /** Maps the rows of the export to an XLSX workbook. */
 export const SelfReportWorkbookMapper = {
   /**
-   * One row per self-report, in the order given. The trend is its code; an
+   * One row per self-report, in the order given. The trend is localized; an
    * IES or program that no longer exists leaves its cell empty. In the
    * DETAILED format each question gets a column (in the order of the bank):
    * the label of the option chosen or the text written, read from the
    * version the student answered, and empty when not asked or not answered.
    */
-  toWorkbook(input: SelfReportWorkbookInput): Uint8Array {
+  toWorkbook(input: SelfReportWorkbookInput, filters?: string): Uint8Array {
     const columns =
       input.format === 'DETAILED' ? columnsOf([...input.forms.values()]) : [];
-    return buildXlsx({
-      name: 'Self-reports',
-      header: [...SUMMARY_HEADER, ...detailHeader(input.format, columns)],
-      rows: input.rows.map((row) => [
-        ...summaryCells(row),
-        ...detailCells(input, row, columns),
-      ]),
+    const book = buildXlsx({
+      name: 'Autorreportes',
+      header: filters
+        ? [
+            'Beca de tu Vida · Autorreportes',
+            COLOMBIA_DATE_TIME.format(new Date()) + ' (Colombia)',
+            filters,
+          ]
+        : [...SUMMARY_HEADER, ...detailHeader(input.format, columns)],
+      rows: [
+        ...(filters
+          ? [[...SUMMARY_HEADER, ...detailHeader(input.format, columns)]]
+          : []),
+        ...input.rows.map((row) => [
+          ...summaryCells(row),
+          ...detailCells(input, row, columns),
+        ]),
+      ],
     });
+    return filters ? institutionalWorkbook(book) : book;
   },
 };
 
@@ -78,7 +91,14 @@ function summaryCells(row: SelfReportSummary): string[] {
     COLOMBIA_DATE_TIME.format(row.submittedAt),
     row.fullName,
     row.documentNumber,
-    row.trend ?? '',
+    row.trend
+      ? {
+          ON_ALERT: 'En alerta',
+          NEUTRAL: 'Neutral',
+          POSITIVE: 'Positiva',
+          VERY_POSITIVE: 'Muy positiva',
+        }[row.trend]
+      : '',
     row.iesName ?? '',
     row.programName ?? '',
   ];
@@ -90,7 +110,7 @@ function detailHeader(
 ): string[] {
   if (format === 'SUMMARY') return [];
   return [
-    'Form version',
+    'Versión del formulario',
     ...columns.map((column) => columnTitle(column, columns)),
   ];
 }

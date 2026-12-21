@@ -492,6 +492,27 @@ describe('Self-reports persistence (PostgreSQL)', () => {
       ).resolves.toEqual(created);
     });
 
+    it('detects a renamed window in the submission transaction', async () => {
+      const lookup = (gte: Date) =>
+        transactions.run(IES_A, (tx) =>
+          reports.findByWindow(
+            {
+              iesId: IES_A,
+              beneficiaryId: 'ben-a1',
+              periodId: PERIOD,
+              windowName: 'Renamed',
+              interval: { gte, lte: new Date('2027-03-31T23:59:59-05:00') },
+            },
+            tx,
+          ),
+        );
+      await expect(lookup(MARCH_NOW)).resolves.toMatchObject({
+        windowName: 'March',
+      });
+      await expect(
+        lookup(new Date(MARCH_NOW.getTime() + 1)),
+      ).resolves.toBeNull();
+    });
     it('does not find a window of one IES in the schema of another', async () => {
       await expect(
         reports.findByWindow({
@@ -922,5 +943,25 @@ describe('Self-reports persistence (PostgreSQL)', () => {
           .findOne(report.id, studentUser('ben-b1', IES_B)),
       ).resolves.toMatchObject({ showScores: false });
     });
+  });
+
+  it('serializes overlapping submissions even across a rename', async () => {
+    const submittedAt = new Date('2027-09-10T15:00:00Z');
+    const interval = {
+      gte: new Date('2027-09-01T05:00:00Z'),
+      lte: new Date('2027-09-16T04:59:59Z'),
+    };
+    const submit = (windowName: string) =>
+      transactions.run(IES_A, async (tx) => {
+        const data = newReport({ windowName, submittedAt });
+        const existing = await reports.findByWindow({ ...data, interval }, tx);
+        if (existing) return existing.id;
+        return (await reports.create(data, tx)).id;
+      });
+    const [original, renamed] = await Promise.all([
+      submit('September'),
+      submit('September renamed'),
+    ]);
+    expect(original).toBe(renamed);
   });
 });

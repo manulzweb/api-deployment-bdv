@@ -618,21 +618,22 @@ describe('Self-reports (e2e): student flow, queries and export', () => {
     expect(response.headers['content-disposition']).toBe(
       'attachment; filename="self-reports.xlsx"',
     );
-    const rows = cellsOf(response.body as Buffer);
+    const [info, ...rows] = cellsOf(response.body as Buffer);
+    expect(info?.[0]).toBe('Beca de tu Vida · Autorreportes');
     expect(rows[0]).toEqual([
-      'Submitted at (Colombia)',
-      'Student',
-      'Document',
-      'Trend',
-      'University',
-      'Program',
+      'Fecha de envío (Colombia)',
+      'Estudiante',
+      'Documento',
+      'Tendencia',
+      'Universidad',
+      'Programa',
     ]);
     expect(rows.slice(1)).toEqual([
       [
         expect.any(String),
         'Synthetic A',
         '1000000001',
-        'POSITIVE',
+        'Positiva',
         'IES ies-a',
         'Program prog-a',
       ],
@@ -646,9 +647,9 @@ describe('Self-reports (e2e): student flow, queries and export', () => {
       .responseType('blob')
       .expect(200);
 
-    const [header, row] = cellsOf(response.body as Buffer);
+    const [, header, row] = cellsOf(response.body as Buffer);
     expect(header?.slice(6)).toEqual([
-      'Form version',
+      'Versión del formulario',
       'S1. Synthetic question 1',
       'S2. Synthetic question 2',
       'S3. Synthetic question 3',
@@ -684,12 +685,12 @@ describe('Self-reports (e2e): student flow, queries and export', () => {
       .responseType('blob')
       .expect(200);
 
-    expect(cellsOf(response.body as Buffer).slice(1)).toEqual([
+    expect(cellsOf(response.body as Buffer).slice(2)).toEqual([
       [
         expect.any(String),
         'Synthetic B',
         '1000000002',
-        'VERY_POSITIVE',
+        'Muy positiva',
         'IES ies-b',
         'Program prog-b',
       ],

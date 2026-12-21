@@ -36,7 +36,12 @@ const sameKey = (report: SelfReport, key: SelfReportWindowKey): boolean =>
   report.iesId === key.iesId &&
   report.beneficiaryId === key.beneficiaryId &&
   report.periodId === key.periodId &&
-  report.windowName === key.windowName;
+  (report.windowName === key.windowName ||
+    Boolean(
+      key.interval &&
+      report.submittedAt >= key.interval.gte &&
+      report.submittedAt <= key.interval.lte,
+    ));
 
 const pageOf = <T>(rows: T[], page: number, limit: number): PageRows<T> => ({
   data: rows.slice((page - 1) * limit, page * limit),

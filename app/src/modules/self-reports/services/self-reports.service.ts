@@ -91,7 +91,10 @@ export class SelfReportsService {
     await this.assertMayAnswer(user, key);
 
     const data: NewSelfReport = {
-      ...key,
+      iesId: key.iesId,
+      beneficiaryId: key.beneficiaryId,
+      periodId: key.periodId,
+      windowName: key.windowName,
       formId: form.id,
       answers,
       trend: trendOf(form, answers),
@@ -101,7 +104,7 @@ export class SelfReportsService {
     // The report, its answers and its audit row commit together in the
     // schema of the IES.
     const report = await this.transactions.run(key.iesId, (tx) =>
-      this.store(data, user, tx),
+      this.store(data, user, tx, key),
     );
     // Published after the commit, never inside the transaction, and without
     // the answers. The bus is InProcessEventPublisher: in memory, no
@@ -123,7 +126,6 @@ export class SelfReportsService {
         'The beneficiary status does not allow submitting self-reports.',
       );
     }
-    if (await this.reports.findByWindow(key)) throw alreadySubmitted();
   }
 
   /**
@@ -135,7 +137,9 @@ export class SelfReportsService {
     data: NewSelfReport,
     user: AuthUser,
     tx: Transaction,
+    key: SelfReportWindowKey,
   ): Promise<SelfReport> {
+    if (await this.reports.findByWindow(key, tx)) throw alreadySubmitted();
     const report = await this.createOnce(data, tx);
     await this.audit.record(
       {
@@ -182,6 +186,7 @@ function keyOf(
     beneficiaryId: student.beneficiaryId,
     periodId: window.periodId,
     windowName: window.windowName,
+    interval: { gte: window.startDate, lte: window.endDate },
   };
 }
 

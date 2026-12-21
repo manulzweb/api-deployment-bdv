@@ -59,16 +59,16 @@ const cellsOf = (xml: string): string[] =>
 describe('SelfReportWorkbookMapper', () => {
   it('writes the proposed header and one row per report', () => {
     expect(cellsOf(sheetOf([row()]))).toEqual([
-      'Submitted at (Colombia)',
-      'Student',
-      'Document',
-      'Trend',
-      'University',
-      'Program',
+      'Fecha de envío (Colombia)',
+      'Estudiante',
+      'Documento',
+      'Tendencia',
+      'Universidad',
+      'Programa',
       '2027-03-10 10:30',
       'Synthetic Student',
       '0012345',
-      'POSITIVE',
+      'Positiva',
       'Synthetic University',
       'Synthetic Program',
     ]);
@@ -138,7 +138,7 @@ describe('SelfReportWorkbookMapper, DETAILED', () => {
     const cells = cellsOf(sheetOf(input([row()])));
 
     expect(cells.slice(6, 12)).toEqual([
-      'Form version',
+      'Versión del formulario',
       'S1. Synthetic question 1',
       'S2. Synthetic question 2',
       'S3. Synthetic question 3',
@@ -213,7 +213,7 @@ describe('SelfReportWorkbookMapper, DETAILED across versions', () => {
     const [header] = sheetRows(twoVersions([v1, v2]));
 
     expect(header?.slice(6, 9)).toEqual([
-      'Form version',
+      'Versión del formulario',
       'S1. Synthetic question 1 (v1)',
       'S1. Synthetic question 1, reworded (v2)',
     ]);
@@ -232,7 +232,7 @@ describe('SelfReportWorkbookMapper, DETAILED across versions', () => {
     const [header, old, fresh] = sheetRows(twoVersions([v1, same]));
 
     expect(header?.slice(6, 8)).toEqual([
-      'Form version',
+      'Versión del formulario',
       'S1. Synthetic question 1',
     ]);
     expect(old?.slice(6, 8)).toEqual(['1', 'Siempre']);
@@ -253,4 +253,17 @@ describe('SelfReportWorkbookMapper, DETAILED across versions', () => {
     expect(header?.[7]).toBe('S1. Synthetic question 1');
     expect(header?.[8]).toBe('S2. Synthetic question 2');
   });
+});
+
+it('places the municipal logo above the Spanish headings', () => {
+  const parts = unzipSync(
+    SelfReportWorkbookMapper.toWorkbook(summary([row()]), 'Filtros'),
+  );
+  expect(parts['xl/media/image1.png'].slice(0, 4)).toEqual(
+    new Uint8Array([137, 80, 78, 71]),
+  );
+  expect(strFromU8(parts['xl/worksheets/sheet1.xml'])).toContain('ht="52"');
+  expect(strFromU8(parts['xl/drawings/_rels/drawing1.xml.rels'])).toContain(
+    '../media/image1.png',
+  );
 });

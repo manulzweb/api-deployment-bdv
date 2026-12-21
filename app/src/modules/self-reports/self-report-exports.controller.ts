@@ -61,6 +61,24 @@ export class SelfReportExportsController {
     return new StreamableFile(
       SelfReportWorkbookMapper.toWorkbook(
         await this.exports.export(query, user),
+        [
+          'Filtros',
+          query.documentNumber && 'Documento ' + query.documentNumber,
+          query.dateFrom &&
+            'Desde ' +
+              query.dateFrom.toLocaleDateString('es-CO', {
+                timeZone: 'America/Bogota',
+              }),
+          query.dateTo &&
+            'Hasta ' +
+              query.dateTo.toLocaleDateString('es-CO', {
+                timeZone: 'America/Bogota',
+              }),
+          query.iesId && 'IES ' + query.iesId,
+          query.programId && 'Programa ' + query.programId,
+        ]
+          .filter(Boolean)
+          .join(' · '),
       ),
     );
   }
