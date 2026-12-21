@@ -83,6 +83,7 @@ export const PERMISSIONS_BY_ROLE: Record<Role, Permission[]> = {
     Permission.PERIOD_CLOSURE_REQUEST,
     Permission.PROMOTION_RUN,
     Permission.PLAN_EDIT,
+    Permission.PLAN_ACTIVITIES_RECORD, // F9 step 6: operator or student
     Permission.EVIDENCE_UPLOAD,
     Permission.REPORTS_VIEW,
     Permission.EXPORT,
@@ -226,6 +227,47 @@ export enum RuleOperator {
   GTE = '>=',
   EQ = '=',
   NEQ = '!=',
+}
+
+/** Lifecycle of a condonation plan (HU-15, functional design F9). */
+export enum CondonationPlanStatus {
+  DRAFT = 'DRAFT',
+  IN_REVIEW = 'IN_REVIEW',
+  REJECTED = 'REJECTED',
+  APPROVED = 'APPROVED',
+  IN_PROGRESS = 'IN_PROGRESS',
+  REPORT_SUBMITTED = 'REPORT_SUBMITTED',
+  COMPLETED = 'COMPLETED',
+  PARTIAL = 'PARTIAL',
+  NOT_COMPLETED = 'NOT_COMPLETED',
+}
+
+/** Unit of the duration of a condonation plan. */
+export enum DurationUnit {
+  HOURS = 'HOURS',
+  DAYS = 'DAYS',
+  WEEKS = 'WEEKS',
+  MONTHS = 'MONTHS',
+}
+
+/** Semaphore of an evaluated condonation plan. */
+export enum TrafficLight {
+  GREEN = 'GREEN',
+  YELLOW = 'YELLOW',
+  RED = 'RED',
+}
+
+/** Decision of the Secretariat on a plan in review. */
+export enum PlanReviewDecision {
+  APPROVE = 'APPROVE',
+  REJECT = 'REJECT',
+}
+
+/** Review status of an evidence (functional design F10). */
+export enum EvidenceStatus {
+  PENDING = 'PENDING',
+  ACCEPTED = 'ACCEPTED',
+  REJECTED = 'REJECTED',
 }
 
 /** Lifecycle status of a student's tracking record for an academic period. */

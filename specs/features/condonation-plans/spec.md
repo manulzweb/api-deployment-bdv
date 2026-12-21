@@ -1,0 +1,58 @@
+# Especificación del plan de condonación (HU-15, BDV-015)
+
+Fuente: diseño funcional, flujo F9 y sección 11. Las evidencias documentales (carga, descarga, hash, versiones y revisión) son de HU-16 (BDV-016); aquí solo se cuentan.
+
+## Datos
+
+- Los planes viven en el esquema de cada IES (`condonation_plans`, `plan_activities`, `activity_executions`, `condonation_plan_versions`, `evidences`), sin `ies_id`. La IES de un plan se resuelve desde `public.v_condonation_plans`, nunca desde la petición.
+- El catálogo de actividades es compartido (`public.activity_catalog`). El seed de desarrollo carga Talleres, Ferias, Jornadas de apoyo, Presentación de proyecto académico, Semilleros, Fundaciones y Otra (`is_other`).
+- `traffic_light` (`GREEN`, `YELLOW`, `RED`) es la única columna nueva. Una restricción `CHECK` la ata al resultado: solo existe en `COMPLETED`, `PARTIAL` y `NOT_COMPLETED`.
+- `isLocked` se deriva del estado (bloqueado fuera de `DRAFT` y `REJECTED`) y las horas ejecutadas se suman de `activity_executions`: ninguna de las dos se guarda.
+
+## Requisitos
+
+- `GET /api/v1/condonation-plans/activity-catalog`: actividades activas por nombre, con «Otra» al final. Para los cuatro roles.
+- `POST /api/v1/condonation-plans`: crea un plan `DRAFT` para un beneficiario del alcance del usuario (`IES_OPERATOR` o `STUDENT`, este solo para sí mismo). Exige `endDate > startDate`, el periodo existente, actividades activas del catálogo (al menos una) y descripción si la actividad es «Otra». La intensidad total (`intensityHours`) es la suma de las horas comprometidas.
+- No solapamiento: al crear y al enviar a revisión, el beneficiario no puede tener otro plan `IN_REVIEW`, `APPROVED`, `IN_PROGRESS` o `REPORT_SUBMITTED` con fechas que se crucen (ambos extremos incluidos). Un bloqueo consultivo por beneficiario serializa esas comprobaciones.
+- `GET /api/v1/condonation-plans`: lista paginada (`beneficiaryId`, `iesId`, `periodId`, `status`, `year`), la más reciente primero. Un operador ve su IES; un estudiante, solo sus planes.
+- `GET /api/v1/condonation-plans/:id`: el plan, sus actividades, `progress` (`completedHours`, `totalIntensityHours`, `completionPercentage`, sin tope en 100) y `evidenceCounts` por estado (`PENDING`, `ACCEPTED`, `REJECTED`), de solo lectura.
+- `PATCH /api/v1/condonation-plans/:id`: en `DRAFT` para estudiante u operador y en `REJECTED` solo para el operador de la IES. `activities`, si llega, reemplaza la lista completa; si no, las actividades conservan su id.
+- `GET /api/v1/condonation-plans/:id/versions`: historial de versiones, la más reciente primero (`IES_OPERATOR`, `ADMIN`, `SUPERVISOR`).
+- `POST /api/v1/condonation-plans/:id/activities`: registra fecha, horas y descripción contra una actividad comprometida, solo en `APPROVED` o `IN_PROGRESS` (`IES_OPERATOR`, `STUDENT`). La primera pasa el plan a `IN_PROGRESS`. Devuelve el consolidado de horas.
+
+### Flujo de estados (F9)
+
+| Paso | Ruta                                                    | Quién                 | Cambio                                                     | Efecto                                                                          |
+| ---- | ------------------------------------------------------- | --------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| 3    | `POST /:id/submit`                                      | `IES_OPERATOR`        | `DRAFT`/`REJECTED` → `IN_REVIEW`                           | Bloquea el plan y guarda una versión inmutable; tras un rechazo, `version + 1`. |
+| 4    | `POST /:id/review` `{ decision: APPROVE }`              | `ADMIN`, `SUPERVISOR` | `IN_REVIEW` → `APPROVED`                                   | Guarda quién aprueba y cuándo.                                                  |
+| 4-5  | `POST /:id/review` `{ decision: REJECT, observations }` | `ADMIN`, `SUPERVISOR` | `IN_REVIEW` → `REJECTED`                                   | Observaciones obligatorias; reabre la edición; suma `rejectionCount`.           |
+| 6    | primera ejecución                                       | Sistema               | `APPROVED` → `IN_PROGRESS`                                 | Automático.                                                                     |
+| 7    | `POST /:id/submit-report`                               | `IES_OPERATOR`        | `IN_PROGRESS` → `REPORT_SUBMITTED`                         | No admite más ejecuciones.                                                      |
+| 8    | `POST /:id/evaluate`                                    | `ADMIN`, `SUPERVISOR` | `REPORT_SUBMITTED` → `COMPLETED`/`PARTIAL`/`NOT_COMPLETED` | Semáforo `GREEN`/`YELLOW`/`RED`. Estados finales.                               |
+
+- La versión guarda el contenido enviado; la revisión escribe una sola vez su resultado (`APPROVED` o `REJECTED`) y su comentario en esa misma versión.
+- Cada creación, edición, cambio de estado y ejecución queda en la bitácora, en la misma transacción.
+
+## Permisos
+
+- Crear y corregir: `plan:edit` o `plan:activities:record` (operador o estudiante, sección 11).
+- Enviar a revisión y presentar el informe: `plan:edit`.
+- Revisar y evaluar: `plan:approve`.
+- Registrar ejecuciones: `plan:activities:record`. `IES_OPERATOR` recibe este permiso (F9 paso 6).
+- Consultar: `plan:edit`, `plan:approve` o `plan:activities:record`.
+
+## Criterios de aceptación
+
+- Entrada no válida o con campos desconocidos, fechas desordenadas, actividad inexistente o inactiva, «Otra» sin descripción o rechazo sin observaciones: `400`.
+- Sin sesión: `401`. Sin permiso: `403`.
+- Plan, beneficiario, periodo o actividad comprometida inexistente o fuera del alcance: `404`.
+- Paso fuera del orden de F9, edición de un plan bloqueado, ejecución fuera de `APPROVED`/`IN_PROGRESS`, fechas solapadas o estado cambiado por otra petición: `409`.
+
+## Pendiente o fuera de alcance
+
+- Evidencias (HU-16): carga, descarga, hash, versiones y revisión. Este módulo solo las cuenta.
+- Reapertura de un plan cerrado con motivo auditado, acta de cierre y paso del beneficiario a `CONDONED` (F9 paso 9): sin ruta definida.
+- «Solicitar ajustes» (F9 paso 4) se trata como un rechazo.
+- La ruta del catálogo cuelga de `/condonation-plans` por decisión del equipo, aunque `AGENTS.md` §5 pide un recurso propio para los nombres fijos.
+- En producción el catálogo necesita una carga de datos propia: el seed solo corre en desarrollo y pruebas.

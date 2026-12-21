@@ -393,6 +393,14 @@ enum DurationUnit {
   MONTHS
 }
 
+/// Semaphore of an evaluated plan: COMPLETED is GREEN, PARTIAL is YELLOW and
+/// NOT_COMPLETED is RED. Empty until the report is evaluated.
+enum TrafficLight {
+  GREEN
+  YELLOW
+  RED
+}
+
 model CondonationPlan {
   id             String                @id @default(uuid())
   beneficiaryId  String                @map("beneficiary_id")
@@ -410,6 +418,7 @@ model CondonationPlan {
   reviewNotes    String?               @map("review_notes")
   version        Int                   @default(1)
   rejectionCount Int                   @default(0) @map("rejection_count")
+  trafficLight   TrafficLight?         @map("traffic_light")
   createdById    String                @map("created_by_id")
   approvedById   String?               @map("approved_by_id")
   approvedAt     DateTime?             @map("approved_at") @db.Timestamptz(3)

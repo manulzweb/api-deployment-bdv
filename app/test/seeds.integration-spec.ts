@@ -204,10 +204,16 @@ describe('Development seed (integration)', () => {
   });
 
   it('changes nothing when it runs again, as on every restart', async () => {
+    await db.query(
+      "INSERT INTO activity_catalog (id, name, is_other, active) VALUES ('custom', 'Custom', false, true)",
+    );
     const before = await totals();
 
     run(['prisma/seed.ts']);
 
     expect(await totals()).toEqual(before);
+    expect(await count("activity_catalog WHERE id = 'custom' AND active")).toBe(
+      1,
+    );
   });
 });

@@ -10,6 +10,7 @@ import { AuditModule } from './modules/audit/audit.module.js';
 import { AuditInterceptor } from './common/interceptors/audit.interceptor.js';
 import { AuthModule } from './modules/auth/index.js';
 import { BeneficiariesModule } from './modules/beneficiaries/beneficiaries.module.js';
+import { CondonationPlansModule } from './modules/condonation-plans/condonation-plans.module.js';
 import configuration from './config/configuration.js';
 import { GradingModelsModule } from './modules/grading-models/grading-models.module.js';
 import { HealthModule } from './modules/health/health.module.js';
@@ -41,6 +42,7 @@ import { DashboardModule } from './modules/dashboard/dashboard.module.js';
     RateLimitModule,
     PasswordRecoveryModule,
     BeneficiariesModule,
+    CondonationPlansModule,
     IesModule,
     AcademicPeriodsModule,
     UsersModule,

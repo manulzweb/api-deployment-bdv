@@ -1,0 +1,347 @@
+import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+import type { INestApplicationContext } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { AuthorizationModule } from '@nestjs/authorization';
+import { Test } from '@nestjs/testing';
+import pg from 'pg';
+import {
+  GenericContainer,
+  type StartedTestContainer,
+  Wait,
+} from 'testcontainers';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  BeneficiaryStatus,
+  CondonationPlanStatus as Status,
+  DurationUnit,
+  PlanReviewDecision,
+  Role,
+} from '../src/common/enums/index.js';
+import type { AuthUser } from '../src/common/decorators/index.js';
+import { AccessPolicy } from '../src/common/guards/access.policy.js';
+import { AuditLogger } from '../src/common/ports/audit-logger.js';
+import { TenantTransactionRunner } from '../src/common/ports/tenant-transaction-runner.js';
+import { PrismaModule } from '../src/database/prisma.module.js';
+import { PrismaService } from '../src/database/prisma.service.js';
+import { TenantPrismaService } from '../src/database/tenant-prisma.service.js';
+import { ScopeService } from '../src/modules/auth/index.js';
+import { PrismaBeneficiaryDao } from '../src/modules/beneficiaries/dao/prisma-beneficiary.dao.js';
+import { ActivityCatalogDao } from '../src/modules/condonation-plans/dao/activity-catalog.dao.js';
+import { ActivityExecutionDao } from '../src/modules/condonation-plans/dao/activity-execution.dao.js';
+import { CondonationPlanDao } from '../src/modules/condonation-plans/dao/condonation-plan.dao.js';
+import { PlanVersionDao } from '../src/modules/condonation-plans/dao/plan-version.dao.js';
+import { PrismaActivityCatalogDao } from '../src/modules/condonation-plans/dao/prisma-activity-catalog.dao.js';
+import { PrismaActivityExecutionDao } from '../src/modules/condonation-plans/dao/prisma-activity-execution.dao.js';
+import { PrismaCondonationPlanDao } from '../src/modules/condonation-plans/dao/prisma-condonation-plan.dao.js';
+import { PrismaPlanVersionDao } from '../src/modules/condonation-plans/dao/prisma-plan-version.dao.js';
+import type { CreatePlanDto } from '../src/modules/condonation-plans/dto/create-plan.dto.js';
+import { PeriodDirectory } from '../src/modules/condonation-plans/period-directory.js';
+import { ActivityCatalogService } from '../src/modules/condonation-plans/services/activity-catalog.service.js';
+import { CondonationPlansService } from '../src/modules/condonation-plans/services/condonation-plans.service.js';
+import { PlanAccessService } from '../src/modules/condonation-plans/services/plan-access.service.js';
+import { PlanExecutionsService } from '../src/modules/condonation-plans/services/plan-executions.service.js';
+import { PlanWorkflowService } from '../src/modules/condonation-plans/services/plan-workflow.service.js';
+import { FakePeriodDirectory } from './support/condonation-plan-fakes.js';
+import { adminUser, operatorOf } from './support/users.js';
+
+const ROOT = resolve(import.meta.dirname, '..');
+const PRISMA_CLI = createRequire(import.meta.url).resolve(
+  'prisma/build/index.js',
+);
+const IES = 'ies-plans-a';
+const SCHEMA = 'ies_test_plans_a';
+const PROGRAM = 'program-plans-a';
+const PERIOD = 'period-plans-2026-2';
+
+/** Real users: created_by_id and the audit log point to public."user". */
+const operator: AuthUser = { ...operatorOf(IES), id: 'plans-operator' };
+const admin: AuthUser = { ...adminUser, id: 'plans-admin' };
+
+let container: StartedTestContainer;
+let databaseUrl: string;
+let db: pg.Pool;
+let app: INestApplicationContext;
+let beneficiaryId: string;
+let plans: CondonationPlansService;
+let workflow: PlanWorkflowService;
+let executions: PlanExecutionsService;
+let catalog: ActivityCatalogService;
+
+function run(args: string[]): void {
+  execFileSync(process.execPath, args, {
+    cwd: ROOT,
+    stdio: 'pipe',
+    env: { ...process.env, NODE_ENV: 'test', DATABASE_URL: databaseUrl },
+  });
+}
+
+const planDto = (overrides: Partial<CreatePlanDto> = {}): CreatePlanDto => ({
+  beneficiaryId,
+  periodId: PERIOD,
+  modality: 'Social service',
+  year: 2026,
+  objectives: 'Support the community library.',
+  durationValue: 12,
+  durationUnit: DurationUnit.WEEKS,
+  startDate: '2026-08-01',
+  endDate: '2026-11-30',
+  activities: [
+    { catalogItemId: 'activity-volunteering', committedHours: 30.25 },
+    {
+      catalogItemId: 'activity-other',
+      description: 'Community radio',
+      committedHours: 10,
+    },
+  ],
+  ...overrides,
+});
+
+describe('Condonation plans on Postgres (integration)', () => {
+  beforeAll(async () => {
+    const password = randomBytes(16).toString('hex');
+    container = await new GenericContainer('postgres:16-alpine')
+      .withEnvironment({ POSTGRES_PASSWORD: password })
+      .withExposedPorts(5432)
+      .withWaitStrategy(
+        Wait.forLogMessage('database system is ready to accept connections', 2),
+      )
+      .start();
+    databaseUrl = `postgres://postgres:${password}@${container.getHost()}:${container.getMappedPort(5432)}/postgres`;
+    db = new pg.Pool({ connectionString: databaseUrl });
+
+    run([PRISMA_CLI, 'migrate', 'deploy']);
+    await db.query(
+      `INSERT INTO public.ies (id, name, tax_id, schema_name, updated_at)
+       VALUES ($1, 'Plans A', '920000001-1', $2, now())`,
+      [IES, SCHEMA],
+    );
+    await db.query(
+      `INSERT INTO public."user"
+         (id, name, email, "emailVerified", role, "iesId", status, "createdAt", "updatedAt")
+       VALUES ($1, 'Operator', 'plans-operator@example.com', true, $3, $5, 'ACTIVE', now(), now()),
+              ($2, 'Admin', 'plans-admin@example.com', true, $4, NULL, 'ACTIVE', now(), now())`,
+      [operator.id, admin.id, Role.IES_OPERATOR, Role.ADMIN, IES],
+    );
+    await db.query(
+      `INSERT INTO public.programs
+         (id, ies_id, name, duration_semesters, schedule, updated_at)
+       VALUES ($1, $2, 'Program A', 10, 'DAY', now())`,
+      [PROGRAM, IES],
+    );
+    await db.query(
+      `INSERT INTO public.academic_periods
+         (id, code, start_date, end_date, grade_deadline, updated_at)
+       VALUES ($1, 'PLANS-2026-2', '2026-07-15T05:00Z', '2026-12-01T04:59Z',
+               '2026-12-16T04:59Z', now())`,
+      [PERIOD],
+    );
+    await db.query(
+      `INSERT INTO public.activity_catalog (id, name, is_other) VALUES
+         ('activity-volunteering', 'Voluntariado', false),
+         ('activity-other', 'Otra', true)`,
+    );
+    run(['scripts/migrate-tenants.ts']);
+
+    const periods = new FakePeriodDirectory();
+    periods.periodIds.add(PERIOD);
+    const moduleRef = await Test.createTestingModule({
+      imports: [
+        ConfigModule.forRoot({
+          isGlobal: true,
+          ignoreEnvFile: true,
+          skipProcessEnv: true,
+          load: [() => ({ DATABASE_URL: databaseUrl })],
+        }),
+        AuthorizationModule.forRoot(),
+        PrismaModule,
+      ],
+      providers: [
+        AccessPolicy,
+        ScopeService,
+        ActivityCatalogService,
+        CondonationPlansService,
+        PlanAccessService,
+        PlanWorkflowService,
+        PlanExecutionsService,
+        { provide: CondonationPlanDao, useClass: PrismaCondonationPlanDao },
+        { provide: PlanVersionDao, useClass: PrismaPlanVersionDao },
+        { provide: ActivityExecutionDao, useClass: PrismaActivityExecutionDao },
+        { provide: ActivityCatalogDao, useClass: PrismaActivityCatalogDao },
+        { provide: PeriodDirectory, useValue: periods },
+      ],
+    }).compile();
+    app = await moduleRef.init();
+    plans = app.get(CondonationPlansService);
+    workflow = app.get(PlanWorkflowService);
+    executions = app.get(PlanExecutionsService);
+    catalog = app.get(ActivityCatalogService);
+
+    const beneficiaries = new PrismaBeneficiaryDao(
+      app.get(PrismaService),
+      app.get(TenantPrismaService),
+    );
+    beneficiaryId = (
+      await beneficiaries.create({
+        iesId: IES,
+        fullName: 'Plan Beneficiary',
+        documentNumber: '5200000001',
+        email: 'plan-beneficiary@example.com',
+        phone: '3000000000',
+        originSchool: 'Test School',
+        programId: PROGRAM,
+        currentSemester: 1,
+        admissionDate: '2026-02-01',
+        cohortYear: 2026,
+        status: BeneficiaryStatus.ACTIVE,
+        changedById: operator.id,
+      })
+    ).id;
+    // Sanity check: the services resolve the tenant runner of PrismaModule.
+    expect(app.get(TenantTransactionRunner)).toBeDefined();
+    expect(app.get(AuditLogger)).toBeDefined();
+  }, 300_000);
+
+  afterAll(async () => {
+    await app?.close();
+    await db?.end();
+    await container?.stop();
+  });
+
+  it('lists the catalog with "Other" last', async () => {
+    const page = await catalog.findActive({ page: 1, limit: 20 });
+    expect(page.data.map((item) => item.id)).toEqual([
+      'activity-volunteering',
+      'activity-other',
+    ]);
+  });
+
+  it('runs the F9 flow on the IES schema and keeps the database rules', async () => {
+    const plan = await plans.create(planDto(), operator);
+    expect(plan).toMatchObject({
+      status: Status.DRAFT,
+      iesId: IES,
+      intensityHours: 40.25,
+      startDate: '2026-08-01',
+      endDate: '2026-11-30',
+      evidenceCounts: { PENDING: 0, ACCEPTED: 0, REJECTED: 0 },
+    });
+
+    // The list reads the consolidated view of every IES.
+    const listed = await plans.findAll({ page: 1, limit: 20 }, admin);
+    expect(listed.data).toMatchObject([
+      { id: plan.id, iesId: IES, intensityHours: 40.25, trafficLight: null },
+    ]);
+
+    await workflow.submit(plan.id, operator);
+    await workflow.review(
+      plan.id,
+      { decision: PlanReviewDecision.REJECT, observations: 'Fix the dates.' },
+      admin,
+    );
+    await plans.update(plan.id, { endDate: '2026-12-15' }, operator);
+    await workflow.submit(plan.id, operator);
+    const approved = await workflow.review(
+      plan.id,
+      { decision: PlanReviewDecision.APPROVE },
+      admin,
+    );
+    expect(approved).toMatchObject({ status: Status.APPROVED, version: 2 });
+
+    const versions = await plans.findVersions(
+      plan.id,
+      { page: 1, limit: 20 },
+      operator,
+    );
+    expect(versions.data).toMatchObject([
+      {
+        version: 2,
+        status: Status.APPROVED,
+        content: { endDate: '2026-12-15' },
+      },
+      { version: 1, status: Status.REJECTED, comment: 'Fix the dates.' },
+    ]);
+
+    const activityId = approved.activities[0]?.id ?? '';
+    const record = await executions.record(
+      plan.id,
+      {
+        planActivityId: activityId,
+        executedOn: '2026-09-10',
+        hours: 20.5,
+        description: 'Reading club',
+      },
+      operator,
+    );
+    expect(record.execution.executedOn).toBe('2026-09-10');
+    expect(record.progress).toEqual({
+      completedHours: 20.5,
+      totalIntensityHours: 40.25,
+      completionPercentage: 50.93,
+    });
+
+    await db.query(
+      `INSERT INTO ${SCHEMA}.evidences (id, beneficiary_id, period_id, plan_id,
+         evidence_type, file_path, file_format, size_bytes, file_hash,
+         status, review_comment, uploaded_by_id)
+       VALUES ('ev-1', $1, $2, $3, 'REPORT', 'x/1.pdf', 'PDF', 10, $5, 'PENDING', NULL, $4),
+              ('ev-2', $1, $2, $3, 'REPORT', 'x/2.pdf', 'PDF', 10, $5, 'REJECTED', 'Blurry', $4)`,
+      [beneficiaryId, PERIOD, plan.id, operator.id, '0'.repeat(64)],
+    );
+    expect((await plans.findOne(plan.id, admin)).evidenceCounts).toEqual({
+      PENDING: 1,
+      ACCEPTED: 0,
+      REJECTED: 1,
+    });
+
+    await workflow.submitReport(plan.id, operator);
+    const evaluated = await workflow.evaluate(
+      plan.id,
+      { result: Status.COMPLETED },
+      admin,
+    );
+    expect(evaluated).toMatchObject({
+      status: Status.COMPLETED,
+      trafficLight: 'GREEN',
+    });
+
+    const { rows } = await db.query<{ action: string }>(
+      `SELECT action FROM public.audit_logs WHERE entity_id = $1 ORDER BY created_at, id`,
+      [plan.id],
+    );
+    expect(rows.length).toBeGreaterThanOrEqual(9);
+  });
+
+  it('refuses an overlap with an active plan inside the advisory lock', async () => {
+    const first = await plans.create(
+      planDto({ startDate: '2027-01-01', endDate: '2027-06-30' }),
+      operator,
+    );
+    await workflow.submit(first.id, operator);
+
+    const attempts = await Promise.allSettled([
+      plans.create(
+        planDto({ startDate: '2027-06-01', endDate: '2027-08-31' }),
+        operator,
+      ),
+      plans.create(
+        planDto({ startDate: '2027-09-01', endDate: '2027-10-31' }),
+        operator,
+      ),
+    ]);
+    expect(attempts.map((attempt) => attempt.status)).toEqual([
+      'rejected',
+      'fulfilled',
+    ]);
+  });
+
+  it('enforces the semaphore of the result in the database', async () => {
+    await expect(
+      db.query(
+        `UPDATE ${SCHEMA}.condonation_plans SET traffic_light = 'RED' WHERE status = 'DRAFT'`,
+      ),
+    ).rejects.toThrow(/condonation_plans_traffic_light_check/);
+  });
+});

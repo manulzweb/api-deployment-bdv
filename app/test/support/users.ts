@@ -23,3 +23,5 @@ import type {
 
 export const studentOf = (iesId: string): AuthUser =>
   buildUser(Role.STUDENT, { type: 'STUDENT', studentId: 'student-1', iesId });
+
+export const supervisorUser = buildUser(Role.SUPERVISOR, { type: 'GLOBAL' });

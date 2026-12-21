@@ -151,4 +151,24 @@ VALUES
   ('sim-activity-3', 'Other', true)
 ON CONFLICT DO NOTHING;
 
+-- Activity catalog of the condonation plan (HU-15, functional design F9). The
+-- names are the ones the program uses; "Otra" asks for a description. Rows
+-- already seeded are updated, and items that left the list are deactivated
+-- (plans keep pointing at them), never deleted.
+INSERT INTO activity_catalog (id, name, is_other, active)
+VALUES
+  ('activity-workshops', 'Talleres', false, true),
+  ('activity-fairs', 'Ferias', false, true),
+  ('activity-support-days', 'Jornadas de apoyo', false, true),
+  ('activity-academic-project', 'Presentación de proyecto académico', false, true),
+  ('activity-research-groups', 'Semilleros', false, true),
+  ('activity-foundations', 'Fundaciones', false, true),
+  ('activity-other', 'Otra', true, true)
+ON CONFLICT (id) DO UPDATE
+  SET name = EXCLUDED.name, is_other = EXCLUDED.is_other, active = true;
+
+UPDATE activity_catalog SET active = false
+WHERE id IN ('sim-activity-1', 'sim-activity-2', 'sim-activity-3',
+  'activity-volunteering', 'activity-tutoring', 'activity-social-service');
+
 COMMIT;
