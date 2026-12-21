@@ -30,6 +30,7 @@
 ## Cambiado
 
 - La semilla de desarrollo simula un año de uso con 450 beneficiarios; cárgala en una base nueva.
+- `NODE_HEAP_MB` pasa a 1024 en `.env.example` y en Compose; con 512 MB la API se quedaba sin memoria al compilar. Copia el valor a tu `.env`.
 - Las evidencias se guardan en una carpeta por estudiante dentro de la de su IES (`NIT/documento/archivo`). Las rutas anteriores siguen válidas.
 
 ## Migraciones

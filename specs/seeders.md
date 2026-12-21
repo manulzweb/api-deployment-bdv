@@ -74,7 +74,7 @@ Tres cortes del 30 % y una evaluación de competencias genéricas del 10 %.
 
 ## Carga y aislamiento
 
-En desarrollo, Docker Compose usa `API_POSTGRES_DB` si está definida y en otro caso usa `POSTGRES_DB`. La semilla solo agrega filas: cárgala en una base nueva y migrada, porque sobre la carga anterior (183 beneficiarios) las cifras no coinciden. Crea la base, define `API_POSTGRES_DB` con su nombre y ejecuta `docker compose up -d --build api tenant-migrator`.
+Docker Compose carga la semilla al arrancar en desarrollo. La semilla solo agrega filas, así que sobre una carga anterior las cifras no coinciden: para empezar de cero ejecuta `docker compose down -v` (borra la base, Redis y los archivos subidos) y después `docker compose up -d --build`.
 
 Con `NODE_ENV` en `development` o `test`, `DATABASE_URL` configurada y `SEED_PASSWORD` de ocho caracteres o más, `npm run seed` desde `app/` carga las tablas públicas, crea el administrador y el supervisor, migra los esquemas y completa el historial. Sin contraseña válida, Compose solo carga el catálogo y los beneficiarios. El script no sobrescribe contraseñas ni elimina datos al reiniciar.
 
