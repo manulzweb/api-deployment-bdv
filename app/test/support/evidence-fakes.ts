@@ -16,7 +16,7 @@ export class InMemoryEvidenceDao extends EvidenceDao {
     id: string,
     beneficiaryId: string,
     status: 'ACCEPTED' | 'REJECTED',
-    comment: string,
+    comment: string | null,
     userId: string,
     _tx: Transaction,
   ): Promise<Evidence | null> {

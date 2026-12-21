@@ -13,3 +13,13 @@ export const MAX_UPLOAD_FILE_BYTES = 10 * 1024 * 1024;
 
 /** Requests per minute and account on each evidence route, against probing. */
 export const FILE_REQUESTS_PER_MINUTE = 60;
+
+/**
+ * Evidence uploads handled at the same time by one API instance: each one
+ * holds its file (up to 10 MiB) in memory while it is checked and scanned.
+ * One more is answered with 429 before its body is read.
+ */
+export const EVIDENCE_UPLOADS = {
+  capacity: 8,
+  retryAfterSeconds: 10,
+} as const;

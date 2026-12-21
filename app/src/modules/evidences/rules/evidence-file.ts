@@ -1,6 +1,13 @@
-// cspell:words fflate openxmlformats officedocument wordprocessingml spreadsheetml
-import { unzipSync } from 'fflate';
+// cspell:words openxmlformats officedocument wordprocessingml spreadsheetml msword
 import { EvidenceFileFormat } from '../../../common/enums/index.js';
+import {
+  CONTENT_OK,
+  NOT_MATCHING,
+  startsWith,
+  type ContentCheck,
+} from './content-check.js';
+import { checkLegacyOffice, checkOpenXml } from './office-content.js';
+import { checkPdf } from './pdf-content.js';
 
 /** A file type the API accepts: its extension, MIME type and content check. */
 interface AllowedType {
@@ -8,28 +15,26 @@ interface AllowedType {
   /** Extension used for the stored file. */
   storedExtension: string;
   mimeType: string;
-  matchesContent: (content: Buffer) => boolean;
+  /** Checks that the content is of this type and has no active content. */
+  inspect: (content: Buffer) => ContentCheck;
 }
 
-const PDF_SIGNATURE = Buffer.from('%PDF-', 'latin1');
 const PNG_SIGNATURE = Buffer.from([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
 ]);
 const JPEG_SIGNATURE = Buffer.from([0xff, 0xd8, 0xff]);
-const ZIP_SIGNATURE = Buffer.from([0x50, 0x4b, 0x03, 0x04]);
 
-/** Parts every Word document has. */
-const DOCX_REQUIRED_PARTS = ['[Content_Types].xml', 'word/document.xml'];
-/** A part with VBA macros, wherever it is placed in the archive. */
-const DOCX_MACRO_PART = /(^|\/)vbaProject\.bin$/i;
-/** A Word document has a few dozen parts; far more means a crafted archive. */
-const DOCX_MAX_ENTRIES = 1000;
+/** Images are only checked by their signature; they are never run. */
+const signature =
+  (expected: Buffer) =>
+  (content: Buffer): ContentCheck =>
+    startsWith(content, expected) ? CONTENT_OK : NOT_MATCHING;
 
 const PDF: AllowedType = {
   format: EvidenceFileFormat.PDF,
   storedExtension: 'pdf',
   mimeType: 'application/pdf',
-  matchesContent: (content) => startsWith(content, PDF_SIGNATURE),
+  inspect: checkPdf,
 };
 
 const DOCX: AllowedType = {
@@ -37,35 +42,34 @@ const DOCX: AllowedType = {
   storedExtension: 'docx',
   mimeType:
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  matchesContent: (content) => isOfficeDocument(content, DOCX_REQUIRED_PARTS),
+  inspect: checkOpenXml,
 };
 
-/** No longer accepted; kept to serve files stored before. */
-const XLSX: AllowedType = {
-  format: EvidenceFileFormat.EXCEL,
-  storedExtension: 'xlsx',
-  mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  matchesContent: (content) =>
-    isOfficeDocument(content, ['[Content_Types].xml', 'xl/workbook.xml']),
+const DOC: AllowedType = {
+  format: EvidenceFileFormat.WORD,
+  storedExtension: 'doc',
+  mimeType: 'application/msword',
+  inspect: checkLegacyOffice,
 };
 
 const PNG: AllowedType = {
   format: EvidenceFileFormat.PNG,
   storedExtension: 'png',
   mimeType: 'image/png',
-  matchesContent: (content) => startsWith(content, PNG_SIGNATURE),
+  inspect: signature(PNG_SIGNATURE),
 };
 
 const JPEG: AllowedType = {
   format: EvidenceFileFormat.JPG,
   storedExtension: 'jpg',
   mimeType: 'image/jpeg',
-  matchesContent: (content) => startsWith(content, JPEG_SIGNATURE),
+  inspect: signature(JPEG_SIGNATURE),
 };
 
 /** The only extensions accepted, in lower case. */
 const ALLOWED_TYPES: Readonly<Record<string, AllowedType>> = {
   pdf: PDF,
+  doc: DOC,
   docx: DOCX,
   png: PNG,
   jpg: JPEG,
@@ -75,25 +79,36 @@ const ALLOWED_TYPES: Readonly<Record<string, AllowedType>> = {
 /** Extensions listed in messages and in the API documentation. */
 export const ALLOWED_EVIDENCE_EXTENSIONS = Object.keys(ALLOWED_TYPES);
 
-/** MIME type of each stored format, for the download. */
-export const EVIDENCE_MIME_TYPES: Readonly<Record<EvidenceFileFormat, string>> =
-  {
-    [EvidenceFileFormat.PDF]: PDF.mimeType,
-    [EvidenceFileFormat.WORD]: DOCX.mimeType,
-    [EvidenceFileFormat.EXCEL]: XLSX.mimeType,
-    [EvidenceFileFormat.PNG]: PNG.mimeType,
-    [EvidenceFileFormat.JPG]: JPEG.mimeType,
-  };
+/** Every MIME type a download may have. */
+export const EVIDENCE_DOWNLOAD_MIME_TYPES = [
+  ...new Set(Object.values(ALLOWED_TYPES).map((type) => type.mimeType)),
+];
 
-/** Extension of the stored file of each format. */
-export const EVIDENCE_EXTENSIONS: Readonly<Record<EvidenceFileFormat, string>> =
-  {
-    [EvidenceFileFormat.PDF]: PDF.storedExtension,
-    [EvidenceFileFormat.WORD]: DOCX.storedExtension,
-    [EvidenceFileFormat.EXCEL]: XLSX.storedExtension,
-    [EvidenceFileFormat.PNG]: PNG.storedExtension,
-    [EvidenceFileFormat.JPG]: JPEG.storedExtension,
-  };
+/** Type of a stored file when its name has no known extension. */
+const DEFAULT_TYPE_BY_FORMAT: Readonly<
+  Record<EvidenceFileFormat, AllowedType>
+> = {
+  [EvidenceFileFormat.PDF]: PDF,
+  [EvidenceFileFormat.WORD]: DOCX,
+  [EvidenceFileFormat.PNG]: PNG,
+  [EvidenceFileFormat.JPG]: JPEG,
+};
+
+/**
+ * Extension and MIME type to serve a stored file with. The upload names the
+ * file with the extension of its type (a .doc and a .docx share the WORD
+ * format), so the stored name decides.
+ */
+export function storedFileType(
+  storedName: string,
+  format: EvidenceFileFormat,
+): { extension: string; mimeType: string } {
+  const extension = extensionOf(storedName);
+  const type = Object.hasOwn(ALLOWED_TYPES, extension)
+    ? ALLOWED_TYPES[extension]
+    : DEFAULT_TYPE_BY_FORMAT[format];
+  return { extension: type.storedExtension, mimeType: type.mimeType };
+}
 
 /** What the client sent: the name, the declared MIME type and the bytes. */
 export interface UploadedEvidenceFile {
@@ -103,13 +118,15 @@ export interface UploadedEvidenceFile {
 }
 
 export type EvidenceFileCheck =
-  | { valid: true; format: EvidenceFileFormat }
+  | { valid: true; format: EvidenceFileFormat; storedExtension: string }
   | { valid: false; problem: string };
 
 /**
  * Accepts a file only when its extension is allowed, the declared MIME type is
- * the one of that extension and the first bytes are really of that type. The
- * three must agree, so renaming a file or lying about its type is not enough.
+ * the one of that extension and the content is really of that type. The three
+ * must agree, so renaming a file or lying about its type is not enough. PDF
+ * and Office files with active content (scripts, macros, embedded objects,
+ * external references, DDE) or that cannot be inspected are refused.
  */
 export function checkEvidenceFile(
   file: UploadedEvidenceFile,
@@ -131,14 +148,14 @@ export function checkEvidenceFile(
       problem: `A .${extensionOf(file.originalName)} file must be sent as ${type.mimeType}.`,
     };
   }
-  if (!type.matchesContent(file.content)) {
-    return {
-      valid: false,
-      problem: 'The content of the file does not match its extension.',
-    };
-  }
+  const inspected = type.inspect(file.content);
+  if (!inspected.ok) return { valid: false, problem: inspected.problem };
 
-  return { valid: true, format: type.format };
+  return {
+    valid: true,
+    format: type.format,
+    storedExtension: type.storedExtension,
+  };
 }
 
 /** Lower-case text after the last dot, or "" when there is none. */
@@ -151,40 +168,4 @@ function extensionOf(fileName: string): string {
 /** "Image/PNG; charset=x" is "image/png". */
 function normalizeMimeType(mimeType: string): string {
   return mimeType.split(';')[0].trim().toLowerCase();
-}
-
-function startsWith(content: Buffer, signature: Buffer): boolean {
-  return (
-    content.length >= signature.length &&
-    content.subarray(0, signature.length).equals(signature)
-  );
-}
-
-/**
- * A DOCX is a ZIP with the parts of a Word document and without macros. Only
- * the names of the entries are read: nothing is inflated, so a ZIP bomb costs
- * nothing.
- */
-function isOfficeDocument(content: Buffer, required: string[]): boolean {
-  if (!startsWith(content, ZIP_SIGNATURE)) return false;
-
-  const names = new Set<string>();
-  try {
-    unzipSync(content, {
-      filter: (entry) => {
-        names.add(entry.name);
-        // Throwing stops the reading at once; the catch rejects the file.
-        if (names.size > DOCX_MAX_ENTRIES) throw new Error('Too many entries.');
-        return false;
-      },
-    });
-  } catch {
-    // A damaged or oversized archive is not a valid document: the caller
-    // answers 400, so the error is not lost.
-    return false;
-  }
-  return (
-    required.every((part) => names.has(part)) &&
-    ![...names].some((name) => DOCX_MACRO_PART.test(name))
-  );
 }

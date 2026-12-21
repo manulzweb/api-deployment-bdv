@@ -47,9 +47,12 @@ export function createOpenApiDocument(app: INestApplication): OpenAPIObject {
       'Student self-reports: availability, submission, queries and export',
     )
     .addTag('Evidences', 'Supporting files of each beneficiary and period')
-    .addTag('Reports', 'Asynchronous institutional Excel reports')
     .addTag('Audit', 'Audit log')
     .addTag('Dashboard', 'Program analytics')
+    .addTag(
+      'Reports',
+      'Institutional report exports generated in the background',
+    )
     .addTag('Risk', 'Beneficiary risk assessments and institutional policies')
     .addTag('Health', 'Liveness check')
     .addTag('Users', 'User accounts, roles and access (administrators only)')

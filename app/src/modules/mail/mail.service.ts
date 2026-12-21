@@ -5,6 +5,7 @@ import {
   INVITATION_LINK_TTL_HOURS,
   RESET_LINK_TTL_MINUTES,
 } from '../../config/password-reset.js';
+import { REPORT_FILE_TTL_HOURS } from '../../config/report-exports.js';
 import { formatDeadlineDate } from './deadline-date.formatter.js';
 
 /**
@@ -188,6 +189,54 @@ export class MailService {
         `<h2 style="margin-top: 0; color: #0f4c81;">Beca de tu Vida</h2>
          <p>Hello, <strong>${escapeHtml(name)}</strong>.</p>
          ${lines.map((line) => `<p>${escapeHtml(line)}</p>`).join('')}`,
+      ),
+      attachments: [logoAttachment()],
+    });
+  }
+
+  /** Tells the requester that a report export is ready, with a link to it. */
+  async sendReportReadyEmail(
+    email: string,
+    name: string,
+    link: string,
+  ): Promise<void> {
+    await this.mailerService.sendMail({
+      to: email,
+      subject: 'Beca de tu Vida · Report ready',
+      text: [
+        `Hello, ${name}.`,
+        '',
+        `Sign in and download your report within ${REPORT_FILE_TTL_HOURS} hours: ${link}`,
+      ].join('\n'),
+      html: renderEmailLayout(
+        `<h2 style="margin-top: 0; color: #0f4c81;">Beca de tu Vida</h2>
+         <p>Hello, <strong>${escapeHtml(name)}</strong>.</p>
+         <p>Your report is ready. Sign in and download it within ${REPORT_FILE_TTL_HOURS} hours.</p>
+         <p><a href="${escapeHtml(link)}">Open the report</a></p>`,
+      ),
+      attachments: [logoAttachment()],
+    });
+  }
+
+  /** Tells the requester their report could not be generated (BDV-020). */
+  async sendReportFailedEmail(
+    email: string,
+    name: string,
+    link: string,
+  ): Promise<void> {
+    await this.mailerService.sendMail({
+      to: email,
+      subject: 'Beca de tu Vida · Report failed',
+      text: [
+        `Hello, ${name}.`,
+        '',
+        `Your report could not be generated. Sign in and request it again: ${link}`,
+      ].join('\n'),
+      html: renderEmailLayout(
+        `<h2 style="margin-top: 0; color: #0f4c81;">Beca de tu Vida</h2>
+         <p>Hello, <strong>${escapeHtml(name)}</strong>.</p>
+         <p>Your report could not be generated. Sign in and request it again.</p>
+         <p><a href="${escapeHtml(link)}">Open the report</a></p>`,
       ),
       attachments: [logoAttachment()],
     });

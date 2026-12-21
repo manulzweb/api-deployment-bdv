@@ -91,7 +91,8 @@
                 "PROMOTION",
                 "PERIOD_REOPEN",
                 "EVIDENCE_UPLOAD",
-                "REPORT_EXPORT"
+                "REPORT_EXPORT",
+                "EVIDENCE_DOWNLOAD"
               ]
             }
           },
@@ -182,7 +183,8 @@
                               "PROMOTION",
                               "PERIOD_REOPEN",
                               "EVIDENCE_UPLOAD",
-                              "REPORT_EXPORT"
+                              "REPORT_EXPORT",
+                              "EVIDENCE_DOWNLOAD"
                             ]
                           },
                           "entity": {
@@ -18925,7 +18927,8 @@
                               "PROMOTION",
                               "PERIOD_REOPEN",
                               "EVIDENCE_UPLOAD",
-                              "REPORT_EXPORT"
+                              "REPORT_EXPORT",
+                              "EVIDENCE_DOWNLOAD"
                             ]
                           },
                           "changedById": {
@@ -29154,7 +29157,7 @@
     },
     "/api/v1/self-report-exports": {
       "get": {
-        "description": "Every self-report that matches the filters of the list, inside the user scope. SUMMARY (default): date, student, document, trend, university and program. DETAILED (administrator only, otherwise 403): adds the form version and one column per question with the answer. Up to 10000 rows. Each export is recorded in the audit log.",
+        "description": "Every self-report that matches the filters of the list, inside the user scope, in the institutional format: logo, title, filters, generation date and requester, with the column names and trends in Spanish. SUMMARY (default): date, student, document, trend, university and program. DETAILED (administrator only, otherwise 403): adds the form version and one column per question with the answer. Up to 10000 rows. Each export is recorded in the audit log.",
         "operationId": "SelfReportExportsController_export_v1",
         "parameters": [
           {
@@ -30682,7 +30685,7 @@
     },
     "/api/v1/beneficiaries/{beneficiaryId}/evidences/{evidenceId}/review": {
       "patch": {
-        "description": "Accepts or rejects a PENDING evidence with a comment.",
+        "description": "Accepts or rejects a PENDING evidence. The comment is required to reject and optional to accept.",
         "operationId": "EvidencesController_review_v1",
         "parameters": [
           {
@@ -30723,7 +30726,7 @@
                     "maxLength": 1000
                   }
                 },
-                "required": ["status", "comment"],
+                "required": ["status"],
                 "additionalProperties": false
               }
             }
@@ -30747,6 +30750,14 @@
                       "minLength": 1
                     },
                     "planId": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "interviewId": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "trackingRecordId": {
                       "nullable": true,
                       "type": "string"
                     },
@@ -30782,7 +30793,7 @@
                     },
                     "fileFormat": {
                       "type": "string",
-                      "enum": ["PDF", "WORD", "EXCEL", "PNG", "JPG"]
+                      "enum": ["PDF", "WORD", "PNG", "JPG"]
                     },
                     "sizeBytes": {
                       "type": "integer",
@@ -30817,6 +30828,8 @@
                     "id",
                     "beneficiaryId",
                     "planId",
+                    "interviewId",
+                    "trackingRecordId",
                     "previousEvidenceId",
                     "reviewComment",
                     "reviewedAt",
@@ -30848,7 +30861,7 @@
             }
           },
           "403": {
-            "description": "Requires one of these permissions: ies:configure.",
+            "description": "Requires one of these permissions: plan:approve.",
             "content": {
               "application/json": {
                 "schema": {
@@ -30879,7 +30892,7 @@
     },
     "/api/v1/beneficiaries/{beneficiaryId}/evidences": {
       "post": {
-        "description": "Stores a file of a beneficiary in the folder of its IES. Allowed files: .pdf, .docx, .png, .jpg, .jpeg, at most 10 MiB. The extension, the declared content type and the content itself must agree.",
+        "description": "Stores a file of a beneficiary in the folder of its IES. Allowed files: .pdf, .doc, .docx, .png, .jpg, .jpeg, at most 10 MiB. The extension, the declared content type and the content itself must agree; PDF or Office files with active content (scripts, macros, embedded objects or files, external references, DDE) or that cannot be inspected are refused. A plan, interview or tracking record must be of the same beneficiary and period. A new version (`previousEvidenceId`) replaces the latest version of the same evidence and keeps the previous ones.",
         "operationId": "EvidencesController_upload_v1",
         "parameters": [
           {
@@ -30901,6 +30914,16 @@
                 "type": "object",
                 "properties": {
                   "planId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "interviewId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "trackingRecordId": {
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 64
@@ -30954,6 +30977,14 @@
                       "nullable": true,
                       "type": "string"
                     },
+                    "interviewId": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "trackingRecordId": {
+                      "nullable": true,
+                      "type": "string"
+                    },
                     "previousEvidenceId": {
                       "nullable": true,
                       "type": "string"
@@ -30986,7 +31017,7 @@
                     },
                     "fileFormat": {
                       "type": "string",
-                      "enum": ["PDF", "WORD", "EXCEL", "PNG", "JPG"]
+                      "enum": ["PDF", "WORD", "PNG", "JPG"]
                     },
                     "sizeBytes": {
                       "type": "integer",
@@ -31021,6 +31052,8 @@
                     "id",
                     "beneficiaryId",
                     "planId",
+                    "interviewId",
+                    "trackingRecordId",
                     "previousEvidenceId",
                     "reviewComment",
                     "reviewedAt",
@@ -31050,7 +31083,7 @@
             }
           },
           "400": {
-            "description": "Missing file, an extension that is not allowed, or a content type or content that does not match the extension.",
+            "description": "Missing file, an extension that is not allowed, a content type or content that does not match the extension, or active content.",
             "content": {
               "application/json": {
                 "schema": {
@@ -31089,8 +31122,36 @@
               }
             }
           },
+          "409": {
+            "description": "The plan does not accept evidences in its status (only DRAFT, REJECTED, APPROVED and IN_PROGRESS do), the beneficiary is CONDONED, or the previous evidence already has a newer version.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "413": {
             "description": "The file exceeds 10 MiB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "8 uploads are already being checked on this server instance, or the account sent more than 60 requests in a minute; nothing was read. Retry after the seconds in Retry-After.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -31180,6 +31241,14 @@
                             "nullable": true,
                             "type": "string"
                           },
+                          "interviewId": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "trackingRecordId": {
+                            "nullable": true,
+                            "type": "string"
+                          },
                           "previousEvidenceId": {
                             "nullable": true,
                             "type": "string"
@@ -31212,7 +31281,7 @@
                           },
                           "fileFormat": {
                             "type": "string",
-                            "enum": ["PDF", "WORD", "EXCEL", "PNG", "JPG"]
+                            "enum": ["PDF", "WORD", "PNG", "JPG"]
                           },
                           "sizeBytes": {
                             "type": "integer",
@@ -31247,6 +31316,8 @@
                           "id",
                           "beneficiaryId",
                           "planId",
+                          "interviewId",
+                          "trackingRecordId",
                           "previousEvidenceId",
                           "reviewComment",
                           "reviewedAt",
@@ -31399,6 +31470,14 @@
                       "nullable": true,
                       "type": "string"
                     },
+                    "interviewId": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "trackingRecordId": {
+                      "nullable": true,
+                      "type": "string"
+                    },
                     "previousEvidenceId": {
                       "nullable": true,
                       "type": "string"
@@ -31431,7 +31510,7 @@
                     },
                     "fileFormat": {
                       "type": "string",
-                      "enum": ["PDF", "WORD", "EXCEL", "PNG", "JPG"]
+                      "enum": ["PDF", "WORD", "PNG", "JPG"]
                     },
                     "sizeBytes": {
                       "type": "integer",
@@ -31466,6 +31545,8 @@
                     "id",
                     "beneficiaryId",
                     "planId",
+                    "interviewId",
+                    "trackingRecordId",
                     "previousEvidenceId",
                     "reviewComment",
                     "reviewedAt",
@@ -31562,13 +31643,13 @@
                   "format": "binary"
                 }
               },
-              "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
+              "application/msword": {
                 "schema": {
                   "type": "string",
                   "format": "binary"
                 }
               },
-              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
                 "schema": {
                   "type": "string",
                   "format": "binary"
@@ -33539,7 +33620,7 @@
     },
     "/api/v1/report-exports": {
       "post": {
-        "description": "The workbook is built in the background, limited to the IES of the user. One pending report per user.",
+        "description": "Queues a report with the given filters, inside the user scope. The file is generated in the background and the requester gets an email when it is ready. Only one export per user can be pending or running.",
         "operationId": "ReportsController_create_v1",
         "parameters": [],
         "requestBody": {
@@ -33764,7 +33845,7 @@
         "tags": ["Reports"]
       },
       "get": {
-        "description": "Only the reports requested by the current user.",
+        "description": "Exports requested by the signed-in user, newest first.",
         "operationId": "ReportsController_list_v1",
         "parameters": [
           {
@@ -34008,7 +34089,7 @@
     },
     "/api/v1/report-exports/{id}": {
       "get": {
-        "description": "Poll until the status is READY or FAILED.",
+        "description": "Status of one export of the signed-in user. Exports of other users respond 404.",
         "operationId": "ReportsController_get_v1",
         "parameters": [
           {
@@ -34176,7 +34257,7 @@
     },
     "/api/v1/report-exports/{id}/file": {
       "get": {
-        "description": "Returns the workbook of a READY report owned by the current user.",
+        "description": "The XLSX file of a ready export of the signed-in user. A pending, failed or expired export responds 409.",
         "operationId": "ReportsController_file_v1",
         "parameters": [
           {
@@ -34327,16 +34408,16 @@
       "description": "Supporting files of each beneficiary and period"
     },
     {
-      "name": "Reports",
-      "description": "Asynchronous institutional Excel reports"
-    },
-    {
       "name": "Audit",
       "description": "Audit log"
     },
     {
       "name": "Dashboard",
       "description": "Program analytics"
+    },
+    {
+      "name": "Reports",
+      "description": "Institutional report exports generated in the background"
     },
     {
       "name": "Risk",

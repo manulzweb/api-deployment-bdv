@@ -7,27 +7,25 @@ import { expect, it } from 'vitest';
 import { DatabasePool } from '../src/database/database-pool.js';
 import { PrismaService } from '../src/database/prisma.service.js';
 import { PrismaAuditLogger } from '../src/database/prisma-audit-logger.js';
-import { ReportsDao } from '../src/modules/reports/dao/reports.dao.js';
-import { adminUser, operatorOf } from './support/users.js';
-import { Test } from '@nestjs/testing';
-import { AuthorizationModule } from '@nestjs/authorization';
-import { ScopeService } from '../src/modules/auth/index.js';
-import { DashboardService } from '../src/modules/dashboard/dashboard.service.js';
 // cspell:words fflate
 import { strFromU8, unzipSync } from 'fflate';
-import { workbook } from '../src/modules/reports/mapper/workbook.js';
-it('continues on a new sheet without dropping rows or interpreting formulas', () => {
-  const book = workbook({ reportType: 'GRADES' }, 'Admin', 1);
-  for (const name of ['=first', 'second'])
-    book.add([name, ...Array<null>(20).fill(null)]);
-  const result = book.finish();
-  const files = unzipSync(result.bytes);
-  expect(result.count).toBe(2);
-  expect(strFromU8(files['xl/worksheets/sheet1.xml'])).toContain("'=first");
-  expect(strFromU8(files['xl/worksheets/sheet2.xml'])).toContain('second');
-  expect(files['xl/media/image1.png']).toBeDefined();
-  expect(strFromU8(files['xl/workbook.xml'])).toContain('sheetId="2"');
-});
+import {
+  ReportExportStatus,
+  ReportType,
+  Role,
+} from '../src/common/enums/index.js';
+import { PrismaReportDataDao } from '../src/modules/reports/dao/prisma-report-data.dao.js';
+import { PrismaReportExportDao } from '../src/modules/reports/dao/prisma-report-export.dao.js';
+import { REPORT_COLUMNS } from '../src/modules/reports/mapper/report-columns.js';
+import { ReportExportRunner } from '../src/modules/reports/services/report-export-runner.service.js';
+
+/** Fails the test when a value the flow needs is missing. */
+function required<T>(value: T | null | undefined, what: string): T {
+  if (value === null || value === undefined)
+    throw new Error(`Missing ${what}.`);
+  return value;
+}
+
 it('exports all filtered rows with real migrations, owner isolation and audit', async () => {
   const password = randomBytes(16).toString('hex');
   await using container = await new GenericContainer('postgres:16-alpine')
@@ -55,54 +53,74 @@ it('exports all filtered rows with real migrations, owner isolation and audit', 
   const pool = new DatabasePool(new ConfigService({ DATABASE_URL: url }));
   const db = new PrismaService(pool);
   try {
-    const dao = new ReportsDao(db, new PrismaAuditLogger(db));
-    const owner = await db.user.findFirstOrThrow({ where: { role: 'ADMIN' } });
-    const user = { ...adminUser, id: owner.id };
-    const moduleRef = await Test.createTestingModule({
-      imports: [AuthorizationModule.forRoot()],
-      providers: [ScopeService],
-    }).compile();
-    const dashboard = new DashboardService(db, moduleRef.get(ScopeService));
-    const overall = await dashboard.analytics({}, user);
-    expect(overall.beneficiaries.total).toBeGreaterThan(20);
-    expect(overall.byInstitution.reduce((n, i) => n + i.beneficiaries, 0)).toBe(
-      overall.beneficiaries.total,
+    const exports = new PrismaReportExportDao(db);
+    const runner = new ReportExportRunner(
+      exports,
+      new PrismaReportDataDao(db),
+      new PrismaAuditLogger(db),
     );
-    const first = overall.byInstitution[0];
-    for (const ies of overall.byInstitution) {
-      expect(Object.values(ies.riskByLevel).reduce((n, v) => n + v, 0)).toBe(
-        ies.beneficiaries,
+    const admin = await db.user.findFirstOrThrow({ where: { role: 'ADMIN' } });
+    const owner = { id: admin.id, role: Role.ADMIN, iesId: null };
+    const stranger = { ...owner, id: 'another-user' };
+    for (const reportType of Object.values(ReportType)) {
+      const created = required(
+        await exports.create(owner, { reportType }),
+        'created export',
       );
-      expect(ies.highRisk).toBe(ies.riskByLevel.HIGH ?? 0);
-    }
-    const operator = operatorOf(first.iesId);
-    expect((await dashboard.analytics({}, operator)).byInstitution).toEqual([
-      first,
-    ]);
-    await expect(
-      dashboard.analytics({ iesId: 'foreign' }, operator),
-    ).rejects.toThrow();
-    await moduleRef.close();
-    for (const reportType of [
-      'COMPLIANCE',
-      'GRADES',
-      'RISK',
-      'CONDONATION_PLANS',
-    ] as const) {
-      const job = await dao.create(user, { reportType });
-      const lease = await dao.claim();
-      expect(lease.id).toBe(job.id);
-      await dao.render(lease);
-      expect(await dao.find(job.id, adminUser, true)).toBeUndefined();
-      const row = await dao.find(job.id, user, true);
-      expect(row.status).toBe('READY');
+      const lease = required(await exports.claimNext(), 'lease');
+      expect(lease.id).toBe(created.id);
+      await runner.run(lease);
+      expect(await exports.findOwnedWithFile(created.id, stranger)).toBeNull();
+      const found = required(
+        await exports.findOwnedWithFile(created.id, owner),
+        'ready export',
+      );
+      expect(found.export.status).toBe(ReportExportStatus.READY);
       const sheet = strFromU8(
-        unzipSync(row.bytes ?? new Uint8Array())['xl/worksheets/sheet1.xml'],
+        unzipSync(required(found.bytes, 'file'))['xl/worksheets/sheet1.xml'],
       );
-      expect(sheet.match(/<row>/g)).toHaveLength(Number(row.rowCount) + 3);
-      if (reportType === 'GRADES') expect(row.rowCount).toBeGreaterThan(20);
-      expect(await db.auditLog.count({ where: { entityId: job.id } })).toBe(1);
+      // Title, generation, filters and column names, then the rows.
+      expect(sheet.match(/<row r=/g)).toHaveLength(
+        Number(found.export.rowCount) + 4,
+      );
+      if (reportType === ReportType.GRADES) {
+        expect(found.export.rowCount).toBeGreaterThan(20);
+      }
+      expect(await db.auditLog.count({ where: { entityId: created.id } })).toBe(
+        1,
+      );
     }
+
+    // DATE columns keep their day whatever the time zone of the session.
+    const data = new PrismaReportDataDao(db);
+    const planRows: unknown[][] = [];
+    await data.runInSnapshot(async (tx) => {
+      await (tx as typeof db).$executeRaw`SET LOCAL TIME ZONE 'UTC'`;
+      await data.readRows(
+        { reportType: ReportType.CONDONATION_PLANS },
+        tx,
+        (rows) => planRows.push(...rows),
+      );
+    });
+    const stored = await db.$queryRaw<{ dates: string[] }[]>`
+      SELECT array_agg(DISTINCT to_char(start_date,'YYYY-MM-DD')) AS dates
+      FROM public.v_condonation_plans`;
+    const startDateColumn = REPORT_COLUMNS[
+      ReportType.CONDONATION_PLANS
+    ].findIndex(({ header }) => header === 'Fecha inicial');
+    expect(new Set(planRows.map((row) => row[startDateColumn]))).toEqual(
+      new Set(stored[0]?.dates),
+    );
+
+    // A transient failure waits before the export can be taken again.
+    await exports.create(owner, { reportType: ReportType.RISK });
+    const first = required(await exports.claimNext(), 'first attempt');
+    expect(first.attempts).toBe(1);
+    await exports.retryLater(first, 60_000);
+    expect(await exports.claimNext()).toBeNull();
+    await db.$executeRaw`UPDATE public.report_exports SET available_at=now() WHERE id=${first.id}`;
+    const second = required(await exports.claimNext(), 'second attempt');
+    expect(second).toMatchObject({ id: first.id, attempts: 2 });
   } finally {
     await db.$disconnect();
     await pool.end();

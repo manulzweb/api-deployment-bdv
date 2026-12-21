@@ -1,6 +1,12 @@
+// cspell:words msword
 import { text } from 'node:stream/consumers';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  InternalServerErrorException,
+  NotFoundException,
+} from '@nestjs/common';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { legacyWordFile } from '../../../test/support/compound-file-builder.js';
 import { InMemoryEvidenceDao } from '../../../test/support/evidence-fakes.js';
 import {
   FakeTenantTransactionRunner,
@@ -13,6 +19,7 @@ import type { BeneficiaryDirectory } from './beneficiary-directory.js';
 import { EvidencesService } from './evidences.service.js';
 import type { IesFolderDirectory } from './ies-folder-directory.js';
 import type { PeriodDirectory } from './period-directory.js';
+import type { UploadedEvidenceFile } from './rules/evidence-file.js';
 
 const PDF = Buffer.from('%PDF-1.7 evidence');
 const pdfFile = {
@@ -43,8 +50,11 @@ describe('EvidencesService', () => {
   let transactions: FakeTenantTransactionRunner;
   let service: EvidencesService;
 
-  const upload = (file = pdfFile, beneficiaryId = 'b-1', dto = form) =>
-    service.upload({ beneficiaryId, dto, file }, adminUser);
+  const upload = (
+    file: UploadedEvidenceFile = pdfFile,
+    beneficiaryId = 'b-1',
+    dto = form,
+  ) => service.upload({ beneficiaryId, dto, file }, adminUser);
 
   beforeEach(() => {
     dao = new InMemoryEvidenceDao();
@@ -60,6 +70,35 @@ describe('EvidencesService', () => {
       periods,
       iesFolders,
     );
+  });
+
+  describe('download', () => {
+    it('records who downloaded the file in the audit log', async () => {
+      const evidence = await upload();
+
+      await service.download('b-1', evidence.id, adminUser);
+
+      expect(audit.entries.at(-1)).toMatchObject({
+        userId: adminUser.id,
+        action: 'EVIDENCE_DOWNLOAD',
+        entity: 'evidence',
+        entityId: evidence.id,
+        studentId: 'b-1',
+        newValue: { version: 1, fileHash: evidence.fileHash },
+      });
+    });
+
+    it('never serves a file changed on the disk', async () => {
+      const evidence = await upload();
+      storage.files.set(evidence.filePath, Buffer.from('%PDF-1.7 tampered'));
+
+      await expect(
+        service.download('b-1', evidence.id, adminUser),
+      ).rejects.toThrow(InternalServerErrorException);
+      expect(audit.entries.map((entry) => entry.action)).not.toContain(
+        'EVIDENCE_DOWNLOAD',
+      );
+    });
   });
 
   it('stores the file under a random name in the IES folder', async () => {
@@ -91,7 +130,50 @@ describe('EvidencesService', () => {
       },
     ]);
     expect(audit.entries[0].newValue).not.toHaveProperty('filePath');
+    // A new version is told apart by its number and the one it replaces.
+    expect(audit.entries[0].newValue).toMatchObject({
+      version: 1,
+      previousEvidenceId: null,
+      planId: null,
+      interviewId: null,
+      trackingRecordId: null,
+    });
     expect(audit.transactions).toEqual([transactions.tx]);
+  });
+
+  it('stores a legacy Word document as .doc and serves it as such', async () => {
+    const evidence = await upload({
+      originalName: 'minutes.doc',
+      mimeType: 'application/msword',
+      content: legacyWordFile(),
+    });
+
+    expect(evidence).toMatchObject({
+      fileFormat: EvidenceFileFormat.WORD,
+      filePath: `SIM-900001/1-094-001/${evidence.id}.doc`,
+    });
+    await expect(
+      service.download('b-1', evidence.id, adminUser),
+    ).resolves.toMatchObject({
+      fileName: `evidence-${evidence.id}.doc`,
+      mimeType: 'application/msword',
+    });
+  });
+
+  it('accepts an evidence without a comment and rejects it with one', async () => {
+    const accepted = await upload();
+    const rejected = await upload();
+
+    await expect(
+      service.review('b-1', accepted.id, 'ACCEPTED', null, adminUser),
+    ).resolves.toMatchObject({ status: 'ACCEPTED', reviewComment: null });
+    await expect(
+      service.review('b-1', rejected.id, 'REJECTED', 'Blurry', adminUser),
+    ).resolves.toMatchObject({ status: 'REJECTED', reviewComment: 'Blurry' });
+    expect(audit.entries.slice(-2)).toMatchObject([
+      { action: 'UPDATE', entityId: accepted.id, reason: null },
+      { action: 'UPDATE', entityId: rejected.id, reason: 'Blurry' },
+    ]);
   });
 
   it('rejects a file that is not allowed before storing anything', async () => {

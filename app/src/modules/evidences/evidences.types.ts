@@ -11,6 +11,8 @@ export interface Evidence {
   iesId: string;
   periodId: string;
   planId?: string | null;
+  interviewId?: string | null;
+  trackingRecordId?: string | null;
   previousEvidenceId?: string | null;
   reviewComment?: string | null;
   reviewedAt?: Date | null;

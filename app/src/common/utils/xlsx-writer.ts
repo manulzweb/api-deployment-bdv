@@ -93,12 +93,12 @@ function workbookXml(name: string): string {
 }
 
 /** A, B, …, Z, AA, AB… for a zero-based column index. */
-function columnName(index: number): string {
+export function columnName(index: number): string {
   const letter = String.fromCodePoint(65 + (index % 26));
   return index < 26 ? letter : columnName(Math.floor(index / 26) - 1) + letter;
 }
 
-function escapeXml(text: string): string {
+export function escapeXml(text: string): string {
   return text
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')

@@ -19,7 +19,7 @@ export abstract class EvidenceDao {
     id: string,
     beneficiaryId: string,
     status: 'ACCEPTED' | 'REJECTED',
-    comment: string,
+    comment: string | null,
     userId: string,
     tx: Transaction,
   ): Promise<Evidence | null>;
