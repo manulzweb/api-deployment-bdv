@@ -974,26 +974,6 @@ describe('Self-reports persistence (PostgreSQL)', () => {
     });
   });
 
-  it('serializes overlapping submissions even across a rename', async () => {
-    const submittedAt = new Date('2027-09-10T15:00:00Z');
-    const interval = {
-      gte: new Date('2027-09-01T05:00:00Z'),
-      lte: new Date('2027-09-16T04:59:59Z'),
-    };
-    const submit = (windowName: string) =>
-      transactions.run(IES_A, async (tx) => {
-        const data = newReport({ windowName, submittedAt });
-        const existing = await reports.findByWindow({ ...data, interval }, tx);
-        if (existing) return existing.id;
-        return (await reports.create(data, tx)).id;
-      });
-    const [original, renamed] = await Promise.all([
-      submit('September'),
-      submit('September renamed'),
-    ]);
-    expect(original).toBe(renamed);
-  });
-
   describe('risk after a submission', () => {
     it('leaves an alert open for an ON_ALERT report the weighted level hides', async () => {
       await db.query(
@@ -1052,5 +1032,25 @@ describe('Self-reports persistence (PostgreSQL)', () => {
         },
       ]);
     });
+  });
+
+  it('serializes overlapping submissions even across a rename', async () => {
+    const submittedAt = new Date('2027-09-10T15:00:00Z');
+    const interval = {
+      gte: new Date('2027-09-01T05:00:00Z'),
+      lte: new Date('2027-09-16T04:59:59Z'),
+    };
+    const submit = (windowName: string) =>
+      transactions.run(IES_A, async (tx) => {
+        const data = newReport({ windowName, submittedAt });
+        const existing = await reports.findByWindow({ ...data, interval }, tx);
+        if (existing) return existing.id;
+        return (await reports.create(data, tx)).id;
+      });
+    const [original, renamed] = await Promise.all([
+      submit('September'),
+      submit('September renamed'),
+    ]);
+    expect(original).toBe(renamed);
   });
 });
