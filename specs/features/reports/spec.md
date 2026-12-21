@@ -208,12 +208,14 @@ Migración aditiva en `public`:
 
 ## Preguntas abiertas
 
+El idioma del archivo (títulos, columnas y filtros en español) es la decisión 37.
+
 - P-1: criterios de aceptación de la PBI 2057 (recibidos el 18/12/2026; ver la sección de criterios).
 - P-2: aprobación del contrato de `/report-exports` y de los valores propuestos (72 h de caducidad, exportaciones activas por usuario).
 - P-3: aprobación de las dependencias `bullmq` y `exceljs`.
 - P-4: si el logo de los correos (`logo_alcaldia.png`) sirve como logo institucional de los reportes.
-- P-5: reportes del §9.3 que entran en el MVP además del consolidado.
-- P-6: regla de «cumple / no cumple» y marca «No diligenció» del consolidado.
+- ~~P-5~~ (resuelta el 21/12/2026): entran Cumplimiento, Notas, Riesgo y Planes de condonación. El de Riesgo se completa con las columnas del §9.3. Entrevistas, Promociones y estados, y Bitácora quedan fuera del MVP.
+- ~~P-6~~ (resuelta el 21/12/2026): el consolidado no lleva dictamen; solo exporta los datos del §9.4, y un estudiante sin autorreporte en el periodo muestra «No diligenció». La regla oficial se pedirá a producto.
 - P-7: si CA-2 («cualquier reporte exportado») obliga a pasar al formato institucional las exportaciones de seguimiento (HU-08) y autorreportes (HU-14) dentro de esta historia.
-- P-8: ruta del frontend a la que lleva el enlace del correo (acordar con Leonardo).
+- P-8 (decidida en parte el 21/12/2026): el enlace del correo lleva a una pantalla del frontend (`FRONTEND_URL` + ruta con el id de la exportación), que descarga con la sesión del usuario. Falta acordar la ruta exacta con Leonardo.
 - P-9: dónde se guardan los archivos en producción (volumen persistente del contenedor de la API).

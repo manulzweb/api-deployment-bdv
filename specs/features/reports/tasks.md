@@ -7,10 +7,11 @@ Leyenda: [x] hecha y verificada; [~] parcial o provisional; [ ] pendiente o bloq
 - [x] RPT-T001: Criterios de aceptación de la PBI 2057 (CA-1 a CA-5 en la spec).
 - [ ] RPT-T002: Aprobación del contrato de `/report-exports` y de los valores de configuración.
 - [ ] RPT-T003: Aprobación de `bullmq` y `exceljs`, y del logo de los reportes.
-- [ ] RPT-T004: Reportes del §9.3 que entran en el MVP además del consolidado.
-- [ ] RPT-T005: Regla de «cumple / no cumple» y marca «No diligenció» del consolidado.
+- [x] RPT-T004: Reportes del MVP: Cumplimiento, Notas, Riesgo y Planes de condonación (21/12/2026).
+- [x] RPT-T005: Consolidado sin dictamen y con «No diligenció» (21/12/2026); regla oficial pendiente de producto.
 - [x] RPT-T006: Spec, plan, tareas y decisión 36 (todas las exportaciones en segundo plano).
-- [ ] RPT-T007: Ruta del frontend para el enlace del correo (con Leonardo).
+- [~] RPT-T007: El enlace lleva al frontend (21/12/2026); falta la ruta exacta con Leonardo.
+- [ ] RPT-T009: Coordinar con el autor de `origin/fix/things`, que ya implementa esta historia, y con Daniel.
 - [ ] RPT-T008: Alcance de CA-2 sobre las exportaciones de HU-08 y HU-14.
 
 ## Construcción
