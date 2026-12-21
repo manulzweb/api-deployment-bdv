@@ -18,7 +18,7 @@ esac
 
 previous=$(mktemp)
 trap 'rm -f "$previous"' EXIT
-git show HEAD:prisma/tenant/schema.prisma > "$previous"
+git show HEAD:./prisma/tenant/schema.prisma > "$previous"
 
 dir="prisma/tenant/migrations/$(date -u +%Y%m%d%H%M%S)_$name"
 mkdir -p "$dir"
