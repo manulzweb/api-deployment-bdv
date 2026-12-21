@@ -1,0 +1,18 @@
+@startuml
+left to right direction
+actor "Supervisor" as S
+rectangle "Beca de tu Vida" {
+  usecase "Consultar Inicio" as U1
+  usecase "Consultar beneficiarios y estudiantes" as U2
+  usecase "Ver listado de planes de condonación" as U3
+  usecase "Consultar instituciones y programas" as U4
+  usecase "Consultar plantillas y asignaciones" as U5
+  usecase "Consultar periodos y cierres" as U6
+}
+S -- U1
+S -- U2
+S -- U3
+S -- U4
+S -- U5
+S -- U6
+@enduml

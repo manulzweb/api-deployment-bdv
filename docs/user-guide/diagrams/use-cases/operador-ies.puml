@@ -1,0 +1,24 @@
+@startuml
+left to right direction
+actor "Operador IES" as O
+rectangle "Beca de tu Vida (solo su institución)" {
+  usecase "Consultar Inicio" as U1
+  usecase "Consultar beneficiarios y estudiantes" as U2
+  usecase "Registrar y editar beneficiarios" as U3
+  usecase "Cargar beneficiarios desde Excel" as U4
+  usecase "Cambiar estado de un beneficiario" as U5
+  usecase "Ver listado de planes de condonación" as U6
+  usecase "Consultar su institución, programas y modelo" as U7
+  usecase "Consultar periodos académicos" as U8
+  usecase "Solicitar el cierre del periodo" as U9
+}
+O -- U1
+O -- U2
+O -- U3
+O -- U4
+O -- U5
+O -- U6
+O -- U7
+O -- U8
+O -- U9
+@enduml
