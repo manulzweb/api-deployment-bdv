@@ -19,6 +19,7 @@ import {
   ApiBadRequestResponse,
   ApiBearerAuth,
   ApiBody,
+  ApiConflictResponse,
   ApiConsumes,
   ApiCreatedResponse,
   ApiNotFoundResponse,
@@ -28,6 +29,7 @@ import {
   ApiPayloadTooLargeResponse,
   ApiProduces,
   ApiQuery,
+  ApiTooManyRequestsResponse,
   ApiTags,
 } from '@nestjs/swagger';
 import {
@@ -36,7 +38,9 @@ import {
   type AuthUser,
 } from '../../common/decorators/index.js';
 import { Permission } from '../../common/enums/index.js';
+import { ConcurrencyLimitInterceptor } from '../../common/interceptors/concurrency-limit.interceptor.js';
 import {
+  EVIDENCE_UPLOADS,
   MAX_UPLOAD_FILE_BYTES,
   FILE_REQUESTS_PER_MINUTE,
 } from '../../config/file-storage.js';
@@ -50,7 +54,7 @@ import { EvidencesService } from './evidences.service.js';
 import { EvidenceMapper } from './mapper/evidence.mapper.js';
 import {
   ALLOWED_EVIDENCE_EXTENSIONS,
-  EVIDENCE_MIME_TYPES,
+  EVIDENCE_DOWNLOAD_MIME_TYPES,
 } from './rules/evidence-file.js';
 import {
   evidenceBeneficiaryIdSchema,
@@ -61,13 +65,9 @@ import {
   evidenceListResponseSchema,
   evidenceResponseSchema,
 } from './schemas/evidence-response.schema.js';
+import { reviewEvidenceSchema } from './schemas/review-evidence.schema.js';
 import { uploadEvidenceSchema } from './schemas/upload-evidence.schema.js';
-import { z } from 'zod';
-
-const reviewSchema = z.strictObject({
-  status: z.enum(['ACCEPTED', 'REJECTED']),
-  comment: z.string().trim().min(1).max(1000),
-});
+import type { ReviewEvidenceDto } from './dto/review-evidence.dto.js';
 
 /** The part of a multer upload the service needs (memory storage). */
 interface UploadedEvidence {
@@ -80,12 +80,18 @@ interface UploadedEvidence {
 const EVIDENCE_FILE_FIELD = 'file';
 
 /** Text fields of the form besides the file (see uploadEvidenceSchema). */
-const EVIDENCE_FORM_FIELDS = 5;
+const EVIDENCE_FORM_FIELDS = 7;
 
 const ALLOWED_FILES = ALLOWED_EVIDENCE_EXTENSIONS.map((ext) => `.${ext}`).join(
   ', ',
 );
 const MAX_UPLOAD_MIB = MAX_UPLOAD_FILE_BYTES / (1024 * 1024);
+
+/**
+ * Uploads in progress on this instance, across every user: the per-account
+ * throttle does not stop many accounts from filling the memory at once.
+ */
+const evidenceUploads = new ConcurrencyLimitInterceptor(EVIDENCE_UPLOADS);
 
 /** Who may read evidences: whoever uploads them and whoever approves plans. */
 const READ_PERMISSIONS: [Permission, ...Permission[]] = [
@@ -111,17 +117,19 @@ export class EvidencesController {
   constructor(private readonly evidencesService: EvidencesService) {}
 
   @Patch(':evidenceId/review')
-  @RequirePermission(Permission.IES_CONFIGURE)
+  // Whoever approves plans (Administrator and Supervisor) reviews evidences.
+  @RequirePermission(Permission.PLAN_APPROVE)
   @ApiOperation({
     summary: 'Review an evidence',
-    description: 'Accepts or rejects a PENDING evidence with a comment.',
+    description:
+      'Accepts or rejects a PENDING evidence. The comment is required to reject and optional to accept.',
   })
   @ApiOkResponse({ standardSchema: evidenceResponseSchema })
   async review(
     @Param('beneficiaryId', { schema: evidenceBeneficiaryIdSchema })
     beneficiaryId: string,
     @Param('evidenceId', { schema: evidenceIdSchema }) evidenceId: string,
-    @Body({ schema: reviewSchema }) body: z.infer<typeof reviewSchema>,
+    @Body({ schema: reviewEvidenceSchema }) body: ReviewEvidenceDto,
     @CurrentUser() user: AuthUser,
   ): Promise<EvidenceResponseDto> {
     return EvidenceMapper.toResponse(
@@ -129,7 +137,7 @@ export class EvidencesController {
         beneficiaryId,
         evidenceId,
         body.status,
-        body.comment,
+        body.comment ?? null,
         user,
       ),
     );
@@ -138,6 +146,8 @@ export class EvidencesController {
   @Post()
   @RequirePermission(Permission.EVIDENCE_UPLOAD)
   @UseInterceptors(
+    // Before multer: an upload over the limit is never read.
+    evidenceUploads,
     // Kept in memory until it is checked; one file and the form fields only.
     FileInterceptor(EVIDENCE_FILE_FIELD, {
       limits: {
@@ -149,7 +159,7 @@ export class EvidencesController {
   )
   @ApiOperation({
     summary: 'Upload an evidence file',
-    description: `Stores a file of a beneficiary in the folder of its IES. Allowed files: ${ALLOWED_FILES}, at most ${MAX_UPLOAD_MIB} MiB. The extension, the declared content type and the content itself must agree.`,
+    description: `Stores a file of a beneficiary in the folder of its IES. Allowed files: ${ALLOWED_FILES}, at most ${MAX_UPLOAD_MIB} MiB. The extension, the declared content type and the content itself must agree; PDF or Office files with active content (scripts, macros, embedded objects or files, external references, DDE) or that cannot be inspected are refused. A plan, interview or tracking record must be of the same beneficiary and period. A new version (\`previousEvidenceId\`) replaces the latest version of the same evidence and keeps the previous ones.`,
   })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
@@ -159,6 +169,8 @@ export class EvidencesController {
       properties: {
         [EVIDENCE_FILE_FIELD]: { type: 'string', format: 'binary' },
         planId: { type: 'string' },
+        interviewId: { type: 'string' },
+        trackingRecordId: { type: 'string' },
         previousEvidenceId: { type: 'string', format: 'uuid' },
         periodId: { type: 'string' },
         evidenceType: { type: 'string', maxLength: 100 },
@@ -172,7 +184,20 @@ export class EvidencesController {
   })
   @ApiBadRequestResponse({
     description:
-      'Missing file, an extension that is not allowed, or a content type or content that does not match the extension.',
+      'Missing file, an extension that is not allowed, a content type or content that does not match the extension, or active content.',
+  })
+  @ApiConflictResponse({
+    description:
+      'The plan does not accept evidences in its status (only DRAFT, REJECTED, APPROVED and IN_PROGRESS do), the beneficiary is CONDONED, or the previous evidence already has a newer version.',
+  })
+  @ApiTooManyRequestsResponse({
+    description: `${EVIDENCE_UPLOADS.capacity} uploads are already being checked on this server instance, or the account sent more than ${FILE_REQUESTS_PER_MINUTE} requests in a minute; nothing was read. Retry after the seconds in Retry-After.`,
+    headers: {
+      'Retry-After': {
+        description: 'Seconds to wait before retrying.',
+        schema: { type: 'integer' },
+      },
+    },
   })
   @ApiPayloadTooLargeResponse({
     description: `The file exceeds ${MAX_UPLOAD_MIB} MiB.`,
@@ -271,7 +296,7 @@ export class EvidencesController {
       'Streams the stored file as an attachment named `evidence-<id>.<extension>`.',
   })
   @ApiParam({ name: 'evidenceId', type: String, format: 'uuid' })
-  @ApiProduces(...new Set(Object.values(EVIDENCE_MIME_TYPES)))
+  @ApiProduces(...EVIDENCE_DOWNLOAD_MIME_TYPES)
   @ApiOkResponse({
     description: 'The content of the file.',
     schema: { type: 'string', format: 'binary' },

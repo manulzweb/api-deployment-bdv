@@ -40,7 +40,7 @@ M5 (por créditos), M6 (escala cualitativa) y M7 (personalizado) quedan fuera de
 Al guardar un borrador (`400`), las mismas que los CHECK de la migración:
 
 - En creación y edición se admiten hasta cinco reglas de promoción y cinco de riesgo. El umbral se deriva de la nota aprobatoria.
-- `scaleMin = 0 < scaleMax <= 10`; `passingGrade`, `riskThreshold` y `englishPassingGrade` dentro de la escala.
+- `scaleMin = 0 < scaleMax <= 100`; `passingGrade`, `riskThreshold` y `englishPassingGrade` dentro de la escala.
 - `minAttendancePct`, `englishPassingGrade` y `maxFailedSubjects` solo cuando se siguen.
 - `CUTOFFS` exige `cutoffConfig`; `SINGLE_GRADE`, `singleGradeConfig`. `projectProgress` solo con `PROGRESS`.
 - `DIRECT`: una nota, sin `averageType`. `AVERAGE`: 2 a 5 notas y `averageType`.

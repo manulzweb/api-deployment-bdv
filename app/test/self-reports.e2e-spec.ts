@@ -28,6 +28,7 @@ import { SelfReportExportsController } from '../src/modules/self-reports/self-re
 import { SelfReportFormsController } from '../src/modules/self-reports/self-report-forms.controller.js';
 import { SelfReportQuestionsController } from '../src/modules/self-reports/self-report-questions.controller.js';
 import { SelfReportsController } from '../src/modules/self-reports/self-reports.controller.js';
+import { StudentRiskRefresher } from '../src/common/ports/student-risk-refresher.js';
 import { SelfReportsModule } from '../src/modules/self-reports/self-reports.module.js';
 import { SelfReportContextService } from '../src/modules/self-reports/services/self-report-context.service.js';
 import { SelfReportExportService } from '../src/modules/self-reports/services/self-report-export.service.js';
@@ -142,6 +143,7 @@ function doublesFor({ scored }: { scored: boolean }) {
       { provide: SelfReportFormDao, useValue: doubles.forms },
       { provide: SelfReportDao, useValue: doubles.reports },
       { provide: SelfReportBeneficiaryLookup, useValue: doubles.beneficiaries },
+      { provide: StudentRiskRefresher, useValue: { refresh: async () => {} } },
     ],
   })
   class SelfReportRoutesModule {}
@@ -158,14 +160,39 @@ const matches = (
   value: unknown,
 ) => expect(schema.safeParse(value).success).toBe(true);
 
-/** Reads the downloaded workbook back with the hardened reader of HU-06. */
+/** Title, generation and filters come before the column names. */
+const TABLE_FIRST_ROW = 4;
+
+/**
+ * Reads the table of the downloaded workbook back with the hardened reader
+ * of HU-06: column names first, each cell by position ('' when empty).
+ */
 function cellsOf(file: Buffer): string[][] {
-  return readFirstWorksheet(new Uint8Array(file), IMPORT_LIMITS).rows.map(
-    ({ cells }) =>
-      [...cells.values()].map((cell) =>
-        cell.kind === 'text' ? cell.value : '',
-      ),
+  const rows = readFirstWorksheet(new Uint8Array(file), IMPORT_LIMITS).rows;
+  const table = rows.filter(({ rowNumber }) => rowNumber >= TABLE_FIRST_ROW);
+  const width = Math.max(
+    0,
+    ...table.flatMap(({ cells }) =>
+      [...cells.keys()].map((index) => index + 1),
+    ),
   );
+  return table.map(({ cells }) =>
+    Array.from({ length: width }, (_, index) => {
+      const cell = cells.get(index);
+      if (cell?.kind === 'text') return cell.value;
+      if (cell?.kind === 'number') return String(cell.value);
+      return '';
+    }),
+  );
+}
+
+/** The heading of the downloaded workbook, as text. */
+function headingOf(file: Buffer): string {
+  return readFirstWorksheet(new Uint8Array(file), IMPORT_LIMITS)
+    .rows.filter(({ rowNumber }) => rowNumber < TABLE_FIRST_ROW)
+    .flatMap(({ cells }) => [...cells.values()])
+    .map((cell) => (cell.kind === 'text' ? cell.value : ''))
+    .join(' | ');
 }
 
 describe('SelfReportsModule registration', () => {
@@ -618,14 +645,16 @@ describe('Self-reports (e2e): student flow, queries and export', () => {
     expect(response.headers['content-disposition']).toBe(
       'attachment; filename="self-reports.xlsx"',
     );
-    const [info, ...rows] = cellsOf(response.body as Buffer);
-    expect(info?.[0]).toBe('Beca de tu Vida · Autorreportes');
+    const rows = cellsOf(response.body as Buffer);
+    expect(headingOf(response.body as Buffer)).toMatch(
+      /Beca de tu Vida — Autorreportes.*Generado el .* por .*Filtros: Documento: 1000000001 · Formato: Resumen/,
+    );
     expect(rows[0]).toEqual([
-      'Fecha de envío (Colombia)',
+      'Fecha de envío',
       'Estudiante',
       'Documento',
       'Tendencia',
-      'Universidad',
+      'IES',
       'Programa',
     ]);
     expect(rows.slice(1)).toEqual([
@@ -647,7 +676,7 @@ describe('Self-reports (e2e): student flow, queries and export', () => {
       .responseType('blob')
       .expect(200);
 
-    const [, header, row] = cellsOf(response.body as Buffer);
+    const [header, row] = cellsOf(response.body as Buffer);
     expect(header?.slice(6)).toEqual([
       'Versión del formulario',
       'S1. Synthetic question 1',
@@ -685,7 +714,7 @@ describe('Self-reports (e2e): student flow, queries and export', () => {
       .responseType('blob')
       .expect(200);
 
-    expect(cellsOf(response.body as Buffer).slice(2)).toEqual([
+    expect(cellsOf(response.body as Buffer).slice(1)).toEqual([
       [
         expect.any(String),
         'Synthetic B',

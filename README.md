@@ -11,7 +11,7 @@ API de la plataforma Beca de tu Vida: instituciones (IES), periodos académicos,
 
 ## Correr en local
 
-1. Copia la configuración y completa los valores vacíos de `.env`. `COOKIE_SECRET` y `BETTER_AUTH_SECRET` se generan por separado con `openssl rand -hex 32`.
+1. Copia la configuración. Ya trae todos los valores de desarrollo, así que no hay que editar nada:
 
    ```sh
    cp .env.example .env
@@ -28,7 +28,25 @@ luego las del esquema de cada IES. Para aplicar una migración nueva, vuelve a e
 anterior. Para usar Prisma fuera de Compose, define `DATABASE_URL` en `.env` (hay un ejemplo en el
 archivo).
 
-Con `NODE_ENV` igual a `development` o `test`, el arranque carga la [demo](specs/seeders.md) con cuatro IES, 20 programas y 183 becarios simulados. Usa una base migrada vacía para evitar mezclar los datos anteriores. Puedes seleccionar otra base existente con `API_POSTGRES_DB` en `.env`. Define `SEED_PASSWORD` con ocho caracteres o más para crear las cuentas. Cambiar la contraseña después no modifica usuarios existentes. Si editas los scripts, reconstruye la imagen con `--build`.
+Las contraseñas y secretos de `.env.example` son públicos: sirven solo para tu máquina. En un
+despliegue genera los tuyos, por ejemplo con `openssl rand -hex 32`. `BETTER_AUTH_SECRET` y
+`COOKIE_SECRET` necesitan 32 caracteres o más.
+
+### Datos de demostración
+
+Con `NODE_ENV` igual a `development` o `test`, el arranque carga la [demo](specs/seeders.md): un año
+de uso con cuatro IES, 20 programas y 450 becarios simulados. La API tarda unos minutos en calcular el
+riesgo; hasta entonces el semáforo aparece «Sin información».
+
+La semilla solo agrega filas y no cambia contraseñas ya creadas. Si tienes datos de una carga
+anterior o cambias `SEED_PASSWORD`, empieza de cero (borra la base, Redis y los archivos subidos):
+
+```sh
+docker compose down -v
+docker compose up -d --build
+```
+
+Todas las cuentas usan `SEED_PASSWORD`, que en `.env.example` es `Password123!`.
 
 | Rol            | Correos de prueba                                       |
 | -------------- | ------------------------------------------------------- |
@@ -45,6 +63,9 @@ Con `NODE_ENV` igual a `development` o `test`, el arranque carga la [demo](specs
 | Contrato (OpenAPI) | [docs/openapi.json](docs/openapi.json) |
 
 Swagger no se publica con `NODE_ENV=production`.
+
+Los archivos que suben los estudiantes quedan en el volumen `evidence_data`, una carpeta por IES y por
+estudiante. Ver [almacenamiento de archivos](docs/guides/almacenamiento-archivos.md).
 
 ## Comandos
 

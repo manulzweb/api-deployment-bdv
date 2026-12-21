@@ -65,7 +65,7 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-${FRONTEND_URL:?}}
       NODE_ENV: ${NODE_ENV:-development}
       PORT: ${APP_INTERNAL_PORT:?}
-      NODE_OPTIONS: --max-old-space-size=${NODE_HEAP_MB:-640}
+      NODE_OPTIONS: --max-old-space-size=${NODE_HEAP_MB:-1024}
       POSTGRES_HOST: db
       POSTGRES_PORT: ${POSTGRES_INTERNAL_PORT:?}
       POSTGRES_USER: ${POSTGRES_USER:?}

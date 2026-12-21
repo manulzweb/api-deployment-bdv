@@ -5,6 +5,9 @@ import {
   EnglishMode,
   GradingModelType,
   MissingCutoffPolicy,
+  RiskDimension,
+  RiskLevel,
+  RuleOperator,
   SingleGradeMode,
 } from '../../../common/enums/index.js';
 import { createGradingModelSchema } from '../schemas/create-grading-model.schema.js';
@@ -77,6 +80,40 @@ describe('Version content rules', () => {
   it('places the components in the order they were sent', () => {
     expect(contentOf('M1').components.map(({ position }) => position)).toEqual([
       1, 2, 3,
+    ]);
+  });
+
+  it('accepts a 0 to 100 scale and rejects a higher one', () => {
+    const body = { ...template('M1'), scaleMax: 100, passingGrade: 60 };
+    const parsed = createGradingModelSchema.parse(body);
+    expect(publicationIssues(parsed.modelType, toContentInput(parsed))).toEqual(
+      [],
+    );
+    expect(
+      createGradingModelSchema.safeParse({ ...body, scaleMax: 100.5 }).success,
+    ).toBe(false);
+  });
+
+  it('rejects risk rules the engine would ignore', () => {
+    const rule = {
+      dimension: RiskDimension.ACADEMIC,
+      indicator: 'normalizedGrade',
+      operator: RuleOperator.LT,
+      value: 60,
+      level: RiskLevel.HIGH,
+      weight: null,
+    };
+    const issuesOf = (riskRules: (typeof rule)[]) =>
+      draftIssues(GradingModelType.CUTOFFS, {
+        ...contentOf('M1'),
+        riskRules,
+      });
+    expect(issuesOf([rule])).toEqual([]);
+    expect(issuesOf([{ ...rule, indicator: 'mood' }])[0]).toContain(
+      'Unknown risk indicator "mood"',
+    );
+    expect(issuesOf([{ ...rule, level: RiskLevel.NO_DATA }])).toEqual([
+      'A risk rule cannot assign the level NO_DATA.',
     ]);
   });
 

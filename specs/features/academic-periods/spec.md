@@ -5,6 +5,7 @@
 - El ADMIN crea periodos con código único, fechas de inicio y fin, fecha límite de notas y ventanas de cortes y autorreportes.
 - Estado inicial: `SCHEDULED`.
 - Reglas de fechas: `startDate < endDate < gradeDeadline`; cada ventana empieza antes de terminar y cabe en el periodo.
+- Una ventana de autorreporte que ya tiene respuestas no se puede renombrar ni quitar (`409`): la unicidad del envío usa su nombre. Sus fechas sí se pueden cambiar.
 - Cada semestre comparte un periodo entre IES. Cada corte se identifica por su número, modelo e institución opcional. Al consultar o notificar se prioriza la excepción de la IES, después el calendario del modelo asignado y finalmente las fechas comunes.
 - Abrir un periodo publica `academic-period.opened`. Con ese evento, cada operador activo recibe un correo con las ventanas de los cortes y la fecha límite ordinaria; un fallo del correo no impide abrir.
 - El ADMIN amplía el plazo de una IES con motivo; la fecha nueva es posterior al plazo vigente.

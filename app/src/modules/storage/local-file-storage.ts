@@ -1,6 +1,6 @@
 import { constants } from 'node:fs';
 import { mkdir, open, readdir, rm, writeFile } from 'node:fs/promises';
-import { isAbsolute, relative, resolve } from 'node:path';
+import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import type { Readable } from 'node:stream';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -54,8 +54,12 @@ export class LocalFileStorage
 
   async hasFiles(folder: string): Promise<boolean> {
     try {
-      const entries = await readdir(this.folderPath(folder));
-      return entries.length > 0;
+      // A student folder that was left empty does not count.
+      const entries = await readdir(this.folderPath(folder), {
+        recursive: true,
+        withFileTypes: true,
+      });
+      return entries.some((entry) => entry.isFile());
     } catch (error) {
       if (isMissing(error)) return false;
       throw error;
@@ -63,9 +67,10 @@ export class LocalFileStorage
   }
 
   async write(file: StoredFileRef, content: Buffer): Promise<void> {
-    await this.create(file.folder);
+    const path = this.filePath(file);
+    await mkdir(dirname(path), { recursive: true, mode: FOLDER_MODE });
     // "wx" fails when the name exists: a write never replaces another file.
-    await writeFile(this.filePath(file), content, {
+    await writeFile(path, content, {
       flag: 'wx',
       mode: FILE_MODE,
     });
@@ -92,8 +97,9 @@ export class LocalFileStorage
     return this.inside(assertSegment(folder));
   }
 
-  private filePath({ folder, name }: StoredFileRef): string {
-    return this.inside(assertSegment(folder), assertSegment(name));
+  private filePath({ folder, subfolder, name }: StoredFileRef): string {
+    const parts = subfolder ? [folder, subfolder, name] : [folder, name];
+    return this.inside(...parts.map(assertSegment));
   }
 
   /** Resolves the path and refuses anything outside the root. */

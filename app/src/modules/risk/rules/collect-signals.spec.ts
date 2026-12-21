@@ -1,9 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import { AcademicStatus } from '../../../common/enums/index.js';
-import { collectSignals, type Sources } from './collect-signals.js';
+import {
+  collectSignals,
+  criticalReasons,
+  type Sources,
+} from './collect-signals.js';
 const empty: Sources = {
   academic: null,
   report: null,
+  promotion: null,
   plans: [],
   interviews: 0,
   scale: null,
@@ -100,5 +105,17 @@ describe('Risk input mapping', () => {
       approved_evidence: 1,
       hours_pct: 75,
     });
+  });
+  it('flags only a student who was not promoted', () => {
+    expect(
+      collectSignals({ ...empty, promotion: 'NOT_PROMOTED' }),
+    ).toStrictEqual({ not_promoted: 1 });
+    for (const promotion of ['PROMOTED', 'EXCEPTION_APPROVED'] as const)
+      expect(collectSignals({ ...empty, promotion })).toStrictEqual({});
+    expect(criticalReasons({ not_promoted: 1, self_report: 3 })).toEqual([
+      'Self-report is ON_ALERT.',
+      'Beneficiary was not promoted.',
+    ]);
+    expect(criticalReasons({ self_report: 2 })).toEqual([]);
   });
 });

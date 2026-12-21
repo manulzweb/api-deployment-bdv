@@ -163,4 +163,30 @@ describe('Risk assessments', () => {
       expect(current[1].trend).toBeNull();
     },
   );
+  it('keeps a grade of 80 out of high and moderate with 0-100 global rules', () => {
+    const bands = [
+      [60, L.HIGH],
+      [66, L.MODERATE],
+      [90, L.LOW],
+    ] as const;
+    const rules = bands.map(([value, level]) => ({ ...rule, value, level }));
+    expect(results({ normalized_grade: 80 }, { rules })[0].level).toBe(L.LOW);
+  });
+  it.each([
+    [0, L.MINIMAL],
+    [1, L.MODERATE],
+    [2, L.HIGH],
+  ] as const)('classifies %s rejected reports', (rejections, level) => {
+    expect(results({ rejections })[3].level).toBe(level);
+  });
+  it.each([
+    [1, L.LOW],
+    [2, L.LOW],
+    [3, L.MODERATE],
+  ] as const)('classifies %s interviews', (interviews, level) => {
+    expect(results({ interviews })[1].level).toBe(level);
+  });
+  it('raises the academic risk of a student who was not promoted', () => {
+    expect(results({ not_promoted: 1 })[0].level).toBe(L.HIGH);
+  });
 });

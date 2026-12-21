@@ -43,7 +43,7 @@ export class SelfReportExportsController {
   )
   @ApiOperation({
     summary: 'Download the self-reports as XLSX',
-    description: `Every self-report that matches the filters of the list, inside the user scope. SUMMARY (default): date, student, document, trend, university and program. DETAILED (administrator only, otherwise 403): adds the form version and one column per question with the answer. Up to ${SELF_REPORT_EXPORT_MAX_ROWS} rows. Each export is recorded in the audit log.`,
+    description: `Every self-report that matches the filters of the list, inside the user scope, in the institutional format: logo, title, filters, generation date and requester, with the column names and trends in Spanish. SUMMARY (default): date, student, document, trend, university and program. DETAILED (administrator only, otherwise 403): adds the form version and one column per question with the answer. Up to ${SELF_REPORT_EXPORT_MAX_ROWS} rows. Each export is recorded in the audit log.`,
   })
   @ApiProduces(XLSX_CONTENT_TYPE)
   @ApiOkResponse({
@@ -61,24 +61,7 @@ export class SelfReportExportsController {
     return new StreamableFile(
       SelfReportWorkbookMapper.toWorkbook(
         await this.exports.export(query, user),
-        [
-          'Filtros',
-          query.documentNumber && 'Documento ' + query.documentNumber,
-          query.dateFrom &&
-            'Desde ' +
-              query.dateFrom.toLocaleDateString('es-CO', {
-                timeZone: 'America/Bogota',
-              }),
-          query.dateTo &&
-            'Hasta ' +
-              query.dateTo.toLocaleDateString('es-CO', {
-                timeZone: 'America/Bogota',
-              }),
-          query.iesId && 'IES ' + query.iesId,
-          query.programId && 'Programa ' + query.programId,
-        ]
-          .filter(Boolean)
-          .join(' · '),
+        { filters: query, requester: user.name, generatedAt: new Date() },
       ),
     );
   }

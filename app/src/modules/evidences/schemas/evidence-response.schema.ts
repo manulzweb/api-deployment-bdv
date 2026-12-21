@@ -10,6 +10,8 @@ export const evidenceResponseSchema = z.strictObject({
   id: z.uuid(),
   beneficiaryId: z.string().min(1),
   planId: z.string().nullable(),
+  interviewId: z.string().nullable(),
+  trackingRecordId: z.string().nullable(),
   previousEvidenceId: z.string().nullable(),
   reviewComment: z.string().nullable(),
   reviewedAt: z.iso.datetime().nullable(),

@@ -123,6 +123,32 @@ describe('Academic period services', () => {
       expect(await list(operatorOf('C'))).toEqual([]);
       expect(await list(adminUser)).toEqual([base, override]);
     });
+    it('keeps the names of self-report windows that have answers', async () => {
+      const march = {
+        name: 'March',
+        startDate: new Date('2027-03-01T05:00:00Z'),
+        endDate: new Date('2027-03-31T04:59:59Z'),
+      };
+      const period = await periods.create(
+        { code: 'W', ...calendar, selfReportWindows: [march] },
+        adminUser,
+      );
+      (periodDao as InMemoryAcademicPeriodDao).answeredWindows.set(period.id, [
+        'March',
+      ]);
+      const update = (selfReportWindows: (typeof march)[]) =>
+        periods.update(period.id, { selfReportWindows }, adminUser);
+
+      await expect(update([{ ...march, name: 'Marzo' }])).rejects.toThrow(
+        ConflictException,
+      );
+      await expect(update([])).rejects.toThrow(ConflictException);
+      const extended = { ...march, endDate: new Date('2027-04-01T04:59:59Z') };
+      await expect(update([extended])).resolves.toMatchObject({
+        selfReportWindows: [extended],
+      });
+    });
+
     it('creates the period as SCHEDULED and audits it', async () => {
       const period = await createPeriod();
 

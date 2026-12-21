@@ -200,6 +200,19 @@ export enum RiskDimension {
   OVERALL = 'OVERALL',
 }
 
+/** Alerts the system raises: the risk engine and the notification sweep. */
+export enum AlertType {
+  RISK_ESCALATION = 'RISK_ESCALATION',
+  CUTOFF_MISSING = 'CUTOFF_MISSING',
+  SELF_REPORT_MISSING = 'SELF_REPORT_MISSING',
+}
+
+/** Lifecycle of alerts and tasks. */
+export enum FollowUpStatus {
+  OPEN = 'OPEN',
+  CLOSED = 'CLOSED',
+}
+
 export enum RiskLevel {
   NO_DATA = 'NO_DATA',
   MINIMAL = 'MINIMAL',
@@ -266,7 +279,6 @@ export enum PlanReviewDecision {
 export enum EvidenceFileFormat {
   PDF = 'PDF',
   WORD = 'WORD',
-  EXCEL = 'EXCEL',
   PNG = 'PNG',
   JPG = 'JPG',
 }
@@ -356,4 +368,31 @@ export enum WellbeingLevel {
   LOW = 'LOW',
   MEDIUM = 'MEDIUM',
   HIGH = 'HIGH',
+}
+
+/** Institutional reports that can be exported (BDV-020, section 9.3). */
+export enum ReportType {
+  COMPLIANCE = 'COMPLIANCE',
+  GRADES = 'GRADES',
+  RISK = 'RISK',
+  CONDONATION_PLANS = 'CONDONATION_PLANS',
+}
+
+/** Lifecycle of a report export, generated in the background (BDV-020). */
+export enum ReportExportStatus {
+  PENDING = 'PENDING',
+  RUNNING = 'RUNNING',
+  READY = 'READY',
+  FAILED = 'FAILED',
+  EXPIRED = 'EXPIRED',
+}
+
+/** How a column of an institutional workbook writes its values. */
+export enum WorkbookColumnType {
+  TEXT = 'TEXT',
+  INTEGER = 'INTEGER',
+  DECIMAL = 'DECIMAL',
+  PERCENT = 'PERCENT',
+  DATE = 'DATE',
+  DATE_TIME = 'DATE_TIME',
 }

@@ -1,4 +1,5 @@
-// cspell:words nosniff Fetc Fpasswd
+// cspell:words nosniff Fetc Fpasswd fflate openxmlformats officedocument spreadsheetml wordprocessingml instr DDEAUTO
+import { strToU8, zipSync } from 'fflate';
 import { Injectable, Module, NotFoundException } from '@nestjs/common';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { AuthUser } from '../src/common/decorators/index.js';
@@ -21,12 +22,15 @@ import { evidenceResponseSchema } from '../src/modules/evidences/schemas/evidenc
 import { IesModule } from '../src/modules/ies/ies.module.js';
 import { StorageModule } from '../src/modules/storage/storage.module.js';
 import { MAX_UPLOAD_FILE_BYTES } from '../src/config/file-storage.js';
+
 import { InMemoryEvidenceDao } from './support/evidence-fakes.js';
 import { FakeTenantTransactionRunner } from './support/recording-ports.js';
 import { TestApi, type ApiSession } from './support/test-api.js';
 
 const PERIOD = 'period-2026-1';
 const PDF = Buffer.from('%PDF-1.7\nevidence');
+const XLSX_MIME =
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 /** Beneficiaries by id, checked against the scope like the real service. */
 @Injectable()
@@ -96,8 +100,22 @@ describe('Evidences (e2e)', () => {
     admin = await api.signInAs(Role.ADMIN);
     iesA = await createIes('IES A', '900000001-1');
     const iesB = await createIes('IES B', '900000002-2');
-    FakeBeneficiaryDirectory.owners.set('b-a', { id: 'b-a', iesId: iesA });
-    FakeBeneficiaryDirectory.owners.set('b-b', { id: 'b-b', iesId: iesB });
+    FakeBeneficiaryDirectory.owners.set('b-a', {
+      id: 'b-a',
+      iesId: iesA,
+      documentNumber: '1094001',
+    });
+    FakeBeneficiaryDirectory.owners.set('b-b', {
+      id: 'b-b',
+      iesId: iesB,
+      documentNumber: '1094001',
+    });
+    // Another student of the same IES as b-a.
+    FakeBeneficiaryDirectory.owners.set('b-a2', {
+      id: 'b-a2',
+      iesId: iesA,
+      documentNumber: '1094002',
+    });
     operatorA = await api.signInAs(Role.IES_OPERATOR, iesA);
     operatorB = await api.signInAs(Role.IES_OPERATOR, iesB);
   });
@@ -209,7 +227,101 @@ describe('Evidences (e2e)', () => {
     expect(response.headers['access-control-allow-origin']).toBeUndefined();
   });
 
-  it('rejects spreadsheets', async () => {
-    await upload(operatorA, PDF, { name: 'grades.xlsx' }).expect(400);
+  it('rejects Excel workbooks, .xlsx and .xls', async () => {
+    await upload(operatorA, PDF, {
+      name: 'grades.xlsx',
+      contentType: XLSX_MIME,
+    }).expect(400);
+    await upload(operatorA, PDF, {
+      name: 'grades.xls',
+      contentType: 'application/vnd.ms-excel',
+    }).expect(400);
+  });
+
+  describe('review', () => {
+    const pending = async () => {
+      const { body } = await upload(operatorA, PDF).expect(201);
+      return (body as { id: string }).id;
+    };
+    const review = (session: ApiSession, id: string, body: object) =>
+      session.patch(`/beneficiaries/b-a/evidences/${id}/review`, body);
+
+    it('lets the administrator and the supervisor review', async () => {
+      const supervisor = await api.signInAs(Role.SUPERVISOR);
+
+      const accepted = await review(admin, await pending(), {
+        status: 'ACCEPTED',
+      }).expect(200);
+      const rejected = await review(supervisor, await pending(), {
+        status: 'REJECTED',
+        comment: 'The scan is unreadable.',
+      }).expect(200);
+
+      expect(accepted.body).toMatchObject({
+        status: 'ACCEPTED',
+        reviewComment: null,
+      });
+      expect(rejected.body).toMatchObject({
+        status: 'REJECTED',
+        reviewComment: 'The scan is unreadable.',
+      });
+    });
+
+    it('requires a comment to reject', async () => {
+      await review(admin, await pending(), { status: 'REJECTED' }).expect(400);
+    });
+
+    it('does not let an operator or a student review', async () => {
+      const id = await pending();
+      const student = await api.signInAsStudent('b-a', iesA);
+
+      await review(operatorA, id, { status: 'ACCEPTED' }).expect(403);
+      await review(student, id, { status: 'ACCEPTED' }).expect(403);
+    });
+  });
+
+  it('lets a student upload, list and download only its own evidences', async () => {
+    const student = await api.signInAsStudent('b-a', iesA);
+    const own = await upload(student, PDF).expect(201);
+    const ownId = (own.body as { id: string }).id;
+    const { body: other } = await upload(operatorA, PDF, {
+      beneficiary: 'b-a2',
+    }).expect(201);
+    const otherId = (other as { id: string }).id;
+
+    await student.get('/beneficiaries/b-a/evidences').expect(200);
+    await student.get(`/beneficiaries/b-a/evidences/${ownId}/file`).expect(200);
+    // Another student of the same IES, or of another IES, does not exist.
+    await upload(student, PDF, { beneficiary: 'b-a2' }).expect(404);
+    await upload(student, PDF, { beneficiary: 'b-b' }).expect(404);
+    await student.get('/beneficiaries/b-a2/evidences').expect(404);
+    await student
+      .get(`/beneficiaries/b-a2/evidences/${otherId}/file`)
+      .expect(404);
+    // Its own beneficiary id does not open an evidence of someone else.
+    await student.get(`/beneficiaries/b-a/evidences/${otherId}`).expect(404);
+  });
+
+  describe('malicious files', () => {
+    it('refuses a PDF with a script and a Word document with DDE', async () => {
+      const script = Buffer.from(
+        '%PDF-1.7\n1 0 obj << /OpenAction << /S /JavaScript /JS (app.alert(1)) >> >> endobj\n%%EOF',
+      );
+      const dde = Buffer.from(
+        zipSync({
+          '[Content_Types].xml': strToU8('<Types/>'),
+          'word/document.xml': strToU8(
+            '<w:document><w:fldSimple w:instr=" DDEAUTO cmd /c calc "/></w:document>',
+          ),
+        }),
+      );
+
+      await upload(operatorA, script).expect(400);
+      await upload(operatorA, dde, {
+        name: 'letter.docx',
+        contentType:
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      }).expect(400);
+    });
   });
 });

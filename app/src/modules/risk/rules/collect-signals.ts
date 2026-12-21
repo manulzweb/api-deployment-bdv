@@ -1,6 +1,7 @@
 import { AcademicStatus } from '../../../common/enums/index.js';
 import {
   CondonationPlanStatus,
+  PromotionResult,
   SelfReportTrend,
   SubjectStatus,
   WellbeingDimension,
@@ -24,6 +25,8 @@ export interface Sources {
     english: boolean | null;
     status: string | null;
     subjects: string[];
+    /** Submitted cutoffs: the point the trend is compared from. */
+    cutoffs?: number;
     indicators: {
       dimension: WellbeingDimension;
       indicator: string;
@@ -32,6 +35,8 @@ export interface Sources {
   } | null;
   scale: { min: number; max: number } | null;
   report: SelfReportTrend | null;
+  /** Result of the latest promotion registered for the period. */
+  promotion: PromotionResult | null;
   interviews: number;
   plans: Plan[];
 }
@@ -52,6 +57,14 @@ const planSeverity: Record<CondonationPlanStatus, number> = {
   PARTIAL: 2,
   NOT_COMPLETED: 3,
 };
+/** Observations that open an alert whatever the overall level is. */
+export function criticalReasons(signals: Signals): string[] {
+  const reasons: string[] = [];
+  if (signals.self_report === reportSeverity.ON_ALERT)
+    reasons.push('Self-report is ON_ALERT.');
+  if (signals.not_promoted === 1) reasons.push('Beneficiary was not promoted.');
+  return reasons;
+}
 function put(signals: Signals, key: keyof Signals, value: number | null) {
   if (value !== null && Number.isFinite(value)) signals[key] = value;
 }
@@ -131,6 +144,8 @@ export function collectSignals(sources: Sources): Signals {
   const signals: Signals = {};
   academicSignals(signals, sources);
   wellbeingSignals(signals, sources);
+  if (sources.promotion === PromotionResult.NOT_PROMOTED)
+    signals.not_promoted = 1;
   planSignals(signals, sources.plans);
   return signals;
 }

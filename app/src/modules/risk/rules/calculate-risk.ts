@@ -12,7 +12,8 @@ import type {
   RiskRule,
   StoredAssessment,
 } from '../risk.types.js';
-import { indicators } from '../schemas/risk-policy.schema.js';
+import { indicatorKey, indicators } from '../schemas/risk-policy.schema.js';
+import { criticalReasons } from './collect-signals.js';
 import { baseline } from './risk-defaults.js';
 
 const levels = [L.MINIMAL, L.LOW, L.MODERATE, L.HIGH];
@@ -27,7 +28,10 @@ const severity = (level: L) => levels.indexOf(level);
 const scoreOf = (level: L) => (severity(level) * percent) / (levels.length - 1);
 const rounded = (score: number) => Math.round(score * 100) / 100;
 
-function matches(actual: number, { operator, value }: RiskRule): boolean {
+export function matches(
+  actual: number,
+  { operator, value }: RiskRule,
+): boolean {
   switch (operator) {
     case RuleOperator.LT:
       return actual < value;
@@ -57,10 +61,7 @@ export function resolveRules(layers: RiskRule[][]): RiskRule[] {
   for (const layer of layers) {
     const seen = new Set<string>();
     for (const rule of layer) {
-      const key = rule.indicator.replace(
-        /[A-Z]/g,
-        (letter) => '_' + letter.toLowerCase(),
-      );
+      const key = indicatorKey(rule.indicator);
       const valid: readonly string[] = indicators[rule.dimension];
       if (!valid.includes(key)) continue;
       if (!seen.has(key)) byIndicator.set(key, []);
@@ -99,7 +100,11 @@ function dimensionResult(
     level,
     score: level === L.NO_DATA ? null : rounded(scoreOf(level)),
     trend: null,
-    appliedRules: { versionId: input.versionId, details },
+    appliedRules: {
+      versionId: input.versionId,
+      cutoffs: input.cutoffs,
+      details,
+    },
   };
 }
 
@@ -121,12 +126,16 @@ function overallResult(parts: Assessment[], input: RiskInputs): Assessment {
   );
   const peak = worst(contributions.map((item) => item.level));
   const rules = input.rules.filter((rule) => rule.dimension === D.OVERALL);
+  const critical = criticalReasons(input.signals);
   const appliedRules = {
     mode,
     weights,
     contributions,
     rules,
+    // Omitted when empty, so unaffected students keep their stored snapshot.
+    ...(critical.length && { critical }),
     versionId: input.versionId,
+    cutoffs: input.cutoffs,
   };
   const empty = {
     dimension: D.OVERALL,
@@ -156,6 +165,15 @@ function overallLevel(
   );
 }
 
+/** Newest row of each dimension among the ones of the period. */
+export function latestOfPeriod(rows: StoredAssessment[], periodId: string) {
+  const latest = new Map<D, StoredAssessment>();
+  for (const row of rows)
+    if (row.periodId === periodId && !latest.has(row.dimension))
+      latest.set(row.dimension, row);
+  return [...latest.values()];
+}
+
 function trend(level: L, prior?: L) {
   if (!prior || prior === L.NO_DATA || level === L.NO_DATA) return null;
   if (level === prior) return RiskTrend.STABLE;
@@ -164,7 +182,10 @@ function trend(level: L, prior?: L) {
     : RiskTrend.IMPROVING;
 }
 
-/** Calculate all four dimensions, then combine only the available ones. */
+/**
+ * Calculate all four dimensions, then combine only the available ones.
+ * `previous` holds what the trend compares with, newest first.
+ */
 export function calculateRisk(
   input: RiskInputs,
   previous: StoredAssessment[],

@@ -126,6 +126,20 @@ export class PrismaAcademicPeriodDao extends AcademicPeriodDao {
     return { data: rows.map(toPeriod), total };
   }
 
+  async answeredSelfReportWindows(periodId: string, tx: Transaction) {
+    const client = transactionClient(this.prisma, tx);
+    // The view only exists once some IES has its schema.
+    const [view] = await client.$queryRaw<
+      { exists: boolean }[]
+    >`SELECT to_regclass('public.v_self_reports') IS NOT NULL AS exists`;
+    if (!view?.exists) return [];
+    const rows = await client.$queryRaw<
+      { name: string }[]
+    >`SELECT DISTINCT window_name AS name FROM public.v_self_reports
+      WHERE period_id = ${periodId}`;
+    return rows.map(({ name }) => name);
+  }
+
   async update(
     id: string,
     changes: Partial<NewPeriod>,

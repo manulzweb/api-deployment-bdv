@@ -81,13 +81,14 @@ model Beneficiary {
   promotionEvaluations PromotionEvaluation[]
   promotionExceptions  PromotionException[]
   trackingRecords      TrackingRecord[]
-  interviews       Interview[]
-  selfReports      SelfReport[]
-  condonationPlans CondonationPlan[]
-  evidences        Evidence[]
-  riskAssessments  RiskAssessment[]
-  alerts           Alert[]
-  tasks            Task[]
+  interviews           Interview[]
+  selfReports          SelfReport[]
+  condonationPlans     CondonationPlan[]
+  evidences            Evidence[]
+  riskAssessments      RiskAssessment[]
+  alerts               Alert[]
+  tasks                Task[]
+  selfReportReminders SelfReportReminder[]
 
   @@index([status])
   @@index([programId])
@@ -474,8 +475,7 @@ model CondonationPlan {
   periodId       String                @map("period_id")
   modality       String                @db.VarChar(100)
   year           Int
-  /// Removed from the API; the column keeps the text of older plans.
-  objectives     String?
+  /// Free text of the plan; it also holds the objectives of older plans.
   observations   String?               @map("description")
   durationValue  Decimal               @map("duration_value") @db.Decimal(7, 2)
   durationUnit   DurationUnit          @map("duration_unit")
@@ -561,7 +561,6 @@ model ActivityExecution {
 enum FileFormat {
   PDF
   WORD
-  EXCEL
   JPG
   PNG
 }
@@ -642,8 +641,9 @@ model RiskAssessment {
   appliedRules  Json          @map("applied_rules")
   calculatedAt  DateTime      @default(now()) @map("calculated_at") @db.Timestamptz(3)
 
-  beneficiary Beneficiary @relation(fields: [beneficiaryId], references: [id], onDelete: Restrict)
-  alerts      Alert[]
+  beneficiary  Beneficiary    @relation(fields: [beneficiaryId], references: [id], onDelete: Restrict)
+  alerts       Alert[]
+  alertHistory AlertHistory[]
 
   @@index([beneficiaryId, periodId, dimension, calculatedAt])
   @@index([level])
@@ -663,16 +663,74 @@ model Alert {
   dueDate          DateTime?      @map("due_date") @db.Date
   closedAt         DateTime?      @map("closed_at") @db.Timestamptz(3)
   closingReason    String?        @map("closing_reason")
+  /// Period of the cause. A partial unique index (migration) keeps one OPEN
+  /// alert per student, type and period.
+  periodId         String?        @map("period_id")
+  /// When the email notice was sent; null while pending.
+  notifiedAt       DateTime?      @map("notified_at") @db.Timestamptz(3)
   createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   beneficiary    Beneficiary     @relation(fields: [beneficiaryId], references: [id], onDelete: Restrict)
   riskAssessment RiskAssessment? @relation(fields: [riskAssessmentId], references: [id], onDelete: SetNull)
   tasks          Task[]
+  history        AlertHistory[]
+  actions        AlertAction[]
 
   @@index([status])
   @@index([beneficiaryId])
   @@map("alerts")
+}
+
+/// Each reason an alert has carried. Insert only.
+model AlertHistory {
+  id               String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  alertId          String   @map("alert_id")
+  riskAssessmentId String?  @map("risk_assessment_id")
+  level            String?
+  reason           String
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  alert          Alert           @relation(fields: [alertId], references: [id], onDelete: Cascade)
+  riskAssessment RiskAssessment? @relation(fields: [riskAssessmentId], references: [id], onDelete: SetNull)
+
+  @@index([alertId, createdAt])
+  @@index([riskAssessmentId])
+  @@map("alert_history")
+}
+
+/// Follow-up action on an alert (F11).
+model AlertAction {
+  id          String         @id @default(dbgenerated("(gen_random_uuid())::text"))
+  alertId     String         @map("alert_id")
+  description String
+  assigneeId  String?        @map("assignee_id")
+  dueDate     DateTime?      @map("due_date") @db.Date
+  status      FollowUpStatus @default(OPEN)
+  createdById String         @map("created_by_id")
+  completedAt DateTime?      @map("completed_at") @db.Timestamptz(3)
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  alert Alert @relation(fields: [alertId], references: [id], onDelete: Restrict)
+
+  @@index([alertId])
+  @@index([status, dueDate])
+  @@map("alert_actions")
+}
+
+/// Self-report reminder already emailed to a student (OPENING or CLOSING).
+model SelfReportReminder {
+  beneficiaryId String   @map("beneficiary_id")
+  periodId      String   @map("period_id")
+  windowName    String   @map("window_name") @db.VarChar(50)
+  kind          String   @db.VarChar(10)
+  sentAt        DateTime @default(now()) @map("sent_at") @db.Timestamptz(3)
+
+  beneficiary Beneficiary @relation(fields: [beneficiaryId], references: [id], onDelete: Cascade)
+
+  @@id([beneficiaryId, periodId, windowName, kind])
+  @@map("self_report_reminders")
 }
 
 /// Created by a person (IES operator or administrator).

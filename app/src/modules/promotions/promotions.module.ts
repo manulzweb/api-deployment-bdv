@@ -43,7 +43,11 @@ import { PromotionExecutionService } from './services/promotion-execution.servic
       inject: [RiskEngine],
       useFactory: (engine: RiskEngine): PromotionRiskEvaluator => ({
         async evaluatePromotionRisk({ iesId, beneficiaryId, periodId }, tx) {
-          await engine.recalculate({ iesId, beneficiaryId, periodId }, tx);
+          // The period of a promotion is already closed.
+          await engine.recalculateClosed(
+            { iesId, beneficiaryId, periodId },
+            tx,
+          );
         },
       }),
     },
