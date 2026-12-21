@@ -1,3 +1,5 @@
+import { currentCycle } from './rules/wellbeing-cycle.js';
+import type { FrequencyDto } from './schemas/frequency.schema.js';
 import {
   ConflictException,
   Injectable,
@@ -54,6 +56,45 @@ export class WellbeingService {
     private readonly events: EventPublisher,
   ) {}
 
+  /** Reads the configured interval for an accessible tracking record. */
+  async frequency(id: string, user: AuthUser) {
+    const { record } = await this.context.getAccessibleBundle(id, user);
+    const config = await this.indicators.frequency(record.iesId, id);
+    return { months: config.months, cycle: currentCycle(config) };
+  }
+
+  /** Lock the schedule after the first observation to preserve its meaning. */
+  async configureFrequency(id: string, dto: FrequencyDto, user: AuthUser) {
+    const target = await this.writableTarget(id, user);
+    const { iesId } = target;
+    return this.context.runInIes(iesId, async (tx) => {
+      await this.lockForWrite(target, id, tx);
+      const current = await this.indicators.frequency(iesId, id, tx);
+      if (!(await this.indicators.setFrequency(iesId, id, dto.months, tx))) {
+        throw new ConflictException(
+          'The frequency is frozen after the first indicator.',
+        );
+      }
+      await this.audit.record(
+        {
+          userId: user.id,
+          action: 'UPDATE',
+          entity: 'WellbeingFrequency',
+          entityId: id,
+          iesId,
+          oldValue: { months: current.months },
+          newValue: { months: dto.months },
+          reason: dto.reason,
+        },
+        tx,
+      );
+      return {
+        months: dto.months,
+        cycle: currentCycle({ ...current, months: dto.months }),
+      };
+    });
+  }
+
   async register(
     trackingRecordId: string,
     dto: RegisterWellbeingIndicatorDto,
@@ -63,11 +104,17 @@ export class WellbeingService {
     const { iesId } = target;
     const saved = await this.context.runInIes(iesId, async (tx) => {
       await this.lockForWrite(target, trackingRecordId, tx);
+      const cycle = currentCycle(
+        await this.indicators.frequency(iesId, trackingRecordId, tx),
+      );
+      if (cycle === null)
+        throw new ConflictException('The reporting interval is not active.');
       const existing = await this.indicators.findByIndicator(
         iesId,
         trackingRecordId,
         dto.indicator,
         tx,
+        cycle,
       );
       if (existing) {
         throw new ConflictException(
@@ -78,6 +125,7 @@ export class WellbeingService {
         iesId,
         {
           trackingRecordId,
+          cycle,
           dimension: dto.dimension,
           indicator: dto.indicator,
           scale: dto.scale,

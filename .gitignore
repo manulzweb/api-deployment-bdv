@@ -69,3 +69,5 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 # Local tool state (project skills stay committable)
 **/.omc/*
 !/.omc/skills/
+
+/app/storage/

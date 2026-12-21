@@ -1,3 +1,5 @@
+import { ImprovementService } from './services/improvement.service.js';
+import { ImprovementDao } from './dao/improvement.dao.js';
 import { Module } from '@nestjs/common';
 import { CommonModule } from '../../common/common.module.js';
 import { RiskModule } from '../risk/risk.module.js';
@@ -28,6 +30,8 @@ import { PromotionExecutionService } from './services/promotion-execution.servic
   ],
   controllers: [PromotionsController],
   providers: [
+    ImprovementService,
+    ImprovementDao,
     PromotionContextService,
     PromotionEvaluationsService,
     PromotionExceptionsService,

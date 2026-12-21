@@ -91,11 +91,21 @@ describe('TenantPrismaService', () => {
     );
   });
 
-  it('checks that a schema exists only before its first client', async () => {
+  it('rejects an IES whose first migration is still running', async () => {
+    queryRaw
+      .mockResolvedValueOnce([{ found: true }])
+      .mockResolvedValueOnce([{ found: false }]);
+
+    await expect(service.forIes('ies-north')).rejects.toThrow(
+      new IesSchemaNotFoundError('ies-north', 'has no schema yet'),
+    );
+  });
+
+  it('checks that a schema is migrated only before its first client', async () => {
     await service.forIes('ies-north');
     await service.forIes('ies-north');
 
-    expect(queryRaw).toHaveBeenCalledTimes(1);
+    expect(queryRaw).toHaveBeenCalledTimes(2);
   });
 
   it('rejects a schema name outside the tenant pattern', async () => {

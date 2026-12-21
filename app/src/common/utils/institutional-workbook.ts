@@ -44,7 +44,7 @@ const HEADER_ROW = HEADING_ROWS;
 /** Excel's own limit of rows in one sheet. */
 const EXCEL_MAX_ROWS = 1_048_576;
 /** Data rows that fit in one sheet under the heading. */
-export const WORKBOOK_SHEET_MAX_ROWS = EXCEL_MAX_ROWS - HEADING_ROWS;
+const WORKBOOK_SHEET_MAX_ROWS = EXCEL_MAX_ROWS - HEADING_ROWS;
 const DEFAULT_COLUMN_WIDTH = 18;
 const MAX_SHEET_NAME_LENGTH = 31;
 const SHEET_NAME_FORBIDDEN = /[\\/?*[\]:]/g;

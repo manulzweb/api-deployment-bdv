@@ -81,6 +81,40 @@ export class PrismaWellbeingIndicatorDao extends WellbeingIndicatorDao {
     super();
   }
 
+  async frequency(iesId: string, id: string, tx?: Transaction) {
+    const schema = TenantPrisma.raw(
+      '"' + (await this.tenants.schemaOf(iesId)) + '"',
+    );
+    const db = tx ? asTenant(tx) : await this.tenants.forIes(iesId);
+    const rows = await db.$queryRaw<
+      { months: number | null; startDate: Date; endDate: Date }[]
+    >`
+      SELECT f.months,p.start_date AS "startDate",p.end_date AS "endDate"
+      FROM ${schema}.tracking_records t JOIN public.academic_periods p ON p.id=t.period_id
+      LEFT JOIN ${schema}.wellbeing_frequencies f ON f.tracking_record_id=t.id WHERE t.id=${id}`;
+    if (!rows[0]) throw new Error('Missing academic period for wellbeing.');
+    return rows[0];
+  }
+
+  async setFrequency(
+    iesId: string,
+    id: string,
+    months: number,
+    tx: Transaction,
+  ) {
+    const schema = TenantPrisma.raw(
+      '"' + (await this.tenants.schemaOf(iesId)) + '"',
+    );
+    return (
+      (await asTenant(tx).$executeRaw`
+      INSERT INTO ${schema}.wellbeing_frequencies(tracking_record_id, months)
+      SELECT ${id}, ${months} WHERE NOT EXISTS
+        (SELECT 1 FROM ${schema}.wellbeing_indicators WHERE tracking_record_id=${id})
+      ON CONFLICT(tracking_record_id) DO UPDATE SET months=EXCLUDED.months`) ===
+      1
+    );
+  }
+
   async lockPeriodForWrite(
     iesId: string,
     periodId: string,
@@ -122,9 +156,16 @@ export class PrismaWellbeingIndicatorDao extends WellbeingIndicatorDao {
     trackingRecordId: string,
     indicator: string,
     tx: Transaction,
+    cycle: number,
   ): Promise<WellbeingIndicator | null> {
     const row = await asTenant(tx).wellbeingIndicator.findUnique({
-      where: { trackingRecordId_indicator: { trackingRecordId, indicator } },
+      where: {
+        trackingRecordId_indicator_cycle: {
+          trackingRecordId,
+          indicator,
+          cycle,
+        },
+      },
       include: withRecord,
     });
     return row ? toWellbeingIndicator(iesId, row) : null;
@@ -139,6 +180,7 @@ export class PrismaWellbeingIndicatorDao extends WellbeingIndicatorDao {
       asTenant(tx).wellbeingIndicator.create({
         data: {
           trackingRecordId: input.trackingRecordId,
+          cycle: input.cycle,
           dimension: DIMENSION_TO_ROW[input.dimension],
           indicator: input.indicator,
           scale: SCALE_TO_ROW[input.scale],
@@ -238,6 +280,7 @@ function toWellbeingIndicator(
     id: row.id,
     iesId,
     trackingRecordId: row.trackingRecordId,
+    cycle: row.cycle,
     beneficiaryId: row.trackingRecord.beneficiaryId,
     periodId: row.trackingRecord.periodId,
     dimension: DIMENSION_FROM_ROW[row.dimension],

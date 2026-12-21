@@ -28,7 +28,7 @@ COPY prisma.config.ts prisma.tenant.config.ts ./
 COPY prisma/schema.prisma ./prisma/
 COPY prisma/migrations ./prisma/migrations
 COPY prisma/tenant ./prisma/tenant
-COPY scripts/migrate-tenants.ts ./scripts/
+COPY scripts/migrate-tenants.ts scripts/watch-tenants.ts ./scripts/
 USER node
 CMD ["sh", "-c", "npx --no-install prisma migrate deploy && node scripts/migrate-tenants.ts"]
 
@@ -48,6 +48,7 @@ RUN npm ci --omit=dev --ignore-scripts \
     /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/yarn \
     /usr/local/bin/yarnpkg /usr/local/bin/corepack
 COPY --from=build /app/dist ./dist
+RUN mkdir -p /app/storage && chown node:node /app/storage
 USER node
 EXPOSE 3000
 CMD ["node", "dist/main"]

@@ -17,7 +17,7 @@ Leyenda: [x] hecha y verificada; [~] parcial o provisional; [ ] pendiente o bloq
 - [~] WB-T013: Evento `wellbeing.indicator.changed` tras el commit (hecho); sin consumidor ni entrega garantizada.
 - [ ] WB-T014: Integración real con el motor de riesgo (bloqueada por BDV-010).
 - [ ] WB-T015: Configuración de la escala por plataforma, IES o programa (pendiente de producto; D-3).
-- [ ] WB-T016: Varias evaluaciones por periodo (pendiente de producto; D-2).
+- [x] WB-T016: Varias evaluaciones por periodo (D-2).
 - [x] WB-T017: Filas anteriores a HU-12 conservadas, legibles y no corregibles.
 - [x] WB-T018: Seed de desarrollo con el catálogo nuevo.
 - [x] WB-T019: Pruebas unitarias, e2e con autenticación real e integración con PostgreSQL y concurrencia.

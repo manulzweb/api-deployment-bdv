@@ -1,3 +1,10 @@
+import { Readable } from 'node:stream';
+import {
+  FileStorage,
+  IesFolders,
+  StoredFileNotFoundError,
+  type StoredFileRef,
+} from '../../src/common/ports/file-storage.js';
 import {
   AuditLogger,
   type AuditEntry,
@@ -12,6 +19,33 @@ import {
   TransactionRunner,
   type Transaction,
 } from '../../src/common/ports/transaction-runner.js';
+
+export class MemoryFileStorage extends FileStorage implements IesFolders {
+  readonly folders = new Set<string>();
+  readonly files = new Map<string, Buffer>();
+  failWritesWith: Error | null = null;
+  async create(folder: string) {
+    this.folders.add(folder);
+  }
+  async hasFiles(folder: string) {
+    return [...this.files.keys()].some((key) => key.startsWith(`${folder}/`));
+  }
+  async write(file: StoredFileRef, content: Buffer) {
+    if (this.failWritesWith) throw this.failWritesWith;
+    const key = `${file.folder}/${file.name}`;
+    if (this.files.has(key)) throw new Error('The file already exists.');
+    this.folders.add(file.folder);
+    this.files.set(key, content);
+  }
+  async open(file: StoredFileRef) {
+    const content = this.files.get(`${file.folder}/${file.name}`);
+    if (!content) throw new StoredFileNotFoundError(file);
+    return Readable.from([content]);
+  }
+  async remove(file: StoredFileRef) {
+    this.files.delete(`${file.folder}/${file.name}`);
+  }
+}
 
 /** Runner that hands out a recognizable transaction. */
 export class FakeTransactionRunner extends TransactionRunner {

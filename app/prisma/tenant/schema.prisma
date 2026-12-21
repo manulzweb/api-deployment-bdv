@@ -274,6 +274,7 @@ model TrackingRecord {
   subjects            SubjectRecord[]
   englishRecord       EnglishRecord?
   wellbeingIndicators WellbeingIndicator[]
+  wellbeingFrequency  WellbeingFrequency?
   evidences           Evidence[]
   promotion           Promotion?
   promotionEvaluation PromotionEvaluation?
@@ -344,6 +345,7 @@ model EnglishRecord {
 /// One wellbeing or life-project indicator of a tracking record (HU-12).
 /// Rows written before HU-12 have no scale: they are kept as they were.
 model WellbeingIndicator {
+  cycle            Int                @default(1)
   id               String             @id @default(uuid())
   trackingRecordId String             @map("tracking_record_id")
   dimension        WellbeingDimension
@@ -359,7 +361,7 @@ model WellbeingIndicator {
 
   trackingRecord TrackingRecord @relation(fields: [trackingRecordId], references: [id], onDelete: Cascade)
 
-  @@unique([trackingRecordId, indicator])
+  @@unique([trackingRecordId, indicator, cycle], map: "wellbeing_record_indicator_cycle_key")
   @@map("wellbeing_indicators")
 }
 
@@ -472,8 +474,8 @@ model CondonationPlan {
   periodId       String                @map("period_id")
   modality       String                @db.VarChar(100)
   year           Int
-  objectives     String
-  description    String?
+  /// Free text of the plan; it also holds the objectives of older plans.
+  observations   String?               @map("description")
   durationValue  Decimal               @map("duration_value") @db.Decimal(7, 2)
   durationUnit   DurationUnit          @map("duration_unit")
   intensityHours Decimal?              @map("intensity_hours") @db.Decimal(7, 2)
@@ -558,7 +560,6 @@ model ActivityExecution {
 enum FileFormat {
   PDF
   WORD
-  EXCEL
   JPG
   PNG
 }
@@ -695,4 +696,14 @@ model Task {
   @@index([beneficiaryId])
   @@index([assigneeId, status])
   @@map("tasks")
+}
+
+/// Months between wellbeing follow-ups of one tracking record (HU-12).
+model WellbeingFrequency {
+  trackingRecordId String @id @map("tracking_record_id")
+  months           Int
+
+  trackingRecord TrackingRecord @relation(fields: [trackingRecordId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@map("wellbeing_frequencies")
 }

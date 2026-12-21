@@ -6,6 +6,7 @@ import {
 import type { PageRows } from '../../../common/dto/page.js';
 import type { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
 import {
+  PromotionResult,
   AcademicStatus,
   BeneficiaryStatus,
   TrackingRecordStatus,
@@ -57,6 +58,8 @@ import {
   type ReviewPromotionExceptionData,
   type UpsertPromotionEvaluationData,
 } from './promotion.dao.js';
+
+import { openImprovementPlan } from './improvement.dao.js';
 
 const TENANT_SCHEMA_NAME = /^ies_[a-z0-9_]{2,40}$/;
 
@@ -464,6 +467,9 @@ export class PrismaPromotionDao extends PromotionDao {
           },
         }),
       );
+      if (created.result === PromotionResult.NOT_PROMOTED) {
+        await openImprovementPlan(tx as TenantClient, created);
+      }
       return toPromotion(iesId, created);
     } catch (error) {
       if (isUniqueViolation(error)) {

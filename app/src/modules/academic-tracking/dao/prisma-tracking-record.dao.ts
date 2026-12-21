@@ -199,6 +199,24 @@ export class PrismaTrackingRecordDao extends TrackingRecordDao {
     });
   }
 
+  async updateSemester(
+    iesId: string,
+    id: string,
+    semester: number,
+    tx?: Transaction,
+  ): Promise<TrackingRecordBundle> {
+    return this.onTenant(iesId, tx, async (client) => {
+      const row = await conflictOnDatabaseRule(
+        client.trackingRecord.update({
+          where: { id },
+          data: { semester },
+          include: { cutoffGrades: true, englishRecord: true },
+        }),
+      );
+      return toBundle(iesId, row);
+    });
+  }
+
   async createManyForPeriod(
     iesId: string,
     records: NewTrackingRecord[],

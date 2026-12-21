@@ -57,7 +57,6 @@ const planDto = (overrides: Partial<CreatePlanDto> = {}): CreatePlanDto => ({
   periodId: 'period-1',
   modality: 'Social service',
   year: 2026,
-  objectives: 'Support the community library.',
   durationValue: 12,
   durationUnit: DurationUnit.WEEKS,
   startDate: '2026-08-01',

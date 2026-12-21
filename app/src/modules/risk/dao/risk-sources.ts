@@ -19,7 +19,8 @@ const selectSheet = {
   englishRecord: { select: { applies: true, passed: true } },
   wellbeingIndicators: {
     select: { dimension: true, indicator: true, value: true },
-    orderBy: { indicator: 'asc' },
+    orderBy: [{ indicator: 'asc' as const }, { cycle: 'desc' as const }],
+    distinct: ['indicator' as const],
   },
   subjects: { select: { status: true } },
 } satisfies Prisma.TrackingRecordSelect;

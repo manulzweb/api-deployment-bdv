@@ -131,6 +131,19 @@ export class GradingModelAssignmentsService {
       },
       tx,
     );
+    const records = await this.assignmentDao.realignOpenRecords(
+      assignment,
+      period.startDate,
+      tx,
+    );
+    if (
+      records.some((row) => row.graded) &&
+      (!dto.gradedRecords || !dto.reason)
+    ) {
+      throw new ConflictException(
+        'Graded records require an explicit KEEP or REQUEST_REVIEW decision and reason.',
+      );
+    }
     await this.audit.record(
       {
         userId: user.id,
@@ -138,7 +151,9 @@ export class GradingModelAssignmentsService {
         entity: GRADING_MODEL_ASSIGNMENT_AUDIT_ENTITY,
         entityId: assignment.id,
         iesId,
-        newValue: assignment,
+        newValue: records.length
+          ? { ...assignment, records, gradedRecords: dto.gradedRecords ?? null }
+          : assignment,
         reason: dto.reason,
       },
       tx,

@@ -1,3 +1,5 @@
+import { ImprovementService } from './services/improvement.service.js';
+import { improvementSchema } from './schemas/improvement.schema.js';
 import {
   Body,
   Controller,
@@ -84,6 +86,7 @@ import { PromotionExecutionService } from './services/promotion-execution.servic
 @Controller()
 export class PromotionsController {
   constructor(
+    private readonly improvement: ImprovementService,
     private readonly evaluations: PromotionEvaluationsService,
     private readonly exceptions: PromotionExceptionsService,
     private readonly execution: PromotionExecutionService,
@@ -389,6 +392,24 @@ export class PromotionsController {
     return PromotionMapper.toPromotionPageResponse(
       await this.execution.findAll(query, user),
     );
+  }
+
+  @Get('promotions/:id/improvement-plan')
+  @RequirePermission(Permission.REPORTS_VIEW)
+  @ApiOperation({
+    summary: 'Read the improvement plan for a non-promotion',
+    description: 'Returns the plan created when the promotion was not granted.',
+  })
+  @ApiOkResponse({
+    description: 'Improvement plan',
+    standardSchema: improvementSchema,
+  })
+  @ApiNotFoundResponse({ description: 'Plan not found or outside scope.' })
+  async improvementPlan(
+    @Param('id', { schema: identifierSchema }) id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return improvementSchema.parse(await this.improvement.read(id, user));
   }
 
   @Get('promotions/:id')

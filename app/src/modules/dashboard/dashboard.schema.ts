@@ -42,6 +42,7 @@ export const dashboardAnalyticsSchema = z.object({
       name: z.string(),
       beneficiaries: z.number(),
       highRisk: z.number(),
+      riskByLevel: z.record(z.string(), z.number()),
       pendingTracking: z.number(),
     }),
   ),

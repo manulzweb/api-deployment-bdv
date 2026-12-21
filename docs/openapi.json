@@ -91,7 +91,8 @@
                 "PROMOTION",
                 "PERIOD_REOPEN",
                 "EVIDENCE_UPLOAD",
-                "REPORT_EXPORT"
+                "REPORT_EXPORT",
+                "EVIDENCE_DOWNLOAD"
               ]
             }
           },
@@ -182,7 +183,8 @@
                               "PROMOTION",
                               "PERIOD_REOPEN",
                               "EVIDENCE_UPLOAD",
-                              "REPORT_EXPORT"
+                              "REPORT_EXPORT",
+                              "EVIDENCE_DOWNLOAD"
                             ]
                           },
                           "entity": {
@@ -2165,6 +2167,7 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 30,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9.-]*$",
                     "example": "890102257-3"
                   },
                   "contactInfo": {
@@ -2223,10 +2226,7 @@
                       "example": "Universidad del Atlántico"
                     },
                     "taxId": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 30,
-                      "example": "890102257-3"
+                      "type": "string"
                     },
                     "contactInfo": {
                       "nullable": true,
@@ -2418,10 +2418,7 @@
                             "example": "Universidad del Atlántico"
                           },
                           "taxId": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 30,
-                            "example": "890102257-3"
+                            "type": "string"
                           },
                           "contactInfo": {
                             "nullable": true,
@@ -2596,10 +2593,7 @@
                       "example": "Universidad del Atlántico"
                     },
                     "taxId": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 30,
-                      "example": "890102257-3"
+                      "type": "string"
                     },
                     "contactInfo": {
                       "nullable": true,
@@ -2739,6 +2733,7 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 30,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9.-]*$",
                     "example": "890102257-3"
                   },
                   "contactInfo": {
@@ -2806,10 +2801,7 @@
                       "example": "Universidad del Atlántico"
                     },
                     "taxId": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 30,
-                      "example": "890102257-3"
+                      "type": "string"
                     },
                     "contactInfo": {
                       "nullable": true,
@@ -4921,12 +4913,7 @@
                     "minimum": 2020,
                     "maximum": 2100
                   },
-                  "objectives": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 5000
-                  },
-                  "description": {
+                  "observations": {
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 5000
@@ -4985,7 +4972,6 @@
                   "periodId",
                   "modality",
                   "year",
-                  "objectives",
                   "durationValue",
                   "durationUnit",
                   "startDate",
@@ -5029,10 +5015,7 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
-                    "objectives": {
-                      "type": "string"
-                    },
-                    "description": {
+                    "observations": {
                       "nullable": true,
                       "type": "string"
                     },
@@ -5204,8 +5187,7 @@
                     "periodId",
                     "modality",
                     "year",
-                    "objectives",
-                    "description",
+                    "observations",
                     "durationValue",
                     "durationUnit",
                     "intensityHours",
@@ -5421,10 +5403,7 @@
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
                           },
-                          "objectives": {
-                            "type": "string"
-                          },
-                          "description": {
+                          "observations": {
                             "nullable": true,
                             "type": "string"
                           },
@@ -5519,8 +5498,7 @@
                           "periodId",
                           "modality",
                           "year",
-                          "objectives",
-                          "description",
+                          "observations",
                           "durationValue",
                           "durationUnit",
                           "intensityHours",
@@ -5676,10 +5654,7 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
-                    "objectives": {
-                      "type": "string"
-                    },
-                    "description": {
+                    "observations": {
                       "nullable": true,
                       "type": "string"
                     },
@@ -5851,8 +5826,7 @@
                     "periodId",
                     "modality",
                     "year",
-                    "objectives",
-                    "description",
+                    "observations",
                     "durationValue",
                     "durationUnit",
                     "intensityHours",
@@ -5954,12 +5928,7 @@
                     "minimum": 2020,
                     "maximum": 2100
                   },
-                  "objectives": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 5000
-                  },
-                  "description": {
+                  "observations": {
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 5000
@@ -6050,10 +6019,7 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
-                    "objectives": {
-                      "type": "string"
-                    },
-                    "description": {
+                    "observations": {
                       "nullable": true,
                       "type": "string"
                     },
@@ -6225,8 +6191,7 @@
                     "periodId",
                     "modality",
                     "year",
-                    "objectives",
-                    "description",
+                    "observations",
                     "durationValue",
                     "durationUnit",
                     "intensityHours",
@@ -6405,10 +6370,7 @@
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991
                               },
-                              "objectives": {
-                                "type": "string"
-                              },
-                              "description": {
+                              "observations": {
                                 "nullable": true,
                                 "type": "string"
                               },
@@ -6461,8 +6423,7 @@
                               "periodId",
                               "modality",
                               "year",
-                              "objectives",
-                              "description",
+                              "observations",
                               "durationValue",
                               "durationUnit",
                               "intensityHours",
@@ -6581,6 +6542,255 @@
         "tags": ["Condonation plans"]
       }
     },
+    "/api/v1/condonation-plans/{id}/close": {
+      "post": {
+        "description": "Only administrators can issue the closing record.",
+        "operationId": "PlanWorkflowController_close_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "requirementsVerified": {
+                    "type": "boolean",
+                    "enum": [true]
+                  }
+                },
+                "required": ["reason", "requirementsVerified"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Closing record",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "planId": {
+                      "type": "string"
+                    },
+                    "beneficiaryId": {
+                      "type": "string"
+                    },
+                    "periodId": {
+                      "type": "string"
+                    },
+                    "approvedById": {
+                      "type": "string"
+                    },
+                    "issuedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "reason": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["CONDONED"]
+                    }
+                  },
+                  "required": [
+                    "planId",
+                    "beneficiaryId",
+                    "periodId",
+                    "approvedById",
+                    "issuedAt",
+                    "reason",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires one of these permissions: plan:approve.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The plan does not exist or is outside the user scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The plan status does not allow this step, or it changed meanwhile.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Certify completed requirements and condone a graduate",
+        "tags": ["Condonation plans"]
+      }
+    },
+    "/api/v1/condonation-plans/{id}/closure": {
+      "get": {
+        "description": "Only the plan that closed the condonation has a record.",
+        "operationId": "PlanWorkflowController_closureRecord_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Closing record",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "planId": {
+                      "type": "string"
+                    },
+                    "beneficiaryId": {
+                      "type": "string"
+                    },
+                    "periodId": {
+                      "type": "string"
+                    },
+                    "approvedById": {
+                      "type": "string"
+                    },
+                    "issuedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "reason": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["CONDONED"]
+                    }
+                  },
+                  "required": [
+                    "planId",
+                    "beneficiaryId",
+                    "periodId",
+                    "approvedById",
+                    "issuedAt",
+                    "reason",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires one of these permissions: reports:view.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The plan does not exist or is outside the user scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The plan status does not allow this step, or it changed meanwhile.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Read the closing record of a condonation plan",
+        "tags": ["Condonation plans"]
+      }
+    },
     "/api/v1/condonation-plans/{id}/submit": {
       "post": {
         "description": "DRAFT or REJECTED to IN_REVIEW. Locks the plan and keeps an immutable snapshot as a new version; after a rejection the version number goes up by one. 409 when the dates overlap another active plan.",
@@ -6629,10 +6839,7 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
-                    "objectives": {
-                      "type": "string"
-                    },
-                    "description": {
+                    "observations": {
                       "nullable": true,
                       "type": "string"
                     },
@@ -6804,8 +7011,7 @@
                     "periodId",
                     "modality",
                     "year",
-                    "objectives",
-                    "description",
+                    "observations",
                     "durationValue",
                     "durationUnit",
                     "intensityHours",
@@ -6952,10 +7158,7 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
-                    "objectives": {
-                      "type": "string"
-                    },
-                    "description": {
+                    "observations": {
                       "nullable": true,
                       "type": "string"
                     },
@@ -7127,8 +7330,7 @@
                     "periodId",
                     "modality",
                     "year",
-                    "objectives",
-                    "description",
+                    "observations",
                     "durationValue",
                     "durationUnit",
                     "intensityHours",
@@ -7262,10 +7464,7 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
-                    "objectives": {
-                      "type": "string"
-                    },
-                    "description": {
+                    "observations": {
                       "nullable": true,
                       "type": "string"
                     },
@@ -7437,8 +7636,7 @@
                     "periodId",
                     "modality",
                     "year",
-                    "objectives",
-                    "description",
+                    "observations",
                     "durationValue",
                     "durationUnit",
                     "intensityHours",
@@ -7585,10 +7783,7 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
-                    "objectives": {
-                      "type": "string"
-                    },
-                    "description": {
+                    "observations": {
                       "nullable": true,
                       "type": "string"
                     },
@@ -7760,8 +7955,7 @@
                     "periodId",
                     "modality",
                     "year",
-                    "objectives",
-                    "description",
+                    "observations",
                     "durationValue",
                     "durationUnit",
                     "intensityHours",
@@ -13642,6 +13836,493 @@
         "tags": ["Grading Models"]
       }
     },
+    "/api/v1/grading-model-versions": {
+      "post": {
+        "description": "Only administrators may start a revision. Existing assignments remain in force until a new version is published and assigned.",
+        "operationId": "GradingModelsController_createVersion_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "sourceVersionId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "required": ["sourceVersionId", "reason"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Independent draft with fresh component and rule identifiers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "scaleMin": {
+                      "type": "number"
+                    },
+                    "scaleMax": {
+                      "type": "number"
+                    },
+                    "decimals": {
+                      "default": 1,
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 2
+                    },
+                    "passingGrade": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 999.99,
+                      "example": 3
+                    },
+                    "riskThreshold": {
+                      "default": null,
+                      "nullable": true,
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 999.99
+                    },
+                    "periodicity": {
+                      "type": "string",
+                      "enum": [
+                        "SEMIANNUAL",
+                        "QUARTERLY",
+                        "FOUR_MONTH",
+                        "ANNUAL"
+                      ]
+                    },
+                    "tracksAttendance": {
+                      "default": false,
+                      "type": "boolean"
+                    },
+                    "minAttendancePct": {
+                      "default": null,
+                      "nullable": true,
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    "englishMode": {
+                      "default": "NOT_APPLICABLE",
+                      "type": "string",
+                      "enum": [
+                        "NOT_APPLICABLE",
+                        "CURRICULAR",
+                        "EXTRACURRICULAR"
+                      ]
+                    },
+                    "englishPassingGrade": {
+                      "default": null,
+                      "nullable": true,
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 999.99
+                    },
+                    "tracksMerits": {
+                      "default": false,
+                      "type": "boolean"
+                    },
+                    "tracksFailedSubjects": {
+                      "default": false,
+                      "type": "boolean"
+                    },
+                    "maxFailedSubjects": {
+                      "default": null,
+                      "nullable": true,
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 99
+                    },
+                    "cutoffConfig": {
+                      "default": null,
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "gradeType": {
+                          "type": "string",
+                          "enum": ["WEIGHTED", "CUMULATIVE", "PROGRESS"]
+                        },
+                        "projectProgress": {
+                          "default": null,
+                          "nullable": true,
+                          "type": "boolean"
+                        },
+                        "missingCutoffPolicy": {
+                          "default": "EXCLUDE",
+                          "type": "string",
+                          "enum": ["EXCLUDE", "ZERO"]
+                        }
+                      },
+                      "required": [
+                        "gradeType",
+                        "projectProgress",
+                        "missingCutoffPolicy"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "singleGradeConfig": {
+                      "default": null,
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "mode": {
+                          "type": "string",
+                          "enum": ["DIRECT", "AVERAGE"]
+                        },
+                        "averageType": {
+                          "nullable": true,
+                          "type": "string",
+                          "enum": ["SIMPLE", "WEIGHTED"]
+                        }
+                      },
+                      "required": ["mode"],
+                      "additionalProperties": false
+                    },
+                    "components": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100,
+                            "example": "First cutoff"
+                          },
+                          "weightPct": {
+                            "default": null,
+                            "nullable": true,
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 100
+                          },
+                          "required": {
+                            "default": true,
+                            "type": "boolean"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "position": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "weightPct",
+                          "required",
+                          "id",
+                          "position"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "promotionRules": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "indicator": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100,
+                            "example": "failedSubjects"
+                          },
+                          "operator": {
+                            "type": "string",
+                            "enum": ["<", "<=", ">", ">=", "=", "!="]
+                          },
+                          "value": {
+                            "type": "number",
+                            "minimum": -99999.99,
+                            "maximum": 99999.99
+                          },
+                          "blocking": {
+                            "default": true,
+                            "type": "boolean"
+                          },
+                          "id": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "indicator",
+                          "operator",
+                          "value",
+                          "blocking",
+                          "id"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "riskRules": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "dimension": {
+                            "type": "string",
+                            "enum": [
+                              "ACADEMIC",
+                              "WELLBEING",
+                              "LIFE_PROJECT",
+                              "CONDONATION",
+                              "OVERALL"
+                            ]
+                          },
+                          "indicator": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100,
+                            "example": "estimatedGrade"
+                          },
+                          "operator": {
+                            "type": "string",
+                            "enum": ["<", "<=", ">", ">=", "=", "!="]
+                          },
+                          "value": {
+                            "type": "number",
+                            "minimum": -99999.99,
+                            "maximum": 99999.99
+                          },
+                          "level": {
+                            "type": "string",
+                            "enum": [
+                              "NO_DATA",
+                              "MINIMAL",
+                              "LOW",
+                              "MODERATE",
+                              "HIGH"
+                            ]
+                          },
+                          "weight": {
+                            "default": null,
+                            "nullable": true,
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 100
+                          },
+                          "id": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "dimension",
+                          "indicator",
+                          "operator",
+                          "value",
+                          "level",
+                          "weight",
+                          "id"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "model": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "code": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 50,
+                          "pattern": "^[A-Za-z0-9_-]+$",
+                          "example": "CUTOFFS_3_WEIGHTED"
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200,
+                          "example": "3 weighted cutoffs"
+                        },
+                        "modelType": {
+                          "type": "string",
+                          "enum": ["SINGLE_GRADE", "CUTOFFS"]
+                        },
+                        "active": {
+                          "type": "boolean"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "code",
+                        "name",
+                        "modelType",
+                        "active",
+                        "createdAt",
+                        "updatedAt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "sourceVersionId": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["DRAFT", "PUBLISHED", "ARCHIVED"]
+                    },
+                    "publishedById": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "publishedAt": {
+                      "nullable": true,
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "scaleMin",
+                    "scaleMax",
+                    "decimals",
+                    "passingGrade",
+                    "riskThreshold",
+                    "periodicity",
+                    "tracksAttendance",
+                    "minAttendancePct",
+                    "englishMode",
+                    "englishPassingGrade",
+                    "tracksMerits",
+                    "tracksFailedSubjects",
+                    "maxFailedSubjects",
+                    "cutoffConfig",
+                    "singleGradeConfig",
+                    "components",
+                    "promotionRules",
+                    "riskRules",
+                    "id",
+                    "model",
+                    "version",
+                    "sourceVersionId",
+                    "status",
+                    "publishedById",
+                    "publishedAt",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "description": "URL of the new resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires one of these permissions: grading-model:configure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Source version not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The source is not the latest published version or a draft already exists.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Copy the latest published grading model into a new draft",
+        "tags": ["Grading Models"]
+      }
+    },
     "/api/v1/grading-model-versions/{id}/publish": {
       "post": {
         "description": "Checks the blocking rules (scale, weights that add up to 100…) and freezes the version.",
@@ -14147,6 +14828,10 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 100
+                  },
+                  "gradedRecords": {
+                    "type": "string",
+                    "enum": ["KEEP", "REQUEST_REVIEW"]
                   },
                   "reason": {
                     "default": null,
@@ -18242,7 +18927,8 @@
                               "PROMOTION",
                               "PERIOD_REOPEN",
                               "EVIDENCE_UPLOAD",
-                              "REPORT_EXPORT"
+                              "REPORT_EXPORT",
+                              "EVIDENCE_DOWNLOAD"
                             ]
                           },
                           "changedById": {
@@ -25876,6 +26562,123 @@
         "tags": ["Promotions"]
       }
     },
+    "/api/v1/promotions/{id}/improvement-plan": {
+      "get": {
+        "description": "Returns the plan created when the promotion was not granted.",
+        "operationId": "PromotionsController_improvementPlan_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Improvement plan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "beneficiaryId": {
+                      "type": "string"
+                    },
+                    "periodId": {
+                      "type": "string"
+                    },
+                    "semester": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "exclusiveMinimum": true,
+                      "maximum": 9007199254740991
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "assigneeId": {
+                      "type": "string"
+                    },
+                    "alertId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "beneficiaryId",
+                    "periodId",
+                    "semester",
+                    "status",
+                    "description",
+                    "assigneeId",
+                    "alertId"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires one of these permissions: reports:view.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Plan not found or outside scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Read the improvement plan for a non-promotion",
+        "tags": ["Promotions"]
+      }
+    },
     "/api/v1/promotions/{id}": {
       "get": {
         "description": "Returns details of a single executed student promotion outcome.",
@@ -28214,6 +29017,206 @@
         "tags": ["Self-reports"]
       }
     },
+    "/api/v1/tracking-records/{trackingRecordId}/wellbeing-frequency": {
+      "get": {
+        "description": "The interval is null until an administrator sets it.",
+        "operationId": "WellbeingController_frequency_v1",
+        "parameters": [
+          {
+            "name": "trackingRecordId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A null interval means one measurement per term.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "months": {
+                      "nullable": true,
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 12
+                    },
+                    "cycle": {
+                      "nullable": true,
+                      "type": "integer",
+                      "minimum": 0,
+                      "exclusiveMinimum": true,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": ["months", "cycle"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires one of these permissions: wellbeing:view.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get the wellbeing interval and current cycle",
+        "tags": ["Wellbeing"]
+      },
+      "patch": {
+        "description": "Administrators specify one to twelve calendar months from the start of this term.",
+        "operationId": "WellbeingController_configureFrequency_v1",
+        "parameters": [
+          {
+            "name": "trackingRecordId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "months": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "required": ["months", "reason"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved wellbeing interval.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "months": {
+                      "nullable": true,
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 12
+                    },
+                    "cycle": {
+                      "nullable": true,
+                      "type": "integer",
+                      "minimum": 0,
+                      "exclusiveMinimum": true,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": ["months", "cycle"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires one of these permissions: ies:configure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Measurements already exist or the record is locked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set the wellbeing interval before the first measurement",
+        "tags": ["Wellbeing"]
+      }
+    },
     "/api/v1/tracking-records/{trackingRecordId}/wellbeing-indicators": {
       "get": {
         "description": "Indicators registered for the period of the record, ordered by dimension and indicator. An indicator that is missing has no information: it is not a low value.",
@@ -28273,6 +29276,12 @@
                           },
                           "trackingRecordId": {
                             "type": "string"
+                          },
+                          "cycle": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "exclusiveMinimum": true,
+                            "maximum": 9007199254740991
                           },
                           "beneficiaryId": {
                             "type": "string"
@@ -28334,6 +29343,7 @@
                           "id",
                           "iesId",
                           "trackingRecordId",
+                          "cycle",
                           "beneficiaryId",
                           "periodId",
                           "dimension",
@@ -28528,6 +29538,12 @@
                     "trackingRecordId": {
                       "type": "string"
                     },
+                    "cycle": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "exclusiveMinimum": true,
+                      "maximum": 9007199254740991
+                    },
                     "beneficiaryId": {
                       "type": "string"
                     },
@@ -28588,6 +29604,7 @@
                     "id",
                     "iesId",
                     "trackingRecordId",
+                    "cycle",
                     "beneficiaryId",
                     "periodId",
                     "dimension",
@@ -28716,6 +29733,12 @@
                     "trackingRecordId": {
                       "type": "string"
                     },
+                    "cycle": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "exclusiveMinimum": true,
+                      "maximum": 9007199254740991
+                    },
                     "beneficiaryId": {
                       "type": "string"
                     },
@@ -28776,6 +29799,7 @@
                     "id",
                     "iesId",
                     "trackingRecordId",
+                    "cycle",
                     "beneficiaryId",
                     "periodId",
                     "dimension",
@@ -28931,6 +29955,12 @@
                     "trackingRecordId": {
                       "type": "string"
                     },
+                    "cycle": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "exclusiveMinimum": true,
+                      "maximum": 9007199254740991
+                    },
                     "beneficiaryId": {
                       "type": "string"
                     },
@@ -28991,6 +30021,7 @@
                     "id",
                     "iesId",
                     "trackingRecordId",
+                    "cycle",
                     "beneficiaryId",
                     "periodId",
                     "dimension",
@@ -29199,6 +30230,12 @@
                           "trackingRecordId": {
                             "type": "string"
                           },
+                          "cycle": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "exclusiveMinimum": true,
+                            "maximum": 9007199254740991
+                          },
                           "beneficiaryId": {
                             "type": "string"
                           },
@@ -29259,6 +30296,7 @@
                           "id",
                           "iesId",
                           "trackingRecordId",
+                          "cycle",
                           "beneficiaryId",
                           "periodId",
                           "dimension",
@@ -29369,6 +30407,1032 @@
         ],
         "summary": "Wellbeing history of a beneficiary",
         "tags": ["Wellbeing"]
+      }
+    },
+    "/api/v1/beneficiaries/{beneficiaryId}/evidences/{evidenceId}/review": {
+      "patch": {
+        "description": "Accepts or rejects a PENDING evidence. The comment is required to reject and optional to accept.",
+        "operationId": "EvidencesController_review_v1",
+        "parameters": [
+          {
+            "name": "beneficiaryId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "evidenceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": ["ACCEPTED", "REJECTED"]
+                  },
+                  "comment": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "required": ["status"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "beneficiaryId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "planId": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "interviewId": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "trackingRecordId": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "previousEvidenceId": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "reviewComment": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "reviewedAt": {
+                      "nullable": true,
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "reviewedById": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "periodId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "evidenceType": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "description": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "fileFormat": {
+                      "type": "string",
+                      "enum": ["PDF", "WORD", "PNG", "JPG"]
+                    },
+                    "sizeBytes": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    "fileHash": {
+                      "type": "string",
+                      "minLength": 64,
+                      "maxLength": 64
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["PENDING", "ACCEPTED", "REJECTED"]
+                    },
+                    "uploadedById": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "uploadedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "beneficiaryId",
+                    "planId",
+                    "interviewId",
+                    "trackingRecordId",
+                    "previousEvidenceId",
+                    "reviewComment",
+                    "reviewedAt",
+                    "reviewedById",
+                    "periodId",
+                    "evidenceType",
+                    "description",
+                    "fileFormat",
+                    "sizeBytes",
+                    "fileHash",
+                    "version",
+                    "status",
+                    "uploadedById",
+                    "uploadedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires one of these permissions: plan:approve.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The beneficiary, period or evidence does not exist or is outside the user scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Review an evidence",
+        "tags": ["Evidences"]
+      }
+    },
+    "/api/v1/beneficiaries/{beneficiaryId}/evidences": {
+      "post": {
+        "description": "Stores a file of a beneficiary in the folder of its IES. Allowed files: .pdf, .doc, .docx, .png, .jpg, .jpeg, at most 10 MiB. The extension, the declared content type and the content itself must agree; PDF or Office files with active content (scripts, macros, embedded objects or files, external references, DDE) or that cannot be inspected are refused. A plan, interview or tracking record must be of the same beneficiary and period. A new version (`previousEvidenceId`) replaces the latest version of the same evidence and keeps the previous ones.",
+        "operationId": "EvidencesController_upload_v1",
+        "parameters": [
+          {
+            "name": "beneficiaryId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "planId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "interviewId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "trackingRecordId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "previousEvidenceId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "periodId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "evidenceType": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "example": "Grade certificate"
+                  },
+                  "description": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "required": ["periodId", "evidenceType"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The stored evidence.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "beneficiaryId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "planId": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "interviewId": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "trackingRecordId": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "previousEvidenceId": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "reviewComment": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "reviewedAt": {
+                      "nullable": true,
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "reviewedById": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "periodId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "evidenceType": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "description": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "fileFormat": {
+                      "type": "string",
+                      "enum": ["PDF", "WORD", "PNG", "JPG"]
+                    },
+                    "sizeBytes": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    "fileHash": {
+                      "type": "string",
+                      "minLength": 64,
+                      "maxLength": 64
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["PENDING", "ACCEPTED", "REJECTED"]
+                    },
+                    "uploadedById": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "uploadedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "beneficiaryId",
+                    "planId",
+                    "interviewId",
+                    "trackingRecordId",
+                    "previousEvidenceId",
+                    "reviewComment",
+                    "reviewedAt",
+                    "reviewedById",
+                    "periodId",
+                    "evidenceType",
+                    "description",
+                    "fileFormat",
+                    "sizeBytes",
+                    "fileHash",
+                    "version",
+                    "status",
+                    "uploadedById",
+                    "uploadedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "description": "URL of the new resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing file, an extension that is not allowed, a content type or content that does not match the extension, or active content.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires one of these permissions: evidence:upload.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The beneficiary, period or evidence does not exist or is outside the user scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The plan does not accept evidences in its status (only DRAFT, REJECTED, APPROVED and IN_PROGRESS do), the beneficiary is CONDONED, or the previous evidence already has a newer version.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The file exceeds 10 MiB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "8 uploads are already being checked on this server instance, or the account sent more than 60 requests in a minute; nothing was read. Retry after the seconds in Retry-After.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Upload an evidence file",
+        "tags": ["Evidences"]
+      },
+      "get": {
+        "description": "The newest first, one page at a time.",
+        "operationId": "EvidencesController_findAll_v1",
+        "parameters": [
+          {
+            "name": "beneficiaryId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "periodId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of evidences.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "beneficiaryId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "planId": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "interviewId": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "trackingRecordId": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "previousEvidenceId": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "reviewComment": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "reviewedAt": {
+                            "nullable": true,
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "reviewedById": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "periodId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "evidenceType": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "description": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "fileFormat": {
+                            "type": "string",
+                            "enum": ["PDF", "WORD", "PNG", "JPG"]
+                          },
+                          "sizeBytes": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991
+                          },
+                          "fileHash": {
+                            "type": "string",
+                            "minLength": 64,
+                            "maxLength": 64
+                          },
+                          "version": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": ["PENDING", "ACCEPTED", "REJECTED"]
+                          },
+                          "uploadedById": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "uploadedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "beneficiaryId",
+                          "planId",
+                          "interviewId",
+                          "trackingRecordId",
+                          "previousEvidenceId",
+                          "reviewComment",
+                          "reviewedAt",
+                          "reviewedById",
+                          "periodId",
+                          "evidenceType",
+                          "description",
+                          "fileFormat",
+                          "sizeBytes",
+                          "fileHash",
+                          "version",
+                          "status",
+                          "uploadedById",
+                          "uploadedAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "page": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        },
+                        "limit": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        },
+                        "total": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "totalPages": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "hasNext": {
+                          "type": "boolean"
+                        },
+                        "hasPrev": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "page",
+                        "limit",
+                        "total",
+                        "totalPages",
+                        "hasNext",
+                        "hasPrev"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["data", "meta"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires one of these permissions: evidence:upload, plan:approve.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The beneficiary, period or evidence does not exist or is outside the user scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List the evidences of a beneficiary",
+        "tags": ["Evidences"]
+      }
+    },
+    "/api/v1/beneficiaries/{beneficiaryId}/evidences/{evidenceId}": {
+      "get": {
+        "description": "Returns the evidence without its content; the file is under `/file`.",
+        "operationId": "EvidencesController_findOne_v1",
+        "parameters": [
+          {
+            "name": "beneficiaryId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "evidenceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The evidence, without its content.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "beneficiaryId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "planId": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "interviewId": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "trackingRecordId": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "previousEvidenceId": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "reviewComment": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "reviewedAt": {
+                      "nullable": true,
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "reviewedById": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "periodId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "evidenceType": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "description": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "fileFormat": {
+                      "type": "string",
+                      "enum": ["PDF", "WORD", "PNG", "JPG"]
+                    },
+                    "sizeBytes": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    "fileHash": {
+                      "type": "string",
+                      "minLength": 64,
+                      "maxLength": 64
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["PENDING", "ACCEPTED", "REJECTED"]
+                    },
+                    "uploadedById": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "uploadedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "beneficiaryId",
+                    "planId",
+                    "interviewId",
+                    "trackingRecordId",
+                    "previousEvidenceId",
+                    "reviewComment",
+                    "reviewedAt",
+                    "reviewedById",
+                    "periodId",
+                    "evidenceType",
+                    "description",
+                    "fileFormat",
+                    "sizeBytes",
+                    "fileHash",
+                    "version",
+                    "status",
+                    "uploadedById",
+                    "uploadedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires one of these permissions: evidence:upload, plan:approve.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The beneficiary, period or evidence does not exist or is outside the user scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get the data of an evidence",
+        "tags": ["Evidences"]
+      }
+    },
+    "/api/v1/beneficiaries/{beneficiaryId}/evidences/{evidenceId}/file": {
+      "get": {
+        "description": "Streams the stored file as an attachment named `evidence-<id>.<extension>`.",
+        "operationId": "EvidencesController_download_v1",
+        "parameters": [
+          {
+            "name": "beneficiaryId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "evidenceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The content of the file.",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/msword": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires one of these permissions: evidence:upload, plan:approve.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The beneficiary, period or evidence does not exist or is outside the user scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Download the file of an evidence",
+        "tags": ["Evidences"]
       }
     },
     "/api/v1/dashboard/analytics": {
@@ -29562,6 +31626,12 @@
                           "highRisk": {
                             "type": "number"
                           },
+                          "riskByLevel": {
+                            "type": "object",
+                            "additionalProperties": {
+                              "type": "number"
+                            }
+                          },
                           "pendingTracking": {
                             "type": "number"
                           }
@@ -29571,6 +31641,7 @@
                           "name",
                           "beneficiaries",
                           "highRisk",
+                          "riskByLevel",
                           "pendingTracking"
                         ],
                         "additionalProperties": false
@@ -30389,6 +32460,10 @@
     {
       "name": "Self-reports",
       "description": "Student self-reports: availability, submission, queries and export"
+    },
+    {
+      "name": "Evidences",
+      "description": "Supporting files of each beneficiary and period"
     },
     {
       "name": "Audit",

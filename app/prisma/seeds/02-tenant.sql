@@ -301,7 +301,7 @@ BEGIN
     FROM tracking_records WHERE id LIKE 'sim-track-%' AND status = 'OPEN'
     ON CONFLICT DO NOTHING;
 
-    INSERT INTO condonation_plans (id, beneficiary_id, period_id, modality, year, objectives,
+    INSERT INTO condonation_plans (id, beneficiary_id, period_id, modality, year, description,
       duration_value, duration_unit, start_date, end_date, status, created_by_id, approved_by_id,
       approved_at, updated_at)
     SELECT id || '-plan', beneficiary_id, period_id, 'community service', 2026,
@@ -311,7 +311,7 @@ BEGIN
     ON CONFLICT DO NOTHING;
 
     INSERT INTO condonation_plan_versions (id, plan_id, version, content, status, submitted_by_id)
-    SELECT id || '-v1', id, 1, jsonb_build_object('objectives', objectives), 'APPROVED', v_operator
+    SELECT id || '-v1', id, 1, jsonb_build_object('observations', description), 'APPROVED', v_operator
     FROM condonation_plans WHERE id LIKE 'sim-track-%'
     ON CONFLICT DO NOTHING;
 

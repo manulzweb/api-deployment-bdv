@@ -11,7 +11,7 @@ err() {
 
 # Infrastructure modules: no controller or service of their own.
 is_infrastructure() {
-  [ "$1" = "mail" ] || [ "$1" = "notifications" ]
+  [ "$1" = "storage" ] || [ "$1" = "mail" ] || [ "$1" = "notifications" ]
 }
 
 # (a) every module has its module file, a controller and a service

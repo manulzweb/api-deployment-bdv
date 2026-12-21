@@ -2,6 +2,8 @@
 
 services:
   api:
+    volumes:
+      - evidence_data:/app/storage
     build:
       context: ./app
       dockerfile: Dockerfile
@@ -80,6 +82,50 @@ services:
     networks:
       - backend
 
+  # Creates the schema of an IES registered while the stack runs (ADR-004: the
+  # API never runs DDL).
+  tenant-migrator:
+    build:
+      context: ./app
+      dockerfile: Dockerfile
+      target: migrate
+    command:
+      - sh
+      - -ec
+      - |
+        DATABASE_URL=$$(node -e '
+          const env = process.env;
+          const url = new URL("postgresql://db");
+          url.port = env.POSTGRES_PORT;
+          url.username = encodeURIComponent(env.POSTGRES_USER);
+          url.password = encodeURIComponent(env.POSTGRES_PASSWORD);
+          url.pathname = encodeURIComponent(env.POSTGRES_DB);
+          console.log(url.href);
+        ')
+        export DATABASE_URL
+        exec node scripts/watch-tenants.ts
+    depends_on:
+      db:
+        condition: service_healthy
+      # The API applies the public migrations first, on its start.
+      api:
+        condition: service_started
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PORT: ${POSTGRES_INTERNAL_PORT:?}
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: ${API_POSTGRES_DB:-${POSTGRES_DB:?}}
+      TENANT_WATCH_INTERVAL_SECONDS: ${TENANT_WATCH_INTERVAL_SECONDS:-10}
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+    networks:
+      - backend
+
   db:
     image: postgres:16-alpine
     command: ['postgres', '-p', '${POSTGRES_INTERNAL_PORT:?}']
@@ -131,6 +177,7 @@ services:
       - backend
 
 volumes:
+  evidence_data:
   redisdata:
   pgdata:
 

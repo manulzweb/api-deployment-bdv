@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Get,
   HttpCode,
   HttpStatus,
   Param,
@@ -22,6 +23,9 @@ import {
 } from '../../common/decorators/index.js';
 import { Permission } from '../../common/enums/index.js';
 import { identifierSchema } from '../../common/schemas/text.schema.js';
+import { ClosureService } from './services/closure.service.js';
+import { closePlanSchema, closureSchema } from './schemas/closure.schema.js';
+import type { ClosureDto, ClosePlanDto } from './dto/closure.dto.js';
 import type { EvaluatePlanDto } from './dto/evaluate-plan.dto.js';
 import type { PlanDetailResponseDto } from './dto/plan-response.dto.js';
 import type { ReviewPlanDto } from './dto/review-plan.dto.js';
@@ -43,7 +47,45 @@ import { PlanWorkflowService } from './services/plan-workflow.service.js';
     'The plan status does not allow this step, or it changed meanwhile.',
 })
 export class PlanWorkflowController {
-  constructor(private readonly workflow: PlanWorkflowService) {}
+  constructor(
+    private readonly workflow: PlanWorkflowService,
+    private readonly closure: ClosureService,
+  ) {}
+
+  @Post(':id/close')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(Permission.PLAN_APPROVE)
+  @ApiOperation({
+    summary: 'Certify completed requirements and condone a graduate',
+    description: 'Only administrators can issue the closing record.',
+  })
+  @ApiOkResponse({
+    description: 'Closing record',
+    standardSchema: closureSchema,
+  })
+  async close(
+    @Param('id', { schema: identifierSchema }) id: string,
+    @Body({ schema: closePlanSchema }) dto: ClosePlanDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<ClosureDto> {
+    return closureSchema.parse(await this.closure.close(id, dto, user));
+  }
+  @Get(':id/closure')
+  @RequirePermission(Permission.REPORTS_VIEW)
+  @ApiOperation({
+    summary: 'Read the closing record of a condonation plan',
+    description: 'Only the plan that closed the condonation has a record.',
+  })
+  @ApiOkResponse({
+    description: 'Closing record',
+    standardSchema: closureSchema,
+  })
+  async closureRecord(
+    @Param('id', { schema: identifierSchema }) id: string,
+    @CurrentUser() user: AuthUser,
+  ): Promise<ClosureDto> {
+    return closureSchema.parse(await this.closure.read(id, user));
+  }
 
   @Post(':id/submit')
   @HttpCode(HttpStatus.OK)

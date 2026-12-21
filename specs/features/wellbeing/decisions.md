@@ -10,7 +10,7 @@ La HU nombra seis aspectos; el diseño (F7, §8.1) y el formulario del frontend 
 
 ### D-2. Periodicidad y varias evaluaciones por periodo
 
-El diseño dice «con la periodicidad configurada (p. ej. bimestral)» y deja abierta la periodicidad (§16, pregunta 9). La base admite **un valor por indicador y ficha**, y la ficha es semestral. **Provisional:** un valor por periodo, que se corrige con `PATCH` y conserva su historia en la bitácora. Admitir evaluaciones bimestrales exige un campo de momento o corte en la clave única (migración nueva) y definir qué valor lee el riesgo.
+Cada ficha admite una lectura por indicador y ciclo. Sin configuración hay un solo ciclo. Los ciclos se cuentan por meses calendario desde el mes inicial del periodo en Bogotá. Riesgo usa la lectura del ciclo más reciente de cada indicador.
 
 ### D-3. Alcance de la configuración de la escala
 

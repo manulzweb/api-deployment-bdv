@@ -23,7 +23,6 @@ const ALLOWED: Array<[BeneficiaryStatus, BeneficiaryStatus]> = [
   [SUSPENDED, ACTIVE],
   [SUSPENDED, BENEFIT_LOST],
   [BENEFIT_LOST, SUSPENDED],
-  [GRADUATED, CONDONED],
 ];
 
 const isListed = (from: BeneficiaryStatus, to: BeneficiaryStatus) =>

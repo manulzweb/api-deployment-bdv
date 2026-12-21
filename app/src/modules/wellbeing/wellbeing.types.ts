@@ -19,6 +19,7 @@ export const WELLBEING_INDICATOR_CHANGED_EVENT = 'wellbeing.indicator.changed';
 export interface WellbeingIndicator extends BaseEntity {
   iesId: string;
   trackingRecordId: string;
+  cycle?: number;
   beneficiaryId: string;
   periodId: string;
   dimension: WellbeingDimension;

@@ -14,6 +14,8 @@ describe('createIesSchema', () => {
   it.each([
     ['a blank name', { ...valid, name: '  ' }],
     ['a blank NIT', { ...valid, taxId: '  ' }],
+    ['a NIT with a path separator', { ...valid, taxId: '890/3' }],
+    ['a NIT with two dots in a row', { ...valid, taxId: '890..3' }],
     ['an unknown property', { ...valid, status: 'ACTIVE' }],
     ['an invalid email', { ...valid, contactInfo: { email: 'x' } }],
   ])('rejects %s', (_case, body) => {

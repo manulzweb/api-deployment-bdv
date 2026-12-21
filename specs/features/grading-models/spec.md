@@ -1,6 +1,6 @@
 # Especificación de modelos de calificación (HU-03 / BDV-003)
 
-Fuente: backlog de backend, EP-BE-03 (HU-BE-03.1 a 03.3), y la sección 4 del diseño funcional. El versionado (HU-BE-03.4), la herencia (HU-BE-03.5) y el cálculo (HU-BE-03.6) son de otras historias (BDV-004 y BDV-009).
+Fuente: backlog de backend, EP-BE-03 (HU-BE-03.1 a 03.3), y la sección 4 del diseño funcional. La herencia (HU-BE-03.5) y el cálculo (HU-BE-03.6) son de otras historias (BDV-004 y BDV-009).
 
 ## Modelo de datos (versión B, sin cambios)
 
@@ -27,9 +27,11 @@ M5 (por créditos), M6 (escala cualitativa) y M7 (personalizado) quedan fuera de
 
 - Las plantillas se consultan y su `body` es un cuerpo válido para crear un modelo.
 - El ADMIN crea un modelo con su versión 1 en `DRAFT`, en una sola transacción, con código único sin distinguir mayúsculas.
+- El ADMIN crea una revisión con `POST /grading-model-versions` y `{ sourceVersionId, reason }`. Solo la última versión publicada puede originar el siguiente borrador. Se copian las configuraciones y reglas con identificadores nuevos y se registra el motivo. Una revisión concurrente responde `409`. Publicar y asignar siguen siendo acciones separadas.
 - Un `DRAFT` se edita reemplazando todo su contenido; una versión `PUBLISHED` no cambia (`409`; el trigger de la base de datos es la red de seguridad).
 - Publicar valida las reglas bloqueantes y guarda quién y cuándo publicó.
 - Las listas se paginan (`{ data, meta }`) y las plantillas son el recurso `/grading-model-templates`.
+- Al asignar, las fichas editables sin notas de periodos abiertos se actualizan dentro de la transacción. Si tienen notas se exige `gradedRecords` (`KEEP` o `REQUEST_REVIEW`) y motivo. La solicitud de revisión queda en auditoría y conserva las notas y versión hasta su revisión. La asignación específica del programa prevalece sobre la general.
 - Una versión `PUBLISHED` se pone en vigor para una IES (o un programa) desde un periodo; la asignación anterior del mismo destino termina donde empieza la nueva.
 - La primera asignación activa la IES (`DRAFT` → `ACTIVE`) y desde entonces `PATCH /ies/:id` puede pasarla a `ACTIVE`.
 

@@ -9,6 +9,11 @@ import {
 import type { AuthUser } from '../../common/decorators/index.js';
 import { ScopeService } from '../auth/index.js';
 import { AuditLogger } from '../../common/ports/audit-logger.js';
+import { IesFolders } from '../../common/ports/file-storage.js';
+import {
+  iesStorageFolder,
+  InvalidStorageFolderError,
+} from '../../common/utils/ies-storage-folder.js';
 import {
   TransactionRunner,
   type Transaction,
@@ -30,9 +35,14 @@ export class IesService {
     private readonly audit: AuditLogger,
     private readonly gradingModels: GradingModelAvailability,
     private readonly scope: ScopeService,
+    private readonly folders: IesFolders,
   ) {}
 
-  /** Registers an IES, which starts as DRAFT. */
+  /**
+   * Registers an IES, which starts as DRAFT, and creates its storage folder,
+   * named after its NIT. The folder is created last, inside the transaction:
+   * if it fails, the IES is not registered.
+   */
   create(dto: CreateIesDto, user: AuthUser): Promise<Ies> {
     return this.transactions.run(async (tx) => {
       await this.assertNitIsAvailable(dto.taxId, tx);
@@ -56,6 +66,7 @@ export class IesService {
         },
         tx,
       );
+      await this.createFolder(created.taxId);
       return created;
     });
   }
@@ -78,6 +89,11 @@ export class IesService {
     return this.getById(id);
   }
 
+  /** Internal lookup for scoped storage operations. */
+  findById(id: string) {
+    return this.iesDao.findById(id);
+  }
+
   async exists(id: string, tx?: Transaction): Promise<boolean> {
     return (await this.iesDao.findById(id, tx)) !== null;
   }
@@ -87,7 +103,9 @@ export class IesService {
 
     return this.transactions.run(async (tx) => {
       const current = await this.getById(id, tx);
+      const nitChanges = isNitChange(current.taxId, changes.taxId);
       if (changes.taxId) await this.assertNitIsAvailable(changes.taxId, tx, id);
+      if (nitChanges) await this.assertNitIsUnlocked(current);
       if (
         changes.status === IesStatus.ACTIVE &&
         current.status !== IesStatus.ACTIVE
@@ -95,10 +113,12 @@ export class IesService {
         await this.assertHasPublishedModel(id, tx);
       }
 
-      return this.applyChanges(current, changes, tx, {
+      const updated = await this.applyChanges(current, changes, tx, {
         userId: user.id,
         reason: reason,
       });
+      if (nitChanges) await this.createFolder(updated.taxId);
+      return updated;
     });
   }
 
@@ -157,6 +177,40 @@ export class IesService {
     }
   }
 
+  /**
+   * The files of an IES live in a folder named after its NIT, so the NIT is
+   * locked once the folder holds a file.
+   */
+  private async assertNitIsUnlocked(current: Ies): Promise<void> {
+    const folder = storageFolderOrNull(current.taxId);
+    // A NIT stored before the current rule never got a folder: it may change.
+    if (folder === null) return;
+    if (await this.folders.hasFiles(folder)) {
+      throw new ConflictException(
+        'The tax id of an IES cannot change once the IES stores files.',
+      );
+    }
+  }
+
+  /**
+   * Creates the folder of a NIT. A folder that already holds files belongs to
+   * whoever used that NIT before, so the NIT is refused rather than shared.
+   */
+  private async createFolder(taxId: string): Promise<void> {
+    const folder = storageFolderOrNull(taxId);
+    if (folder === null) {
+      throw new ConflictException(
+        `Tax id "${taxId}" cannot name the storage folder of the IES.`,
+      );
+    }
+    if (await this.folders.hasFiles(folder)) {
+      throw new ConflictException(
+        `The storage folder of tax id "${taxId}" already holds files of another IES.`,
+      );
+    }
+    await this.folders.create(folder);
+  }
+
   private async assertHasPublishedModel(
     id: string,
     tx: Transaction,
@@ -167,6 +221,21 @@ export class IesService {
       );
     }
   }
+}
+
+/** The folder of a NIT, or null for a NIT stored before the current rule. */
+function storageFolderOrNull(taxId: string): string | null {
+  try {
+    return iesStorageFolder(taxId);
+  } catch (error) {
+    if (error instanceof InvalidStorageFolderError) return null;
+    throw error;
+  }
+}
+
+/** Whether an update changes the NIT; case does not count, as in the index. */
+function isNitChange(current: string, next: string | undefined): boolean {
+  return next !== undefined && next.toUpperCase() !== current.toUpperCase();
 }
 
 /** Global users see every IES, an operator only theirs and a student none. */

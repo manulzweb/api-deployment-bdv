@@ -159,6 +159,13 @@ export abstract class TrackingRecordDao {
     tx?: Transaction,
   ): Promise<TrackingRecord[]>;
 
+  abstract updateSemester(
+    iesId: string,
+    id: string,
+    semester: number,
+    tx?: Transaction,
+  ): Promise<TrackingRecordBundle>;
+
   abstract findActiveBeneficiariesByIes(
     iesId: string,
   ): Promise<BeneficiaryTarget[]>;

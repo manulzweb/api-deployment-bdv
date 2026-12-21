@@ -478,7 +478,7 @@ describe('Academic tracking on Postgres (integration)', () => {
     expect(reported.risk.high).toBe(1);
     await db.query(
       `INSERT INTO ${IES_SCHEMA}.condonation_plans
-      (id,beneficiary_id,period_id,modality,year,objectives,duration_value,duration_unit,
+      (id,beneficiary_id,period_id,modality,year,description,duration_value,duration_unit,
        start_date,end_date,status,review_notes,created_by_id,updated_at)
        VALUES ('risk-plan',$1,$2,'Service',2027,'Support',20,'HOURS',
        '2027-02-10','2027-03-10','REJECTED','Missing documentation',$3,now())`,

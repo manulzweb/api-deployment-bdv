@@ -90,6 +90,10 @@ export abstract class CondonationPlanDao {
     beneficiaryId: string,
     at: IesTransaction,
   ): Promise<void>;
+  abstract isCondoned(
+    beneficiaryId: string,
+    at: IesTransaction,
+  ): Promise<boolean>;
   /** Every plan of the beneficiary, whatever its status. */
   abstract findByBeneficiary(
     beneficiaryId: string,

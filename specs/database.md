@@ -46,7 +46,7 @@ Un trigger rechaza `UPDATE`, `DELETE` y `TRUNCATE`.
 
 ## 3. Estado de tablas y persistencia en runtime
 
-Las tablas en `public` y por esquema IES (`ies_<code>`) ya existen en las migraciones. En runtime, la autenticación, la bitácora, las IES, los programas, los periodos y los beneficiarios usan Prisma. Al crear una IES se genera `ies.schema_name`, pero el esquema solo existe después de ejecutar `npm run db:migrate:tenants`.
+Las tablas en `public` y por esquema IES (`ies_<code>`) ya existen en las migraciones. En runtime, la autenticación, la bitácora, las IES, los programas, los periodos y los beneficiarios usan Prisma. Al crear una IES se genera `ies.schema_name`, pero el esquema lo crea el job de migración (`npm run db:migrate:tenants`), nunca la API.
 
 ### ies
 
@@ -138,4 +138,5 @@ La base de datos hace cumplir el número de cortes de cada IES (de 1 a 6), los p
 
 - `public` primero (`npm run db:migrate`) y después cada IES (`node scripts/migrate-tenants.ts`). Una IES con `schema_name` nulo no recibe esquema.
 - `migrate-tenants.ts` solo migra los esquemas con migraciones pendientes. Si hay alguna, antes borra las vistas `public.v_*` que leen tablas de una IES: Postgres no deja borrar ni cambiar el tipo de una columna que lee una vista, así que con las vistas en pie esa migración fallaría. Si una IES falla, sigue con las demás (las vistas unen las columnas de todas) y termina con el primer error. Al final regenera las vistas; si regenerarlas también falla, lo registra y el error que termina el script es el de la migración. Mientras migra una IES, los reportes consolidados no tienen vistas.
+- En desarrollo, el servicio `tenant-migrator` de `docker-compose.yml` corre `scripts/watch-tenants.ts`, que repite `migrate-tenants.ts` cada `TENANT_WATCH_INTERVAL_SECONDS` (10 s por defecto): una IES registrada por la API recibe su esquema en segundos, sin que la API ejecute DDL (ADR-004). La API solo usa un esquema cuando su primera migración terminó; antes responde que la IES no está lista.
 - En producción, los dos pasos los corre una sola vez por despliegue la imagen de la etapa `migrate` del `Dockerfile` (`docker build --target migrate`), antes de arrancar la API nueva. La imagen `runtime` no trae la CLI de Prisma ni las migraciones.

@@ -23,6 +23,8 @@ enum AuditAction {
   PERIOD_REOPEN
   EVIDENCE_UPLOAD
   REPORT_EXPORT
+  /// Download of an evidence file: who read which personal document.
+  EVIDENCE_DOWNLOAD
 }
 
 // Audit log. Insert and read only: the migration adds a trigger that
@@ -76,6 +78,7 @@ model User {
   publishedGradingModels     GradingModelVersion[] @relation("GradingModelPublishedBy")
   registeredIesGradingModels IesGradingModel[]     @relation("IesGradingModelRegisteredBy")
   requestedPeriodClosures    PeriodIesConfig[]     @relation("PeriodClosureRequester")
+  reportExports              ReportExport[]
 
   @@index([iesId])
   @@map("user")
@@ -652,4 +655,28 @@ model BeneficiaryIndex {
 
   @@index([iesId])
   @@map("beneficiary_index")
+}
+
+/// Asynchronous report exports (ReportsDao reads and writes them with raw SQL).
+model ReportExport {
+  id         String    @id
+  ownerId    String    @map("owner_id")
+  ownerRole  String    @map("owner_role")
+  filters    Json
+  status     String    @default("PENDING")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  startedAt  DateTime? @map("started_at") @db.Timestamptz(6)
+  finishedAt DateTime? @map("finished_at") @db.Timestamptz(6)
+  rowCount   Int?      @map("row_count")
+  fileData   Bytes?    @map("file_data")
+  leaseId    String?   @map("lease_id")
+
+  attempts    Int      @default(0)
+  availableAt DateTime @default(now()) @map("available_at") @db.Timestamptz(6)
+
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([ownerId, createdAt(sort: Desc)], map: "report_exports_owner")
+  @@index([status, availableAt], map: "report_exports_pending")
+  @@map("report_exports")
 }

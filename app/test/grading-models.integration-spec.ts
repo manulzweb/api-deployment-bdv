@@ -1,3 +1,4 @@
+import { MemoryFileStorage } from './support/recording-ports.js';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { PrismaPg } from '@prisma/adapter-pg';
 import pg from 'pg';
@@ -109,6 +110,7 @@ describe('Grading models on Postgres', () => {
       audit,
       new AssignedGradingModelAvailability(assignmentDao),
       scope as never,
+      new MemoryFileStorage(),
     );
     periods = new AcademicPeriodsService(
       new PrismaAcademicPeriodDao(client),
@@ -140,6 +142,29 @@ describe('Grading models on Postgres', () => {
     await prisma?.$disconnect();
     await pool?.end();
     await database?.stop();
+  });
+
+  it('allows only one successor under simultaneous revisions', async () => {
+    const { version } = await gradingModels.create(
+      templateBody('M1', 'COPY_MODEL'),
+      admin,
+    );
+    await publication.publish(version.id, admin);
+    const revise = () =>
+      gradingModels.revise(
+        { sourceVersionId: version.id, reason: 'Next term' },
+        admin,
+      );
+    const results = await Promise.allSettled([revise(), revise()]);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    const { versions } = await gradingModels.findModel(version.gradingModelId);
+    expect(versions).toHaveLength(2);
+    expect(versions[1]).toMatchObject({
+      version: 2,
+      sourceVersionId: version.id,
+      status: 'DRAFT',
+    });
+    expect(versions[1]?.components[0]?.id).not.toBe(version.components[0]?.id);
   });
 
   it('stores every template and reads it back the same', async () => {

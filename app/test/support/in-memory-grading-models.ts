@@ -135,6 +135,10 @@ export class InMemoryGradingModelDao extends GradingModelDao {
 
 /** Assignments in memory, for tests without a database. */
 export class InMemoryGradingModelAssignmentDao extends GradingModelAssignmentDao {
+  records: { id: string; previousVersion: string; graded: boolean }[] = [];
+  async realignOpenRecords() {
+    return this.records;
+  }
   private readonly store = new InMemoryStore<GradingModelAssignment>();
 
   async create(data: NewAssignment): Promise<GradingModelAssignment> {

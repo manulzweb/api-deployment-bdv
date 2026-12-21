@@ -1,3 +1,5 @@
+import { ClosureService } from './services/closure.service.js';
+import { ClosureDao } from './dao/closure.dao.js';
 import { Module } from '@nestjs/common';
 import { TenantTransactionRunner } from '../../common/ports/tenant-transaction-runner.js';
 import { PrismaTenantTransactionRunner } from '../../database/prisma-tenant-transaction-runner.js';
@@ -39,6 +41,8 @@ import { PlanWorkflowService } from './services/plan-workflow.service.js';
     PlanExecutionController,
   ],
   providers: [
+    ClosureService,
+    ClosureDao,
     ActivityCatalogService,
     CondonationPlansService,
     PlanAccessService,

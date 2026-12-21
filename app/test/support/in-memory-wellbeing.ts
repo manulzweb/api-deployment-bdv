@@ -38,6 +38,20 @@ export class InMemoryWellbeingIndicatorDao extends WellbeingIndicatorDao {
     super();
   }
 
+  readonly frequencies = new Map<string, number>();
+  async frequency(_iesId: string, id: string) {
+    return {
+      months: this.frequencies.get(id) ?? null,
+      startDate: new Date(Date.now() - 86400000),
+      endDate: new Date(Date.now() + 86400000),
+    };
+  }
+  async setFrequency(_iesId: string, id: string, months: number) {
+    if ([...this.rows.values()].some((row) => row.trackingRecordId === id))
+      return false;
+    this.frequencies.set(id, months);
+    return true;
+  }
   async lockPeriodForWrite(
     _iesId: string,
     periodId: string,
@@ -87,11 +101,14 @@ export class InMemoryWellbeingIndicatorDao extends WellbeingIndicatorDao {
     _iesId: string,
     trackingRecordId: string,
     indicator: string,
+    _tx?: unknown,
+    cycle = 1,
   ): Promise<WellbeingIndicator | null> {
     const row = [...this.rows.values()].find(
       (item) =>
         item.trackingRecordId === trackingRecordId &&
-        item.indicator === indicator,
+        item.indicator === indicator &&
+        (item.cycle ?? 1) === cycle,
     );
     return row ? structuredClone(row) : null;
   }
@@ -101,7 +118,13 @@ export class InMemoryWellbeingIndicatorDao extends WellbeingIndicatorDao {
     input: NewWellbeingIndicator,
   ): Promise<WellbeingIndicator> {
     if (
-      await this.findByIndicator('', input.trackingRecordId, input.indicator)
+      await this.findByIndicator(
+        '',
+        input.trackingRecordId,
+        input.indicator,
+        undefined,
+        input.cycle,
+      )
     ) {
       throw new ConflictException('Duplicate wellbeing indicator.');
     }
@@ -110,6 +133,7 @@ export class InMemoryWellbeingIndicatorDao extends WellbeingIndicatorDao {
       id: this.nextId(),
       iesId: record.iesId,
       trackingRecordId: input.trackingRecordId,
+      cycle: input.cycle,
       beneficiaryId: record.beneficiaryId,
       periodId: record.periodId,
       dimension: input.dimension,

@@ -1,3 +1,5 @@
+import { ClosureDao } from '../src/modules/condonation-plans/dao/closure.dao.js';
+import { ClosureService } from '../src/modules/condonation-plans/services/closure.service.js';
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -17,6 +19,7 @@ import {
   BeneficiaryStatus,
   CondonationPlanStatus as Status,
   DurationUnit,
+  EvidenceFileFormat,
   PlanReviewDecision,
   Role,
 } from '../src/common/enums/index.js';
@@ -29,6 +32,8 @@ import { PrismaService } from '../src/database/prisma.service.js';
 import { TenantPrismaService } from '../src/database/tenant-prisma.service.js';
 import { ScopeService } from '../src/modules/auth/index.js';
 import { PrismaBeneficiaryDao } from '../src/modules/beneficiaries/dao/prisma-beneficiary.dao.js';
+import type { NewEvidence } from '../src/modules/evidences/dao/evidence.dao.js';
+import { PrismaEvidenceDao } from '../src/modules/evidences/dao/prisma-evidence.dao.js';
 import { ActivityCatalogDao } from '../src/modules/condonation-plans/dao/activity-catalog.dao.js';
 import { ActivityExecutionDao } from '../src/modules/condonation-plans/dao/activity-execution.dao.js';
 import { CondonationPlanDao } from '../src/modules/condonation-plans/dao/condonation-plan.dao.js';
@@ -83,7 +88,6 @@ const planDto = (overrides: Partial<CreatePlanDto> = {}): CreatePlanDto => ({
   periodId: PERIOD,
   modality: 'Social service',
   year: 2026,
-  objectives: 'Support the community library.',
   durationValue: 12,
   durationUnit: DurationUnit.WEEKS,
   startDate: '2026-08-01',
@@ -141,7 +145,8 @@ describe('Condonation plans on Postgres (integration)', () => {
     await db.query(
       `INSERT INTO public.activity_catalog (id, name, is_other) VALUES
          ('activity-volunteering', 'Voluntariado', false),
-         ('activity-other', 'Otra', true)`,
+         ('activity-other', 'Otra', true)
+       ON CONFLICT DO NOTHING`,
     );
     run(['scripts/migrate-tenants.ts']);
 
@@ -162,6 +167,8 @@ describe('Condonation plans on Postgres (integration)', () => {
         AccessPolicy,
         ScopeService,
         ActivityCatalogService,
+        ClosureDao,
+        ClosureService,
         CondonationPlansService,
         PlanAccessService,
         PlanWorkflowService,
@@ -212,10 +219,11 @@ describe('Condonation plans on Postgres (integration)', () => {
 
   it('lists the catalog with "Other" last', async () => {
     const page = await catalog.findActive({ page: 1, limit: 20 });
-    expect(page.data.map((item) => item.id)).toEqual([
-      'activity-volunteering',
-      'activity-other',
-    ]);
+    const ids = page.data.map((item) => item.id);
+    // The migration loads the program's activities; the fixture adds one.
+    expect(ids).toContain('activity-workshops');
+    expect(ids).toContain('activity-volunteering');
+    expect(ids.at(-1)).toBe('activity-other');
   });
 
   it('runs the F9 flow on the IES schema and keeps the database rules', async () => {
@@ -235,7 +243,34 @@ describe('Condonation plans on Postgres (integration)', () => {
       { id: plan.id, iesId: IES, intensityHours: 40.25, trafficLight: null },
     ]);
 
+    const evidenceDao = new PrismaEvidenceDao(app.get(TenantPrismaService));
+    const tenantTx = app.get(TenantTransactionRunner);
+    const planEvidence = (id: string, periodId = PERIOD): NewEvidence => ({
+      id,
+      beneficiaryId,
+      iesId: IES,
+      planId: plan.id,
+      previousEvidenceId: null,
+      periodId,
+      evidenceType: 'REPORT',
+      description: null,
+      filePath: `x/${id}.pdf`,
+      fileFormat: EvidenceFileFormat.PDF,
+      sizeBytes: 10,
+      fileHash: '0'.repeat(64),
+      uploadedById: operator.id,
+      reviewComment: null,
+      reviewedAt: null,
+      reviewedById: null,
+    });
+    const uploadToPlan = (evidence: NewEvidence) =>
+      tenantTx.run(IES, (tx) => evidenceDao.create(evidence, tx));
+
     await workflow.submit(plan.id, operator);
+    // A plan in review does not take evidences (F10).
+    await expect(
+      uploadToPlan(planEvidence('ev-in-review')),
+    ).rejects.toMatchObject({ status: 409 });
     await workflow.review(
       plan.id,
       { decision: PlanReviewDecision.REJECT, observations: 'Fix the dates.' },
@@ -296,7 +331,54 @@ describe('Condonation plans on Postgres (integration)', () => {
       REJECTED: 1,
     });
 
+    await executions.record(
+      plan.id,
+      {
+        planActivityId: activityId,
+        executedOn: '2026-09-11',
+        hours: 19.75,
+        description: 'Closing session',
+      },
+      operator,
+    );
+    await expect(uploadToPlan(planEvidence('ev-run'))).resolves.toMatchObject({
+      planId: plan.id,
+    });
+    await expect(
+      uploadToPlan(planEvidence('ev-other-period', 'period-elsewhere')),
+    ).rejects.toMatchObject({ status: 404 });
+    // A new version keeps the previous row; only the latest is replaced.
+    await expect(
+      uploadToPlan({
+        ...planEvidence('ev-run-2'),
+        previousEvidenceId: 'ev-run',
+      }),
+    ).resolves.toMatchObject({ version: 2, previousEvidenceId: 'ev-run' });
+    await expect(
+      uploadToPlan({
+        ...planEvidence('ev-run-3'),
+        previousEvidenceId: 'ev-run',
+      }),
+    ).rejects.toMatchObject({ status: 409 });
+    const { rows: storedVersions } = await db.query<{
+      id: string;
+      version: number;
+    }>(
+      `SELECT id, version FROM ${SCHEMA}.evidences WHERE id LIKE 'ev-run%' ORDER BY version`,
+    );
+    expect(storedVersions).toEqual([
+      { id: 'ev-run', version: 1 },
+      { id: 'ev-run-2', version: 2 },
+    ]);
+    await db.query(
+      `DELETE FROM ${SCHEMA}.evidences WHERE id IN ('ev-run-2', 'ev-run')`,
+    );
+
     await workflow.submitReport(plan.id, operator);
+    // The submitted report locks the plan for new evidences (F10).
+    await expect(uploadToPlan(planEvidence('ev-late'))).rejects.toMatchObject({
+      status: 409,
+    });
     const evaluated = await workflow.evaluate(
       plan.id,
       { result: Status.COMPLETED },
@@ -306,12 +388,53 @@ describe('Condonation plans on Postgres (integration)', () => {
       status: Status.COMPLETED,
       trafficLight: 'GREEN',
     });
+    await expect(
+      uploadToPlan(planEvidence('ev-evaluated')),
+    ).rejects.toMatchObject({ status: 409 });
 
     const { rows } = await db.query<{ action: string }>(
       `SELECT action FROM public.audit_logs WHERE entity_id = $1 ORDER BY created_at, id`,
       [plan.id],
     );
     expect(rows.length).toBeGreaterThanOrEqual(9);
+    const closure = app.get(ClosureService);
+    const dto = {
+      reason: 'Verified completion',
+      requirementsVerified: true,
+    } as const;
+    await expect(closure.close(plan.id, dto, operator)).rejects.toMatchObject({
+      status: 403,
+    });
+    await expect(closure.close(plan.id, dto, admin)).rejects.toMatchObject({
+      status: 409,
+    });
+    await db.query(
+      `UPDATE ${SCHEMA}.evidences SET status='ACCEPTED', reviewed_at=now(), reviewed_by_id=$1 WHERE id='ev-1'`,
+      [admin.id],
+    );
+    await expect(closure.close(plan.id, dto, admin)).rejects.toMatchObject({
+      status: 409,
+    });
+    await db.query(
+      `UPDATE ${SCHEMA}.beneficiaries SET status='GRADUATED' WHERE id=$1`,
+      [beneficiaryId],
+    );
+    const issued = await closure.close(plan.id, dto, admin);
+    expect(issued.status).toBe('CONDONED');
+    expect(await closure.read(plan.id, admin)).toEqual(issued);
+    await expect(closure.close(plan.id, dto, admin)).rejects.toMatchObject({
+      status: 409,
+    });
+    await expect(
+      plans.create(
+        planDto({ startDate: '2031-01-01', endDate: '2031-06-30' }),
+        operator,
+      ),
+    ).rejects.toMatchObject({ status: 409 });
+    await db.query(
+      `UPDATE ${SCHEMA}.beneficiaries SET status='ACTIVE' WHERE id=$1`,
+      [beneficiaryId],
+    );
   });
 
   it('refuses an overlap with an active plan inside the advisory lock', async () => {

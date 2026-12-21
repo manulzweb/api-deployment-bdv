@@ -12,7 +12,7 @@ Fuente: diseño funcional, flujo F9 y sección 11. Las evidencias documentales (
 ## Requisitos
 
 - `GET /api/v1/condonation-plans/activity-catalog`: actividades activas por nombre, con «Otra» al final. Para los cuatro roles.
-- `POST /api/v1/condonation-plans`: crea un plan `DRAFT` para un beneficiario del alcance del usuario (`IES_OPERATOR` o `STUDENT`, este solo para sí mismo). Exige `endDate > startDate`, el periodo existente, actividades activas del catálogo (al menos una) y descripción si la actividad es «Otra». La intensidad total (`intensityHours`) es la suma de las horas comprometidas.
+- `POST /api/v1/condonation-plans`: crea un plan `DRAFT` para un beneficiario del alcance del usuario (`IES_OPERATOR` o `STUDENT`, este solo para sí mismo). Exige `endDate > startDate`, el periodo existente, actividades activas del catálogo (al menos una) y descripción si la actividad es «Otra». La intensidad total (`intensityHours`) es la suma de las horas comprometidas. No pide objetivos; `observations` es un texto libre opcional (máximo 5000 caracteres).
 - No solapamiento: al crear y al enviar a revisión, el beneficiario no puede tener otro plan `IN_REVIEW`, `APPROVED`, `IN_PROGRESS` o `REPORT_SUBMITTED` con fechas que se crucen (ambos extremos incluidos). Un bloqueo consultivo por beneficiario serializa esas comprobaciones.
 - `GET /api/v1/condonation-plans`: lista paginada (`beneficiaryId`, `iesId`, `periodId`, `status`, `year`), la más reciente primero. Un operador ve su IES; un estudiante, solo sus planes.
 - `GET /api/v1/condonation-plans/:id`: el plan, sus actividades, `progress` (`completedHours`, `totalIntensityHours`, `completionPercentage`, sin tope en 100) y `evidenceCounts` por estado (`PENDING`, `ACCEPTED`, `REJECTED`), de solo lectura.
@@ -49,10 +49,16 @@ Fuente: diseño funcional, flujo F9 y sección 11. Las evidencias documentales (
 - Plan, beneficiario, periodo o actividad comprometida inexistente o fuera del alcance: `404`.
 - Paso fuera del orden de F9, edición de un plan bloqueado, ejecución fuera de `APPROVED`/`IN_PROGRESS`, fechas solapadas o estado cambiado por otra petición: `409`.
 
+## Acta de cierre (F9, paso 9)
+
+- `POST /condonation-plans/:id/close` requiere administrador, `reason` y confirmación explícita `requirementsVerified: true` de los requisitos institucionales. El cierre cambia al egresado de `GRADUATED` a `CONDONED`, guarda el acta en el historial de estados y registra la bitácora en la misma transacción. Un segundo intento devuelve 409.
+- Criterio provisional de cierre sujeto a validación del programa. Todos los planes del beneficiario en esa IES deben estar cumplidos. El plan de cierre requiere todas las horas, al menos una evidencia aceptada y ninguna pendiente. Una evidencia rechazada anterior no anula una corrección aceptada.
+- `GET /condonation-plans/:id/closure` devuelve el acta estructurada con estudiante, periodo, plan, responsable, motivo y fecha de expedición. Aplica el alcance de la consulta del plan. Sin acta responde 404.
+
 ## Pendiente o fuera de alcance
 
 - Evidencias (HU-16): carga, descarga, hash, versiones y revisión. Este módulo solo las cuenta.
-- Reapertura de un plan cerrado con motivo auditado, acta de cierre y paso del beneficiario a `CONDONED` (F9 paso 9): sin ruta definida.
+- Reapertura de un plan cerrado con motivo auditado.
 - «Solicitar ajustes» (F9 paso 4) se trata como un rechazo.
 - La ruta del catálogo cuelga de `/condonation-plans` por decisión del equipo, aunque `AGENTS.md` §5 pide un recurso propio para los nombres fijos.
 - En producción el catálogo necesita una carga de datos propia: el seed solo corre en desarrollo y pruebas.

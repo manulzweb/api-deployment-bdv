@@ -1,4 +1,9 @@
 import {
+  frequencySchema,
+  frequencyResponseSchema,
+  type FrequencyDto,
+} from './schemas/frequency.schema.js';
+import {
   Body,
   Controller,
   Get,
@@ -60,6 +65,44 @@ const NOT_WRITABLE =
 @Controller()
 export class WellbeingController {
   constructor(private readonly wellbeing: WellbeingService) {}
+
+  @Get('tracking-records/:trackingRecordId/wellbeing-frequency')
+  @RequirePermission(Permission.WELLBEING_VIEW)
+  @ApiOperation({
+    summary: 'Get the wellbeing interval and current cycle',
+    description: 'The interval is null until an administrator sets it.',
+  })
+  @ApiOkResponse({
+    description: 'A null interval means one measurement per term.',
+    standardSchema: frequencyResponseSchema,
+  })
+  async frequency(
+    @Param('trackingRecordId', { schema: identifierSchema }) id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.wellbeing.frequency(id, user);
+  }
+  @Patch('tracking-records/:trackingRecordId/wellbeing-frequency')
+  @RequirePermission(Permission.IES_CONFIGURE)
+  @ApiOperation({
+    summary: 'Set the wellbeing interval before the first measurement',
+    description:
+      'Administrators specify one to twelve calendar months from the start of this term.',
+  })
+  @ApiOkResponse({
+    description: 'Saved wellbeing interval.',
+    standardSchema: frequencyResponseSchema,
+  })
+  @ApiConflictResponse({
+    description: 'Measurements already exist or the record is locked.',
+  })
+  async configureFrequency(
+    @Param('trackingRecordId', { schema: identifierSchema }) id: string,
+    @Body({ schema: frequencySchema }) dto: FrequencyDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.wellbeing.configureFrequency(id, dto, user);
+  }
 
   @Get(RECORD_ROUTE)
   @RequirePermission(Permission.WELLBEING_VIEW)

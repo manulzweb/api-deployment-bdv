@@ -31,8 +31,7 @@ export interface CondonationPlan extends BaseEntity {
   periodId: string;
   modality: string;
   year: number;
-  objectives: string;
-  description: string | null;
+  observations: string | null;
   durationValue: number;
   durationUnit: DurationUnit;
   /** Sum of the committed hours; empty only in rows loaded before HU-15. */
@@ -78,8 +77,7 @@ export interface PlanContent {
   periodId: string;
   modality: string;
   year: number;
-  objectives: string;
-  description: string | null;
+  observations: string | null;
   durationValue: number;
   durationUnit: DurationUnit;
   intensityHours: number;

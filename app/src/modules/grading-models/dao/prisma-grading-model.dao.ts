@@ -118,22 +118,22 @@ export class PrismaGradingModelDao extends GradingModelDao {
     tx?: Transaction,
   ): Promise<GradingModelVersion> {
     const { gradingModelId, version, sourceVersionId, status } = data;
-    const row = await transactionClient(
-      this.prisma,
-      tx,
-    ).gradingModelVersion.create({
-      data: {
-        gradingModelId,
-        version,
-        sourceVersionId,
-        status,
-        publishedById: data.publishedById,
-        publishedAt: data.publishedAt,
-        ...toVersionColumns(data),
-        ...toChildRows(data),
-      },
-      include: VERSION_INCLUDE,
-    });
+    const row = await conflictOnDuplicate(
+      transactionClient(this.prisma, tx).gradingModelVersion.create({
+        data: {
+          gradingModelId,
+          version,
+          sourceVersionId,
+          status,
+          publishedById: data.publishedById,
+          publishedAt: data.publishedAt,
+          ...toVersionColumns(data),
+          ...toChildRows(data),
+        },
+        include: VERSION_INCLUDE,
+      }),
+      'A revision already exists for this grading model version.',
+    );
     return toVersion(row);
   }
 

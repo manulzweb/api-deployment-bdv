@@ -45,6 +45,7 @@ export function createOpenApiDocument(app: INestApplication): OpenAPIObject {
       'Self-reports',
       'Student self-reports: availability, submission, queries and export',
     )
+    .addTag('Evidences', 'Supporting files of each beneficiary and period')
     .addTag('Audit', 'Audit log')
     .addTag('Dashboard', 'Program analytics')
     .addTag(

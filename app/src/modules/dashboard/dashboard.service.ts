@@ -15,7 +15,7 @@ type InstitutionRow = {
   iesId: string;
   name: string;
   beneficiaries: bigint | number;
-  highRisk: bigint | number;
+  riskByLevel: Record<string, number>;
   pendingTracking: bigint | number;
 };
 
@@ -45,7 +45,7 @@ export class DashboardService {
     const beneficiaryFilter = Prisma.sql`WHERE (${iesId ?? null}::text IS NULL OR b.ies_id = ${iesId})
       AND (${query.programId ?? null}::text IS NULL OR b.program_id = ${query.programId ?? null})
       AND (${query.cohortYear ?? null}::int IS NULL OR b.cohort_year = ${query.cohortYear ?? null})
-      AND (${query.sex ?? null}::text IS NULL OR b.sex = ${query.sex ?? null})
+      AND (${query.sex ?? null}::text IS NULL OR b.sex::text = ${query.sex ?? null})
       AND (${scoped.studentId ?? null}::text IS NULL OR b.id = ${scoped.studentId ?? null})`;
     const periodFilter = Prisma.sql`AND (${query.periodId ?? null}::text IS NULL OR t.period_id = ${query.periodId ?? null})`;
     const riskPeriodFilter = Prisma.sql`AND (${query.periodId ?? null}::text IS NULL OR r.period_id = ${query.periodId ?? null})`;
@@ -92,7 +92,7 @@ export class DashboardService {
         FROM public.v_tracking_records t JOIN public.v_beneficiaries b ON b.id = t.beneficiary_id AND b.ies_id = t.ies_id
         ${beneficiaryFilter} ${periodFilter} GROUP BY t.academic_status`),
       this.prisma.$queryRaw<CountRow[]>(Prisma.sql`
-        SELECT r.level::text AS key, COUNT(DISTINCT r.beneficiary_id)::bigint AS count
+        SELECT r.level::text AS key, COUNT(*)::bigint AS count
         FROM ${latestRisk} r JOIN public.v_beneficiaries b ON b.id = r.beneficiary_id AND b.ies_id = r.ies_id
         ${beneficiaryFilter} AND r.dimension = 'OVERALL'
         GROUP BY r.level`),
@@ -107,17 +107,18 @@ export class DashboardService {
         ${beneficiaryFilter} ${planPeriodFilter} GROUP BY p.status`),
       this.prisma.$queryRaw<InstitutionRow[]>(Prisma.sql`
         WITH selected AS (SELECT * FROM public.v_beneficiaries b ${beneficiaryFilter}),
-        high AS (SELECT r.ies_id, COUNT(*)::bigint AS n FROM ${latestRisk} r
-          JOIN selected b ON b.id = r.beneficiary_id AND b.ies_id = r.ies_id
-          WHERE r.level = 'HIGH' AND r.dimension = 'OVERALL' GROUP BY r.ies_id),
+        levels AS (SELECT b.ies_id, COALESCE(r.level::text,'NO_DATA') AS level, COUNT(*) AS n
+          FROM selected b LEFT JOIN ${latestRisk} r ON b.id = r.beneficiary_id AND b.ies_id = r.ies_id
+          AND r.dimension = 'OVERALL' GROUP BY b.ies_id, COALESCE(r.level::text,'NO_DATA')),
+        totals AS (SELECT ies_id,jsonb_object_agg(level,n) AS counts FROM levels GROUP BY ies_id),
         pending AS (SELECT t.ies_id, COUNT(*)::bigint AS n FROM public.v_tracking_records t
           JOIN selected b ON b.id = t.beneficiary_id AND b.ies_id = t.ies_id
           WHERE t.status <> 'CLOSED' ${periodFilter} GROUP BY t.ies_id)
         SELECT i.id AS "iesId", i.name, COUNT(b.id)::bigint AS beneficiaries,
-          COALESCE(high.n,0)::bigint AS "highRisk", COALESCE(pending.n,0)::bigint AS "pendingTracking"
+          totals.counts AS "riskByLevel", COALESCE(pending.n,0)::bigint AS "pendingTracking"
         FROM selected b JOIN public.ies i ON i.id = b.ies_id
-        LEFT JOIN high ON high.ies_id = i.id LEFT JOIN pending ON pending.ies_id = i.id
-        GROUP BY i.id, i.name, high.n, pending.n ORDER BY i.name`),
+        JOIN totals ON totals.ies_id = i.id LEFT JOIN pending ON pending.ies_id = i.id
+        GROUP BY i.id, i.name, totals.counts, pending.n ORDER BY i.name`),
     ]);
     const count = (rows: CountRow[], key: string) =>
       Number(rows.find((r) => r.key === key)?.count ?? 0);
@@ -175,7 +176,8 @@ export class DashboardService {
         iesId: row.iesId,
         name: row.name,
         beneficiaries: Number(row.beneficiaries),
-        highRisk: Number(row.highRisk),
+        highRisk: row.riskByLevel.HIGH ?? 0,
+        riskByLevel: row.riskByLevel,
         pendingTracking: Number(row.pendingTracking),
       })),
     };

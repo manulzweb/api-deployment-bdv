@@ -12,6 +12,7 @@ export const WellbeingIndicatorMapper = {
       id: indicator.id,
       iesId: indicator.iesId,
       trackingRecordId: indicator.trackingRecordId,
+      cycle: indicator.cycle ?? 1,
       beneficiaryId: indicator.beneficiaryId,
       periodId: indicator.periodId,
       dimension: indicator.dimension,

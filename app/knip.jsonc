@@ -7,6 +7,8 @@
     "test/support/database-fixture.ts",
     "src/generate-openapi.ts",
     "src/risk-policy.ts",
+    // Run by the tenant-migrator service of docker-compose.yml.
+    "scripts/watch-tenants.ts",
     "src/modules/auth/index.ts",
     // Shared decorators, used by the feature modules as they audit their routes.
     "src/common/decorators/index.ts",

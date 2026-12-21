@@ -1,3 +1,4 @@
+import type { CreateVersionDto } from '../schemas/create-version.schema.js';
 import {
   ConflictException,
   ForbiddenException,
@@ -96,6 +97,60 @@ export class GradingModelsService {
           entity: GRADING_MODEL_AUDIT_ENTITY,
           entityId: model.id,
           newValue: { model, version },
+        },
+        tx,
+      );
+      return { model, version };
+    });
+  }
+
+  /** A revision never replaces the published version in place. */
+  async revise(
+    dto: CreateVersionDto,
+    user: AuthUser,
+  ): Promise<GradingModelVersionView> {
+    assertCatalogEditor(user);
+    return this.transactions.run(async (tx) => {
+      const { model, version: source } = await this.findVersion(
+        dto.sourceVersionId,
+        tx,
+      );
+      const versions = await this.gradingModelDao.findVersionsByModel(
+        model.id,
+        tx,
+      );
+      if (
+        source.status !== GradingModelVersionStatus.PUBLISHED ||
+        versions.some((row) => row.version > source.version)
+      ) {
+        throw new ConflictException(
+          'Only the latest published version can be revised.',
+        );
+      }
+      const { id, components, promotionRules, riskRules, ...content } =
+        withoutTimestamps(source);
+      const version = await this.gradingModelDao.createVersion(
+        {
+          ...content,
+          components: components.map(({ id: _id, ...item }) => item),
+          promotionRules: promotionRules.map(({ id: _id, ...item }) => item),
+          riskRules: riskRules.map(({ id: _id, ...item }) => item),
+          version: source.version + 1,
+          sourceVersionId: id,
+          status: GradingModelVersionStatus.DRAFT,
+          publishedAt: null,
+          publishedById: null,
+        },
+        tx,
+      );
+      await this.audit.record(
+        {
+          userId: user.id,
+          action: 'CREATE',
+          entity: GRADING_MODEL_VERSION_AUDIT_ENTITY,
+          entityId: version.id,
+          newValue: version,
+          reason: dto.reason,
         },
         tx,
       );
@@ -229,4 +284,12 @@ export function assertIsDraft({ version }: GradingModelVersionView): void {
       `Version ${version.version} is ${version.status}: only a DRAFT can change. Create a new version instead.`,
     );
   }
+}
+
+function withoutTimestamps<T extends { createdAt: Date; updatedAt: Date }>({
+  createdAt: _created,
+  updatedAt: _updated,
+  ...content
+}: T) {
+  return content;
 }

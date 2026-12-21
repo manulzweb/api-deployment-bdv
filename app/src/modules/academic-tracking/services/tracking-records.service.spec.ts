@@ -223,6 +223,30 @@ describe('TrackingRecordsService', () => {
     ).rejects.toThrow(NotFoundException);
   });
 
+  it('moves an OPEN record created before the promotion to the new semester', async () => {
+    const { record } = await service.create(
+      { beneficiaryId: 'ben-active', periodId: 'period-1' },
+      operator,
+    );
+
+    const result = await service.createForPromotion({
+      iesId: 'ies-1',
+      beneficiaryId: 'ben-active',
+      periodId: 'period-1',
+      programId: 'prog-1',
+      semester: 3,
+      userId: operator.id,
+    });
+
+    expect(result?.created).toBe(false);
+    expect(result?.detail.record).toMatchObject({ id: record.id, semester: 3 });
+    expect(audit.entries.at(-1)).toMatchObject({
+      action: AuditAction.UPDATE,
+      oldValue: { semester: 2 },
+      newValue: { semester: 3 },
+    });
+  });
+
   it('returns chronological cutoff history and rejects unknown cutoffs (404)', async () => {
     const { record } = await service.create(
       { beneficiaryId: 'ben-active', periodId: 'period-1' },

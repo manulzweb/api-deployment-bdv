@@ -1,3 +1,4 @@
+import { MemoryFileStorage } from './support/recording-ports.js';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../src/generated/prisma/client.js';
@@ -71,6 +72,7 @@ describe('IES and academic periods on Postgres', () => {
       audit,
       { hasPublishedModel: async () => true },
       {} as never,
+      new MemoryFileStorage(),
     );
     periodsService = new AcademicPeriodsService(periodDao, runner, audit);
   }, 120_000);
@@ -102,6 +104,7 @@ describe('IES and academic periods on Postgres', () => {
       audit,
       { hasPublishedModel: async () => true },
       {} as never,
+      new MemoryFileStorage(),
     );
     periodsService = new AcademicPeriodsService(periodDao, runner, audit);
     const found = await iesDao.findById(created.id);
