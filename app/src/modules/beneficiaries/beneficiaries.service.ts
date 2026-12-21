@@ -2,6 +2,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import type { AuthUser } from '../../common/decorators/index.js';
@@ -11,6 +12,7 @@ import { AuditLogger } from '../../common/ports/audit-logger.js';
 import { TenantTransactionRunner } from '../../common/ports/tenant-transaction-runner.js';
 import { AccountInvitation } from '../users/account-invitation.js';
 import type { Transaction } from '../../common/ports/transaction-runner.js';
+import { describeError } from '../../common/utils/error-details.js';
 import { toPage } from '../../common/utils/to-page.js';
 import { IesSchemaNotFoundError } from '../../database/tenant-prisma.service.js';
 import { ScopeService } from '../auth/index.js';
@@ -37,14 +39,21 @@ import {
   SemesterOutOfRangeException,
 } from './beneficiary.errors.js';
 import { IesDirectory } from './ies-directory.js';
-import { ProgramDirectory } from './program-directory.js';
+import {
+  ProgramDirectory,
+  type ProgramReference,
+} from './program-directory.js';
 import { isAllowedStatusTransition } from './rules/status-transitions.js';
 import {
   StudentAccountDao,
   StudentEmailUniqueViolationError,
+  type StudentAccount,
+  type StudentAccountUpdate,
 } from './dao/student-account.dao.js';
+import { TaskQueue } from './task-queue.js';
 
 const AUDIT_ENTITY = 'beneficiary';
+const INVITATIONS_AT_ONCE = 2;
 
 /** Initial status of every new beneficiary (functional design, section 5.1). */
 const INITIAL_STATUS = BeneficiaryStatus.ACTIVE;
@@ -56,6 +65,13 @@ const INITIAL_STATUS = BeneficiaryStatus.ACTIVE;
  */
 @Injectable()
 export class BeneficiariesService {
+  private readonly logger = new Logger(BeneficiariesService.name);
+  /**
+   * Invitations hold a database connection while they send: two at a time,
+   * so a bulk import cannot take the pool from the registrations.
+   */
+  private readonly invitations = new TaskQueue(INVITATIONS_AT_ONCE);
+
   constructor(
     private readonly beneficiaryDao: BeneficiaryDao,
     private readonly transactions: TenantTransactionRunner,
@@ -75,6 +91,12 @@ export class BeneficiariesService {
     await this.validateRegistration(dto, user);
 
     const result = await this.runInIes(dto.iesId, async (tx) => {
+      // Checked again under a shared lock: a program deactivated since the
+      // check above stops the registration instead of receiving it.
+      assertProgramAccepts(
+        dto,
+        await this.beneficiaryDao.findProgramForShare(dto.programId, tx),
+      );
       const created = await this.insert(dto, user.id, tx);
       const account = await this.createStudentAccount(created, tx);
       await this.audit.record(
@@ -91,9 +113,9 @@ export class BeneficiariesService {
       );
       return { beneficiary: created, account };
     });
-    // Not awaited: it never throws, and a slow mail server must not delay the
-    // registration nor multiply its delay by each row of a bulk import.
-    void this.invitation.send(result.account);
+    // Not awaited: a slow mail server must not delay the registration nor
+    // multiply its delay by each row of a bulk import.
+    void this.inviteAtCurrentEmail(result.account);
     return result.beneficiary;
   }
 
@@ -104,6 +126,7 @@ export class BeneficiariesService {
   ): Promise<void> {
     await this.scope.assertIesAccess(user, dto.iesId);
     await this.assertEnrollmentTarget(dto);
+    await this.assertIesIsReady(dto.iesId);
     await this.assertDocumentNumberIsAvailable(dto.documentNumber);
     await this.assertEmailIsAvailable(dto.email);
   }
@@ -152,8 +175,16 @@ export class BeneficiariesService {
     if (dto.email && !isSameEmail(dto.email, current.email)) {
       await this.assertEmailIsAvailable(dto.email);
     }
-    return this.runInIes(current.iesId, async (tx) => {
-      const stored = await this.getAccessible(id, user, tx);
+    const result = await this.runInIes(current.iesId, async (tx) => {
+      // Locked until commit: a concurrent edit waits, so the old values
+      // audited here are exactly the ones this update replaces.
+      const stored = await this.getAccessibleForUpdate(id, user, tx);
+      if (correctingEnrollment) {
+        assertProgramAccepts(
+          target,
+          await this.beneficiaryDao.findProgramForShare(target.programId, tx),
+        );
+      }
       const updated = await this.saveUpdate(id, changes, tx);
       // Roll back if a concurrent edit changed the other half of the validated pair.
       if (
@@ -163,7 +194,12 @@ export class BeneficiariesService {
       ) {
         throw new ConflictException('Enrollment changed. Reload and retry.');
       }
-      await this.syncStudentAccount(id, dto, tx);
+      const account = await this.syncStudentAccount(id, dto, tx);
+      // A link or session obtained through the old email must not survive
+      // the change; it is undone with the edit if anything below fails.
+      if (account?.emailChanged) {
+        await this.studentAccounts.revokeCredentials(account.id, tx);
+      }
 
       await this.audit.record(
         {
@@ -179,8 +215,15 @@ export class BeneficiariesService {
         },
         tx,
       );
-      return updated;
+      return { beneficiary: updated, account };
     });
+    // After the commit, like the registration: a student who has not chosen
+    // a password yet gets a fresh invitation at the address now in force.
+    const { account } = result;
+    if (account?.emailChanged && !account.hasPassword) {
+      void this.inviteAtCurrentEmail(account);
+    }
+    return result.beneficiary;
   }
 
   /** Applies a status transition of section 5.1 and keeps its history. */
@@ -299,6 +342,24 @@ export class BeneficiariesService {
     tx?: Transaction,
   ): Promise<Beneficiary> {
     const beneficiary = await this.beneficiaryDao.findById(id, tx);
+    return this.assertAccessible(id, beneficiary, user);
+  }
+
+  /** Like {@link getAccessible}, but locks the row until `tx` ends. */
+  private async getAccessibleForUpdate(
+    id: string,
+    user: AuthUser,
+    tx: Transaction,
+  ): Promise<Beneficiary> {
+    const beneficiary = await this.beneficiaryDao.findByIdForUpdate(id, tx);
+    return this.assertAccessible(id, beneficiary, user);
+  }
+
+  private async assertAccessible(
+    id: string,
+    beneficiary: Beneficiary | null,
+    user: AuthUser,
+  ): Promise<Beneficiary> {
     if (!beneficiary) {
       throw new NotFoundException(`Beneficiary "${id}" does not exist.`);
     }
@@ -318,18 +379,19 @@ export class BeneficiariesService {
       throw new NotFoundException(`IES "${iesId}" does not exist.`);
     }
 
-    const program = await this.programs.findById(programId);
-    if (!program || program.iesId !== iesId) {
-      throw new NotFoundException(
-        `Program "${programId}" does not exist in IES "${iesId}".`,
-      );
-    }
-    if (!program.active) throw new InactiveProgramException(programId);
-    if (currentSemester > program.durationSemesters) {
-      throw new SemesterOutOfRangeException(
-        currentSemester,
-        program.durationSemesters,
-      );
+    assertProgramAccepts(
+      { iesId, programId, currentSemester },
+      await this.programs.findById(programId),
+    );
+  }
+
+  /**
+   * The review must reject what the import would reject: an IES whose schema
+   * the migration job has not created yet cannot store beneficiaries.
+   */
+  private async assertIesIsReady(iesId: string): Promise<void> {
+    if (!(await this.beneficiaryDao.isIesReady(iesId))) {
+      throw new IesNotReadyException(iesId);
     }
   }
 
@@ -346,15 +408,37 @@ export class BeneficiariesService {
       throw new EmailInUseException();
   }
 
+  /**
+   * Sends the invitation only while `account.email` is still the address of
+   * the account, holding the account lock: an email change made before skips
+   * this invitation (that change sends its own), and one made during waits
+   * and then revokes the link created here. The old address never keeps a
+   * working link. Never throws.
+   */
+  private async inviteAtCurrentEmail(account: StudentAccount): Promise<void> {
+    try {
+      await this.invitations.run(() =>
+        this.studentAccounts.withLockedAccount(account.id, async (current) => {
+          if (!current || current.hasPassword) return;
+          if (!isSameEmail(current.email, account.email)) return;
+          await this.invitation.send(current);
+        }),
+      );
+    } catch (error) {
+      // Like the invitation itself: the student can still ask for a link.
+      this.logger.error(`Account invitation failed: ${describeError(error)}`);
+    }
+  }
+
   /** Keeps the name and the sign-in email of the account equal to the record. */
   private async syncStudentAccount(
     beneficiaryId: string,
     { email, fullName }: UpdateBeneficiaryDto,
     tx: Transaction,
-  ): Promise<void> {
-    if (email === undefined && fullName === undefined) return;
+  ): Promise<StudentAccountUpdate | null> {
+    if (email === undefined && fullName === undefined) return null;
     try {
-      await this.studentAccounts.update(
+      return await this.studentAccounts.update(
         { beneficiaryId, email, name: fullName },
         tx,
       );
@@ -465,4 +549,27 @@ function toEmailConflict(error: unknown): unknown {
   return error instanceof StudentEmailUniqueViolationError
     ? new EmailInUseException()
     : error;
+}
+
+/** The program must exist in the IES, be active and have the semester. */
+function assertProgramAccepts(
+  {
+    iesId,
+    programId,
+    currentSemester,
+  }: { iesId: string; programId: string; currentSemester: number },
+  program: ProgramReference | null,
+): void {
+  if (!program || program.iesId !== iesId) {
+    throw new NotFoundException(
+      `Program "${programId}" does not exist in IES "${iesId}".`,
+    );
+  }
+  if (!program.active) throw new InactiveProgramException(programId);
+  if (currentSemester > program.durationSemesters) {
+    throw new SemesterOutOfRangeException(
+      currentSemester,
+      program.durationSemesters,
+    );
+  }
 }

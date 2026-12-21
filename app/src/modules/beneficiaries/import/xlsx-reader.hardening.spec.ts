@@ -1,4 +1,4 @@
-// cspell:words fflate openpyxl chartsheet
+// cspell:words fflate openpyxl chartsheet Müller Ünal
 import { readFileSync } from 'node:fs';
 import { Unzip } from 'fflate';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -66,6 +66,18 @@ describe('readFirstWorksheet hardening', () => {
       [
         'an unknown entity',
         '<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>&nbsp;</t></is></c></row></sheetData>',
+      ],
+      [
+        'a NUL character PostgreSQL cannot store',
+        '<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>12&#0;34</t></is></c></row></sheetData>',
+      ],
+      [
+        'a literal control character',
+        '<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>12\u000134</t></is></c></row></sheetData>',
+      ],
+      [
+        'elements nested beyond the depth limit',
+        `<sheetData/><extLst>${'<ext>'.repeat(70)}${'</ext>'.repeat(70)}</extLst>`,
       ],
     ])('rejects %s', (_case, sheetData) => {
       rejects(withSheet(sheetData), 'malformed XML');
@@ -281,6 +293,54 @@ describe('readFirstWorksheet hardening', () => {
         WorkbookFormatError,
       );
     });
+  });
+
+  // Saved by Microsoft Excel 16 through COM automation, with synthetic data
+  // (see test/fixtures/beneficiaries/generate_excel_fixtures.ps1).
+  describe('workbooks written by Microsoft Excel', () => {
+    it.each(['valid-excel-1900.xlsx', 'valid-excel-1904.xlsx'])(
+      'reads %s: shared strings, leading zeros, special characters, dates and a blank row',
+      (name) => {
+        const result = validateWorksheet(
+          readFirstWorksheet(fixture(name), IMPORT_LIMITS),
+        );
+
+        expect(result).toMatchObject({ totalRows: 2, rejectedRows: [] });
+        expect(
+          result.validRows.map(({ row, data }) => [
+            row,
+            data.fullName,
+            data.documentNumber,
+            data.phone,
+            data.originSchool,
+            data.admissionDate,
+            data.currentSemester,
+            data.sex,
+          ]),
+        ).toEqual([
+          [
+            2,
+            "Ñandú Pérez-O'Connor & Cía",
+            '0012345678',
+            '3000000001',
+            'Colegio "Árbol" <Norte>',
+            '2026-08-01',
+            2,
+            'FEMALE',
+          ],
+          [
+            4,
+            'José Müller Ünal',
+            '0000000042',
+            '0300000002',
+            'Institución Educativa Señor de los Milagros',
+            '2026-02-15',
+            1,
+            'NOT_REPORTED',
+          ],
+        ]);
+      },
+    );
   });
 
   describe('workbooks written by openpyxl', () => {

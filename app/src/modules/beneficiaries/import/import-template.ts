@@ -67,6 +67,19 @@ export const IMPORT_LIMITS = {
   maxCellTextLength: 32_767,
 } as const;
 
+/**
+ * Uploads that one instance reviews or imports at the same time, the two
+ * routes together. Measured on a 4-core development machine, not an official
+ * threshold: reading a workbook at the limits blocks the event loop for about
+ * 0.3 s and holds about 55 MiB, so two at once keep the other routes
+ * responsive. An import of 1000 rows, one transaction each, took about 25 s
+ * against PostgreSQL on that machine, which `retryAfterSeconds` covers.
+ */
+export const IMPORT_UPLOADS = {
+  capacity: 2,
+  retryAfterSeconds: 30,
+} as const;
+
 export type ImportLimits = {
   readonly [K in keyof typeof IMPORT_LIMITS]: number;
 };

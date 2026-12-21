@@ -1919,6 +1919,25 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "2 reviews or imports are already running on this server instance; nothing was read. Retry after the seconds in Retry-After.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 30
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2087,6 +2106,25 @@
           },
           "413": {
             "description": "The file exceeds 2 MiB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "2 reviews or imports are already running on this server instance; nothing was read. Retry after the seconds in Retry-After.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "example": 30
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {

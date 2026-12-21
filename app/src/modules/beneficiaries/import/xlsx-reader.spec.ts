@@ -1,4 +1,4 @@
-// cspell:words fflate
+// cspell:words fflate rels
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { buildXlsx } from '../../../../test/support/xlsx-builder.js';
@@ -81,6 +81,34 @@ describe('readFirstWorksheet', () => {
       true,
     );
     expect(read(buildXlsx({ rows: [['a']] })).date1904).toBe(false);
+  });
+
+  it('ignores the workbookPr extension Excel writes inside extLst', () => {
+    const workbook = (date1904: string) =>
+      `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:x15="http://schemas.microsoft.com/office/spreadsheetml/2010/11/main"><workbookPr${date1904}/><sheets><sheet name="Beneficiaries" sheetId="1" r:id="rId1"/></sheets><extLst><ext uri="{140A7094-0E35-4892-8432-C4D2E57EDEB5}"><x15:workbookPr chartTrackingRefBase="1"/></ext></extLst></workbook>`;
+    const withWorkbook = (xml: string) =>
+      buildXlsx({ rows: [['a']], parts: { 'xl/workbook.xml': xml } });
+
+    expect(read(withWorkbook(workbook(' date1904="1"'))).date1904).toBe(true);
+    expect(read(withWorkbook(workbook(''))).date1904).toBe(false);
+  });
+
+  it('takes the first sheet from <sheets>, never from an extension', () => {
+    const relations = `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet9.xml"/></Relationships>`;
+    const file = buildXlsx({
+      rows: [['from sheet1']],
+      parts: {
+        'xl/workbook.xml': `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:x="urn:extension"><extLst><ext uri="{0}"><x:sheet r:id="rId9"/></ext></extLst><sheets><sheet name="Beneficiaries" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+        'xl/_rels/workbook.xml.rels': relations,
+        'xl/worksheets/sheet9.xml':
+          '<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>from sheet9</t></is></c></row></sheetData></worksheet>',
+      },
+    });
+
+    expect(read(file).rows[0]?.cells.get(0)).toEqual({
+      kind: 'text',
+      value: 'from sheet1',
+    });
   });
 
   describe('rejects', () => {

@@ -21,6 +21,17 @@ import {
 
 /** Test double: keeps rows in a map to exercise the service rules. */
 export class InMemoryBeneficiaryDao extends BeneficiaryDao {
+  /**
+   * @param programsInDatabase  What the locked read of a program finds; pass
+   *   the directory of the service, or another one to simulate a program
+   *   changed after the service read it.
+   */
+  constructor(
+    private readonly programsInDatabase: ProgramDirectory = new FakeProgramDirectory(),
+  ) {
+    super();
+  }
+
   readonly rows = new Map<string, Beneficiary>();
   /** Status changes, without the registration row. */
   readonly history: BeneficiaryStatusChange[] = [];
@@ -73,6 +84,35 @@ export class InMemoryBeneficiaryDao extends BeneficiaryDao {
   async findById(id: string, tx?: unknown): Promise<Beneficiary | null> {
     this.readTransactions.push(tx);
     return this.rows.get(id) ?? null;
+  }
+
+  /** One entry per locked read, with the transaction it received. */
+  readonly lockedReads: unknown[] = [];
+
+  /** Transactions that read a program under its shared lock. */
+  readonly lockedPrograms: unknown[] = [];
+
+  async findProgramForShare(
+    programId: string,
+    tx: unknown,
+  ): Promise<ProgramReference | null> {
+    this.lockedPrograms.push(tx);
+    return this.programsInDatabase.findById(programId);
+  }
+
+  async findByIdForUpdate(
+    id: string,
+    tx: unknown,
+  ): Promise<Beneficiary | null> {
+    this.lockedReads.push(tx);
+    return this.rows.get(id) ?? null;
+  }
+
+  /** IES whose schema does not exist yet. */
+  readonly iesWithoutSchema = new Set<string>();
+
+  async isIesReady(iesId: string): Promise<boolean> {
+    return !this.iesWithoutSchema.has(iesId);
   }
 
   async isDocumentNumberRegistered(documentNumber: string): Promise<boolean> {

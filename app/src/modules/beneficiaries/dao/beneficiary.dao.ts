@@ -2,6 +2,7 @@ import type { BaseEntity } from '../../../common/entities/base.entity.js';
 import type { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
 import type { Transaction } from '../../../common/ports/transaction-runner.js';
 import type { BeneficiaryQueryDto } from '../dto/beneficiary-query.dto.js';
+import type { ProgramReference } from '../program-directory.js';
 import type {
   Beneficiary,
   BeneficiaryStatusChange,
@@ -74,6 +75,29 @@ export abstract class BeneficiaryDao {
   /** Throws {@link DuplicateDocumentNumberError} on a duplicate document. */
   abstract create(data: NewBeneficiary, tx?: Transaction): Promise<Beneficiary>;
   abstract findById(id: string, tx?: Transaction): Promise<Beneficiary | null>;
+  /**
+   * Loads the beneficiary inside `tx` and locks its row (`SELECT ... FOR
+   * UPDATE`) until the transaction ends, so two edits of the same record run
+   * one after the other and each one audits the values the other left.
+   */
+  abstract findByIdForUpdate(
+    id: string,
+    tx: Transaction,
+  ): Promise<Beneficiary | null>;
+  /**
+   * Reads the program inside `tx` and holds a shared lock on its row (`FOR
+   * SHARE`) until the transaction ends: a concurrent deactivation either
+   * waits for this registration or is seen by it, never slips in between.
+   */
+  abstract findProgramForShare(
+    programId: string,
+    tx: Transaction,
+  ): Promise<ProgramReference | null>;
+  /**
+   * Whether the schema of the IES already exists, so beneficiaries can be
+   * stored in it. Reads only: it creates nothing.
+   */
+  abstract isIesReady(iesId: string): Promise<boolean>;
   /** Looks in every IES, through the global beneficiary index. */
   abstract isDocumentNumberRegistered(
     documentNumber: string,

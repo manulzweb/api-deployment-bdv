@@ -22,6 +22,19 @@ const MALFORMED_XML = 'The workbook contains malformed XML.';
  * a tag with hundreds of thousands would cost seconds of CPU and tens of MiB.
  */
 const MAX_ATTRIBUTES_PER_ELEMENT = 64;
+/**
+ * SpreadsheetML nests a few levels (worksheet, sheetData, row, c, is, r, t;
+ * extension lists add some more). Without a bound, 8 MiB of "<a>" would keep
+ * millions of open names in memory.
+ */
+const MAX_ELEMENT_DEPTH = 64;
+/**
+ * Characters outside the XML 1.0 `Char` production (NUL and the other C0
+ * controls, lone surrogates, U+FFFE and U+FFFF). PostgreSQL cannot store NUL
+ * in text, so letting one through would fail the import with a server error.
+ */
+const NON_XML_CHARACTER =
+  /[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/u;
 const XML_NAME = /^[A-Za-z_][\w.-]*(?::[A-Za-z_][\w.-]*)?$/;
 const ATTRIBUTE = /\s+([^\s=]+)\s*=\s*(?:"([^"<]*)"|'([^'<]*)')/y;
 const TRAILING_SPACE = /\s*$/y;
@@ -45,6 +58,7 @@ interface ScanState {
  * this small subset is needed and anything outside it is refused.
  */
 export function scanXml(xml: string, handlers: XmlHandlers): void {
+  if (NON_XML_CHARACTER.test(xml)) throw new WorkbookFormatError(MALFORMED_XML);
   const state: ScanState = { open: [], sawRoot: false, rootClosed: false };
   let position = 0;
 
@@ -122,6 +136,9 @@ function readElement(
   const name = localName(qualified);
   handlers.open?.(name, readAttributes(body.slice(nameEnd)));
   if (!selfClosing) {
+    if (state.open.length >= MAX_ELEMENT_DEPTH) {
+      throw new WorkbookFormatError(MALFORMED_XML);
+    }
     state.open.push(qualified);
     return end + 1;
   }
@@ -223,9 +240,12 @@ function resolveReference(reference: string): string {
 
 function fromCodePoint(codePoint: number): string {
   try {
-    return String.fromCodePoint(codePoint);
+    const character = String.fromCodePoint(codePoint);
+    // `&#0;` is as forbidden as a literal NUL.
+    if (NON_XML_CHARACTER.test(character)) throw new RangeError();
+    return character;
   } catch {
-    // A code point outside Unicode is a broken file, not a server error.
+    // A code point outside Unicode or XML is a broken file, not a server error.
     throw new WorkbookFormatError(MALFORMED_XML);
   }
 }

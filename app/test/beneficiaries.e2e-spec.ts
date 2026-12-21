@@ -1,5 +1,6 @@
+import { request as httpRequest } from 'node:http';
 import { Module } from '@nestjs/common';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Role } from '../src/common/enums/index.js';
 import { AuditLogger } from '../src/common/ports/audit-logger.js';
 import { TenantTransactionRunner } from '../src/common/ports/tenant-transaction-runner.js';
@@ -23,6 +24,7 @@ import {
 import {
   IMPORT_COLUMNS,
   IMPORT_LIMITS,
+  IMPORT_UPLOADS,
 } from '../src/modules/beneficiaries/import/import-template.js';
 import {
   IesDirectory,
@@ -46,8 +48,8 @@ import {
 import { TestApi, type ApiSession } from './support/test-api.js';
 import { buildXlsx, type CellInput } from './support/xlsx-builder.js';
 
-const dao = new InMemoryBeneficiaryDao();
 const programs = new FakeProgramDirectory();
+const dao = new InMemoryBeneficiaryDao(programs);
 const transactions = new FakeTenantTransactionRunner();
 const audit = new RecordingAuditLogger();
 const studentAccounts = new InMemoryStudentAccountDao();
@@ -730,6 +732,114 @@ describe('Beneficiaries (e2e)', () => {
       ).toMatchObject({
         importedRows: 0,
         rejected: [{ row: 2, reason: 'INVALID_ROW' }],
+      });
+    });
+
+    describe('concurrent uploads', () => {
+      const review = (session: ApiSession, file: Buffer) =>
+        session
+          .post('/beneficiaries/import/validate')
+          .attach('file', file, 'list.xlsx');
+      /** Rows whose document starts with 77 wait in the service until `release`. */
+      const holdInService = () => {
+        let release = () => {};
+        const released = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        const waiting: Array<{ count: number; resolve: () => void }> = [];
+        let entered = 0;
+        const isEmailInUse = studentAccounts.isEmailInUse.bind(studentAccounts);
+        const spy = vi
+          .spyOn(studentAccounts, 'isEmailInUse')
+          .mockImplementation(async (email) => {
+            if (!email.startsWith('77')) return isEmailInUse(email);
+            entered += 1;
+            for (const wait of waiting)
+              if (wait.count === entered) wait.resolve();
+            await released;
+            return false;
+          });
+        return {
+          /** Resolves once `count` held rows are inside the service. */
+          reached: (count: number) =>
+            new Promise<void>((resolve) => {
+              if (entered >= count) resolve();
+              else waiting.push({ count, resolve });
+            }),
+          release: () => {
+            release();
+            spy.mockRestore();
+          },
+        };
+      };
+      const expectTooManyUploads = (response: {
+        body: unknown;
+        headers: Record<string, string>;
+      }) => {
+        expectError(response.body, 429);
+        expect(response.headers['retry-after']).toBe(
+          String(IMPORT_UPLOADS.retryAfterSeconds),
+        );
+      };
+
+      it('should answer 429 on both routes while the permits are taken, and accept uploads again afterwards', async () => {
+        const held = holdInService();
+        const running = [
+          review(admin, workbook(workbookRow('7700000001'))),
+          upload(admin, workbook(workbookRow('7700000002'))),
+        ].map((test) => test.then((response) => response.status));
+        await held.reached(IMPORT_UPLOADS.capacity);
+
+        expectTooManyUploads(
+          await review(admin, workbook(workbookRow('7600000001'))).expect(429),
+        );
+        expectTooManyUploads(
+          await upload(admin, workbook(workbookRow('7600000002'))).expect(429),
+        );
+        // Other routes are not limited.
+        await admin.get('/beneficiaries').expect(200);
+        expect(dao.rows.has('7600000002')).toBe(false);
+
+        held.release();
+        await expect(Promise.all(running)).resolves.toEqual([200, 200]);
+        await review(admin, workbook(workbookRow('7600000003'))).expect(200);
+      });
+
+      it('should return the permit of an upload the client abandons halfway', async () => {
+        const held = holdInService();
+        const parked = review(admin, workbook(workbookRow('7700000011'))).then(
+          (response) => response.status,
+        );
+        await held.reached(1);
+        // An upload that never ends, sent while the server listens for the
+        // parked review. The probe answers 429 once both hold a permit.
+        const target = admin.post('/beneficiaries/import/validate');
+        const abandoned = httpRequest(target.url, {
+          method: 'POST',
+          headers: {
+            Authorization: String(target.get('Authorization')),
+            'Content-Type': 'multipart/form-data; boundary=held',
+          },
+        });
+        abandoned.on('error', () => undefined);
+        abandoned.write(
+          '--held\r\nContent-Disposition: form-data; name="file"; filename="list.xlsx"\r\n\r\nPK',
+        );
+        const probe = () =>
+          review(admin, workbook(workbookRow('7600000011'))).then(
+            (response) => response.status,
+          );
+        await vi.waitFor(async () => expect(await probe()).toBe(429), {
+          timeout: 5_000,
+        });
+
+        abandoned.destroy();
+
+        await vi.waitFor(async () => expect(await probe()).toBe(200), {
+          timeout: 5_000,
+        });
+        held.release();
+        await expect(parked).resolves.toBe(200);
       });
     });
 

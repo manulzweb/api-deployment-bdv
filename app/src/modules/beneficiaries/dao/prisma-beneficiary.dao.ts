@@ -1,11 +1,16 @@
+// cspell:words pkey
 import { Injectable } from '@nestjs/common';
+import { z } from 'zod';
 import type { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
 import { BeneficiaryStatus } from '../../../common/enums/index.js';
 import type { Transaction } from '../../../common/ports/transaction-runner.js';
 import { PrismaService } from '../../../database/prisma.service.js';
-import { TenantPrismaService } from '../../../database/tenant-prisma.service.js';
+import {
+  IesSchemaNotFoundError,
+  TenantPrismaService,
+} from '../../../database/tenant-prisma.service.js';
 import { Prisma } from '../../../generated/prisma/client.js';
-import type { Prisma as TenantPrisma } from '../../../generated/prisma-tenant/client.js';
+import { Prisma as TenantPrisma } from '../../../generated/prisma-tenant/client.js';
 import type { BeneficiaryStatus as TenantBeneficiaryStatus } from '../../../generated/prisma-tenant/client.js';
 import type {
   Beneficiary,
@@ -25,7 +30,24 @@ import {
   type BeneficiaryRows,
   type NewBeneficiary,
 } from './beneficiary.dao.js';
+import type { ProgramReference } from '../program-directory.js';
 import { calendarDateToUtcDate, dateToCalendarDate } from './calendar-date.js';
+
+/** Unique indexes that reject a document number already registered. */
+const DOCUMENT_UNIQUE_INDEXES = [
+  'beneficiaries_document_number_key',
+  'beneficiary_index_pkey',
+] as const;
+
+/** How the driver adapter reports which unique index a write violated. */
+const documentViolationSchema = z.object({
+  driverAdapterError: z.object({
+    cause: z.object({
+      kind: z.literal('UniqueConstraintViolation'),
+      constraint: z.object({ index: z.enum(DOCUMENT_UNIQUE_INDEXES) }),
+    }),
+  }),
+});
 
 /** Reason of the single history row written when a beneficiary is created. */
 const INITIAL_HISTORY_REASON = 'Initial registration';
@@ -90,6 +112,52 @@ export class PrismaBeneficiaryDao extends BeneficiaryDao {
       const row = await client.beneficiary.findUnique({ where: { id } });
       return row ? toBeneficiary(iesId, row) : null;
     });
+  }
+
+  async findByIdForUpdate(
+    id: string,
+    tx: Transaction,
+  ): Promise<Beneficiary | null> {
+    const iesId = await this.tenants.findIesIdOfBeneficiary(id);
+    if (!iesId) return null;
+
+    const client = tx as TenantClient;
+    const schema = await this.tenants.schemaOf(iesId);
+    // Schema name is validated by TenantPrismaService; raw SQL locks the row.
+    await client.$queryRaw(
+      TenantPrisma.sql`SELECT 1 FROM ${TenantPrisma.raw(`"${schema}"`)}."beneficiaries" WHERE "id" = ${id} FOR UPDATE`,
+    );
+    const row = await client.beneficiary.findUnique({ where: { id } });
+    return row ? toBeneficiary(iesId, row) : null;
+  }
+
+  async findProgramForShare(
+    programId: string,
+    tx: Transaction,
+  ): Promise<ProgramReference | null> {
+    const rows = await (tx as TenantClient).$queryRaw<ProgramReference[]>(
+      TenantPrisma.sql`
+        SELECT id, ies_id AS "iesId", active,
+               duration_semesters AS "durationSemesters"
+          FROM public.programs WHERE id = ${programId}
+         FOR SHARE`,
+    );
+    return rows[0] ?? null;
+  }
+
+  async isIesReady(iesId: string): Promise<boolean> {
+    try {
+      await this.tenants.forIes(iesId);
+      return true;
+    } catch (error) {
+      if (
+        error instanceof IesSchemaNotFoundError &&
+        error.problem === 'has no schema yet'
+      ) {
+        return false;
+      }
+      throw error;
+    }
   }
 
   /** The document index is public; the tenant transaction cannot reach it. */
@@ -192,7 +260,9 @@ export class PrismaBeneficiaryDao extends BeneficiaryDao {
       });
     } catch (error) {
       // The trigger of public.beneficiary_index may raise the conflict too.
-      if (isUniqueViolation(error)) throw new DuplicateDocumentNumberError();
+      if (isDocumentUniqueViolation(error)) {
+        throw new DuplicateDocumentNumberError();
+      }
       throw error;
     }
   }
@@ -256,7 +326,6 @@ function toWhere({
   if (cohortYear !== undefined)
     conditions.push(Prisma.sql`cohort_year = ${cohortYear}`);
   if (sex !== undefined) conditions.push(Prisma.sql`sex = ${sex}`);
-  if (sex !== undefined) conditions.push(Prisma.sql`sex = ${sex}`);
   if (search !== undefined) {
     const pattern = likePattern(search);
     conditions.push(Prisma.sql`
@@ -291,14 +360,17 @@ function tenantStatus(status: string): TenantBeneficiaryStatus {
   return status as TenantBeneficiaryStatus;
 }
 
-function isUniqueViolation(error: unknown): boolean {
-  if (error instanceof Prisma.PrismaClientKnownRequestError) {
-    return error.code === 'P2002';
-  }
-  if (typeof error !== 'object' || error === null || !('code' in error)) {
-    return false;
-  }
-  return error.code === '23505';
+/**
+ * Only the two indexes that hold the document number mean a duplicate
+ * document: the one of the tenant table and the primary key of
+ * public.beneficiary_index, which the sync trigger fills. Any other unique
+ * violation is a different problem and must not answer as a duplicate.
+ */
+function isDocumentUniqueViolation(error: unknown): boolean {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    documentViolationSchema.safeParse(error.meta).success
+  );
 }
 
 function toBeneficiary(iesId: string, row: StoredBeneficiary): Beneficiary {
