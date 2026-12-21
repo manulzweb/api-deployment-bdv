@@ -156,6 +156,8 @@ function corsOptions(origins: string[], production: boolean): CorsOptions {
           );
         },
     credentials: true,
+    // The browser can read the file name of a download and the URL of a new resource.
+    exposedHeaders: ['Content-Disposition', 'Location'],
     methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: [
       'Content-Type',
