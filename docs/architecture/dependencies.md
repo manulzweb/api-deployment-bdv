@@ -1,0 +1,50 @@
+# Dependencias
+
+> Rama documentada: `feature/mvp-pendientes` · Commit: `1fb824f59b169f6f4a853d5e63c681632dc1bb45`
+
+## Internas
+
+El grafo y la tabla completos, generados desde el código, están en [module-dependencies.md](../diagrams/architecture/module-dependencies.md).
+
+- **Módulos más usados:** `academic-periods` (7 módulos), después `ies` y `risk` (5) y `mail` (4).
+- **Módulo con más dependencias:** `promotions` (periodos, fichas, beneficiarios, modelos, riesgo y autorreportes).
+- **Sin dependencias de otros módulos de negocio:** `alert-actions`, `dashboard`, `health`, `programs`, `risk`, `audit`, `mail` y `storage` (`auth` se trata como transversal).
+- **`common` no importa de `modules/`:** confirmado; también lo comprueba `check:structure`.
+- **`common` ↔ `database`:** `database` implementa puertos de `common`, y [`audit.interceptor.ts`](../../app/src/common/interceptors/audit.interceptor.ts) importa `PrismaService`.
+- **Ciclo entre módulos de negocio:** `ies` → `grading-models` → `ies` (y por `academic-periods`). En Nest no hay ciclo porque `GradingModelsModule` es `@Global` y `IesModule` inyecta el adaptador como opcional ([`ies.module.ts`](../../app/src/modules/ies/ies.module.ts#L20)).
+- **Imports sin pasar por el módulo de Nest:** `grading-models` usa un esquema de `risk`, y `notifications` usa reglas puras de `risk` y `self-reports`.
+- **Proveedor repetido:** `beneficiaries`, `condonation-plans` y `evidences` vuelven a registrar `TenantTransactionRunner`, que ya exporta el `PrismaModule` global.
+
+### Acoplamiento por datos
+
+El grafo de imports no muestra que varios DAO consultan directamente tablas o vistas de otros dominios. Por ejemplo, los de `promotions`, `risk`, `condonation-plans` y `notifications` leen `beneficiaries`; los de `dashboard` y `reports` leen las vistas `public.v_*`; y el de `risk` lee entrevistas, autorreportes, planes y promociones.
+
+## Externas (producción)
+
+Fuente: [`package.json`](../../app/package.json).
+
+| Paquete                                         | Uso                                                                                         |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `@nestjs/common, core, platform-express`        | Framework HTTP sobre Express; la subida de archivos usa multer a través de platform-express |
+| `express`                                       | Parsers, rutas de better-auth y tipos                                                       |
+| `@nestjs/config`                                | Configuración y `.env`                                                                      |
+| `@nestjs/authentication, @nestjs/authorization` | Guards globales, JWT/JWKS y políticas                                                       |
+| `@nestjs/throttler`                             | Rate limiting en memoria                                                                    |
+| `@nestjs/swagger`                               | OpenAPI y Swagger UI                                                                        |
+| `@nestjs-modules/mailer`                        | Envío SMTP                                                                                  |
+| `better-auth`                                   | Cuentas, sesiones, JWT, recuperación                                                        |
+| `@prisma/adapter-pg, @prisma/client`            | ORM; `@prisma/client` es la base de los clientes generados en `src/generated`               |
+| `pg`                                            | Pools de conexión                                                                           |
+| `zod`                                           | Validación y tipos                                                                          |
+| `helmet, cookie-parser, csrf-csrf`              | Cabeceras, cookies y CSRF                                                                   |
+| `fflate`                                        | Compresión ZIP de los libros XLSX                                                           |
+| `rxjs, reflect-metadata`                        | Requisitos de NestJS                                                                        |
+| `@fastify/static`                               | Sin `import` en `app/src`; la API usa Express. Conviene confirmar si sigue siendo necesario |
+
+## Herramientas de desarrollo
+
+Nest CLI, TypeScript, Prisma CLI, Vitest, Supertest, Testcontainers, oxlint, ESLint, Prettier, knip, cspell, Spectral, husky, lint-staged y commitlint. Se describen en [desarrollo](../development/contributing.md) y [pruebas](../testing/README.md).
+
+## Servicios en ejecución
+
+PostgreSQL 16 y un servidor SMTP. Redis figura en Compose pero el código no lo usa.

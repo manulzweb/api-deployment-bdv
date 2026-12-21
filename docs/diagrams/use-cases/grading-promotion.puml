@@ -1,0 +1,67 @@
+@startuml
+left to right direction
+actor "Administrador" as AD
+actor "Supervisor" as SU
+actor "Operador IES" as OP
+actor "Estudiante" as ST
+actor "Sistema" as SY
+rectangle "grading-promotion" {
+  usecase "UC-080 Consultar plantillas de modelos" as UC080
+  usecase "UC-081 Crear modelo de calificación" as UC081
+  usecase "UC-082 Consultar catálogo de modelos y versiones" as UC082
+  usecase "UC-083 Editar versión en borrador" as UC083
+  usecase "UC-084 Publicar versión" as UC084
+  usecase "UC-085 Crear nueva versión desde la publicada" as UC085
+  usecase "UC-086 Asignar versión a IES o programa" as UC086
+  usecase "UC-087 Consultar asignaciones de una IES" as UC087
+  usecase "UC-088 Evaluar promoción de un periodo cerrado" as UC088
+  usecase "UC-089 Consultar evaluaciones de promoción" as UC089
+  usecase "UC-090 Ajustar clasificación manualmente" as UC090
+  usecase "UC-091 Solicitar excepción de promoción" as UC091
+  usecase "UC-092 Consultar excepciones" as UC092
+  usecase "UC-093 Aprobar o rechazar excepción" as UC093
+  usecase "UC-094 Ejecutar promoción individual o masiva" as UC094
+  usecase "UC-095 Consultar historial de promociones" as UC095
+  usecase "UC-096 Consultar plan de mejora" as UC096
+  usecase "UC-097 Evaluar automáticamente al cerrar un periodo" as UC097
+}
+AD --> UC080
+AD --> UC081
+AD --> UC082
+AD --> UC083
+AD --> UC084
+AD --> UC085
+AD --> UC086
+AD --> UC087
+AD --> UC088
+AD --> UC089
+AD --> UC090
+AD --> UC091
+AD --> UC092
+AD --> UC093
+AD --> UC094
+AD --> UC095
+AD --> UC096
+SU --> UC082
+SU --> UC087
+SU --> UC089
+SU --> UC092
+SU --> UC095
+SU --> UC096
+OP --> UC080
+OP --> UC082
+OP --> UC086
+OP --> UC087
+OP --> UC088
+OP --> UC089
+OP --> UC090
+OP --> UC091
+OP --> UC092
+OP --> UC094
+OP --> UC095
+OP --> UC096
+ST --> UC082
+ST --> UC095
+ST --> UC096
+SY --> UC097
+@enduml

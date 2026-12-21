@@ -1,0 +1,65 @@
+@startuml institutions
+left to right direction
+actor ADMIN
+actor SUPERVISOR
+actor IES_OPERATOR
+actor STUDENT
+actor "Sistema" as SYS
+rectangle institutions {
+  usecase "UC-020 Registrar IES" as UC020
+  usecase "UC-021 Consultar IES" as UC021
+  usecase "UC-022 Actualizar datos y estado de IES" as UC022
+  usecase "UC-023 Activar IES al asignar modelo" as UC023
+  usecase "UC-024 Registrar programa académico" as UC024
+  usecase "UC-025 Editar programa académico" as UC025
+  usecase "UC-026 Activar o desactivar programa" as UC026
+  usecase "UC-027 Consultar programas" as UC027
+  usecase "UC-028 Consultar totales de programas" as UC028
+  usecase "UC-029 Registrar periodo académico" as UC029
+  usecase "UC-030 Editar periodo académico" as UC030
+  usecase "UC-031 Consultar periodos académicos" as UC031
+  usecase "UC-032 Abrir periodo" as UC032
+  usecase "UC-033 Cerrar periodo" as UC033
+  usecase "UC-034 Reabrir periodo" as UC034
+  usecase "UC-035 Consultar configuración por IES de un periodo" as UC035
+  usecase "UC-036 Prorrogar plazo de notas de una IES" as UC036
+  usecase "UC-037 Solicitar cierre del periodo por IES" as UC037
+  usecase "UC-038 Aprobar cierre por IES" as UC038
+  usecase "UC-039 Rechazar cierre por IES" as UC039
+}
+ADMIN --> UC020
+ADMIN --> UC021
+ADMIN --> UC022
+ADMIN --> UC024
+ADMIN --> UC025
+ADMIN --> UC026
+ADMIN --> UC027
+ADMIN --> UC028
+ADMIN --> UC029
+ADMIN --> UC030
+ADMIN --> UC031
+ADMIN --> UC032
+ADMIN --> UC033
+ADMIN --> UC034
+ADMIN --> UC035
+ADMIN --> UC036
+ADMIN --> UC038
+ADMIN --> UC039
+SUPERVISOR --> UC021
+SUPERVISOR --> UC027
+SUPERVISOR --> UC028
+SUPERVISOR --> UC031
+SUPERVISOR --> UC035
+IES_OPERATOR --> UC021
+IES_OPERATOR --> UC027
+IES_OPERATOR --> UC028
+IES_OPERATOR --> UC031
+IES_OPERATOR --> UC035
+STUDENT --> UC021
+STUDENT --> UC027
+STUDENT --> UC028
+STUDENT --> UC031
+STUDENT --> UC035
+IES_OPERATOR --> UC037
+SYS --> UC023
+@enduml

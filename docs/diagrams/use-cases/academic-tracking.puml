@@ -1,0 +1,49 @@
+@startuml academic-tracking
+' Rama feature/mvp-pendientes, commit 1fb824f59b169f6f4a853d5e63c681632dc1bb45.
+left to right direction
+actor "Administrador" as A
+actor "Supervisor" as S
+actor "Operador IES" as O
+actor "Estudiante" as E
+actor "Sistema" as Y
+rectangle "Seguimiento académico" {
+  usecase "UC-060 Abrir ficha de seguimiento" as U060
+  usecase "UC-061 Generar fichas al abrir un periodo" as U061
+  usecase "UC-062 Crear o alinear ficha por promoción" as U062
+  usecase "UC-063 Consultar el consolidado de seguimiento" as U063
+  usecase "UC-064 Consultar una ficha" as U064
+  usecase "UC-065 Registrar o enviar nota de corte" as U065
+  usecase "UC-066 Corregir una nota enviada" as U066
+  usecase "UC-067 Consultar el historial de una nota" as U067
+  usecase "UC-068 Actualizar métricas e inglés" as U068
+  usecase "UC-069 Calcular notas, estado y advertencias" as U069
+  usecase "UC-070 Solicitar el cierre de una ficha" as U070
+  usecase "UC-071 Aprobar y cerrar una ficha" as U071
+  usecase "UC-072 Devolver una ficha para corrección" as U072
+}
+O --> U060
+O --> U063
+O --> U064
+O --> U065
+O --> U066
+O --> U067
+O --> U068
+O --> U070
+A --> U063
+A --> U064
+A --> U067
+A --> U071
+A --> U072
+S --> U063
+S --> U064
+S --> U067
+E --> U063
+E --> U064
+E --> U067
+Y --> U061
+Y --> U062
+Y --> U069
+U065 ..> U069 : <<include>>
+U066 ..> U069 : <<include>>
+U068 ..> U069 : <<include>>
+@enduml

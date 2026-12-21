@@ -1,0 +1,52 @@
+@startuml
+' Rama feature/mvp-pendientes, commit 1fb824f59b169f6f4a853d5e63c681632dc1bb45
+left to right direction
+actor ADMIN
+actor SUPERVISOR
+actor "IES_OPERATOR" as OP
+actor STUDENT
+rectangle "student-support" {
+  usecase "UC-100\nConsultar el banco de preguntas" as U100
+  usecase "UC-101\nConsultar versiones del formulario" as U101
+  usecase "UC-102\nPublicar una versión del formulario" as U102
+  usecase "UC-103\nConsultar disponibilidad del autorreporte" as U103
+  usecase "UC-104\nEnviar autorreporte" as U104
+  usecase "UC-105\nListar autorreportes" as U105
+  usecase "UC-106\nVer el detalle de un autorreporte" as U106
+  usecase "UC-107\nExportar autorreportes a XLSX" as U107
+  usecase "UC-110\nConsultar frecuencia de bienestar" as U110
+  usecase "UC-111\nConfigurar frecuencia de bienestar" as U111
+  usecase "UC-112\nRegistrar indicador de bienestar" as U112
+  usecase "UC-113\nCorregir indicador de bienestar" as U113
+  usecase "UC-114\nListar indicadores de una ficha" as U114
+  usecase "UC-115\nVer un indicador" as U115
+  usecase "UC-116\nConsultar historial de bienestar" as U116
+}
+ADMIN --> U100
+ADMIN --> U101
+ADMIN --> U102
+STUDENT --> U103
+STUDENT --> U104
+ADMIN --> U105
+SUPERVISOR --> U105
+OP --> U105
+STUDENT --> U105
+ADMIN --> U106
+SUPERVISOR --> U106
+OP --> U106
+STUDENT --> U106
+ADMIN --> U107
+SUPERVISOR --> U107
+OP --> U107
+ADMIN --> U110
+OP --> U110
+ADMIN --> U111
+OP --> U112
+OP --> U113
+ADMIN --> U114
+OP --> U114
+ADMIN --> U115
+OP --> U115
+ADMIN --> U116
+OP --> U116
+@enduml
