@@ -32,6 +32,11 @@
 - La semilla de desarrollo simula un año de uso con 450 beneficiarios; cárgala en una base nueva.
 - `NODE_HEAP_MB` pasa a 1024 en `.env.example` y en Compose; con 512 MB la API se quedaba sin memoria al compilar. Copia el valor a tu `.env`.
 - Las evidencias se guardan en una carpeta por estudiante dentro de la de su IES (`NIT/documento/archivo`). Las rutas anteriores siguen válidas.
+- El proceso automático de riesgo ya no evalúa a beneficiarios fuera de `ACTIVE`, `DEFERRED` y `SUSPENDED`.
+- La semilla registra sexo y horas del plan, y escribe en español la modalidad y las notas de revisión.
+- Los reportes son los de `develop` (BDV-020); `schema.prisma` declara `attempts` y `available_at` de `report_exports`.
+
+- El reporte de riesgo muestra los cortes en una fila, y el consolidado de cumplimiento añade la nota normalizada y la fecha de cada autorreporte.
 
 ## Migraciones
 

@@ -7,6 +7,7 @@ import { MAX_JOB_ATTEMPTS } from '../dao/risk.dao.js';
 import {
   RiskAggregation,
   RiskDimension,
+  BeneficiaryStatus,
   RiskLevel,
   RiskTrend,
   RuleOperator,
@@ -47,7 +48,9 @@ function setup() {
     periodExists: vi.fn<RiskDao['periodExists']>(),
     current: vi.fn<RiskDao['current']>(),
     historyPage: vi.fn<RiskDao['historyPage']>(),
-    statusOf: vi.fn<RiskDao['statusOf']>(),
+    statusOf: vi
+      .fn<RiskDao['statusOf']>()
+      .mockResolvedValue(BeneficiaryStatus.ACTIVE),
     load: vi.fn<RiskDao['load']>().mockResolvedValue(context),
     append: vi.fn<RiskDao['append']>().mockResolvedValue(undefined),
     syncAlert: vi.fn<RiskDao['syncAlert']>().mockResolvedValue(undefined),
@@ -135,6 +138,14 @@ describe('RiskEngine', () => {
     const { dao, engine } = setup();
     dao.load.mockResolvedValue(null);
     await engine.process(job);
+    expect(dao.append).not.toHaveBeenCalled();
+    expect(dao.finish).toHaveBeenCalledWith(job, tx);
+  });
+  it('drops the job of someone no longer followed', async () => {
+    const { dao, engine } = setup();
+    dao.statusOf.mockResolvedValue(BeneficiaryStatus.WITHDRAWN);
+    await engine.process(job);
+    expect(dao.load).not.toHaveBeenCalled();
     expect(dao.append).not.toHaveBeenCalled();
     expect(dao.finish).toHaveBeenCalledWith(job, tx);
   });

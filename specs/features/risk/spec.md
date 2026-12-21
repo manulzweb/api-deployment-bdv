@@ -34,7 +34,7 @@ Los siguientes valores son **provisionales**. Para cada indicador se toma el niv
 
 - El autorreporte recalcula el riesgo en la misma transacción en que se guarda. La operación es atómica: si el motor falla, el autorreporte no se guarda y la petición responde `500`.
 - Registrar una promoción recalcula el periodo aunque ya esté cerrado.
-- El resto de cambios entra en la cola `public.risk_jobs`. Un trabajo que falla se reintenta con espera creciente (de 60 s hasta 1 h) y tras cinco intentos queda con `failed_at` hasta que un cambio lo vuelva a encolar.
+- El resto de cambios entra en la cola `public.risk_jobs`. Un trabajo que falla se reintenta con espera creciente (de 60 s hasta 1 h) y tras cinco intentos queda con `failed_at` hasta que un cambio lo vuelva a encolar. Los trabajos de beneficiarios fuera de `ACTIVE`, `DEFERRED` y `SUSPENDED` se descartan sin evaluar, igual que el recálculo manual responde `409`.
 - El recálculo manual solo admite beneficiarios activos, aplazados o suspendidos; en otro estado responde `409`.
 
 ## Acceso y trazabilidad

@@ -70,6 +70,21 @@ describe('reportWorkbook', () => {
     );
   });
 
+  it('shows every cutoff in the risk report and every date of the self-reports', () => {
+    const headers = (type: ReportType) =>
+      REPORT_COLUMNS[type].map(({ header }) => header);
+
+    expect(headers(ReportType.RISK)).toEqual(
+      expect.arrayContaining(['Corte 1', 'Corte 4', 'Corte 6']),
+    );
+    expect(headers(ReportType.COMPLIANCE)).toEqual(
+      expect.arrayContaining([
+        'Nota normalizada',
+        'Fechas de los autorreportes',
+      ]),
+    );
+  });
+
   it('has no objectives column in the plans report', () => {
     const headers = REPORT_COLUMNS[ReportType.CONDONATION_PLANS].map(
       ({ header }) => header,

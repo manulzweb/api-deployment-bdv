@@ -1,3 +1,4 @@
+import { RISK_TRACKED_STATUSES } from '../rules/risk-defaults.js';
 import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
@@ -120,9 +121,15 @@ export class RiskEngine extends RiskEvaluator {
       this.evaluate(closed, tx),
     );
   }
-  process(job: RiskJob) {
-    return this.transactions.run(job.iesId, async (tx) => {
-      await this.evaluate(job, tx);
+  /**
+   * A queued job of someone who left the program or finished it is dropped:
+   * their risk is no longer followed.
+   */
+  async process(job: RiskJob) {
+    const status = await this.dao.statusOf(job.beneficiaryId, job.iesId);
+    const tracked = !!status && RISK_TRACKED_STATUSES.includes(status);
+    await this.transactions.run(job.iesId, async (tx) => {
+      if (tracked) await this.evaluate(job, tx);
       await this.dao.finish(job, tx);
     });
   }

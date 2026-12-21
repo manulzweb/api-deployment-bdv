@@ -114,7 +114,7 @@ BEGIN
 
     -- The trigger fills public.beneficiary_index.
     INSERT INTO beneficiaries (id, full_name, document_number, email, phone, origin_school,
-      program_id, current_semester, admission_date, cohort_year, status, updated_at)
+      program_id, current_semester, admission_date, cohort_year, status, sex, updated_at)
     SELECT 'sim-ben-' || v_tag || '-' || n,
            (ARRAY['Isabella','Samuel','Mariana','Andrés','Luciana','Nicolás','Sofía','José David',
                   'Daniela','Sebastián','Gabriela','Juan Pablo','Valeria','Mateo','Salomé','Emilio','Sara'])[1+k%17]
@@ -127,7 +127,8 @@ BEGIN
            p.id, 3 + 2*(k%3),
            make_date(2025-k%3,7,15), 2025-k%3,
            (CASE WHEN n > v_ies.active THEN (ARRAY['DEFERRED','SUSPENDED','BENEFIT_LOST','WITHDRAWN'])[1+n%4]
-                 ELSE 'ACTIVE' END)::"BeneficiaryStatus", now()
+                 ELSE 'ACTIVE' END)::"BeneficiaryStatus",
+           (ARRAY['FEMALE','MALE'])[1+k%2]::"BeneficiarySex", now()
     FROM generate_series(1, v_ies.students) AS n
     CROSS JOIN LATERAL (SELECT v_ies.base+n AS k) student
     JOIN public.programs p ON p.ies_id = v_ies.id AND p.id = v_ies.id || '-' ||
@@ -382,7 +383,7 @@ BEGIN
     -- Condonation plans of the open period: rejected ones among failed students,
     -- the ones in review among low-risk students, the rest running or approved.
     INSERT INTO condonation_plans (id, beneficiary_id, period_id, modality, year, description,
-      duration_value, duration_unit, start_date, end_date, status, rejection_count, review_notes,
+      duration_value, duration_unit, intensity_hours, start_date, end_date, status, rejection_count, review_notes,
       created_by_id, approved_by_id, approved_at, updated_at)
     WITH special AS (
       SELECT d.id, CASE WHEN d.profile = 'FAILED' THEN 'REJECTED' ELSE 'IN_REVIEW' END AS status
@@ -403,11 +404,11 @@ BEGIN
       UNION ALL
       SELECT id, status FROM rest WHERE position <= v_ies.in_progress + v_ies.approved
     )
-    SELECT p.id || '-plan', p.id, 'sim-period-2026-2', 'community service', 2026,
-           'Support secondary school students with reading and mathematics', 40, 'HOURS',
+    SELECT p.id || '-plan', p.id, 'sim-period-2026-2', 'Servicio comunitario', 2026,
+           'Acompañamiento en lectura y matemáticas a estudiantes de secundaria', 40, 'HOURS', 40,
            '2026-08-01', '2026-12-20', p.status::"CondonationPlanStatus",
            CASE WHEN p.status = 'REJECTED' THEN 2 ELSE 0 END,
-           CASE WHEN p.status = 'REJECTED' THEN 'The activities do not match the modality.' END,
+           CASE WHEN p.status = 'REJECTED' THEN 'Las actividades no corresponden a la modalidad.' END,
            v_operator,
            CASE WHEN p.status IN ('IN_PROGRESS', 'APPROVED') THEN v_supervisor END,
            CASE WHEN p.status IN ('IN_PROGRESS', 'APPROVED') THEN '2026-07-30T15:00Z'::timestamptz END,

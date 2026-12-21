@@ -181,6 +181,10 @@ Pendientes de definición (provisionales hasta que se confirmen):
 - **«Estado» de cada autorreporte** (§9.4): el modelo no guarda un estado aparte de la tendencia; se exporta la tendencia y el número realizado. Un estudiante sin autorreporte muestra `0` (§13 pide marcar «No diligenció», P-6).
 - **Varios planes en un periodo:** se toma el más reciente por `created_at`.
 
+## Reporte de riesgo (§9.3)
+
+Los cortes del estudiante van en una fila, `Corte 1` a `Corte 6` (un modelo admite de 1 a 6), con la nota enviada de cada uno.
+
 ## Reglas de negocio y seguridad
 
 - Orden de las guardas al pedir: cuerpo válido (`400`) → permiso (`403`) → reporte restringido al administrador (`403`) → alcance de IES, programa, periodo y estudiante (`404`) → exportaciones activas del usuario (`409`) → guardar `PENDING` → encolar.

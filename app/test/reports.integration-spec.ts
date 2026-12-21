@@ -112,6 +112,45 @@ it('exports all filtered rows with real migrations, owner isolation and audit', 
       new Set(stored[0]?.dates),
     );
 
+    // The SQL gives each column its value: the risk report repeats the cutoffs
+    // of the grades report, and compliance adds the normalized grade.
+    const rowsOf = async (reportType: ReportType) => {
+      const rows: unknown[][] = [];
+      await data.runInSnapshot((tx) =>
+        data.readRows({ reportType }, tx, (batch) => rows.push(...batch)),
+      );
+      // By document and period, the second and seventh columns.
+      return new Map(
+        rows.map((row) => [
+          `${String(row[1])} ${String(row[6])}`,
+          Object.fromEntries(
+            REPORT_COLUMNS[reportType].map(({ header }, i) => [header, row[i]]),
+          ),
+        ]),
+      );
+    };
+    const grades = await rowsOf(ReportType.GRADES);
+    const risk = await rowsOf(ReportType.RISK);
+    const compliance = await rowsOf(ReportType.COMPLIANCE);
+    const shared = ['Corte 1', 'Corte 2', 'Corte 3', 'Corte 4', 'Nota final'];
+    for (const [key, row] of grades) {
+      for (const header of shared) {
+        expect(risk.get(key)?.[header]).toEqual(row[header]);
+      }
+      expect(compliance.get(key)?.['Nota normalizada']).toEqual(
+        row['Nota normalizada'],
+      );
+    }
+    expect([...grades.values()].some((row) => row['Corte 1'] !== null)).toBe(
+      true,
+    );
+    for (const row of compliance.values()) {
+      const dates = String(row['Fechas de los autorreportes'] ?? '');
+      expect(dates.match(/\d{2}\/\d{2}\/\d{4}/g) ?? []).toHaveLength(
+        Number(row['Autorreportes']),
+      );
+    }
+
     // A transient failure waits before the export can be taken again.
     await exports.create(owner, { reportType: ReportType.RISK });
     const first = required(await exports.claimNext(), 'first attempt');
