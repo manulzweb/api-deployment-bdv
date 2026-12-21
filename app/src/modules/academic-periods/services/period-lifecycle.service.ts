@@ -15,9 +15,11 @@ import {
   type Transaction,
 } from '../../../common/ports/transaction-runner.js';
 import {
+  ACADEMIC_PERIOD_CLOSED_EVENT,
   ACADEMIC_PERIOD_OPENED_EVENT,
   PERIOD_AUDIT_ENTITY,
   type AcademicPeriod,
+  type AcademicPeriodClosedEvent,
   type AcademicPeriodOpenedEvent,
 } from '../academic-periods.types.js';
 import type { ClosePeriodDto } from '../dto/close-period.dto.js';
@@ -63,17 +65,26 @@ export class PeriodLifecycleService {
     return opened;
   }
 
-  close(
+  async close(
     id: string,
     { reason }: ClosePeriodDto,
     user: AuthUser,
   ): Promise<AcademicPeriod> {
-    return this.transition(id, user, {
+    const closed = await this.transition(id, user, {
       from: PeriodStatus.OPEN,
       to: PeriodStatus.CLOSED,
       action: 'STATUS_CHANGE',
       reason: reason,
     });
+
+    const event: AcademicPeriodClosedEvent = {
+      periodId: closed.id,
+      code: closed.code,
+      userId: user.id,
+      closedAt: new Date(),
+    };
+    await this.events.publish(ACADEMIC_PERIOD_CLOSED_EVENT, event);
+    return closed;
   }
 
   reopen(

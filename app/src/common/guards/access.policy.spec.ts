@@ -43,6 +43,9 @@ describe('AccessPolicy', () => {
     expect(policy.canAccessStudent(student, { id: 's3', iesId: 'ies-a' })).toBe(
       false,
     );
+    expect(policy.canAccessStudent(student, { id: 's1', iesId: 'ies-b' })).toBe(
+      false,
+    );
     expect(policy.canAccessStudent(admin, { id: 's9', iesId: 'ies-z' })).toBe(
       true,
     );
@@ -107,6 +110,32 @@ describe('AccessPolicy', () => {
           delegatesGradingModel: true,
         }),
       ).toBe(false);
+    });
+  });
+
+  describe('wellbeing indicators (HU-12)', () => {
+    const holdersOf = (permission: Permission) =>
+      Object.values(Role).filter((role) =>
+        PERMISSIONS_BY_ROLE[role].includes(permission),
+      );
+
+    it('only the operator registers and corrects them', () => {
+      expect(holdersOf(Permission.WELLBEING_RECORD)).toEqual([
+        Role.IES_OPERATOR,
+      ]);
+    });
+
+    it('only the Admin and the operator read them: reports:view is not enough', () => {
+      expect(holdersOf(Permission.WELLBEING_VIEW)).toEqual([
+        Role.ADMIN,
+        Role.IES_OPERATOR,
+      ]);
+      expect(PERMISSIONS_BY_ROLE[Role.STUDENT]).toContain(
+        Permission.REPORTS_VIEW,
+      );
+      expect(PERMISSIONS_BY_ROLE[Role.SUPERVISOR]).toContain(
+        Permission.REPORTS_VIEW,
+      );
     });
   });
 

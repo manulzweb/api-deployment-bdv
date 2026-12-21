@@ -34,7 +34,11 @@ describe('Academic periods (e2e)', () => {
   afterAll(() => api?.close());
 
   it('rejects requests without a token', async () => {
-    await api.anonymous().get('/academic-periods').expect(401);
+    const failure = await api.anonymous().get('/academic-periods').expect(401);
+    expect(failure.body).toMatchObject({
+      statusCode: 401,
+      message: expect.anything(),
+    });
   });
 
   it('supports the lifecycle for an administrator', async () => {
@@ -55,9 +59,13 @@ describe('Academic periods (e2e)', () => {
   });
 
   it('answers 400 for invalid data', async () => {
-    await admin
+    const failure = await admin
       .post('/academic-periods', { ...periodBody('X'), startDate: 'yesterday' })
       .expect(400);
+    expect(failure.body).toMatchObject({
+      statusCode: 400,
+      message: expect.anything(),
+    });
     await admin
       .post('/academic-periods', { ...periodBody('X'), endDate: '2026-01-01' })
       .expect(400);
@@ -152,12 +160,16 @@ describe('Academic periods (e2e)', () => {
     await admin.post(`/academic-periods/${id}/open`).expect(200);
     await admin.post(`/academic-periods/${id}/close`).expect(200);
 
-    await admin
+    const failure = await admin
       .post(`/academic-periods/${id}/reopen`, {
         reason: 'Correction',
         gradeDeadline: '2020-01-01',
       })
       .expect(400);
+    expect(failure.body).toMatchObject({
+      statusCode: 400,
+      message: expect.anything(),
+    });
     await admin
       .post(`/academic-periods/${id}/reopen`, {
         reason: 'Correction',
@@ -175,8 +187,13 @@ describe('Academic periods (e2e)', () => {
     await admin
       .post(`/academic-periods/${id}/ies/missing/extend-deadline`, body)
       .expect(404);
-    await admin
+    const updated = await admin
       .post(`/academic-periods/${id}/ies/${iesId}/extend-deadline`, body)
       .expect(200);
+    expect(updated.body).toMatchObject({
+      iesId,
+      periodId: id,
+      extendedDeadline: '2027-06-26T04:59:59.999Z',
+    });
   });
 });

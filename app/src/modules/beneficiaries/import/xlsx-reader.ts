@@ -250,13 +250,15 @@ function resolveFirstSheetPath(workbook: string, relations: string): string {
   return toSheetPath(targets[0]);
 }
 
+/**
+ * Only `<workbook><sheets><sheet>` counts: an element of the same local name
+ * elsewhere, such as inside an `extLst` extension, does not pick the sheet.
+ */
 function findFirstSheetRelationId(workbook: string): string {
   const relationIds: Array<string | null> = [];
-  scanPart(workbook, 'workbook', {
-    open(name, attributes) {
-      if (name === 'sheet')
-        relationIds.push(attributeByLocalName(attributes, 'id'));
-    },
+  scanWorkbookElements(workbook, (path, attributes) => {
+    if (samePath(path, ['workbook', 'sheets', 'sheet']))
+      relationIds.push(attributeByLocalName(attributes, 'id'));
   });
 
   const first = relationIds[0];
@@ -286,15 +288,45 @@ function attributeByLocalName(
   return key === undefined ? null : (attributes[key] ?? null);
 }
 
+/**
+ * Only the `workbookPr` right under `<workbook>` holds the date system. Excel
+ * also writes an `x15:workbookPr` extension inside `extLst`, whose local name
+ * is the same: reading it too would reset `date1904` and shift every date.
+ */
 function readsDate1904(workbook: string): boolean {
   let date1904 = false;
-  scanPart(workbook, 'workbook', {
-    open(name, attributes) {
-      if (name !== 'workbookPr') return;
+  scanWorkbookElements(workbook, (path, attributes) => {
+    if (samePath(path, ['workbook', 'workbookPr']))
       date1904 = ['1', 'true'].includes(attributes['date1904'] ?? '');
-    },
   });
   return date1904;
+}
+
+/** Scans `workbook.xml`, giving each element with the local names above it. */
+function scanWorkbookElements(
+  workbook: string,
+  open: (
+    path: readonly string[],
+    attributes: Readonly<Record<string, string>>,
+  ) => void,
+): void {
+  const path: string[] = [];
+  scanPart(workbook, 'workbook', {
+    open(name, attributes) {
+      path.push(name);
+      open(path, attributes);
+    },
+    close() {
+      path.pop();
+    },
+  });
+}
+
+function samePath(path: readonly string[], expected: readonly string[]) {
+  return (
+    path.length === expected.length &&
+    path.every((name, index) => name === expected[index])
+  );
 }
 
 /** Text of each `<si>`, joining its rich-text runs and skipping phonetic hints. */

@@ -11,12 +11,9 @@ const {
 } = BeneficiaryStatus;
 
 /**
- * Transitions of section 5.1 of the functional design. Two cases are
- * provisional until the functional decision arrives:
- * - BENEFIT_LOST may be reversed by the Secretariat, but the design does not
- *   say to which status, so no reversal is listed yet. It is not final.
- * - A status absent from its own list, so asking for the current status is
- *   rejected; whether it should be a no-op is pending.
+ * Transitions of section 5.1. Loss can only follow suspension, so a reversal
+ * restores suspension. Reactivation is a separate, audited decision.
+ * Requests to retain the same status are rejected.
  */
 const ALLOWED_TRANSITIONS: Readonly<
   Record<BeneficiaryStatus, readonly BeneficiaryStatus[]>
@@ -24,7 +21,7 @@ const ALLOWED_TRANSITIONS: Readonly<
   [ACTIVE]: [DEFERRED, SUSPENDED, GRADUATED, WITHDRAWN],
   [DEFERRED]: [ACTIVE],
   [SUSPENDED]: [ACTIVE, BENEFIT_LOST],
-  [BENEFIT_LOST]: [],
+  [BENEFIT_LOST]: [SUSPENDED],
   [WITHDRAWN]: [],
   [GRADUATED]: [CONDONED],
   [CONDONED]: [],

@@ -1,0 +1,21 @@
+# feature/hu-06-beneficiary-completion
+
+- La edición de un beneficiario bloquea su fila (`SELECT ... FOR UPDATE`) dentro de la transacción: dos ediciones simultáneas se ejecutan una tras otra y la bitácora guarda como valor anterior el que dejó la otra, no una copia vieja. Antes, dos cambios del mismo campo podían auditar el mismo valor anterior.
+- La validación previa de la carga masiva rechaza una IES cuyo esquema aún no existe (`NOT_FOUND`), como ya hacía la importación. No escribe nada.
+- Solo los índices del documento (`beneficiaries_document_number_key` y `beneficiary_index_pkey`) se informan como documento duplicado; otra violación de unicidad ya no se confunde con él.
+- El lector XLSX rechaza los caracteres que no admite XML 1.0 (NUL, controles, sustitutos sueltos, U+FFFE y U+FFFF), también como referencia (`&#0;`), y más de 64 niveles de anidamiento. Antes, un NUL llegaba a PostgreSQL y cortaba la importación con un error 500.
+- El lector XLSX toma el sistema de fechas solo del `workbookPr` de `<workbook>`. Excel escribe además `x15:workbookPr` en `extLst`, que anulaba `date1904` y corría cuatro años las fechas de los libros guardados con el sistema 1904.
+- Se quita la condición repetida del filtro `sex` en el listado.
+- Al cambiar el correo de un beneficiario, la misma transacción pone `emailVerified` en `false`, borra los enlaces de invitación y recuperación pendientes de su cuenta y cierra sus sesiones. Después del commit se envía una invitación al correo nuevo si el estudiante aún no tiene contraseña. Antes, un enlace enviado al correo anterior seguía sirviendo para elegir la contraseña. Las invitaciones del alta y del cambio de correo se emiten con la cuenta bloqueada (`FOR SHARE`) y solo si su dirección sigue vigente, como máximo 2 a la vez: una invitación asíncrona ya no puede dejar un enlace válido en la dirección anterior.
+- Límite de 2 cargas simultáneas por instancia para `POST /beneficiaries/import/validate` y `POST /beneficiaries/import`, sumadas: la siguiente recibe `429` con `Retry-After: 30` antes de leer el archivo. Documentado en OpenAPI.
+- El alta vuelve a leer el programa dentro de su transacción con `FOR SHARE`. Antes, un programa desactivado entre la comprobación y la inserción podía recibir un beneficiario nuevo.
+- El lector XLSX toma la primera hoja solo de `<workbook><sheets><sheet>`; un `sheet` dentro de una extensión ya no la elige.
+- Se corrige el aviso `no-base-to-string` de oxlint en las pruebas del validador, sin cambiar su comportamiento.
+- Pruebas nuevas:
+  - Con PostgreSQL real: altas simultáneas con el mismo documento (misma IES y distinta IES) y el mismo correo (igual y con otras mayúsculas), sin registros huérfanos; ediciones simultáneas de campos distintos, del mismo campo y del correo; reversión por fallo de la cuenta o de la bitácora; IES sin esquema; filtros, grupos de estado y paginación estable.
+  - Con libros guardados por Microsoft Excel 16 (datos sintéticos, sistemas 1900 y 1904).
+  - Con better-auth y PostgreSQL reales: un enlace emitido antes del cambio de correo es rechazado después; los de otras cuentas siguen; un cambio de mayúsculas o solo de nombre no toca nada; si la edición falla, los enlaces y sesiones siguen.
+  - Carrera entre la invitación asíncrona (flujo real de HU-21) y un cambio de correo, antes y durante el envío.
+  - Desactivación de un programa en curso durante un alta: el alta espera el bloqueo y responde `409` sin escribir nada.
+  - Límite de cargas: saturación en las dos rutas, otras rutas libres, recuperación y cliente que abandona la subida.
+  - Reintento de una importación fallida y de una respuesta perdida: una sola fila, cuenta, historial, entrada de bitácora e invitación por persona.

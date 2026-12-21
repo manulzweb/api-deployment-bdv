@@ -19,7 +19,8 @@ import {
 } from '../dao/tracking-record.dao.js';
 import type { ReturnTrackingRecordDto } from '../dto/return-tracking-record.dto.js';
 import {
-  assertAllRequiredCutoffsSubmitted,
+  assertReadyForClosure,
+  assertEnglishRecordCompletedForClosure,
   assertObservationsForRiskOrFailure,
   assertTrackingStatusTransition,
 } from '../rules/tracking-validation.rules.js';
@@ -136,7 +137,8 @@ export class TrackingWorkflowService {
       reason: cmd.reason,
     });
     if (cmd.validateCompleteness) {
-      assertAllRequiredCutoffsSubmitted(version, bundle.cutoffGrades);
+      assertReadyForClosure(version, bundle.cutoffGrades, bundle.record);
+      assertEnglishRecordCompletedForClosure(version, bundle.englishRecord);
       assertObservationsForRiskOrFailure({
         academicStatus: bundle.record.academicStatus,
         observations: bundle.record.observations,

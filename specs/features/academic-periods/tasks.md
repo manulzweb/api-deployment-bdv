@@ -16,3 +16,4 @@
 - [x] PER-T016: Correo a los operadores con los plazos al abrir el periodo (alertas en tablero pendientes).
 - [ ] PER-T013: Generar fichas al abrir el periodo.
 - [x] PER-T014: El operador solicita el cierre y el ADMIN lo aprueba o lo rechaza.
+- [x] PER-T017: La aprobación del cierre por IES bloquea el periodo y se serializa con las escrituras de bienestar (HU-12, D-9).

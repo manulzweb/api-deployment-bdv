@@ -11,7 +11,6 @@ import {
   Periodicity,
   TrackingWarningCode,
 } from '../../../common/enums/index.js';
-import { PendingRiskEvaluator } from '../../../common/ports/risk-evaluator.js';
 import type { AcademicPeriod } from '../../academic-periods/academic-periods.types.js';
 import type {
   GradingModel,
@@ -138,7 +137,7 @@ describe('TrackingMetricsService', () => {
       } as never,
       { findOne: async () => period } as never,
       { canWriteGrades: async () => true } as never,
-      new PendingRiskEvaluator(),
+      { evaluateAcademicRisk: vi.fn() },
       { assertStudentAccess: vi.fn() } as never,
       transactions,
       events,
@@ -172,6 +171,17 @@ describe('TrackingMetricsService', () => {
     );
     expect(result.detail.englishRecord?.passed).toBe(true);
     expect(result.warnings[0]?.code).toBe(TrackingWarningCode.LOW_ATTENDANCE);
+  });
+
+  it('clears academic risk when the metrics causing it are explicitly cleared', async () => {
+    await service.updateMetrics(recordId, { attendancePct: 50 }, operator);
+    const cleared = await service.updateMetrics(
+      recordId,
+      { attendancePct: null },
+      operator,
+    );
+    expect(cleared.detail.record.academicStatus).toBeNull();
+    expect(cleared.detail.record.attendancePct).toBeNull();
   });
 
   it('rejects englishRecord when englishMode is not EXTRACURRICULAR (400)', async () => {

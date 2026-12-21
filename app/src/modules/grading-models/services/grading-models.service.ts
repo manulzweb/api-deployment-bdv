@@ -26,6 +26,7 @@ import {
   type GradingModel,
   type GradingModelVersionView,
   type GradingModelView,
+  type PromotionRule,
 } from '../grading-models.types.js';
 import {
   GRADING_MODEL_TEMPLATES,
@@ -140,6 +141,11 @@ export class GradingModelsService {
       throw new NotFoundException(`Grading model "${id}" does not exist.`);
     }
     return this.withVersions(model);
+  }
+
+  /** Returns global promotion rules shared across grading models (`versionId = null`). */
+  findGlobalPromotionRules(tx?: Transaction): Promise<PromotionRule[]> {
+    return this.gradingModelDao.findGlobalPromotionRules(tx);
   }
 
   async findVersion(

@@ -65,4 +65,10 @@ export abstract class SelfReportDao {
   abstract findAnswers(
     reports: Pick<SelfReport, 'id' | 'iesId'>[],
   ): Promise<Map<string, SelfReportAnswer[]>>;
+
+  /** Beneficiary ids in `iesId` with at least one self-report in `periodId`. */
+  abstract findSubmittedBeneficiaryIdsForPeriod(
+    iesId: string,
+    periodId: string,
+  ): Promise<Set<string>>;
 }

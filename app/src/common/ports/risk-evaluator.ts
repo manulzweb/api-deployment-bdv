@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import type { AcademicStatus } from '../enums/index.js';
 import type { Transaction } from './transaction-runner.js';
 
@@ -19,19 +18,10 @@ export interface RiskEvaluationRequest {
 
 /**
  * Port for evaluating academic risk when a tracking record changes.
- * Phase 8 (`risk-engine`) will replace the default no-op adapter.
  */
 export abstract class RiskEvaluator {
   abstract evaluateAcademicRisk(
     request: RiskEvaluationRequest,
     tx?: Transaction,
   ): Promise<void>;
-}
-
-/** Default no-op adapter until the risk engine module is implemented. */
-@Injectable()
-export class PendingRiskEvaluator extends RiskEvaluator {
-  async evaluateAcademicRisk(): Promise<void> {
-    // Deliberately left as no-op until Phase 8 risk-engine is integrated.
-  }
 }

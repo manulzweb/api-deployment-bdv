@@ -40,13 +40,15 @@ export class TrackingConsolidatedService {
   ): TrackingConsolidatedFilter | null {
     const { iesId, studentId } = this.scope.filterFor(user);
     if (studentId !== undefined) {
+      if (user.scope.type !== 'STUDENT' || !user.scope.iesId) return null;
+      if (filters.iesId && filters.iesId !== user.scope.iesId) return null;
       if (
         filters.beneficiaryId !== undefined &&
         filters.beneficiaryId !== studentId
       ) {
         return null;
       }
-      return { ...filters, beneficiaryId: studentId };
+      return { ...filters, iesId: user.scope.iesId, beneficiaryId: studentId };
     }
     if (iesId !== undefined) {
       if (filters.iesId !== undefined && filters.iesId !== iesId) {

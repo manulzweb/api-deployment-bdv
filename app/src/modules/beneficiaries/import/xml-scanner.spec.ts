@@ -1,4 +1,4 @@
-// cspell:words apos
+// cspell:words apos FFFE
 import { describe, expect, it } from 'vitest';
 import { WorkbookFormatError } from './workbook-format.error.js';
 import { scanXml } from './xml-scanner.js';
@@ -57,6 +57,20 @@ describe('scanXml', () => {
     ]);
   });
 
+  it('accepts tabs, line breaks and characters beyond the basic plane', () => {
+    expect(collect('<t>a\tb\r\nc &#x1F600; \u00F1</t>')).toEqual([
+      'open t {}',
+      'text a\tb\r\nc \u{1F600} \u00F1',
+      'close t',
+    ]);
+  });
+
+  it('accepts 64 nested elements', () => {
+    expect(() =>
+      collect(`${'<a>'.repeat(64)}${'</a>'.repeat(64)}`),
+    ).not.toThrow();
+  });
+
   it('skips comments', () => {
     expect(collect('<t><!-- <ignored/> --></t>')).toEqual([
       'open t {}',
@@ -89,6 +103,18 @@ describe('scanXml', () => {
       `<a${Array.from({ length: 65 }, (_, i) => ` x${i}="1"`).join('')}/>`,
     ],
     ['"]]>" in text', '<a>x ]]> y</a>'],
+    ['a literal NUL character', '<a>x\u0000y</a>'],
+    ['a control character', '<a>x\u0007y</a>'],
+    ['a lone surrogate', '<a>x\uD800y</a>'],
+    ['a NUL character reference', '<a>x&#0;y</a>'],
+    ['a hexadecimal NUL reference', '<a b="&#x0;"/>'],
+    ['a reference to a control character', '<a>&#x1F;</a>'],
+    ['a reference to a surrogate', '<a>&#xD800;</a>'],
+    ['a reference to U+FFFE', '<a>&#xFFFE;</a>'],
+    [
+      'elements nested beyond 64 levels',
+      `${'<a>'.repeat(65)}${'</a>'.repeat(65)}`,
+    ],
   ])('rejects %s', (_case, xml) => {
     expect(() => collect(xml)).toThrow(WorkbookFormatError);
   });

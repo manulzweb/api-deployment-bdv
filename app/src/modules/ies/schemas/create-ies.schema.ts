@@ -22,4 +22,5 @@ export const createIesSchema = z.strictObject({
     .max(30)
     .meta({ example: '890102257-3' }),
   contactInfo: contactDataSchema.nullable().optional(),
+  delegatesGradingModel: z.boolean().optional(),
 });

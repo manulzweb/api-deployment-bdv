@@ -43,4 +43,10 @@ export abstract class AcademicPeriodDao {
     changes: Partial<NewPeriod>,
     tx?: Transaction,
   ): Promise<AcademicPeriod>;
+  /**
+   * Locks the period row (`FOR NO KEY UPDATE`) until `tx` ends. Writes that
+   * hold the period with `FOR SHARE` finish first, and those that start later
+   * wait and then see the closure. Foreign keys to the period still work.
+   */
+  abstract lockForClosure(id: string, tx: Transaction): Promise<void>;
 }

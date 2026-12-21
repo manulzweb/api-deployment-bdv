@@ -1,9 +1,6 @@
 import { Module } from '@nestjs/common';
 import { CommonModule } from '../../common/common.module.js';
-import {
-  PendingRiskEvaluator,
-  RiskEvaluator,
-} from '../../common/ports/risk-evaluator.js';
+import { RiskModule } from '../risk/risk.module.js';
 import { AcademicPeriodsModule } from '../academic-periods/academic-periods.module.js';
 import { AcademicTrackingController } from './academic-tracking.controller.js';
 import { EffectiveGradingModelDao } from './dao/effective-grading-model.dao.js';
@@ -24,7 +21,7 @@ import { TrackingWorkflowService } from './services/tracking-workflow.service.js
 
 /** Student academic tracking sheets, cutoff capture, calculations and lifecycle. */
 @Module({
-  imports: [CommonModule, AcademicPeriodsModule],
+  imports: [CommonModule, AcademicPeriodsModule, RiskModule],
   controllers: [AcademicTrackingController],
   providers: [
     TrackingContextService,
@@ -40,9 +37,10 @@ import { TrackingWorkflowService } from './services/tracking-workflow.service.js
       useClass: PrismaEffectiveGradingModelDao,
     },
     { provide: GradeCalculator, useClass: PureGradeCalculator },
-    { provide: RiskEvaluator, useClass: PendingRiskEvaluator },
   ],
   exports: [
+    // Lock, scope and period checks of the records, shared with HU-12 (wellbeing).
+    TrackingContextService,
     TrackingRecordsService,
     TrackingCutoffGradesService,
     TrackingMetricsService,

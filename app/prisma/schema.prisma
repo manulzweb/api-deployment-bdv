@@ -202,6 +202,7 @@ model Ies {
   periodConfigs      PeriodIesConfig[]
   gradingModels      IesGradingModel[]
   beneficiaryIndexes BeneficiaryIndex[]
+  riskPolicy         RiskPolicy?
 
   @@index([name])
   @@map("ies")
@@ -521,6 +522,31 @@ model RiskRule {
 
   @@index([versionId])
   @@map("risk_rules")
+}
+
+/// One default configuration and at most one override per IES.
+model RiskPolicy {
+  scope     String   @id
+  iesId     String?  @unique @map("ies_id")
+  settings  Json
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  ies       Ies?     @relation(fields: [iesId], references: [id], onDelete: Cascade)
+
+  @@map("risk_policies")
+}
+
+/// Durable, coalescing work queue. A newer revision supersedes a pending one.
+model RiskJob {
+  iesId         String   @map("ies_id")
+  beneficiaryId String   @map("beneficiary_id")
+  periodId      String   @map("period_id")
+  revision      String   @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  isFinal       Boolean  @default(false) @map("is_final")
+  availableAt   DateTime @default(now()) @map("available_at") @db.Timestamptz(3)
+
+  @@id([iesId, beneficiaryId, periodId])
+  @@index([availableAt])
+  @@map("risk_jobs")
 }
 
 // ---------- Catalogs ----------

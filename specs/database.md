@@ -89,6 +89,17 @@ Campos de `specs/features/beneficiaries/spec.md`: `full_name`, `document_number`
 - `public.self_report_forms`: versiones; `questions` guarda una copia inmutable de cada pregunta habilitada (texto, tipo, orden, obligatoriedad, condición, si puntúa, y sus opciones con puntaje) tal como estaba al publicar, y `trend_bands` las bandas de tendencia. Un cambio del banco no altera las versiones publicadas. Las versiones del formato antiguo se conservan y se leen como `legacy`.
 - `ies_<código>.self_report_answers`: una fila por respuesta, con FK compuesta `(question_id, option_id)` a las opciones de esa pregunta. No está en las vistas consolidadas: se lee por IES.
 
+### `promotion_evaluations` y `promotion_exceptions` (en cada esquema `ies_<code>`) y `public.v_promotions`
+
+- `public.v_promotions`: vista consolidada existente de las promociones ejecutadas (`promotions`).
+- `promotion_evaluations`: propuesta pre-ejecución por `(beneficiary_id, period_id)` con `computed_classification`, `effective_classification`, `evaluated_rules` (JSONB), `current_semester`, `program_duration_semesters` y rastro de ajuste manual.
+- `promotion_exceptions`: solicitud de excepción por `(beneficiary_id, period_id)` con `reason`, `status` (`PENDING`, `APPROVED`, `REJECTED`), revisores y `review_comment` obligatorio al rechazar.
+
+### Bienestar y proyecto de vida (HU-12)
+
+- `ies_<código>.wellbeing_indicators`: un indicador por `(tracking_record_id, indicator)`. HU-12 añade `scale` (`LEVEL` o `NUMERIC`), `registered_by_id` y `updated_by_id` (FK a `public."user"`, `ON DELETE SET NULL`). Con `scale` no nula, tres CHECK exigen un valor de su escala (`LOW`/`MEDIUM`/`HIGH` o `1`–`5`), un indicador del catálogo en su dimensión y observaciones de 1 a 1000 caracteres. Las filas anteriores a HU-12 conservan `scale` nula y sus datos originales.
+- El trigger `trg_wellbeing_indicators_valid` (`bdv_tracking_detail_valid`) rechaza escribir en una ficha `CLOSED` o en un periodo cerrado, también para la IES.
+
 ## 4. Reglas de calificación
 
 La base de datos hace cumplir el número de cortes de cada IES (de 1 a 6), los pesos, la escala, el bloqueo de lo publicado o enviado y el cierre. La lista completa, comparada con el diseño funcional, está en `docs/guides/reglas-diseno-base-de-datos.md`.
@@ -113,13 +124,15 @@ La base de datos hace cumplir el número de cortes de cada IES (de 1 a 6), los p
 
 ### Esquema por IES (`prisma/tenant/migrations/`)
 
-| Migración                                       | Contenido                                                                                        |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `20261212190000_init`                           | Tablas de beneficiarios, seguimiento, planes de condonación, evidencias, riesgo, alertas, tareas |
-| `20261214152714_fix_tenant_constraints`         | Índices de `beneficiaries`, `condonation_plans` y `evidences` y checks de integridad en tenant   |
-| `20261215000000_cutoff_grade_correction_reason` | Columna `cutoff_grades.correction_reason`                                                        |
-| `20261215000100_grading_rules`                  | Reglas de notas, fichas y cierres (checks `NOT VALID`)                                           |
-| `20261216100000_self_report_answers`            | HU-14: `self_report_answers` (una fila por respuesta) y `self_reports.answers` admite nulo       |
+| Migración                                             | Contenido                                                                                         |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `20261212190000_init`                                 | Tablas de beneficiarios, seguimiento, planes de condonación, evidencias, riesgo, alertas, tareas  |
+| `20261214152714_fix_tenant_constraints`               | Índices de `beneficiaries`, `condonation_plans` y `evidences` y checks de integridad en tenant    |
+| `20261215000000_cutoff_grade_correction_reason`       | Columna `cutoff_grades.correction_reason`                                                         |
+| `20261215000100_grading_rules`                        | Reglas de notas, fichas y cierres (checks `NOT VALID`)                                            |
+| `20261216100000_self_report_answers`                  | HU-14: `self_report_answers` (una fila por respuesta) y `self_reports.answers` admite nulo        |
+| `20261218120000_wellbeing_scale`                      | HU-12: escala, usuarios y CHECK de catálogo, valor y observaciones en `wellbeing_indicators`      |
+| `20261218164139_promotion_evaluations_and_exceptions` | HU-09 / BDV-011: tablas `promotion_evaluations` y `promotion_exceptions` con checks de integridad |
 
 ### Cómo se aplican
 

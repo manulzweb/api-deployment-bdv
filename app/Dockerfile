@@ -1,6 +1,10 @@
 # Dockerfile
 
-FROM node:22-alpine AS deps
+FROM node:22-alpine AS base
+# Apply Alpine security fixes shared by the build, migration and runtime images.
+RUN apk upgrade --no-cache
+
+FROM base AS deps
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci --ignore-scripts
@@ -29,7 +33,7 @@ USER node
 CMD ["sh", "-c", "npx --no-install prisma migrate deploy && node scripts/migrate-tenants.ts"]
 
 # Production image: runtime dependencies only, unprivileged user.
-FROM node:22-alpine AS runtime
+FROM base AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 COPY package*.json ./

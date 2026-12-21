@@ -38,6 +38,7 @@ import {
   StudentEmailUniqueViolationError,
   type StudentAccount,
 } from './dao/student-account.dao.js';
+import { InMemoryStudentAccountDao } from '../../../test/support/student-account-fakes.js';
 
 const pagination = { page: 1, limit: 20 };
 
@@ -46,7 +47,7 @@ describe('BeneficiariesService', () => {
   let transactions: FakeTenantTransactionRunner;
   let audit: RecordingAuditLogger;
   let service: BeneficiariesService;
-  let studentAccounts: FakeStudentAccountDao;
+  let studentAccounts: InMemoryStudentAccountDao;
   const invitation = {
     send: vi.fn(async (_account: StudentAccount) => undefined),
   };
@@ -86,7 +87,7 @@ describe('BeneficiariesService', () => {
     dao = new InMemoryBeneficiaryDao();
     transactions = new FakeTenantTransactionRunner();
     audit = new RecordingAuditLogger();
-    studentAccounts = new FakeStudentAccountDao();
+    studentAccounts = new InMemoryStudentAccountDao();
     invitation.send.mockClear();
     service = await build({});
   });
@@ -240,6 +241,26 @@ describe('BeneficiariesService', () => {
       ).rejects.toThrow('Program "program-a" is inactive.');
       expect(dao.rows.size).toBe(0);
       expect(transactions.iesIds).toEqual([]);
+    });
+
+    it('checks the program again under its lock and stores nothing when it was deactivated meanwhile', async () => {
+      const deactivated = new FakeProgramDirectory();
+      deactivated.programs.set(
+        'program-a',
+        reference('program-a', 'ies-a', { active: false }),
+      );
+      // The service read the program active; the database has it inactive.
+      dao = new InMemoryBeneficiaryDao(deactivated);
+      service = await build({});
+
+      await expect(
+        service.create(buildCreateBeneficiaryDto(), adminUser),
+      ).rejects.toThrow('Program "program-a" is inactive.');
+      expect(dao.lockedPrograms).toEqual([transactions.tx]);
+      expect(dao.rows.size).toBe(0);
+      expect(studentAccounts.rows.size).toBe(0);
+      expect(audit.entries).toEqual([]);
+      expect(invitation.send).not.toHaveBeenCalled();
     });
 
     it('rejects a semester beyond the program duration with 400', async () => {
@@ -397,6 +418,23 @@ describe('BeneficiariesService', () => {
   });
 
   describe('update', () => {
+    it('rejects a semester correction if the program changed during the write', async () => {
+      const stored = store();
+      vi.spyOn(dao, 'update').mockResolvedValueOnce({
+        ...stored,
+        currentSemester: 2,
+        programId: 'another-program',
+      });
+      await expect(
+        service.update(
+          stored.id,
+          { currentSemester: 2, reason: 'Correct registration' },
+          adminUser,
+        ),
+      ).rejects.toThrow(ConflictException);
+      expect(audit.entries).toHaveLength(0);
+    });
+
     it('saves the changes and audits only the changed fields', async () => {
       const stored = store();
 
@@ -426,6 +464,163 @@ describe('BeneficiariesService', () => {
         service.update(stored.id, { phone: '3007654321' }, operatorOf('ies-a')),
       ).rejects.toThrow(NotFoundException);
       expect(dao.rows.get(stored.id)?.phone).toBe('3001234567');
+      expect(audit.entries).toEqual([]);
+    });
+
+    it('locks the row inside the transaction before reading the old values', async () => {
+      const stored = store();
+
+      await service.update(stored.id, { phone: '3007654321' }, adminUser);
+
+      expect(dao.lockedReads).toEqual([transactions.tx]);
+    });
+
+    it('audits the values found under the lock, not the ones read before it', async () => {
+      const stored = store();
+      // Another edit commits between the scope check and the locked read.
+      const findByIdForUpdate = dao.findByIdForUpdate.bind(dao);
+      vi.spyOn(dao, 'findByIdForUpdate').mockImplementationOnce(
+        async (id, tx) => {
+          dao.rows.set(id, { ...stored, phone: '3110000000' });
+          return findByIdForUpdate(id, tx);
+        },
+      );
+
+      await service.update(stored.id, { phone: '3007654321' }, adminUser);
+
+      expect(audit.entries[0]).toMatchObject({
+        oldValue: { phone: '3110000000' },
+        newValue: { phone: '3007654321' },
+      });
+    });
+
+    it('updates the name and email of the student account in the same transaction', async () => {
+      const stored = store();
+
+      await service.update(
+        stored.id,
+        { fullName: 'New Name', email: 'new@example.com' },
+        adminUser,
+      );
+
+      expect(studentAccounts.updates).toEqual([
+        {
+          data: {
+            beneficiaryId: stored.id,
+            email: 'new@example.com',
+            name: 'New Name',
+          },
+          tx: transactions.tx,
+        },
+      ]);
+    });
+
+    it('revokes the old links and sessions and invites the new email after commit', async () => {
+      const created = await service.create(
+        buildCreateBeneficiaryDto(),
+        adminUser,
+      );
+      invitation.send.mockClear();
+
+      await service.update(
+        created.id,
+        { email: 'New.Address@Example.com' },
+        adminUser,
+      );
+
+      const account = studentAccounts.rows.get(created.id);
+      expect(studentAccounts.revoked).toEqual([
+        { userId: account?.id, tx: transactions.tx },
+      ]);
+      expect(account).toMatchObject({
+        email: 'new.address@example.com',
+        emailVerified: false,
+      });
+      expect(invitation.send).toHaveBeenCalledWith(
+        expect.objectContaining({ email: 'new.address@example.com' }),
+      );
+    });
+
+    it('drops an invitation whose address changed before it was sent', async () => {
+      const lockedAccount = vi
+        .spyOn(studentAccounts, 'withLockedAccount')
+        .mockImplementationOnce((userId, work) =>
+          work({
+            id: userId,
+            email: 'changed-meanwhile@example.com',
+            name: 'Test Student',
+            hasPassword: false,
+          }),
+        );
+
+      await service.create(buildCreateBeneficiaryDto(), adminUser);
+
+      await vi.waitFor(() => expect(lockedAccount).toHaveBeenCalled());
+      expect(invitation.send).not.toHaveBeenCalled();
+    });
+
+    it('does not invite a student who already chose a password', async () => {
+      const created = await service.create(
+        buildCreateBeneficiaryDto(),
+        adminUser,
+      );
+      const account = studentAccounts.rows.get(created.id);
+      if (account) account.hasPassword = true;
+      invitation.send.mockClear();
+
+      await service.update(
+        created.id,
+        { email: 'other@example.com' },
+        adminUser,
+      );
+
+      expect(studentAccounts.revoked).toHaveLength(1);
+      expect(invitation.send).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [
+        'only the letter case of the email changes',
+        { email: 'TEST@EXAMPLE.COM' },
+      ],
+      ['only the name changes', { fullName: 'Renamed Student' }],
+    ])('keeps links and sessions when %s', async (_case, changes) => {
+      const created = await service.create(
+        buildCreateBeneficiaryDto({ email: 'test@example.com' }),
+        adminUser,
+      );
+      invitation.send.mockClear();
+
+      await service.update(created.id, changes, adminUser);
+
+      expect(studentAccounts.revoked).toEqual([]);
+      expect(invitation.send).not.toHaveBeenCalled();
+    });
+
+    it('does not invite when the edit fails after the account changed', async () => {
+      const created = await service.create(
+        buildCreateBeneficiaryDto(),
+        adminUser,
+      );
+      invitation.send.mockClear();
+      vi.spyOn(audit, 'record').mockRejectedValueOnce(
+        new Error('audit table unavailable'),
+      );
+
+      await expect(
+        service.update(created.id, { email: 'new@example.com' }, adminUser),
+      ).rejects.toThrow('audit table unavailable');
+      expect(invitation.send).not.toHaveBeenCalled();
+    });
+
+    it('answers 409 and audits nothing when the new email is taken meanwhile', async () => {
+      const stored = store();
+      studentAccounts.failNextUpdateWith =
+        new StudentEmailUniqueViolationError();
+
+      await expect(
+        service.update(stored.id, { email: 'taken@example.com' }, adminUser),
+      ).rejects.toThrow(ConflictException);
       expect(audit.entries).toEqual([]);
     });
   });
@@ -527,57 +722,3 @@ describe('BeneficiariesService', () => {
     expect(page.data.map(({ id }) => id)).toEqual([created.id]);
   });
 });
-
-class FakeStudentAccountDao extends StudentAccountDao {
-  readonly rows = new Map<
-    string,
-    StudentAccount & { beneficiaryId: string; iesId: string }
-  >();
-  async create(data: {
-    beneficiaryId: string;
-    email: string;
-    name: string;
-    iesId: string;
-  }): Promise<StudentAccount> {
-    if (await this.isEmailInUse(data.email))
-      throw new StudentEmailUniqueViolationError();
-    const row = {
-      id: `user-${data.beneficiaryId}`,
-      email: data.email.toLowerCase(),
-      name: data.name,
-      beneficiaryId: data.beneficiaryId,
-      iesId: data.iesId,
-    };
-    this.rows.set(data.beneficiaryId, row);
-    return row;
-  }
-  async update(data: {
-    beneficiaryId: string;
-    email?: string;
-    name?: string;
-  }): Promise<StudentAccount | null> {
-    const row = this.rows.get(data.beneficiaryId);
-    if (!row) return null;
-    if (
-      data.email &&
-      [...this.rows.values()].some(
-        (item) =>
-          item.beneficiaryId !== data.beneficiaryId &&
-          item.email.toLowerCase() === data.email?.toLowerCase(),
-      )
-    )
-      throw new StudentEmailUniqueViolationError();
-    const updated = {
-      ...row,
-      ...(data.email !== undefined && { email: data.email.toLowerCase() }),
-      ...(data.name !== undefined && { name: data.name }),
-    };
-    this.rows.set(data.beneficiaryId, updated);
-    return updated;
-  }
-  async isEmailInUse(email: string): Promise<boolean> {
-    return [...this.rows.values()].some(
-      ({ email: stored }) => stored.toLowerCase() === email.toLowerCase(),
-    );
-  }
-}

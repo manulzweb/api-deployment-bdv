@@ -23,6 +23,7 @@ describe('toIes', () => {
       taxId: '123',
       contactInfo: null,
       status: 'DRAFT',
+      delegatesGradingModel: false,
       createdAt: now,
       updatedAt: now,
     });

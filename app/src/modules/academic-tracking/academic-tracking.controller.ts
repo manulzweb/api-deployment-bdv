@@ -320,7 +320,8 @@ export class AcademicTrackingController {
     description: 'Tracking record not found or outside scope.',
   })
   @ApiConflictResponse({
-    description: 'Invalid state transition, period closed, or pending cutoffs.',
+    description:
+      'Invalid state transition, period closed, pending cutoffs, or pending extracurricular English.',
   })
   async requestClosure(
     @Param('id', { schema: identifierSchema }) id: string,
@@ -348,7 +349,8 @@ export class AcademicTrackingController {
     description: 'Tracking record not found or outside scope.',
   })
   @ApiConflictResponse({
-    description: 'Invalid state transition, period closed, or pending cutoffs.',
+    description:
+      'Invalid state transition, period closed, pending cutoffs, or pending extracurricular English.',
   })
   async close(
     @Param('id', { schema: identifierSchema }) id: string,

@@ -189,7 +189,8 @@ export class BeneficiariesController {
   @Patch(':id')
   @ApiOperation({
     summary: 'Update a beneficiary',
-    description: 'At least one editable field must be provided.',
+    description:
+      'Program and semester corrections require an administrator, a reason and a valid program of the same institution.',
   })
   @ApiParam({
     name: 'id',
@@ -213,12 +214,12 @@ export class BeneficiariesController {
     );
   }
 
-  @RequirePermission(Permission.STUDENTS_MANAGE)
+  @RequirePermission(Permission.STUDENTS_MANAGE, Permission.BENEFIT_REVERSE)
   @Patch(':id/status')
   @ApiOperation({
     summary: 'Update beneficiary status',
     description:
-      'Applies an allowed status transition and records its history.',
+      'Records a status change. Only administrators and supervisors can reverse benefit loss to SUSPENDED. Supervisors cannot make other changes.',
   })
   @ApiParam({
     name: 'id',

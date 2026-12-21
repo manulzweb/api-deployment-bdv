@@ -22,6 +22,7 @@ import type { Prisma } from '../../../generated/prisma/client.js';
 import type {
   GradingModel,
   GradingModelVersion,
+  PromotionRule,
   VersionContentInput,
 } from '../grading-models.types.js';
 import {
@@ -153,10 +154,10 @@ export class PrismaGradingModelDao extends GradingModelDao {
   async findVersionsByModels(
     gradingModelIds: string[],
   ): Promise<Map<string, GradingModelVersion[]>> {
+    if (!gradingModelIds.length) return new Map();
     const byModel = new Map<string, GradingModelVersion[]>(
       gradingModelIds.map((id) => [id, []]),
     );
-    if (!gradingModelIds.length) return byModel;
     const rows = await this.prisma.gradingModelVersion.findMany({
       where: { gradingModelId: { in: gradingModelIds } },
       include: VERSION_INCLUDE,
@@ -221,6 +222,23 @@ export class PrismaGradingModelDao extends GradingModelDao {
       include: VERSION_INCLUDE,
     });
     return toVersion(row);
+  }
+
+  async findGlobalPromotionRules(tx?: Transaction): Promise<PromotionRule[]> {
+    const rows = await transactionClient(
+      this.prisma,
+      tx,
+    ).promotionRule.findMany({
+      where: { versionId: null },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    return rows.map((rule) => ({
+      id: rule.id,
+      indicator: rule.indicator,
+      operator: toOperator(rule.operator),
+      value: toNumber(rule.value),
+      blocking: rule.blocking,
+    }));
   }
 }
 

@@ -42,10 +42,26 @@ export interface PeriodIesConfig extends BaseEntity {
 export const PERIOD_AUDIT_ENTITY = 'academic_periods';
 
 export const ACADEMIC_PERIOD_OPENED_EVENT = 'academic-period.opened';
+export const ACADEMIC_PERIOD_CLOSED_EVENT = 'academic-period.closed';
+export const PERIOD_IES_CLOSED_EVENT = 'period-ies.closed';
 
 export interface AcademicPeriodOpenedEvent {
   periodId: string;
   code: string;
   userId: string;
   openedAt: Date;
+}
+
+export interface AcademicPeriodClosedEvent {
+  periodId: string;
+  code: string;
+  userId: string;
+  closedAt: Date;
+}
+
+export interface PeriodIesClosedEvent {
+  periodId: string;
+  iesId: string;
+  userId: string;
+  closedAt: Date;
 }

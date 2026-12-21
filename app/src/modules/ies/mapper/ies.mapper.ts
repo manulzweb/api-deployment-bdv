@@ -14,6 +14,7 @@ export const IesMapper = {
       taxId: ies.taxId,
       contactInfo: ies.contactInfo,
       status: ies.status,
+      delegatesGradingModel: ies.delegatesGradingModel ?? false,
       createdAt: ies.createdAt.toISOString(),
       updatedAt: ies.updatedAt.toISOString(),
     };

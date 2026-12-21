@@ -2,7 +2,12 @@ import type { Transaction } from './transaction-runner.js';
 
 /** Same actions as the `AuditAction` enum of the audit log. */
 export type AuditedAction =
-  'CREATE' | 'UPDATE' | 'STATUS_CHANGE' | 'PERIOD_REOPEN' | 'REPORT_EXPORT';
+  | 'CREATE'
+  | 'UPDATE'
+  | 'STATUS_CHANGE'
+  | 'PROMOTION'
+  | 'PERIOD_REOPEN'
+  | 'REPORT_EXPORT';
 
 export interface AuditEntry {
   userId: string | null;

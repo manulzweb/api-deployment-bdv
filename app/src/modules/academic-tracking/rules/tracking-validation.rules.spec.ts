@@ -25,8 +25,10 @@ import {
   assertCutoffCanBeCorrected,
   assertCutoffNotSubmitted,
   assertEditableRecordStatus,
+  assertEnglishRecordCompletedForClosure,
   assertEnglishUpdateAllowed,
   assertMetricsAllowed,
+  assertReadyForClosure,
   assertObservationsForRiskOrFailure,
   assertTrackingStatusTransition,
   assertWritablePeriod,
@@ -125,6 +127,55 @@ function makeCutoff(overrides: Partial<CutoffGrade> = {}): CutoffGrade {
 }
 
 describe('tracking-validation.rules', () => {
+  it('requires an explicit decision for an optional cutoff and both final grades', () => {
+    const version = makeVersion();
+    version.components[2].required = false;
+    const rows = [makeCutoff(), makeCutoff({ componentId: 'c2' })];
+    const graded = { finalGrade: 0, normalizedGrade: 0 };
+    expect(() => assertReadyForClosure(version, rows, graded)).toThrow(
+      ConflictException,
+    );
+    rows.push(
+      makeCutoff({
+        componentId: 'c3',
+        notGraded: true,
+        grade: null,
+        notGradedReason: 'Excused',
+      }),
+    );
+    expect(() =>
+      assertReadyForClosure(version, rows, { ...graded, finalGrade: null }),
+    ).toThrow(ConflictException);
+    expect(() =>
+      assertReadyForClosure(version, rows, {
+        ...graded,
+        normalizedGrade: null,
+      }),
+    ).toThrow(ConflictException);
+    expect(() => assertReadyForClosure(version, rows, graded)).not.toThrow();
+  });
+  it('allows optional progress for cumulative M2 without projecting its grade', () => {
+    const version = makeVersion({
+      cutoffConfig: {
+        gradeType: CutoffGradeType.CUMULATIVE,
+        projectProgress: null,
+        missingCutoffPolicy: MissingCutoffPolicy.EXCLUDE,
+      },
+    });
+    const params = {
+      model,
+      version,
+      component: version.components[0],
+      existingCutoffs: [],
+      period,
+      forSubmission: true,
+    };
+    const input = { componentId: 'c1', cumulativeGrade: 3.8 };
+    expect(validateCutoffInput({ ...params, input }).progressPct).toBeNull();
+    expect(
+      validateCutoffInput({ ...params, input: { ...input, progressPct: 40 } }),
+    ).toMatchObject({ cumulativeGrade: 3.8, progressPct: 40 });
+  });
   it('enforces writable period and editable record status', () => {
     expect(() => assertWritablePeriod(false)).toThrow(ConflictException);
     expect(() => assertWritablePeriod(true)).not.toThrow();
@@ -356,5 +407,58 @@ describe('tracking-validation.rules', () => {
         reason: '',
       }),
     ).toThrow(BadRequestException);
+  });
+
+  it('requires completed extracurricular English before closure unless applies is false', () => {
+    const curricular = makeVersion({ englishMode: EnglishMode.CURRICULAR });
+    expect(() =>
+      assertEnglishRecordCompletedForClosure(curricular, null),
+    ).not.toThrow();
+
+    const extra = makeVersion({
+      englishMode: EnglishMode.EXTRACURRICULAR,
+      englishPassingGrade: 3.5,
+    });
+    expect(() => assertEnglishRecordCompletedForClosure(extra, null)).toThrow(
+      ConflictException,
+    );
+    expect(() =>
+      assertEnglishRecordCompletedForClosure(extra, {
+        id: 'eng-1',
+        trackingRecordId: 'tr-1',
+        applies: true,
+        grade: null,
+        passed: null,
+        languageLevel: null,
+        createdAt: now,
+        updatedAt: now,
+      }),
+    ).toThrow(ConflictException);
+
+    expect(() =>
+      assertEnglishRecordCompletedForClosure(extra, {
+        id: 'eng-1',
+        trackingRecordId: 'tr-1',
+        applies: false,
+        grade: null,
+        passed: null,
+        languageLevel: null,
+        createdAt: now,
+        updatedAt: now,
+      }),
+    ).not.toThrow();
+
+    expect(() =>
+      assertEnglishRecordCompletedForClosure(extra, {
+        id: 'eng-1',
+        trackingRecordId: 'tr-1',
+        applies: true,
+        grade: 4.0,
+        passed: true,
+        languageLevel: 'B1',
+        createdAt: now,
+        updatedAt: now,
+      }),
+    ).not.toThrow();
   });
 });

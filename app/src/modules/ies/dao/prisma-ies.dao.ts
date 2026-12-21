@@ -112,6 +112,7 @@ export function toIes(row: Prisma.IesGetPayload<object>): Ies {
     contactInfo:
       row.contactInfo === null ? null : (row.contactInfo as Ies['contactInfo']),
     status: IesStatus[row.status],
+    delegatesGradingModel: row.delegatesGradingModel,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };

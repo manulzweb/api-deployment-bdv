@@ -17,7 +17,6 @@ import {
 import type { AcademicPeriod } from '../../academic-periods/academic-periods.types.js';
 import { AcademicPeriodsService } from '../../academic-periods/services/academic-periods.service.js';
 import { ScopeService } from '../../auth/index.js';
-import type { Ies } from '../../ies/ies.types.js';
 import { ProgramsService } from '../../programs/programs.service.js';
 import { IesService } from '../../ies/ies.service.js';
 import { ClosedPeriodDao } from '../dao/closed-period.dao.js';
@@ -31,14 +30,6 @@ import {
   type GradingModelVersionView,
 } from '../grading-models.types.js';
 import { GradingModelsService } from './grading-models.service.js';
-
-/**
- * `delegatesGradingModel` is a column of `ies` that the IES entity does not
- * expose yet (HU-01 keeps it in memory); until it does, nothing is delegated.
- */
-function delegatesGradingModel(ies: Ies): boolean {
-  return 'delegatesGradingModel' in ies && ies.delegatesGradingModel === true;
-}
 
 interface CreatedAssignment extends GradingModelVersionView {
   assignment: GradingModelAssignment;
@@ -72,7 +63,7 @@ export class GradingModelAssignmentsService {
     const ies = await this.ies.findOne(iesId, user);
     await this.scope.assertCanConfigureGradingModel(user, {
       id: ies.id,
-      delegatesGradingModel: delegatesGradingModel(ies),
+      delegatesGradingModel: ies.delegatesGradingModel ?? false,
     });
 
     const created = await this.transactions.run((tx) =>

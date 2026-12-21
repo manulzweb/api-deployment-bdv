@@ -14,6 +14,10 @@ export function createOpenApiDocument(app: INestApplication): OpenAPIObject {
     .addServer('/')
     .addTag('auth', 'Authentication and session routes')
     .addTag('Beneficiaries', 'Beneficiary registration and management')
+    .addTag(
+      'Condonation plans',
+      'Condonation plans: proposal, review, execution and evaluation',
+    )
     .addTag('IES', 'Higher education institutions')
     .addTag('Programs', 'Academic programs of each IES')
     .addTag('Academic Periods', 'Academic periods and their deadlines per IES')
@@ -26,6 +30,14 @@ export function createOpenApiDocument(app: INestApplication): OpenAPIObject {
       'Student tracking records, cutoff grades, metrics and consolidated views',
     )
     .addTag(
+      'Promotions',
+      'Student promotion evaluations, exception approvals and execution',
+    )
+    .addTag(
+      'Wellbeing',
+      'Wellbeing and life-project indicators of the tracking records',
+    )
+    .addTag(
       'Self-report configuration',
       'Question bank and form versions of the self-reports (administrators only)',
     )
@@ -35,6 +47,7 @@ export function createOpenApiDocument(app: INestApplication): OpenAPIObject {
     )
     .addTag('Audit', 'Audit log')
     .addTag('Dashboard', 'Program analytics')
+    .addTag('Risk', 'Beneficiary risk assessments and institutional policies')
     .addTag('Health', 'Liveness check')
     .addTag('Users', 'User accounts, roles and access (administrators only)')
     .addBearerAuth()

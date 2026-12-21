@@ -85,7 +85,11 @@ describe('Grading models (e2e)', () => {
   afterAll(() => api?.close());
 
   it('rejects requests without a token', async () => {
-    await api.anonymous().get('/grading-models').expect(401);
+    const failure = await api.anonymous().get('/grading-models').expect(401);
+    expect(failure.body).toMatchObject({
+      statusCode: 401,
+      message: expect.anything(),
+    });
   });
 
   it('offers the M1–M4 templates and the average', () => {
@@ -173,9 +177,13 @@ describe('Grading models (e2e)', () => {
   });
 
   it('answers 400 for unknown fields and 409 for a duplicate code', async () => {
-    await admin
+    const failure = await admin
       .post('/grading-models', { ...bodyOf('M4', 'e2e_extra'), color: 'red' })
       .expect(400);
+    expect(failure.body).toMatchObject({
+      statusCode: 400,
+      message: expect.anything(),
+    });
     await createVersion('M4', 'e2e_dup');
     await admin.post('/grading-models', bodyOf('M4', 'E2E_DUP')).expect(409);
   });
@@ -218,6 +226,33 @@ describe('Grading models (e2e)', () => {
       .post(`/ies/${own}/grading-model-assignments`, {
         versionId: 'any',
         fromPeriodId: 'any',
+      })
+      .expect(403);
+    await operator
+      .patch(`/ies/${own}`, { delegatesGradingModel: true })
+      .expect(403);
+    const delegation = await admin
+      .patch(`/ies/${own}`, { delegatesGradingModel: true })
+      .expect(200);
+    expect(delegation.body).toMatchObject({ delegatesGradingModel: true });
+    const versionId = await createVersion('M1', 'e2e_delegated');
+    const fromPeriodId = await createPeriod('2027-08');
+    await admin
+      .post(`/grading-model-versions/${versionId}/publish`)
+      .expect(200);
+    await operator
+      .post(`/ies/${own}/grading-model-assignments`, {
+        versionId,
+        fromPeriodId,
+      })
+      .expect(201);
+    await admin
+      .patch(`/ies/${own}`, { delegatesGradingModel: false })
+      .expect(200);
+    await operator
+      .post(`/ies/${own}/grading-model-assignments`, {
+        versionId,
+        fromPeriodId,
       })
       .expect(403);
   });

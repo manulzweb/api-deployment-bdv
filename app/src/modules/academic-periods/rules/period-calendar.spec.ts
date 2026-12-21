@@ -13,6 +13,27 @@ const valid: PeriodCalendar = {
 };
 
 describe('assertCoherentCalendar', () => {
+  const march = {
+    name: 'March',
+    startDate: new Date('2027-03-01T05:00:00Z'),
+    endDate: new Date('2027-04-01T04:59:59.999Z'),
+  };
+  it('accepts the entire Colombian reporting month', () => {
+    expect(() =>
+      assertCoherentCalendar({ ...valid, selfReportWindows: [march] }),
+    ).not.toThrow();
+  });
+  it.each([
+    [{ ...march, endDate: new Date('2027-04-01T05:00:00Z') }],
+    [{ ...march, startDate: day('05-03'), endDate: day('05-10') }],
+    [march, { ...march, name: 'Overlap' }],
+    [march, { ...march, startDate: day('06-02'), endDate: day('06-14') }],
+    [{ ...march, name: ' ' }],
+  ])('rejects invalid report calendars %#', (...windows) => {
+    expect(() =>
+      assertCoherentCalendar({ ...valid, selfReportWindows: windows }),
+    ).toThrow();
+  });
   it('accepts windows and a deadline after the end of the period', () => {
     expect(() => assertCoherentCalendar(valid)).not.toThrow();
   });

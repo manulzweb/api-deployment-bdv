@@ -22,6 +22,7 @@ export enum Permission {
   GRADING_MODEL_CONFIGURE = 'grading-model:configure',
   STUDENTS_VIEW = 'students:view',
   STUDENTS_MANAGE = 'students:manage',
+  BENEFIT_REVERSE = 'benefit:reverse',
   TRACKING_RECORD_CREATE = 'tracking-record:create',
   TRACKING_RECORD_REVIEW = 'tracking-record:review',
   PERIOD_CLOSURE_REQUEST = 'period-closure:request',
@@ -39,11 +40,15 @@ export enum Permission {
   EXPORT = 'export',
   AUDIT_LOG_VIEW = 'audit-log:view',
   USERS_MANAGE = 'users:manage', // HU-21: Admin only
+  // HU-12: wellbeing data is sensitive; REPORTS_VIEW (held by students) does not reach it.
+  WELLBEING_VIEW = 'wellbeing:view',
+  WELLBEING_RECORD = 'wellbeing:record',
 }
 
 /** Section 11 matrix: the permissions of each role. */
 export const PERMISSIONS_BY_ROLE: Record<Role, Permission[]> = {
   [Role.ADMIN]: [
+    Permission.BENEFIT_REVERSE,
     Permission.IES_CONFIGURE,
     Permission.GRADING_MODEL_CONFIGURE,
     Permission.SELF_REPORT_CONFIGURE,
@@ -60,9 +65,11 @@ export const PERMISSIONS_BY_ROLE: Record<Role, Permission[]> = {
     Permission.EXPORT,
     Permission.AUDIT_LOG_VIEW,
     Permission.USERS_MANAGE,
+    Permission.WELLBEING_VIEW, // section 11: the Admin reviews tracking records
   ],
   // Section 3.1: approves or rejects plans, reviews risk, views and exports reports.
   [Role.SUPERVISOR]: [
+    Permission.BENEFIT_REVERSE,
     Permission.STUDENTS_VIEW,
     Permission.PLAN_APPROVE,
     Permission.REPORTS_VIEW, // includes the risk review
@@ -76,9 +83,12 @@ export const PERMISSIONS_BY_ROLE: Record<Role, Permission[]> = {
     Permission.PERIOD_CLOSURE_REQUEST,
     Permission.PROMOTION_RUN,
     Permission.PLAN_EDIT,
+    Permission.PLAN_ACTIVITIES_RECORD, // F9 step 6: operator or student
     Permission.EVIDENCE_UPLOAD,
     Permission.REPORTS_VIEW,
     Permission.EXPORT,
+    Permission.WELLBEING_VIEW,
+    Permission.WELLBEING_RECORD, // F7: the operator registers the indicators
   ],
   [Role.STUDENT]: [
     Permission.SELF_REPORT_FILL,
@@ -198,6 +208,17 @@ export enum RiskLevel {
   HIGH = 'HIGH',
 }
 
+export enum RiskTrend {
+  IMPROVING = 'IMPROVING',
+  STABLE = 'STABLE',
+  WORSENING = 'WORSENING',
+}
+
+export enum RiskAggregation {
+  WORST = 'WORST',
+  WEIGHTED = 'WEIGHTED',
+}
+
 /** Comparison of a promotion or risk rule. */
 export enum RuleOperator {
   LT = '<',
@@ -206,6 +227,47 @@ export enum RuleOperator {
   GTE = '>=',
   EQ = '=',
   NEQ = '!=',
+}
+
+/** Lifecycle of a condonation plan (HU-15, functional design F9). */
+export enum CondonationPlanStatus {
+  DRAFT = 'DRAFT',
+  IN_REVIEW = 'IN_REVIEW',
+  REJECTED = 'REJECTED',
+  APPROVED = 'APPROVED',
+  IN_PROGRESS = 'IN_PROGRESS',
+  REPORT_SUBMITTED = 'REPORT_SUBMITTED',
+  COMPLETED = 'COMPLETED',
+  PARTIAL = 'PARTIAL',
+  NOT_COMPLETED = 'NOT_COMPLETED',
+}
+
+/** Unit of the duration of a condonation plan. */
+export enum DurationUnit {
+  HOURS = 'HOURS',
+  DAYS = 'DAYS',
+  WEEKS = 'WEEKS',
+  MONTHS = 'MONTHS',
+}
+
+/** Semaphore of an evaluated condonation plan. */
+export enum TrafficLight {
+  GREEN = 'GREEN',
+  YELLOW = 'YELLOW',
+  RED = 'RED',
+}
+
+/** Decision of the Secretariat on a plan in review. */
+export enum PlanReviewDecision {
+  APPROVE = 'APPROVE',
+  REJECT = 'REJECT',
+}
+
+/** Review status of an evidence (functional design F10). */
+export enum EvidenceStatus {
+  PENDING = 'PENDING',
+  ACCEPTED = 'ACCEPTED',
+  REJECTED = 'REJECTED',
 }
 
 /** Lifecycle status of a student's tracking record for an academic period. */
@@ -233,4 +295,57 @@ export enum AcademicStatus {
 export enum TrackingWarningCode {
   SHARP_GRADE_DROP = 'SHARP_GRADE_DROP',
   LOW_ATTENDANCE = 'LOW_ATTENDANCE',
+}
+
+/** Final outcome stored when executing promotion for a beneficiary in a period. */
+export enum PromotionResult {
+  PROMOTED = 'PROMOTED',
+  NOT_PROMOTED = 'NOT_PROMOTED',
+  EXCEPTION_APPROVED = 'EXCEPTION_APPROVED',
+}
+
+/** Pre-execution classification computed from promotion rules (F6 #1). */
+export enum PromotionClassification {
+  ELIGIBLE = 'ELIGIBLE',
+  NOT_ELIGIBLE = 'NOT_ELIGIBLE',
+  REQUIRES_DECISION = 'REQUIRES_DECISION',
+}
+
+/** Review status of an administrator promotion exception request (F6 #4). */
+export enum PromotionExceptionStatus {
+  PENDING = 'PENDING',
+  APPROVED = 'APPROVED',
+  REJECTED = 'REJECTED',
+}
+
+/** Dimension of a wellbeing indicator (HU-12, section 8.1 of the design). */
+export enum WellbeingDimension {
+  WELLBEING = 'WELLBEING',
+  LIFE_PROJECT = 'LIFE_PROJECT',
+}
+
+/** Scale of a wellbeing value: LOW/MEDIUM/HIGH or an integer from 1 to 5. */
+export enum WellbeingScale {
+  LEVEL = 'LEVEL',
+  NUMERIC = 'NUMERIC',
+}
+
+/**
+ * Why a wellbeing value is corrected (HU-12). A code instead of free text:
+ * the audit log keeps it for good and cannot be cleaned of health details.
+ * Provisional list (D-8); only the Zod schema reads most members.
+ * @public
+ */
+export enum WellbeingCorrectionReason {
+  DATA_ENTRY_ERROR = 'DATA_ENTRY_ERROR',
+  WRONG_SCALE = 'WRONG_SCALE',
+  UPDATED_ASSESSMENT = 'UPDATED_ASSESSMENT',
+  OTHER = 'OTHER',
+}
+
+/** Values of the LEVEL scale (Bajo, Medio, Alto). They are not risk levels. */
+export enum WellbeingLevel {
+  LOW = 'LOW',
+  MEDIUM = 'MEDIUM',
+  HIGH = 'HIGH',
 }

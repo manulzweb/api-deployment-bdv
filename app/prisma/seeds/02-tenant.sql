@@ -151,9 +151,11 @@ BEGIN
     FROM tracking_records WHERE id IN (SELECT id FROM seed_new_records)
     ON CONFLICT DO NOTHING;
 
-    INSERT INTO wellbeing_indicators (id, tracking_record_id, dimension, indicator, value, updated_at)
-    SELECT id || '-wellbeing', id, 'WELLBEING', 'motivation',
-           CASE WHEN academic_status = 'PASSED' THEN 'HIGH' ELSE 'LOW' END, now()
+    -- HU-12 catalog: goals and motivation belong to the life project. Rows an
+    -- older seed already wrote keep their values (ON CONFLICT DO NOTHING).
+    INSERT INTO wellbeing_indicators (id, tracking_record_id, dimension, indicator, value, scale, updated_at)
+    SELECT id || '-wellbeing', id, 'LIFE_PROJECT', 'GOALS_MOTIVATION',
+           CASE WHEN academic_status = 'PASSED' THEN 'HIGH' ELSE 'LOW' END, 'LEVEL', now()
     FROM tracking_records WHERE id IN (SELECT id FROM seed_new_records)
     ON CONFLICT DO NOTHING;
 

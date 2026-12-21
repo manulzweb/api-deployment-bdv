@@ -10,6 +10,7 @@ import { AuditModule } from './modules/audit/audit.module.js';
 import { AuditInterceptor } from './common/interceptors/audit.interceptor.js';
 import { AuthModule } from './modules/auth/index.js';
 import { BeneficiariesModule } from './modules/beneficiaries/beneficiaries.module.js';
+import { CondonationPlansModule } from './modules/condonation-plans/condonation-plans.module.js';
 import configuration from './config/configuration.js';
 import { GradingModelsModule } from './modules/grading-models/grading-models.module.js';
 import { HealthModule } from './modules/health/health.module.js';
@@ -18,7 +19,9 @@ import { MailModule } from './modules/mail/mail.module.js';
 import { PasswordRecoveryModule } from './modules/password-recovery/password-recovery.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 import { ProgramsModule } from './modules/programs/programs.module.js';
+import { PromotionsModule } from './modules/promotions/promotions.module.js';
 import { SelfReportsModule } from './modules/self-reports/self-reports.module.js';
+import { WellbeingModule } from './modules/wellbeing/wellbeing.module.js';
 import { PrismaModule } from './database/prisma.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { DashboardModule } from './modules/dashboard/dashboard.module.js';
@@ -40,6 +43,7 @@ import { DashboardModule } from './modules/dashboard/dashboard.module.js';
     RateLimitModule,
     PasswordRecoveryModule,
     BeneficiariesModule,
+    CondonationPlansModule,
     IesModule,
     AcademicPeriodsModule,
     UsersModule,
@@ -47,7 +51,9 @@ import { DashboardModule } from './modules/dashboard/dashboard.module.js';
     NotificationsModule,
     GradingModelsModule,
     AcademicTrackingModule,
+    PromotionsModule,
     SelfReportsModule,
+    WellbeingModule,
     DashboardModule,
   ],
   providers: [{ provide: APP_INTERCEPTOR, useClass: AuditInterceptor }],

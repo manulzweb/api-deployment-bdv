@@ -53,7 +53,7 @@ Fuente: `docs/diseno-funcional/diseno-funcional-v1.0.md`. Estado: ✅ hecho, �
 - ✅ BEN-003: Edición parcial.
 - ✅ BEN-004: Cambio de estado con motivo y fecha efectiva.
 - ✅ BEN-005: Carga masiva.
-- 🟡 BEN-006: Reglas de transición de estado.
+- ✅ BEN-006: Reglas de transición de estado (`ACTIVE → GRADUATED` en promoción al completar la duración del programa).
 
 ## 6. Bitácora (HU-24)
 
@@ -66,8 +66,8 @@ Fuente: `docs/diseno-funcional/diseno-funcional-v1.0.md`. Estado: ✅ hecho, �
 ## 7. Pendientes del MVP (sección 14)
 
 - 🟡 Configurador de modelos de calificación (M1-M4) en PostgreSQL: plantillas, borradores, publicación y asignación a IES (HU-03). Versionado y herencia pendientes (BDV-004).
-- 🟡 Ficha de seguimiento y cálculo de notas: implementado en `academic-tracking` (fichas dinámicas, cortes, historial de correcciones, métricas, inglés condicional, cálculo M1–M4/promedio, máquina de estados y consolidado paginado; pendiente exportación XLSX, adjunto de soporte oficial en `evidences`, cambio de versión con periodo abierto en BDV-004 y evaluación de riesgo en BDV-010).
-- ⬜ Promoción de semestre.
+- ✅ Ficha de seguimiento y cálculo de notas: implementado en `academic-tracking` (fichas dinámicas, cortes, historial de correcciones, métricas, inglés condicional obligatorio al cerrar cuando es `EXTRACURRICULAR`, cálculo M1–M4/promedio, máquina de estados y consolidado paginado; evaluación de riesgo acotada al puerto `PendingRiskEvaluator`).
+- ✅ Promoción de semestre (`promotions`): evaluación automática al cerrar periodo/IES, clasificación por reglas (`ELIGIBLE`, `NOT_ELIGIBLE`, `REQUIRES_DECISION`), ajuste manual auditado, excepciones aprobadas por `ADMIN`, graduación en último semestre y generación condicional de ficha siguiente periodo.
 - ⬜ Autorreportes por ventana.
 - ⬜ Plan de condonación y evidencias.
 - ⬜ Semáforo de riesgo, dashboards y reportes.

@@ -65,6 +65,8 @@ const workbook = (...rows: CellInput[][]) => ({
 describe('BeneficiaryImportService', () => {
   let dao: InMemoryBeneficiaryDao;
   let audit: RecordingAuditLogger;
+  let studentAccounts: InMemoryStudentAccountDao;
+  let invitation: { send: ReturnType<typeof vi.fn> };
   let importService: BeneficiaryImportService;
 
   const build = async (programs: ProgramDirectory) => {
@@ -83,14 +85,8 @@ describe('BeneficiaryImportService', () => {
         { provide: AuditLogger, useValue: audit },
         { provide: IesDirectory, useValue: new FakeIesDirectory() },
         { provide: ProgramDirectory, useValue: programs },
-        {
-          provide: StudentAccountDao,
-          useValue: new InMemoryStudentAccountDao(),
-        },
-        {
-          provide: AccountInvitation,
-          useValue: { send: async () => undefined },
-        },
+        { provide: StudentAccountDao, useValue: studentAccounts },
+        { provide: AccountInvitation, useValue: invitation },
       ],
     }).compile();
     return moduleRef.get(BeneficiaryImportService);
@@ -99,6 +95,8 @@ describe('BeneficiaryImportService', () => {
   beforeEach(async () => {
     dao = new InMemoryBeneficiaryDao();
     audit = new RecordingAuditLogger();
+    studentAccounts = new InMemoryStudentAccountDao();
+    invitation = { send: vi.fn(async () => undefined) };
     importService = await build(new FakeProgramDirectory());
   });
 
@@ -124,6 +122,26 @@ describe('BeneficiaryImportService', () => {
       ],
     });
     expect([...dao.rows.keys()]).toEqual(['stored']);
+    expect(audit.entries).toEqual([]);
+  });
+
+  it('reviews an IES without a tenant schema as the import would reject it', async () => {
+    dao.iesWithoutSchema.add('ies-a');
+
+    const review = await importService.validateWorkbook(
+      workbook(row('1')),
+      adminUser,
+    );
+    const imported = await importService.importWorkbook(
+      workbook(row('1')),
+      adminUser,
+    );
+
+    expect(review.rejected).toEqual([
+      expect.objectContaining({ row: 2, reason: 'NOT_FOUND' }),
+    ]);
+    expect(imported.rejected).toEqual(review.rejected);
+    expect(dao.rows.size).toBe(0);
     expect(audit.entries).toEqual([]);
   });
 
@@ -328,6 +346,47 @@ describe('BeneficiaryImportService', () => {
     expect(retry.rejected).toEqual([
       expect.objectContaining({ row: 2, reason: 'ALREADY_REGISTERED' }),
     ]);
+  });
+
+  it('registers each person once when a failed or unanswered import is retried', async () => {
+    const file = () => workbook(row('1'), row('2'), row('3'));
+    const create = dao.create.bind(dao);
+    vi.spyOn(dao, 'create')
+      .mockImplementationOnce(create)
+      .mockImplementationOnce(create)
+      .mockRejectedValueOnce(new Error('connection lost'));
+    await expect(
+      importService.importWorkbook(file(), adminUser),
+    ).rejects.toThrow('connection lost');
+
+    const retry = await importService.importWorkbook(file(), adminUser);
+    // The answer to the retry is lost after its commit: the client sends it again.
+    const second = await importService.importWorkbook(file(), adminUser);
+
+    expect(retry.imported.map(({ row: number }) => number)).toEqual([4]);
+    expect(
+      retry.rejected.map(({ row: number, reason }) => [number, reason]),
+    ).toEqual([
+      [2, 'ALREADY_REGISTERED'],
+      [3, 'ALREADY_REGISTERED'],
+    ]);
+    expect(second.imported).toEqual([]);
+    expect(second.rejected).toHaveLength(3);
+    expect([...dao.rows.values()].map((b) => b.documentNumber)).toEqual([
+      '1',
+      '2',
+      '3',
+    ]);
+    expect(dao.registrationHistory).toHaveLength(3);
+    expect(studentAccounts.rows.size).toBe(3);
+    expect(audit.entries.map(({ action }) => action)).toEqual([
+      'CREATE',
+      'CREATE',
+      'CREATE',
+    ]);
+    const invited = invitation.send.mock.calls.map(([account]) => account.id);
+    expect(new Set(invited).size).toBe(3);
+    expect(invited).toHaveLength(3);
   });
 
   it('does not turn an unexpected failure into a rejected row', async () => {

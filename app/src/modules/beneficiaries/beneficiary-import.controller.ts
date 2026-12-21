@@ -19,6 +19,7 @@ import {
   ApiOperation,
   ApiPayloadTooLargeResponse,
   ApiTags,
+  ApiTooManyRequestsResponse,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import {
@@ -27,12 +28,13 @@ import {
   type AuthUser,
 } from '../../common/decorators/index.js';
 import { Permission } from '../../common/enums/index.js';
+import { ConcurrencyLimitInterceptor } from '../../common/interceptors/concurrency-limit.interceptor.js';
 import { BeneficiaryImportService } from './beneficiary-import.service.js';
 import type {
   BeneficiaryImportResponseDto,
   BeneficiaryImportValidationDto,
 } from './dto/beneficiary-import-response.dto.js';
-import { IMPORT_LIMITS } from './import/import-template.js';
+import { IMPORT_LIMITS, IMPORT_UPLOADS } from './import/import-template.js';
 import { BeneficiaryMapper } from './mapper/beneficiary.mapper.js';
 import {
   forbiddenErrorSchema,
@@ -53,6 +55,22 @@ interface UploadedWorkbook {
 /** Form field that carries the workbook. */
 const IMPORT_FILE_FIELD = 'file';
 
+/** One set of permits for both routes: a review costs as much as an import. */
+const importUploads = new ConcurrencyLimitInterceptor(IMPORT_UPLOADS);
+
+/** 429 of both routes, documented once. */
+const TooManyUploads = () =>
+  ApiTooManyRequestsResponse({
+    description: `${IMPORT_UPLOADS.capacity} reviews or imports are already running on this server instance; nothing was read. Retry after the seconds in Retry-After.`,
+    headers: {
+      'Retry-After': {
+        description: 'Seconds to wait before retrying.',
+        schema: { type: 'integer', example: IMPORT_UPLOADS.retryAfterSeconds },
+      },
+    },
+    standardSchema: httpErrorSchema,
+  });
+
 /** Bulk import of beneficiaries (functional design, section 13). */
 @ApiTags('Beneficiaries')
 @ApiBearerAuth()
@@ -67,6 +85,8 @@ export class BeneficiaryImportController {
   @Post('import/validate')
   @HttpCode(HttpStatus.OK)
   @UseInterceptors(
+    // Before multer: a rejected upload is never read.
+    importUploads,
     FileInterceptor(IMPORT_FILE_FIELD, {
       limits: { fileSize: IMPORT_LIMITS.maxFileBytes, files: 1, fields: 0 },
     }),
@@ -107,6 +127,7 @@ export class BeneficiaryImportController {
     description: 'The file exceeds 2 MiB.',
     standardSchema: httpErrorSchema,
   })
+  @TooManyUploads()
   async validateWorkbook(
     @UploadedFile() file: UploadedWorkbook | undefined,
     @CurrentUser() user: AuthUser,
@@ -126,6 +147,7 @@ export class BeneficiaryImportController {
   @Post('import')
   @HttpCode(HttpStatus.OK)
   @UseInterceptors(
+    importUploads,
     // Kept in memory and never written to disk; one file, no other fields.
     FileInterceptor(IMPORT_FILE_FIELD, {
       limits: { fileSize: IMPORT_LIMITS.maxFileBytes, files: 1, fields: 0 },
@@ -167,6 +189,7 @@ export class BeneficiaryImportController {
     description: 'The file exceeds 2 MiB.',
     standardSchema: httpErrorSchema,
   })
+  @TooManyUploads()
   async importWorkbook(
     @UploadedFile() file: UploadedWorkbook | undefined,
     @CurrentUser() user: AuthUser,

@@ -1,5 +1,6 @@
+import { request as httpRequest } from 'node:http';
 import { Module } from '@nestjs/common';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Role } from '../src/common/enums/index.js';
 import { AuditLogger } from '../src/common/ports/audit-logger.js';
 import { TenantTransactionRunner } from '../src/common/ports/tenant-transaction-runner.js';
@@ -23,6 +24,7 @@ import {
 import {
   IMPORT_COLUMNS,
   IMPORT_LIMITS,
+  IMPORT_UPLOADS,
 } from '../src/modules/beneficiaries/import/import-template.js';
 import {
   IesDirectory,
@@ -46,8 +48,8 @@ import {
 import { TestApi, type ApiSession } from './support/test-api.js';
 import { buildXlsx, type CellInput } from './support/xlsx-builder.js';
 
-const dao = new InMemoryBeneficiaryDao();
 const programs = new FakeProgramDirectory();
+const dao = new InMemoryBeneficiaryDao(programs);
 const transactions = new FakeTenantTransactionRunner();
 const audit = new RecordingAuditLogger();
 const studentAccounts = new InMemoryStudentAccountDao();
@@ -163,7 +165,14 @@ describe('Beneficiaries (e2e)', () => {
     await supervisor.get(`/beneficiaries/${id}`).expect(200);
     await supervisor.post('/beneficiaries').send(validBeneficiary).expect(403);
     await supervisor.patch(`/beneficiaries/${id}`).send({}).expect(403);
-    await supervisor.patch(`/beneficiaries/${id}/status`).send({}).expect(403);
+    await supervisor
+      .patch(`/beneficiaries/${id}/status`)
+      .send({
+        status: 'SUSPENDED',
+        reason: 'Not a reversal',
+        effectiveDate: '2026-12-11',
+      })
+      .expect(403);
     const student = await api.signInAs(
       Role.STUDENT,
       undefined,
@@ -214,14 +223,18 @@ describe('Beneficiaries (e2e)', () => {
   });
 
   it('should return 400 for a negative semester', async () => {
-    await admin
+    const failure = await admin
       .post('/beneficiaries')
       .send({ ...validBeneficiary, currentSemester: -1 })
       .expect(400);
+    expect(failure.body).toMatchObject({
+      statusCode: 400,
+      message: expect.anything(),
+    });
   });
 
   it('should reject a semester beyond the program duration', async () => {
-    await admin
+    const failure = await admin
       .post('/beneficiaries')
       .send({
         ...validBeneficiary,
@@ -229,27 +242,43 @@ describe('Beneficiaries (e2e)', () => {
         currentSemester: 5,
       })
       .expect(400);
+    expect(failure.body).toMatchObject({
+      statusCode: 400,
+      message: expect.anything(),
+    });
   });
 
   it('should reject an inactive program', async () => {
-    await admin
+    const failure = await admin
       .post('/beneficiaries')
       .send({ ...validBeneficiary, programId: inactiveProgram })
       .expect(409);
+    expect(failure.body).toMatchObject({
+      statusCode: 409,
+      message: expect.anything(),
+    });
   });
 
   it('should return 400 for a missing document number', async () => {
-    await admin
+    const failure = await admin
       .post('/beneficiaries')
       .send({ ...validBeneficiary, documentNumber: undefined })
       .expect(400);
+    expect(failure.body).toMatchObject({
+      statusCode: 400,
+      message: expect.anything(),
+    });
   });
 
   it('should reject unknown properties', async () => {
-    await admin
+    const failure = await admin
       .post('/beneficiaries')
       .send({ ...validBeneficiary, role: 'ADMIN' })
       .expect(400);
+    expect(failure.body).toMatchObject({
+      statusCode: 400,
+      message: expect.anything(),
+    });
   });
 
   it('should return multiple validation errors', async () => {
@@ -269,7 +298,7 @@ describe('Beneficiaries (e2e)', () => {
   });
 
   it('should accept a name with surrounding spaces', async () => {
-    await admin
+    const saved = await admin
       .post('/beneficiaries')
       .send({
         ...validBeneficiary,
@@ -278,22 +307,31 @@ describe('Beneficiaries (e2e)', () => {
         fullName: '  Test Student  ',
       })
       .expect(201);
+    expect(saved.body).toMatchObject({ fullName: 'Test Student' });
   });
 
   it('should reject an invalid admission date', async () => {
-    await admin
+    const failure = await admin
       .post('/beneficiaries')
       .send({ ...validBeneficiary, admissionDate: '2026-02-30' })
       .expect(400);
+    expect(failure.body).toMatchObject({
+      statusCode: 400,
+      message: expect.anything(),
+    });
   });
 
   it('should answer 409 for a document registered in any IES', async () => {
     await register(admin, '1000000002', { programId: programB, iesId: iesB });
 
-    await admin
+    const failure = await admin
       .post('/beneficiaries')
       .send({ ...validBeneficiary, documentNumber: '1000000002' })
       .expect(409);
+    expect(failure.body).toMatchObject({
+      statusCode: 409,
+      message: expect.anything(),
+    });
   });
 
   it('should hide another IES from an operator when registering', async () => {
@@ -316,7 +354,14 @@ describe('Beneficiaries (e2e)', () => {
   });
 
   it('should reject invalid pagination', async () => {
-    await admin.get('/beneficiaries').query({ page: '0' }).expect(400);
+    const failure = await admin
+      .get('/beneficiaries')
+      .query({ page: '0' })
+      .expect(400);
+    expect(failure.body).toMatchObject({
+      statusCode: 400,
+      message: expect.anything(),
+    });
   });
 
   it('should filter the list by name', async () => {
@@ -392,7 +437,11 @@ describe('Beneficiaries (e2e)', () => {
   });
 
   it('should reject whitespace-only identifiers', async () => {
-    await admin.get('/beneficiaries/%20%20').expect(400);
+    const failure = await admin.get('/beneficiaries/%20%20').expect(400);
+    expect(failure.body).toMatchObject({
+      statusCode: 400,
+      message: expect.anything(),
+    });
   });
 
   it('should update a stored beneficiary', async () => {
@@ -430,11 +479,68 @@ describe('Beneficiaries (e2e)', () => {
   it('should reject empty and restricted beneficiary updates', async () => {
     const id = await register(admin, '1000000006');
 
-    await admin.patch(`/beneficiaries/${id}`).send({}).expect(400);
+    const failure = await admin
+      .patch(`/beneficiaries/${id}`)
+      .send({})
+      .expect(400);
+    expect(failure.body).toMatchObject({
+      statusCode: 400,
+      message: expect.anything(),
+    });
     await admin
       .patch(`/beneficiaries/${id}`)
       .send({ currentSemester: 5 })
       .expect(400);
+  });
+
+  it('requires administrator authorization and justification for enrollment corrections', async () => {
+    const id = await register(admin, '1000000201');
+    const path = `/beneficiaries/${id}`;
+    const operator = await api.signInAs(Role.IES_OPERATOR, iesA);
+    const change = {
+      programId: shortProgram,
+      currentSemester: 3,
+      reason: 'Correct enrollment',
+    };
+    await operator.patch(path).send(change).expect(403);
+    await admin
+      .patch(path)
+      .send({ ...change, programId: programB })
+      .expect(404);
+    const result = await admin.patch(path).send(change).expect(200);
+    expect(result.body).toMatchObject({
+      programId: shortProgram,
+      currentSemester: 3,
+    });
+    expect(audit.entries.at(-1)).toMatchObject({
+      reason: change.reason,
+      oldValue: { currentSemester: 1 },
+      newValue: { currentSemester: 3 },
+    });
+  });
+
+  it('allows the Secretariat to reverse a loss without automatically reactivating the student', async () => {
+    const id = await register(admin, '1000000202');
+    const path = `/beneficiaries/${id}/status`;
+    const operator = await api.signInAs(Role.IES_OPERATOR, iesA);
+    const supervisor = await api.signInAs(Role.SUPERVISOR);
+    const suspended = {
+      status: 'SUSPENDED',
+      reason: 'Review',
+      effectiveDate: '2026-12-11',
+    };
+    await admin.patch(path).send(suspended).expect(200);
+    await admin
+      .patch(path)
+      .send({ ...suspended, status: 'BENEFIT_LOST' })
+      .expect(200);
+    await operator.patch(path).send(suspended).expect(403);
+    const restored = await supervisor.patch(path).send(suspended).expect(200);
+    expect(restored.body).toMatchObject({ status: 'SUSPENDED' });
+    await supervisor
+      .patch(path)
+      .send({ ...suspended, status: 'ACTIVE' })
+      .expect(403);
   });
 
   it('should change the status of a stored beneficiary', async () => {
@@ -461,7 +567,7 @@ describe('Beneficiaries (e2e)', () => {
   it('should reject invalid and disallowed status changes', async () => {
     const id = await register(admin, '1000000008');
 
-    await admin
+    const failure = await admin
       .patch(`/beneficiaries/${id}/status`)
       .send({
         status: 'UNKNOWN',
@@ -469,6 +575,10 @@ describe('Beneficiaries (e2e)', () => {
         effectiveDate: '2026-12-11',
       })
       .expect(400);
+    expect(failure.body).toMatchObject({
+      statusCode: 400,
+      message: expect.anything(),
+    });
     await admin
       .patch(`/beneficiaries/${id}/status`)
       .send({
@@ -622,6 +732,114 @@ describe('Beneficiaries (e2e)', () => {
       ).toMatchObject({
         importedRows: 0,
         rejected: [{ row: 2, reason: 'INVALID_ROW' }],
+      });
+    });
+
+    describe('concurrent uploads', () => {
+      const review = (session: ApiSession, file: Buffer) =>
+        session
+          .post('/beneficiaries/import/validate')
+          .attach('file', file, 'list.xlsx');
+      /** Rows whose document starts with 77 wait in the service until `release`. */
+      const holdInService = () => {
+        let release = () => {};
+        const released = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        const waiting: Array<{ count: number; resolve: () => void }> = [];
+        let entered = 0;
+        const isEmailInUse = studentAccounts.isEmailInUse.bind(studentAccounts);
+        const spy = vi
+          .spyOn(studentAccounts, 'isEmailInUse')
+          .mockImplementation(async (email) => {
+            if (!email.startsWith('77')) return isEmailInUse(email);
+            entered += 1;
+            for (const wait of waiting)
+              if (wait.count === entered) wait.resolve();
+            await released;
+            return false;
+          });
+        return {
+          /** Resolves once `count` held rows are inside the service. */
+          reached: (count: number) =>
+            new Promise<void>((resolve) => {
+              if (entered >= count) resolve();
+              else waiting.push({ count, resolve });
+            }),
+          release: () => {
+            release();
+            spy.mockRestore();
+          },
+        };
+      };
+      const expectTooManyUploads = (response: {
+        body: unknown;
+        headers: Record<string, string>;
+      }) => {
+        expectError(response.body, 429);
+        expect(response.headers['retry-after']).toBe(
+          String(IMPORT_UPLOADS.retryAfterSeconds),
+        );
+      };
+
+      it('should answer 429 on both routes while the permits are taken, and accept uploads again afterwards', async () => {
+        const held = holdInService();
+        const running = [
+          review(admin, workbook(workbookRow('7700000001'))),
+          upload(admin, workbook(workbookRow('7700000002'))),
+        ].map((test) => test.then((response) => response.status));
+        await held.reached(IMPORT_UPLOADS.capacity);
+
+        expectTooManyUploads(
+          await review(admin, workbook(workbookRow('7600000001'))).expect(429),
+        );
+        expectTooManyUploads(
+          await upload(admin, workbook(workbookRow('7600000002'))).expect(429),
+        );
+        // Other routes are not limited.
+        await admin.get('/beneficiaries').expect(200);
+        expect(dao.rows.has('7600000002')).toBe(false);
+
+        held.release();
+        await expect(Promise.all(running)).resolves.toEqual([200, 200]);
+        await review(admin, workbook(workbookRow('7600000003'))).expect(200);
+      });
+
+      it('should return the permit of an upload the client abandons halfway', async () => {
+        const held = holdInService();
+        const parked = review(admin, workbook(workbookRow('7700000011'))).then(
+          (response) => response.status,
+        );
+        await held.reached(1);
+        // An upload that never ends, sent while the server listens for the
+        // parked review. The probe answers 429 once both hold a permit.
+        const target = admin.post('/beneficiaries/import/validate');
+        const abandoned = httpRequest(target.url, {
+          method: 'POST',
+          headers: {
+            Authorization: String(target.get('Authorization')),
+            'Content-Type': 'multipart/form-data; boundary=held',
+          },
+        });
+        abandoned.on('error', () => undefined);
+        abandoned.write(
+          '--held\r\nContent-Disposition: form-data; name="file"; filename="list.xlsx"\r\n\r\nPK',
+        );
+        const probe = () =>
+          review(admin, workbook(workbookRow('7600000011'))).then(
+            (response) => response.status,
+          );
+        await vi.waitFor(async () => expect(await probe()).toBe(429), {
+          timeout: 5_000,
+        });
+
+        abandoned.destroy();
+
+        await vi.waitFor(async () => expect(await probe()).toBe(200), {
+          timeout: 5_000,
+        });
+        held.release();
+        await expect(parked).resolves.toBe(200);
       });
     });
 
