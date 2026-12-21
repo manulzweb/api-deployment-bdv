@@ -1,0 +1,47 @@
+@startuml
+' Rama feature/mvp-pendientes, commit 1fb824f59b169f6f4a853d5e63c681632dc1bb45
+left to right direction
+actor "Visitante" as G
+actor "Usuario autenticado" as U
+actor "Administrador" as A
+actor "Sistema" as S
+actor "Servidor SMTP" as M
+A --|> U
+rectangle "identity-access" {
+  usecase "UC-001 Iniciar sesión" as UC001
+  usecase "UC-002 Obtener token de acceso" as UC002
+  usecase "UC-003 Cerrar sesión" as UC003
+  usecase "UC-004 Consultar usuario actual" as UC004
+  usecase "UC-005 Solicitar recuperación de contraseña" as UC005
+  usecase "UC-006 Restablecer o definir contraseña" as UC006
+  usecase "UC-007 Crear usuario" as UC007
+  usecase "UC-008 Listar usuarios" as UC008
+  usecase "UC-009 Consultar usuario" as UC009
+  usecase "UC-010 Actualizar usuario" as UC010
+  usecase "UC-011 Activar o desactivar usuario" as UC011
+  usecase "UC-012 Enviar correo transaccional" as UC012
+  usecase "UC-013 Consultar bitácora" as UC013
+  usecase "UC-014 Registrar operación en bitácora" as UC014
+}
+G -- UC001
+G -- UC005
+G -- UC006
+U -- UC002
+U -- UC003
+U -- UC004
+A -- UC007
+A -- UC008
+A -- UC009
+A -- UC010
+A -- UC011
+A -- UC013
+S -- UC012
+S -- UC014
+UC012 -- M
+UC005 ..> UC012 : <<include>>
+UC007 ..> UC012 : <<include>>
+UC006 ..> UC014 : <<include>>
+UC007 ..> UC014 : <<include>>
+UC010 ..> UC014 : <<include>>
+UC011 ..> UC014 : <<include>>
+@enduml

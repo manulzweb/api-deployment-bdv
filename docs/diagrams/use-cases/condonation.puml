@@ -1,0 +1,82 @@
+@startuml condonation
+' Rama feature/mvp-pendientes, commit 1fb824f59b169f6f4a853d5e63c681632dc1bb45
+left to right direction
+actor ADMIN
+actor SUPERVISOR
+actor IES_OPERATOR as OP
+actor STUDENT as ST
+actor "Sistema" as SYS
+rectangle "Condonation" {
+  usecase "UC-120 Listar el catálogo de actividades" as UC120
+  usecase "UC-121 Crear un plan de condonación" as UC121
+  usecase "UC-122 Corregir un plan" as UC122
+  usecase "UC-123 Listar planes" as UC123
+  usecase "UC-124 Consultar un plan" as UC124
+  usecase "UC-125 Consultar versiones de un plan" as UC125
+  usecase "UC-126 Enviar un plan a revisión" as UC126
+  usecase "UC-127 Aprobar o rechazar un plan" as UC127
+  usecase "UC-128 Registrar una actividad ejecutada" as UC128
+  usecase "UC-129 Presentar el informe de actividades" as UC129
+  usecase "UC-130 Evaluar el informe" as UC130
+  usecase "UC-131 Certificar y condonar" as UC131
+  usecase "UC-132 Consultar la constancia de cierre" as UC132
+  usecase "UC-133 Subir una evidencia" as UC133
+  usecase "UC-134 Listar evidencias" as UC134
+  usecase "UC-135 Consultar una evidencia" as UC135
+  usecase "UC-136 Descargar el archivo" as UC136
+  usecase "UC-137 Revisar una evidencia" as UC137
+  usecase "UC-138 Custodiar un archivo privado" as UC138
+}
+ADMIN --> UC120
+ADMIN --> UC123
+ADMIN --> UC124
+ADMIN --> UC125
+ADMIN --> UC127
+ADMIN --> UC130
+ADMIN --> UC131
+ADMIN --> UC132
+ADMIN --> UC133
+ADMIN --> UC134
+ADMIN --> UC135
+ADMIN --> UC136
+ADMIN --> UC137
+SUPERVISOR --> UC120
+SUPERVISOR --> UC123
+SUPERVISOR --> UC124
+SUPERVISOR --> UC125
+SUPERVISOR --> UC127
+SUPERVISOR --> UC130
+SUPERVISOR --> UC132
+SUPERVISOR --> UC134
+SUPERVISOR --> UC135
+SUPERVISOR --> UC136
+SUPERVISOR --> UC137
+OP --> UC120
+OP --> UC121
+OP --> UC122
+OP --> UC123
+OP --> UC124
+OP --> UC125
+OP --> UC126
+OP --> UC128
+OP --> UC129
+OP --> UC132
+OP --> UC133
+OP --> UC134
+OP --> UC135
+OP --> UC136
+ST --> UC120
+ST --> UC121
+ST --> UC122
+ST --> UC123
+ST --> UC124
+ST --> UC128
+ST --> UC132
+ST --> UC133
+ST --> UC134
+ST --> UC135
+ST --> UC136
+SYS --> UC138
+UC133 ..> UC138 : <<include>>
+UC136 ..> UC138 : <<include>>
+@enduml
