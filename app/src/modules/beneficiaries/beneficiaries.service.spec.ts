@@ -397,6 +397,23 @@ describe('BeneficiariesService', () => {
   });
 
   describe('update', () => {
+    it('rejects a semester correction if the program changed during the write', async () => {
+      const stored = store();
+      vi.spyOn(dao, 'update').mockResolvedValueOnce({
+        ...stored,
+        currentSemester: 2,
+        programId: 'another-program',
+      });
+      await expect(
+        service.update(
+          stored.id,
+          { currentSemester: 2, reason: 'Correct registration' },
+          adminUser,
+        ),
+      ).rejects.toThrow(ConflictException);
+      expect(audit.entries).toHaveLength(0);
+    });
+
     it('saves the changes and audits only the changed fields', async () => {
       const stored = store();
 

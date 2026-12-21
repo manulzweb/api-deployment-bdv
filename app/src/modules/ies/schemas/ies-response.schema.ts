@@ -9,6 +9,7 @@ export const iesResponseSchema = createIesSchema.extend({
   id: z.string(),
   contactInfo: createIesSchema.shape.contactInfo.unwrap(),
   status: iesStatusSchema,
+  delegatesGradingModel: z.boolean(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });

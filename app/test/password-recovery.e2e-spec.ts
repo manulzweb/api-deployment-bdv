@@ -100,11 +100,15 @@ describe('Password recovery (e2e)', () => {
   });
 
   it('rejects invalid data', async () => {
-    await api
+    const failure = await api
       .request()
       .post('/api/v1/auth/forgot-password')
       .send({ email: 'not-an-email' })
       .expect(400);
+    expect(failure.body).toMatchObject({
+      statusCode: 400,
+      message: expect.anything(),
+    });
     await api
       .request()
       .post('/api/v1/auth/reset-password')

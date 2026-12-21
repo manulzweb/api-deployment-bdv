@@ -22,6 +22,7 @@ const ALLOWED: Array<[BeneficiaryStatus, BeneficiaryStatus]> = [
   [DEFERRED, ACTIVE],
   [SUSPENDED, ACTIVE],
   [SUSPENDED, BENEFIT_LOST],
+  [BENEFIT_LOST, SUSPENDED],
   [GRADUATED, CONDONED],
 ];
 
@@ -51,10 +52,10 @@ describe('isAllowedStatusTransition', () => {
     expect(ALL.some((to) => isAllowedStatusTransition(status, to))).toBe(false);
   });
 
-  it('has no BENEFIT_LOST reversal until its target is decided (provisional)', () => {
-    expect(ALL.some((to) => isAllowedStatusTransition(BENEFIT_LOST, to))).toBe(
-      false,
-    );
+  it('only restores the state preceding the loss', () => {
+    expect(
+      ALL.filter((to) => isAllowedStatusTransition(BENEFIT_LOST, to)),
+    ).toEqual([SUSPENDED]);
   });
 
   it('reactivates only a deferred or suspended beneficiary', () => {

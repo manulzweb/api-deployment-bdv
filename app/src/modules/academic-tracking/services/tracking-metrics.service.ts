@@ -62,8 +62,14 @@ export class TrackingMetricsService {
           model,
           version,
           cutoffGrades: bundle.cutoffGrades,
-          attendancePct: dto.attendancePct ?? bundle.record.attendancePct,
-          failedSubjects: dto.failedSubjects ?? bundle.record.failedSubjects,
+          attendancePct:
+            dto.attendancePct === undefined
+              ? bundle.record.attendancePct
+              : dto.attendancePct,
+          failedSubjects:
+            dto.failedSubjects === undefined
+              ? bundle.record.failedSubjects
+              : dto.failedSubjects,
         });
         const updated = await this.trackingDao.updateMetrics(
           bundle.record.iesId,

@@ -104,7 +104,11 @@ describe('Users (e2e)', () => {
     });
 
     it('answers 401 without a token', async () => {
-      await api.anonymous().get('/users').expect(401);
+      const failure = await api.anonymous().get('/users').expect(401);
+      expect(failure.body).toMatchObject({
+        statusCode: 401,
+        message: expect.anything(),
+      });
     });
 
     it.each([Role.SUPERVISOR, Role.STUDENT])(
@@ -220,7 +224,14 @@ describe('Users (e2e)', () => {
         role: Role.SUPERVISOR,
       };
       await createUser(body).expect(201);
-      await createUser({ ...body, email: 'DUP@example.com' }).expect(409);
+      const failure = await createUser({
+        ...body,
+        email: 'DUP@example.com',
+      }).expect(409);
+      expect(failure.body).toMatchObject({
+        statusCode: 409,
+        message: expect.anything(),
+      });
       await createUser({
         ...body,
         email: 'a@example.com',

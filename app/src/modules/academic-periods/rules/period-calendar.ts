@@ -1,6 +1,46 @@
 import { BadRequestException } from '@nestjs/common';
 import type { DateWindow, PeriodCalendar } from '../academic-periods.types.js';
 
+const REPORT_MONTHS = new Set(['03', '06', '09', '12']);
+const programMonth = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Bogota',
+  year: 'numeric',
+  month: '2-digit',
+});
+
+/** An entire reporting window belongs to one quarter-end month in Colombia. */
+export function isReportMonth(window: DateWindow): boolean {
+  const month = programMonth.format(window.startDate);
+  return (
+    REPORT_MONTHS.has(month.slice(0, 2)) &&
+    month === programMonth.format(window.endDate)
+  );
+}
+
+function assertReportWindows(windows: DateWindow[]) {
+  const names = new Set<string>();
+  const sorted = [...windows].sort(
+    (a, b) => a.startDate.getTime() - b.startDate.getTime(),
+  );
+  for (const [index, window] of sorted.entries()) {
+    if (!isReportMonth(window))
+      throw new BadRequestException(
+        'A self-report window must stay within March, June, September or December in Colombia.',
+      );
+    if (
+      !window.name?.trim() ||
+      window.name.length > 50 ||
+      names.has(window.name)
+    )
+      throw new BadRequestException(
+        'Each self-report window requires a unique name of up to 50 characters.',
+      );
+    if (index > 0 && sorted[index - 1].endDate >= window.startDate)
+      throw new BadRequestException('Self-report windows must not overlap.');
+    names.add(window.name);
+  }
+}
+
 /**
  * Checks that the dates are coherent:
  * - startDate < endDate < gradeDeadline
@@ -23,6 +63,7 @@ export function assertCoherentCalendar(calendar: PeriodCalendar): void {
   assertUniqueCutoffs(calendar.gradeCutoffWindows);
   assertWindowsFit('gradeCutoffWindows', calendar);
   assertWindowsFit('selfReportWindows', calendar);
+  assertReportWindows(calendar.selfReportWindows);
 }
 
 function assertUniqueCutoffs(windows: DateWindow[]): void {

@@ -17,12 +17,13 @@
     "lint": "oxlint --type-aware src/ test/",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:cov": "vitest run --coverage",
+    "test:cov": "vitest run --coverage --config vitest.config.coverage.ts",
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
     "db:migrate": "prisma migrate deploy",
     "db:migrate:dev": "prisma migrate dev",
     "db:migrate:tenants": "node scripts/migrate-tenants.ts",
+    "risk:policy": "node dist/risk-policy.js",
     "seed": "prisma db seed",
     "prepare": "cd .. && husky app/.husky",
     "format:check": "prettier --check --config .prettierrc . ../docs ../specs ../ai ../.github ../README.md ../AGENTS.md ../docker-compose.yml",
@@ -57,7 +58,7 @@
     "cookie-parser": "^1.4.7",
     "csrf-csrf": "^4.1.0",
     "express": "^5",
-    "fflate": "0.8.2",
+    "fflate": "0.8.4",
     "helmet": "^9.0.0",
     "multer": "^2.5.0",
     "pg": "^8.23.1",
@@ -70,7 +71,7 @@
     "@commitlint/config-conventional": "^21.3.0",
     "@cspell/dict-es-es": "3.0.9",
     "@nestjs/cli": "^12.0.0",
-    "@nestjs/mau": "^0.2.6",
+    "@nestjs/mau": "^0.2.9",
     "@nestjs/schematics": "^12.0.0",
     "@nestjs/testing": "^12.0.1",
     "@stoplight/spectral-cli": "^6.17.1",
@@ -113,6 +114,10 @@
     "*.{json,md,yml,yaml}": "prettier --write"
   },
   "overrides": {
-    "effect": "^3.22.6"
+    "effect": "^3.22.6",
+    "glob": "14.0.9",
+    "minimatch@>=7": "11.0.19",
+    "tmp": "0.2.7",
+    "undici@6": "^6.29.1"
   }
 }

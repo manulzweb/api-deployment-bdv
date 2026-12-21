@@ -1,11 +1,12 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import type { AuthUser } from '../../common/decorators/index.js';
 import type { Page } from '../../common/dto/page.js';
-import { BeneficiaryStatus } from '../../common/enums/index.js';
+import { BeneficiaryStatus, Role } from '../../common/enums/index.js';
 import { AuditLogger } from '../../common/ports/audit-logger.js';
 import { TenantTransactionRunner } from '../../common/ports/tenant-transaction-runner.js';
 import { AccountInvitation } from '../users/account-invitation.js';
@@ -126,19 +127,42 @@ export class BeneficiariesService {
     return this.getAccessible(id, user);
   }
 
-  /** Edits the personal data and audits the previous and new values. */
+  /** Enrollment corrections are restricted to the Secretariat and preserve existing sheets. */
   async update(
     id: string,
     dto: UpdateBeneficiaryDto,
     user: AuthUser,
   ): Promise<Beneficiary> {
     const current = await this.getAccessible(id, user);
+    const { reason, ...changes } = dto;
+    const correctingEnrollment =
+      changes.currentSemester !== undefined || changes.programId !== undefined;
+    const target = {
+      iesId: current.iesId,
+      programId: changes.programId ?? current.programId,
+      currentSemester: changes.currentSemester ?? current.currentSemester,
+    };
+    if (correctingEnrollment) {
+      if (user.role !== Role.ADMIN)
+        throw new ForbiddenException(
+          'Only administrators can correct enrollment.',
+        );
+      await this.assertEnrollmentTarget(target);
+    }
     if (dto.email && !isSameEmail(dto.email, current.email)) {
       await this.assertEmailIsAvailable(dto.email);
     }
     return this.runInIes(current.iesId, async (tx) => {
       const stored = await this.getAccessible(id, user, tx);
-      const updated = await this.saveUpdate(id, dto, tx);
+      const updated = await this.saveUpdate(id, changes, tx);
+      // Roll back if a concurrent edit changed the other half of the validated pair.
+      if (
+        correctingEnrollment &&
+        (updated.programId !== target.programId ||
+          updated.currentSemester !== target.currentSemester)
+      ) {
+        throw new ConflictException('Enrollment changed. Reload and retry.');
+      }
       await this.syncStudentAccount(id, dto, tx);
 
       await this.audit.record(
@@ -149,8 +173,9 @@ export class BeneficiariesService {
           entityId: id,
           studentId: id,
           iesId: current.iesId,
-          oldValue: pickChangedFields(stored, dto),
-          newValue: pickChangedFields(updated, dto),
+          oldValue: pickChangedFields(stored, changes),
+          newValue: pickChangedFields(updated, changes),
+          reason,
         },
         tx,
       );
@@ -165,11 +190,11 @@ export class BeneficiariesService {
     user: AuthUser,
   ): Promise<Beneficiary> {
     const current = await this.getAccessible(id, user);
-    assertStatusTransition(current.status, status);
+    assertStatusTransition(current.status, status, user.role);
 
     return this.runInIes(current.iesId, async (tx) => {
       const stored = await this.getAccessible(id, user, tx);
-      assertStatusTransition(stored.status, status);
+      assertStatusTransition(stored.status, status, user.role);
 
       const updated = await this.saveStatus(
         id,
@@ -401,7 +426,18 @@ function auditedRegistration(beneficiary: Beneficiary): object {
 function assertStatusTransition(
   from: BeneficiaryStatus,
   to: BeneficiaryStatus,
+  role: Role,
 ): void {
+  const reversal =
+    from === BeneficiaryStatus.BENEFIT_LOST &&
+    to === BeneficiaryStatus.SUSPENDED;
+  if (
+    (role === Role.SUPERVISOR && !reversal) ||
+    (reversal && role !== Role.ADMIN && role !== Role.SUPERVISOR)
+  )
+    throw new ForbiddenException(
+      'This role cannot perform the requested status change.',
+    );
   if (!isAllowedStatusTransition(from, to)) {
     throw new ConflictException(
       `A beneficiary cannot change from ${from} to ${to}.`,
@@ -412,10 +448,10 @@ function assertStatusTransition(
 /** The fields the update touched, as they are in `beneficiary`. */
 function pickChangedFields(
   beneficiary: Beneficiary,
-  dto: UpdateBeneficiaryDto,
+  dto: Omit<UpdateBeneficiaryDto, 'reason'>,
 ): Partial<Beneficiary> {
   const fields = Object.keys(dto).filter(
-    (key): key is keyof UpdateBeneficiaryDto => key in beneficiary,
+    (key): key is keyof typeof dto => key in beneficiary,
   );
   return Object.fromEntries(fields.map((key) => [key, beneficiary[key]]));
 }

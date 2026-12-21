@@ -42,7 +42,7 @@ describe('UpdateBeneficiarySchema', () => {
     ).toBe(false);
   });
 
-  it('should reject a semester update', () => {
+  it('should reject a semester update without an audit reason', () => {
     expect(
       updateBeneficiarySchema.safeParse({
         currentSemester: 5,

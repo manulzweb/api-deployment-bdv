@@ -43,6 +43,9 @@ describe('AccessPolicy', () => {
     expect(policy.canAccessStudent(student, { id: 's3', iesId: 'ies-a' })).toBe(
       false,
     );
+    expect(policy.canAccessStudent(student, { id: 's1', iesId: 'ies-b' })).toBe(
+      false,
+    );
     expect(policy.canAccessStudent(admin, { id: 's9', iesId: 'ies-z' })).toBe(
       true,
     );

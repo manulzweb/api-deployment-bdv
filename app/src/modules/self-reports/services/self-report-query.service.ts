@@ -18,7 +18,7 @@ import type {
   SelfReportQueryDto,
 } from '../dto/self-report-query.dto.js';
 import { canSeeAnswers, canSeeScores } from '../rules/answer-visibility.js';
-import { isOwnReport, studentIdentityOf } from '../rules/student-identity.js';
+import { studentIdentityOf } from '../rules/student-identity.js';
 import type {
   SelfReportDetail,
   SelfReportForm,
@@ -90,6 +90,8 @@ export class SelfReportQueryService {
    * of `canSeeScores` receive that form with its scores.
    */
   async findOne(id: string, user: AuthUser): Promise<SelfReportView> {
+    // An incomplete account must get the same conflict for every report id.
+    if (user.scope.type === 'STUDENT') studentIdentityOf(user.scope);
     const report = await this.reports.findById(id);
     if (!report) {
       throw new NotFoundException();
@@ -98,12 +100,6 @@ export class SelfReportQueryService {
       id: report.beneficiaryId,
       iesId: report.iesId,
     });
-    if (
-      user.scope.type === 'STUDENT' &&
-      !isOwnReport(studentIdentityOf(user.scope), report)
-    ) {
-      throw new NotFoundException();
-    }
     if (!canSeeAnswers(report, user)) {
       return { ...report, answers: null, form: null, showScores: false };
     }

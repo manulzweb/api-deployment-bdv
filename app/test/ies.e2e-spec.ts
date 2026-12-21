@@ -23,7 +23,11 @@ describe('IES (e2e)', () => {
   afterAll(() => api?.close());
 
   it('rejects requests without a token', async () => {
-    await api.anonymous().get('/ies').expect(401);
+    const failure = await api.anonymous().get('/ies').expect(401);
+    expect(failure.body).toMatchObject({
+      statusCode: 401,
+      message: expect.anything(),
+    });
     await api.anonymous().post('/ies', { name: 'X', taxId: '1' }).expect(401);
   });
 
@@ -43,7 +47,13 @@ describe('IES (e2e)', () => {
   });
 
   it('answers 400 for invalid data', async () => {
-    await admin.post('/ies', { name: ' ', taxId: '1' }).expect(400);
+    const failure = await admin
+      .post('/ies', { name: ' ', taxId: '1' })
+      .expect(400);
+    expect(failure.body).toMatchObject({
+      statusCode: 400,
+      message: expect.anything(),
+    });
     await admin.get('/ies?status=OTRO').expect(400);
   });
 

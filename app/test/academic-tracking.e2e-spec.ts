@@ -9,6 +9,10 @@ import {
   TrackingRecordStatus,
 } from '../src/common/enums/index.js';
 import { AuditLogger } from '../src/common/ports/audit-logger.js';
+import { RiskDao } from '../src/modules/risk/dao/risk.dao.js';
+import { PolicyDao } from '../src/modules/risk/dao/policy.dao.js';
+import { initialPolicy } from '../src/modules/risk/rules/risk-defaults.js';
+import { InMemoryRiskDao } from './support/in-memory-risk.js';
 import { TenantTransactionRunner } from '../src/common/ports/tenant-transaction-runner.js';
 import { AcademicTrackingModule } from '../src/modules/academic-tracking/academic-tracking.module.js';
 import { EffectiveGradingModelDao } from '../src/modules/academic-tracking/dao/effective-grading-model.dao.js';
@@ -42,6 +46,7 @@ import { TestApi, type ApiSession } from './support/test-api.js';
 const transactions = new FakeTenantTransactionRunner();
 const audit = new RecordingAuditLogger();
 const trackingDao = new InMemoryTrackingRecordDao();
+const riskDao = new InMemoryRiskDao(trackingDao);
 const effectiveModels = new InMemoryEffectiveGradingModelDao();
 const closedPeriods = new InMemoryClosedPeriodDao();
 
@@ -80,6 +85,10 @@ describe('Academic tracking (e2e)', () => {
       ],
       (builder) =>
         builder
+          .overrideProvider(PolicyDao)
+          .useValue(riskDao.policies)
+          .overrideProvider(RiskDao)
+          .useValue(riskDao)
           .overrideProvider(AuditLogger)
           .useValue(audit)
           .overrideProvider(TrackingRecordDao)
@@ -126,6 +135,9 @@ describe('Academic tracking (e2e)', () => {
       })
       .expect(201);
     periodId = (periodRes.body as { id: string }).id;
+    riskDao.periods.add(periodId);
+    riskDao.policies.institutions.add(iesAId);
+    riskDao.policies.institutions.add(iesBId);
 
     const modelRes = await admin
       .post('/grading-models', {
@@ -152,7 +164,7 @@ describe('Academic tracking (e2e)', () => {
         components: [
           { name: 'Cut 1', weightPct: 30, required: true },
           { name: 'Cut 2', weightPct: 30, required: true },
-          { name: 'Cut 3', weightPct: 40, required: true },
+          { name: 'Cut 3', weightPct: 40, required: false },
         ],
       })
       .expect(201);
@@ -240,7 +252,11 @@ describe('Academic tracking (e2e)', () => {
   afterAll(() => api?.close());
 
   it('requires authentication and enforces permissions and IES scope isolation', async () => {
-    await api.anonymous().get('/tracking-records').expect(401);
+    const failure = await api.anonymous().get('/tracking-records').expect(401);
+    expect(failure.body).toMatchObject({
+      statusCode: 401,
+      message: expect.anything(),
+    });
 
     const recordRes = await operatorA
       .get(`/beneficiaries/${studentAId}/tracking-records/${periodId}`)
@@ -324,6 +340,9 @@ describe('Academic tracking (e2e)', () => {
     expect(
       (second.body as { warnings: Array<{ code: string }> }).warnings[0]?.code,
     ).toBe('SHARP_GRADE_DROP');
+    await operatorA
+      .post(`/tracking-records/${recordId}/request-closure`)
+      .expect(409);
     expect(
       (
         second.body as {
@@ -401,6 +420,15 @@ describe('Academic tracking (e2e)', () => {
       (third.body as { trackingRecord: { normalizedGrade: number } })
         .trackingRecord.normalizedGrade,
     ).toBe(68);
+    expect(riskDao.history.at(-1)).toMatchObject({
+      beneficiaryId: studentAId,
+      periodId,
+      dimension: 'OVERALL',
+      level: 'MODERATE',
+    });
+    expect(
+      riskDao.history.some((item) => item.beneficiaryId === studentBId),
+    ).toBe(false);
 
     // State machine: OPEN -> CLOSURE_REQUESTED -> CORRECTION_PENDING -> CLOSURE_REQUESTED -> CLOSED
     await operatorA
@@ -435,6 +463,119 @@ describe('Academic tracking (e2e)', () => {
       .expect(200);
     expect((supList.body as { data: unknown[] }).data).toHaveLength(2);
     expect((supList.body as { meta: { total: number } }).meta.total).toBe(2);
+  });
+
+  it('isolates risk reads and manual recalculations by beneficiary and IES', async () => {
+    const history = `/beneficiaries/${studentAId}/risk-assessments`;
+    const current = `${history}/${periodId}`;
+    const recalculate = `${current}/recalculate`;
+    const body = { reason: 'Verify corrected data' };
+    await api.anonymous().get(history).expect(401);
+    await operatorB.get(current).expect(404);
+    await operatorB.get(history).expect(404);
+    await studentSession
+      .get(`/beneficiaries/${studentBId}/risk-assessments`)
+      .expect(404);
+    await operatorB.post(recalculate, body).expect(404);
+    await supervisor.post(recalculate, body).expect(403);
+    await studentSession.post(recalculate, body).expect(403);
+    await admin.post(recalculate, { reason: ' ' }).expect(400);
+    await admin.post(recalculate, { ...body, iesId: iesBId }).expect(400);
+    await admin.post(`${history}/missing/recalculate`, body).expect(404);
+    await admin.get(`${history}/missing`).expect(404);
+    await admin.get(`${history}?limit=101`).expect(400);
+    await admin.get(`${history}?dimension=OTHER`).expect(400);
+    const first = await operatorA.post(recalculate, body).expect(200);
+    const count = riskDao.history.length;
+    const second = await admin.post(recalculate, body).expect(200);
+    const supervised = await supervisor.get(current).expect(200);
+    expect(supervised.body).toEqual(first.body);
+    expect(riskDao.history).toHaveLength(count);
+    expect(audit.entries.at(-1)).toMatchObject({
+      entity: 'risk_assessments',
+      userId: expect.any(String),
+      studentId: studentAId,
+      reason: body.reason,
+    });
+    const staff = await admin.get(current).expect(200);
+    expect(staff.body).toEqual(second.body);
+    expect(staff.body).toMatchObject({
+      beneficiaryId: studentAId,
+      periodId,
+      assessments: expect.arrayContaining([
+        expect.objectContaining({
+          dimension: 'OVERALL',
+          appliedRules: expect.any(Object),
+        }),
+      ]),
+    });
+    const own = await studentSession.get(current).expect(200);
+    expect(own.body).toEqual(first.body);
+    const mismatched = await api.signInAs(Role.STUDENT, iesBId, studentAId);
+    await mismatched.get(current).expect(404);
+    await mismatched.get(history).expect(404);
+    const isolated = await mismatched
+      .get(`/tracking-records?periodId=${periodId}`)
+      .expect(200);
+    expect(isolated.body).toMatchObject({ data: [], meta: { total: 0 } });
+    const rows = (own.body as { assessments: { appliedRules: unknown }[] })
+      .assessments;
+    expect(rows).toHaveLength(5);
+    expect(rows.every((row) => row.appliedRules === null)).toBe(true);
+    const page = await studentSession
+      .get(`${history}?periodId=${periodId}&dimension=OVERALL&page=1&limit=1`)
+      .expect(200);
+    expect(page.body).toMatchObject({
+      data: [{ dimension: 'OVERALL', periodId, appliedRules: null }],
+      meta: { page: 1, limit: 1 },
+    });
+    expect((page.body as { meta: { total: number } }).meta.total).toBe(
+      riskDao.history.filter(
+        (r) =>
+          r.beneficiaryId === studentAId &&
+          r.periodId === periodId &&
+          r.dimension === 'OVERALL',
+      ).length,
+    );
+  });
+
+  it('validates administrator policy changes, preserves scope and records the actor', async () => {
+    const local = `/risk-policies/${iesAId}`;
+    const global = '/risk-policies/global';
+    const policy = { ...initialPolicy, mode: 'WEIGHTED' };
+    const body = { policy, reason: 'Change for this institution' };
+    await api.anonymous().get(global).expect(401);
+    for (const session of [studentSession, operatorA, supervisor]) {
+      await session.get(local).expect(403);
+      await session.patch(global, body).expect(403);
+    }
+    await admin.get('/risk-policies/missing').expect(404);
+    await admin.patch('/risk-policies/missing', body).expect(404);
+    await admin
+      .patch(local, {
+        ...body,
+        policy: { ...policy, weights: { ...policy.weights, ACADEMIC: 0 } },
+      })
+      .expect(400);
+    await admin.patch(local, { ...body, reason: '  ' }).expect(400);
+    await admin.patch(local, { ...body, userId: 'spoofed' }).expect(400);
+    await admin.patch(global, { ...body, policy: initialPolicy }).expect(200);
+    const written = await admin.patch(local, body).expect(200);
+    expect(written.body).toEqual({ queued: 0 });
+    expect(audit.entries.at(-1)).toMatchObject({
+      entity: 'risk_policies',
+      iesId: iesAId,
+      userId: expect.any(String),
+      reason: body.reason,
+      newValue: policy,
+    });
+    const read = await admin.get(local).expect(200);
+    expect(read.body).toMatchObject({ global: initialPolicy, local: policy });
+    const inherited = await admin.get(`/risk-policies/${iesBId}`).expect(200);
+    expect(inherited.body).toMatchObject({
+      global: initialPolicy,
+      local: null,
+    });
   });
 
   it('creates a new tracking record explicitly via POST /tracking-records with Location header', async () => {

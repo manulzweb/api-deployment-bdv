@@ -80,6 +80,7 @@ Todas responden también `401` sin sesión y `403` sin permiso (los documentan `
 ## Reglas
 
 - Ventana abierta: `startDate <= ahora <= endDate`, con fechas de Colombia. Solo cuentan los periodos `OPEN`; dos ventanas abiertas a la vez, o una sin nombre, responden `409`.
+- Cada ventana debe estar contenida en marzo, junio, septiembre o diciembre según la hora de Colombia. Al crear o editar el calendario se exige nombre único de hasta 50 caracteres y se rechazan los solapamientos. Las ventanas antiguas fuera de esos meses quedan inhabilitadas.
 - Elegibilidad provisional: solo envían los beneficiarios `ACTIVE`.
 - Respuestas (`rules/self-report-answers.ts`): responde `400` con todos los problemas a la vez y sin copiar textos. Son problemas:
   - una pregunta fuera de la versión, o repetida;

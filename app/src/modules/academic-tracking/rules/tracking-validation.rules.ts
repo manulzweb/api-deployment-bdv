@@ -21,6 +21,7 @@ import type {
 import type {
   CalendarDate,
   CutoffGrade,
+  TrackingRecord,
   TrackingWarning,
 } from '../academic-tracking.types.js';
 import type { UpdateTrackingMetricsDto } from '../dto/update-tracking-metrics.dto.js';
@@ -246,25 +247,29 @@ export function assertObservationsForRiskOrFailure(params: {
   }
 }
 
-/** Enforces that all required components of the model version are SUBMITTED. */
-export function assertAllRequiredCutoffsSubmitted(
+/** Optional cutoffs also need a submitted grade or an explicit missing-grade decision. */
+export function assertReadyForClosure(
   version: GradingModelVersion,
   cutoffGrades: readonly CutoffGrade[],
+  record: Pick<TrackingRecord, 'finalGrade' | 'normalizedGrade'>,
 ): void {
   const submittedIds = new Set(
     cutoffGrades
       .filter((entry) => entry.status === CutoffGradeStatus.SUBMITTED)
       .map((entry) => entry.componentId),
   );
-  const required = version.components.filter((component) => component.required);
-  const mustBeSubmitted = required.length > 0 ? required : version.components;
-  const missing = mustBeSubmitted.filter(
+  const missing = version.components.filter(
     (component) => !submittedIds.has(component.id),
   );
   if (missing.length > 0) {
     const names = missing.map((item) => item.name).join(', ');
     throw new ConflictException(
       `Cannot request or approve closure with pending cutoffs: ${names}.`,
+    );
+  }
+  if (record.finalGrade === null || record.normalizedGrade === null) {
+    throw new ConflictException(
+      'Closure requires both final and normalized grades.',
     );
   }
 }
@@ -514,17 +519,17 @@ function validateProgressPct(params: {
     model.modelType === GradingModelType.CUTOFFS &&
     version.cutoffConfig?.gradeType === CutoffGradeType.PROGRESS;
 
-  if (!isProgressModel) {
+  if (!usesCumulativeGrade(model, version)) {
     if (progressPct !== null) {
       throw new BadRequestException(
-        'progressPct is only accepted for PROGRESS grading models.',
+        'progressPct is only accepted for cumulative or progress grading models.',
       );
     }
     return null;
   }
 
   if (progressPct === null) {
-    if (forSubmission) {
+    if (forSubmission && isProgressModel) {
       throw new BadRequestException(
         'progressPct is required for PROGRESS grading models.',
       );
@@ -538,7 +543,8 @@ function validateProgressPct(params: {
   }
 
   assertIncreasingProgress(params);
-  assertProjectedGradeWithinScale(version, numericGrade, progressPct);
+  if (isProgressModel)
+    assertProjectedGradeWithinScale(version, numericGrade, progressPct);
   return progressPct;
 }
 

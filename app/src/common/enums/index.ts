@@ -22,6 +22,7 @@ export enum Permission {
   GRADING_MODEL_CONFIGURE = 'grading-model:configure',
   STUDENTS_VIEW = 'students:view',
   STUDENTS_MANAGE = 'students:manage',
+  BENEFIT_REVERSE = 'benefit:reverse',
   TRACKING_RECORD_CREATE = 'tracking-record:create',
   TRACKING_RECORD_REVIEW = 'tracking-record:review',
   PERIOD_CLOSURE_REQUEST = 'period-closure:request',
@@ -44,6 +45,7 @@ export enum Permission {
 /** Section 11 matrix: the permissions of each role. */
 export const PERMISSIONS_BY_ROLE: Record<Role, Permission[]> = {
   [Role.ADMIN]: [
+    Permission.BENEFIT_REVERSE,
     Permission.IES_CONFIGURE,
     Permission.GRADING_MODEL_CONFIGURE,
     Permission.SELF_REPORT_CONFIGURE,
@@ -63,6 +65,7 @@ export const PERMISSIONS_BY_ROLE: Record<Role, Permission[]> = {
   ],
   // Section 3.1: approves or rejects plans, reviews risk, views and exports reports.
   [Role.SUPERVISOR]: [
+    Permission.BENEFIT_REVERSE,
     Permission.STUDENTS_VIEW,
     Permission.PLAN_APPROVE,
     Permission.REPORTS_VIEW, // includes the risk review
@@ -196,6 +199,17 @@ export enum RiskLevel {
   LOW = 'LOW',
   MODERATE = 'MODERATE',
   HIGH = 'HIGH',
+}
+
+export enum RiskTrend {
+  IMPROVING = 'IMPROVING',
+  STABLE = 'STABLE',
+  WORSENING = 'WORSENING',
+}
+
+export enum RiskAggregation {
+  WORST = 'WORST',
+  WEIGHTED = 'WEIGHTED',
 }
 
 /** Comparison of a promotion or risk rule. */

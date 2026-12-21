@@ -36,6 +36,9 @@ La matriz rol → permisos está en `src/common/enums/index.ts` y sigue la secci
 - Las respuestas individuales de los autorreportes solo las ven el `ADMIN` y el estudiante que respondió; la exportación `DETAILED` es solo del `ADMIN` (403 para los demás).
 - La escala de puntuación (puntaje de cada opción, preguntas que puntúan y bandas) solo la ve el `ADMIN`: el estudiante recibe sus preguntas y respuestas sin puntajes, también en el detalle de su autorreporte.
 
+- Para el rol estudiante, el identificador del beneficiario y la institución deben coincidir. Solo el administrador puede consultar las reglas y los datos de origen del cálculo de riesgo.
+- La reversión de pérdida del beneficio requiere `benefit:reverse` y vuelve a suspensión. El supervisor no puede ejecutar las otras transiciones.
+
 ## 3. Registro de usuarios
 
 - No hay registro público (`disableSignUp`).

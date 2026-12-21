@@ -18,11 +18,15 @@ const row = (
   overrides: Partial<Record<ImportColumn, CellInput>> = {},
 ): CellInput[] => {
   const documentNumber = overrides.documentNumber ?? '1000000001';
+  const suffix =
+    typeof documentNumber === 'object'
+      ? JSON.stringify(documentNumber)
+      : String(documentNumber);
   const values: Record<ImportColumn, CellInput> = {
     fullName: 'Test Student',
     documentNumber,
     // One email per document, so only the tests about emails repeat one.
-    email: `student-${String(documentNumber)}@example.com`,
+    email: `student-${suffix}@example.com`,
     phone: '3001234567',
     originSchool: 'Test School',
     iesId: 'ies-a',

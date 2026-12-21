@@ -1,6 +1,6 @@
 import { Global, Module } from '@nestjs/common';
 import { MODULE_METADATA } from '@nestjs/common/constants.js';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { CommonModule } from '../src/common/common.module.js';
 import { BeneficiaryStatus, Role } from '../src/common/enums/index.js';
@@ -70,12 +70,20 @@ import { TestApi, type ApiSession } from './support/test-api.js';
 })
 class InMemoryTenantTransactionsModule {}
 
+// Keep JWT issuance and window selection on the same reporting date year-round.
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2027-03-10T15:00:00Z'));
+});
+afterAll(() => {
+  vi.useRealTimers();
+});
 const DAY_MS = 24 * 60 * 60 * 1000;
 const fromNow = (days: number) =>
   new Date(Date.now() + days * DAY_MS).toISOString();
 const body = { formId: 'form-v1', answers: syntheticAnswers() };
 
-/** Opens a period whose window "Current" contains the real current time. */
+/** Opens a period whose window "Current" contains the test date. */
 async function openPeriodWithCurrentWindow(
   admin: ApiSession,
   code: string,
@@ -88,7 +96,7 @@ async function openPeriodWithCurrentWindow(
       gradeDeadline: fromNow(70),
       selfReportWindows: [
         { name: 'Current', startDate: fromNow(-1), endDate: fromNow(1) },
-        { name: 'Later', startDate: fromNow(20), endDate: fromNow(25) },
+        { name: 'Later', startDate: fromNow(10), endDate: fromNow(15) },
       ],
     })
     .expect(201);

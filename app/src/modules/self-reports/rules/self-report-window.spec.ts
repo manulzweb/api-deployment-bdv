@@ -85,21 +85,19 @@ describe('findOpenWindow', () => {
     });
   });
 
-  it('uses the configured windows, not the four default months', () => {
+  it('ignores legacy windows outside the four reporting months', () => {
     const custom = window('Custom', '2027-05-10', '2027-05-20');
 
     expect(
       findOpenWindow([period('p1', [custom])], at('2027-05-15T12:00:00Z')),
-    ).toMatchObject({
-      windowName: 'Custom',
-    });
+    ).toBeNull();
     expect(
       findOpenWindow([period('p1', [custom])], at('2027-03-15T12:00:00Z')),
     ).toBeNull();
   });
 
   it('answers 409 when two windows are open at once, in one or several periods', () => {
-    const overlap = window('Overlap', '2027-03-20', '2027-04-10');
+    const overlap = window('Overlap', '2027-03-20', '2027-03-30');
     const now = at('2027-03-25T12:00:00Z');
 
     expect(() => findOpenWindow([period('p1', [march, overlap])], now)).toThrow(

@@ -50,7 +50,9 @@ export class AccessPolicy {
     if (user.scope.type === 'IES') {
       return user.scope.iesId === student.iesId;
     }
-    return user.scope.studentId === student.id;
+    return (
+      user.scope.studentId === student.id && user.scope.iesId === student.iesId
+    );
   }
 
   /** Section 11: an operator configures the model only if its IES delegates it. */
