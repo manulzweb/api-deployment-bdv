@@ -1,0 +1,16 @@
+@startuml
+left to right direction
+actor "Estudiante" as E
+rectangle "Beca de tu Vida" {
+  usecase "Consultar Inicio" as U1
+  usecase "Ver listado de sus planes de condonación" as U2
+  usecase "Consultar periodos académicos" as U3
+  usecase "Consultar plantillas de calificación" as U4
+  usecase "Ver la ayuda" as U5
+}
+E -- U1
+E -- U2
+E -- U3
+E -- U4
+E -- U5
+@enduml

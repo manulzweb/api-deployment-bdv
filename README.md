@@ -10,6 +10,10 @@ API de la plataforma Beca de tu Vida: seguimiento de becarios de un programa de 
 
 Accesos rápidos: [índice de documentación](docs/README.md) · [puesta en marcha](#10-instalación-y-configuración) · [rutas](#5-catálogo-de-rutas-http) · [seguridad](#4-seguridad) · [contribuir](.github/CONTRIBUTING.md)
 
+## Manual de usuario
+
+Para quienes usan la aplicación: [manual de usuario](docs/user-guide/README.md) y su [versión en PDF](docs/user-guide/manual-de-usuario.pdf).
+
 ## 1. Descripción del sistema
 
 **Propósito.** Dar a la Secretaría de Educación y a las IES una fuente común sobre cada becario: en qué programa está, cómo va académicamente, si promueve de semestre, qué reporta sobre su bienestar, cómo avanza en la condonación del beneficio y qué riesgo presenta.
