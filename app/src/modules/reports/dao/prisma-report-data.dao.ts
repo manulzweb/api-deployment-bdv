@@ -7,7 +7,7 @@ import {
 import { PrismaService } from '../../../database/prisma.service.js';
 import { transactionClient } from '../../../database/transaction-client.js';
 import { Prisma } from '../../../generated/prisma/client.js';
-import type { ReportFilters } from '../reports.types.js';
+import type { ReportFilterNames, ReportFilters } from '../reports.types.js';
 import { ReportDataDao } from './report-data.dao.js';
 import { reportQuery } from './report-query.js';
 
@@ -50,6 +50,25 @@ export class PrismaReportDataDao extends ReportDataDao {
       timeout: REPORT_TRANSACTION_TIMEOUT_MS,
       isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
     });
+  }
+
+  async filterNames(
+    filters: ReportFilters,
+    tx: Transaction,
+  ): Promise<ReportFilterNames> {
+    const iesId = filters.iesId ?? null;
+    const [names] = await transactionClient(this.db, tx).$queryRaw<
+      ReportFilterNames[]
+    >(Prisma.sql`SELECT
+ (SELECT code FROM public.academic_periods WHERE id=${filters.periodId ?? null}) AS period,
+ (SELECT name FROM public.ies WHERE id=${iesId}) AS ies,
+ (SELECT name FROM public.programs WHERE id=${filters.programId ?? null}
+   AND (${iesId}::text IS NULL OR ies_id=${iesId}) LIMIT 1) AS program,
+ (SELECT full_name || ' (' || document_number || ')' FROM public.v_beneficiaries
+   WHERE id=${filters.beneficiaryId ?? null} AND (${iesId}::text IS NULL OR ies_id=${iesId}) LIMIT 1) AS beneficiary`);
+    return (
+      names ?? { period: null, ies: null, program: null, beneficiary: null }
+    );
   }
 
   async readRows(

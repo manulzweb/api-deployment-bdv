@@ -19,6 +19,7 @@ function leaseOf(ownerRole: Role, iesId?: string): ReportExportLease {
     finishedAt: null,
     ownerId: 'user-1',
     ownerRole,
+    attempts: 1,
     leaseId: 'lease-1',
   };
 }

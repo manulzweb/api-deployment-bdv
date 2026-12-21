@@ -6,6 +6,7 @@ import {
   RecordingAuditLogger,
   requesterOf,
 } from '../../../../test/support/report-export-fakes.js';
+import { REPORT_COLUMNS } from '../mapper/report-columns.js';
 import type { ReportExportLease } from '../reports.types.js';
 import {
   ReportAccessChangedError,
@@ -14,7 +15,7 @@ import {
 } from './report-export-runner.service.js';
 
 const OWNER = { id: 'user-1', role: Role.IES_OPERATOR, iesId: 'ies-a' };
-const COLUMNS = 21;
+const COLUMNS = REPORT_COLUMNS[ReportType.GRADES].length;
 
 describe('ReportExportRunner', () => {
   let exports: InMemoryReportExportDao;

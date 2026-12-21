@@ -28080,7 +28080,7 @@
     },
     "/api/v1/self-report-exports": {
       "get": {
-        "description": "Every self-report that matches the filters of the list, inside the user scope. SUMMARY (default): date, student, document, trend, university and program. DETAILED (administrator only, otherwise 403): adds the form version and one column per question with the answer. Up to 10000 rows. Each export is recorded in the audit log.",
+        "description": "Every self-report that matches the filters of the list, inside the user scope, in the institutional format: logo, title, filters, generation date and requester, with the column names and trends in Spanish. SUMMARY (default): date, student, document, trend, university and program. DETAILED (administrator only, otherwise 403): adds the form version and one column per question with the answer. Up to 10000 rows. Each export is recorded in the audit log.",
         "operationId": "SelfReportExportsController_export_v1",
         "parameters": [
           {

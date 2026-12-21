@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { AuditLogger } from '../../../common/ports/audit-logger.js';
 import { ReportDataDao } from '../dao/report-data.dao.js';
 import { ReportExportDao } from '../dao/report-export.dao.js';
-import { workbook } from '../mapper/workbook.js';
+import { reportWorkbook } from '../mapper/report-workbook.js';
 import {
   REPORT_EXPORT_AUDIT_ENTITY,
   type ReportExportLease,
@@ -45,11 +45,16 @@ export class ReportExportRunner {
         throw new ReportAccessChangedError();
       }
 
-      const book = workbook(lease.filters, requester.name);
+      const book = reportWorkbook({
+        filters: lease.filters,
+        filterNames: await this.data.filterNames(lease.filters, tx),
+        requester: requester.name,
+        generatedAt: new Date(),
+      });
       await this.data.readRows(lease.filters, tx, (rows) => {
         for (const row of rows) book.add(row);
       });
-      const { count, bytes } = book.finish();
+      const { rowCount: count, bytes } = book.finish();
 
       const stored = await this.exports.markReady(
         lease,

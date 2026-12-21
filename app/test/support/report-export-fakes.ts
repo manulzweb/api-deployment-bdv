@@ -16,6 +16,7 @@ import type {
   ReportExportLease,
   ReportExportWithFile,
   ReportFile,
+  ReportFilterNames,
   ReportFilters,
   ReportOwner,
   ReportRequester,
@@ -24,6 +25,7 @@ import type {
 interface StoredExport extends ReportExport {
   owner: ReportOwner;
   leaseId: string | null;
+  attempts: number;
   bytes: Uint8Array | null;
 }
 
@@ -37,6 +39,9 @@ export class InMemoryReportExportDao extends ReportExportDao {
   readonly rows = new Map<string, StoredExport>();
   readonly requesters = new Map<string, ReportRequester>();
   readonly failed: string[] = [];
+  readonly retried: { id: string; delayMs: number }[] = [];
+  /** What `failAbandoned` returns on its next call. */
+  abandoned: ReportExportLease[] = [];
   expireCalls = 0;
   private nextId = 1;
 
@@ -54,6 +59,7 @@ export class InMemoryReportExportDao extends ReportExportDao {
       finishedAt: null,
       owner,
       leaseId: null,
+      attempts: 0,
       bytes: null,
     };
     this.rows.set(row.id, row);
@@ -93,13 +99,29 @@ export class InMemoryReportExportDao extends ReportExportDao {
     );
     if (!row) return null;
     row.status = ReportExportStatus.RUNNING;
-    row.leaseId = `lease-${row.id}`;
+    row.attempts++;
+    row.leaseId = `lease-${row.id}-${row.attempts}`;
     return {
       ...toExport(row),
       ownerId: row.owner.id,
       ownerRole: row.owner.role,
       leaseId: row.leaseId,
+      attempts: row.attempts,
     };
+  }
+
+  async failAbandoned() {
+    const abandoned = this.abandoned;
+    this.abandoned = [];
+    return abandoned;
+  }
+
+  async retryLater(lease: ReportExportLease, delayMs: number) {
+    const row = this.rows.get(lease.id);
+    if (row?.leaseId !== lease.leaseId) return;
+    row.status = ReportExportStatus.PENDING;
+    row.leaseId = null;
+    this.retried.push({ id: lease.id, delayMs });
   }
 
   async markFailed(lease: ReportExportLease) {
@@ -147,6 +169,17 @@ export class InMemoryReportDataDao extends ReportDataDao {
     const tx = { snapshot: this.snapshots.length + 1 };
     this.snapshots.push(tx);
     return work(tx);
+  }
+
+  names: ReportFilterNames = {
+    period: null,
+    ies: null,
+    program: null,
+    beneficiary: null,
+  };
+
+  async filterNames() {
+    return this.names;
   }
 
   async readRows(

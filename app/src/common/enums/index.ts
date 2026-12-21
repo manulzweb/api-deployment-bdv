@@ -366,3 +366,13 @@ export enum ReportExportStatus {
   FAILED = 'FAILED',
   EXPIRED = 'EXPIRED',
 }
+
+/** How a column of an institutional workbook writes its values. */
+export enum WorkbookColumnType {
+  TEXT = 'TEXT',
+  INTEGER = 'INTEGER',
+  DECIMAL = 'DECIMAL',
+  PERCENT = 'PERCENT',
+  DATE = 'DATE',
+  DATE_TIME = 'DATE_TIME',
+}

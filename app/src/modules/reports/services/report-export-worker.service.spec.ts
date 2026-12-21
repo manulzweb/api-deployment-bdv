@@ -1,6 +1,10 @@
 import type { ConfigService } from '@nestjs/config';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ReportType, Role } from '../../../common/enums/index.js';
+import { ReportType, Role, UserStatus } from '../../../common/enums/index.js';
+import {
+  REPORT_MAX_ATTEMPTS,
+  REPORT_RETRY_BASE_DELAY_MS,
+} from '../../../config/report-exports.js';
 import {
   InMemoryReportDataDao,
   InMemoryReportExportDao,
@@ -15,19 +19,26 @@ const OWNER = { id: 'user-1', role: Role.ADMIN, iesId: null };
 
 describe('ReportExportWorker', () => {
   let exports: InMemoryReportExportDao;
+  let data: InMemoryReportDataDao;
   let sendReportReadyEmail: ReturnType<typeof vi.fn>;
+  let sendReportFailedEmail: ReturnType<typeof vi.fn>;
   let worker: ReportExportWorker;
 
   beforeEach(() => {
     exports = new InMemoryReportExportDao();
     exports.requesters.set(OWNER.id, requesterOf(Role.ADMIN));
+    data = new InMemoryReportDataDao();
     const runner = new ReportExportRunner(
       exports,
-      new InMemoryReportDataDao(),
+      data,
       new RecordingAuditLogger(),
     );
     sendReportReadyEmail = vi.fn().mockResolvedValue(undefined);
-    const mail = { sendReportReadyEmail } as unknown as MailService;
+    sendReportFailedEmail = vi.fn().mockResolvedValue(undefined);
+    const mail = {
+      sendReportReadyEmail,
+      sendReportFailedEmail,
+    } as unknown as MailService;
     const config = {
       get: (_key: string, fallback: string) => fallback,
     } as unknown as ConfigService;
@@ -49,7 +60,7 @@ describe('ReportExportWorker', () => {
     expect(sendReportReadyEmail).not.toHaveBeenCalled();
   });
 
-  it('generates the next export and emails a link to its file', async () => {
+  it('generates the next export and emails a link to its screen in the frontend', async () => {
     const created = await queue();
 
     await worker.drain();
@@ -58,18 +69,66 @@ describe('ReportExportWorker', () => {
     expect(sendReportReadyEmail).toHaveBeenCalledWith(
       'ana@example.com',
       'Ana Pérez',
-      `http://localhost:3000/api/v1/report-exports/${created.id}/file`,
+      `http://localhost:5173/reports/exports/${created.id}`,
     );
   });
 
-  it('marks the export failed when it cannot be generated', async () => {
-    exports.requesters.clear();
+  it('fails without retrying nor emailing when the requester lost access', async () => {
+    exports.requesters.set(OWNER.id, {
+      ...requesterOf(Role.ADMIN),
+      status: UserStatus.INACTIVE,
+    });
     const created = await queue();
 
     await worker.drain();
 
     expect(exports.rows.get(created.id)?.status).toBe('FAILED');
+    expect(exports.retried).toEqual([]);
     expect(sendReportReadyEmail).not.toHaveBeenCalled();
+    expect(sendReportFailedEmail).not.toHaveBeenCalled();
+  });
+
+  it('queues a transient failure again with a growing wait', async () => {
+    data.readRows = () => Promise.reject(new Error('Connection reset'));
+    const created = await queue();
+
+    await worker.drain();
+    await worker.drain();
+
+    expect(exports.retried).toEqual([
+      { id: created.id, delayMs: REPORT_RETRY_BASE_DELAY_MS },
+      { id: created.id, delayMs: REPORT_RETRY_BASE_DELAY_MS * 2 },
+    ]);
+    expect(exports.rows.get(created.id)?.status).toBe('PENDING');
+  });
+
+  it('fails and tells the requester when the attempts are used', async () => {
+    data.readRows = () => Promise.reject(new Error('Connection reset'));
+    const created = await queue();
+
+    for (let i = 0; i < REPORT_MAX_ATTEMPTS; i++) await worker.drain();
+
+    expect(exports.rows.get(created.id)?.status).toBe('FAILED');
+    expect(sendReportFailedEmail).toHaveBeenCalledWith(
+      'ana@example.com',
+      'Ana Pérez',
+      `http://localhost:5173/reports/exports/${created.id}`,
+    );
+  });
+
+  it('tells the requester of an export abandoned by crashed workers', async () => {
+    const created = await queue();
+    const lease = await exports.claimNext();
+    if (!lease) throw new Error('Nothing to claim.');
+    exports.abandoned = [lease];
+
+    await worker.drain();
+
+    expect(sendReportFailedEmail).toHaveBeenCalledWith(
+      'ana@example.com',
+      'Ana Pérez',
+      `http://localhost:5173/reports/exports/${created.id}`,
+    );
   });
 
   it('keeps a ready export when the email cannot be sent', async () => {

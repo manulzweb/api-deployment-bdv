@@ -16,6 +16,7 @@ import {
 } from '../src/common/enums/index.js';
 import { PrismaReportDataDao } from '../src/modules/reports/dao/prisma-report-data.dao.js';
 import { PrismaReportExportDao } from '../src/modules/reports/dao/prisma-report-export.dao.js';
+import { REPORT_COLUMNS } from '../src/modules/reports/mapper/report-columns.js';
 import { ReportExportRunner } from '../src/modules/reports/services/report-export-runner.service.js';
 
 /** Fails the test when a value the flow needs is missing. */
@@ -78,8 +79,9 @@ it('exports all filtered rows with real migrations, owner isolation and audit', 
       const sheet = strFromU8(
         unzipSync(required(found.bytes, 'file'))['xl/worksheets/sheet1.xml'],
       );
-      expect(sheet.match(/<row>/g)).toHaveLength(
-        Number(found.export.rowCount) + 3,
+      // Title, generation, filters and column names, then the rows.
+      expect(sheet.match(/<row r=/g)).toHaveLength(
+        Number(found.export.rowCount) + 4,
       );
       if (reportType === ReportType.GRADES) {
         expect(found.export.rowCount).toBeGreaterThan(20);
@@ -88,6 +90,37 @@ it('exports all filtered rows with real migrations, owner isolation and audit', 
         1,
       );
     }
+
+    // DATE columns keep their day whatever the time zone of the session.
+    const data = new PrismaReportDataDao(db);
+    const planRows: unknown[][] = [];
+    await data.runInSnapshot(async (tx) => {
+      await (tx as typeof db).$executeRaw`SET LOCAL TIME ZONE 'UTC'`;
+      await data.readRows(
+        { reportType: ReportType.CONDONATION_PLANS },
+        tx,
+        (rows) => planRows.push(...rows),
+      );
+    });
+    const stored = await db.$queryRaw<{ dates: string[] }[]>`
+      SELECT array_agg(DISTINCT to_char(start_date,'YYYY-MM-DD')) AS dates
+      FROM public.v_condonation_plans`;
+    const startDateColumn = REPORT_COLUMNS[
+      ReportType.CONDONATION_PLANS
+    ].findIndex(({ header }) => header === 'Fecha inicial');
+    expect(new Set(planRows.map((row) => row[startDateColumn]))).toEqual(
+      new Set(stored[0]?.dates),
+    );
+
+    // A transient failure waits before the export can be taken again.
+    await exports.create(owner, { reportType: ReportType.RISK });
+    const first = required(await exports.claimNext(), 'first attempt');
+    expect(first.attempts).toBe(1);
+    await exports.retryLater(first, 60_000);
+    expect(await exports.claimNext()).toBeNull();
+    await db.$executeRaw`UPDATE public.report_exports SET available_at=now() WHERE id=${first.id}`;
+    const second = required(await exports.claimNext(), 'second attempt');
+    expect(second).toMatchObject({ id: first.id, attempts: 2 });
   } finally {
     await db.$disconnect();
     await pool.end();

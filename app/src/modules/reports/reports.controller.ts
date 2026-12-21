@@ -88,7 +88,10 @@ export class ReportsController {
     @CurrentUser() user: AuthUser,
   ) {
     const page = await this.queries.list(query, user);
-    return { ...page, data: page.data.map(ReportExportMapper.toResponse) };
+    return {
+      ...page,
+      data: page.data.map((item) => ReportExportMapper.toResponse(item)),
+    };
   }
 
   @Get(':id')

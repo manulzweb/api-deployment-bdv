@@ -5,6 +5,7 @@ import type { Transaction } from '../../../common/ports/transaction-runner.js';
 import {
   REPORT_FILE_TTL_HOURS,
   REPORT_LEASE_MINUTES,
+  REPORT_MAX_ATTEMPTS,
 } from '../../../config/report-exports.js';
 import { PrismaService } from '../../../database/prisma.service.js';
 import { transactionClient } from '../../../database/transaction-client.js';
@@ -24,6 +25,9 @@ import { ReportExportDao } from './report-export.dao.js';
 const FIELDS = Prisma.sql`id,status,filters,row_count AS "rowCount",created_at AS "createdAt",finished_at AS "finishedAt"`;
 const FILE_TTL = Prisma.sql`make_interval(hours => ${REPORT_FILE_TTL_HOURS}::int)`;
 const LEASE = Prisma.sql`make_interval(mins => ${REPORT_LEASE_MINUTES}::int)`;
+const LEASE_FIELDS = Prisma.sql`${FIELDS},owner_id AS "ownerId",owner_role AS "ownerRole",lease_id AS "leaseId",attempts`;
+/** A running export whose worker stopped renewing it: it crashed. */
+const LEASE_EXPIRED = Prisma.sql`status='RUNNING' AND started_at<now()-${LEASE}`;
 
 /** Only the same user, with the same role and IES, sees an export. */
 function ownedBy(owner: ReportOwner) {
@@ -92,12 +96,29 @@ export class PrismaReportExportDao extends ReportExportDao {
 
   async claimNext(): Promise<ReportExportLease | null> {
     const [lease] = await this.db.$queryRaw<ReportExportLease[]>`
-      UPDATE public.report_exports SET status='RUNNING',started_at=now(),lease_id=${randomUUID()}
+      UPDATE public.report_exports
+      SET status='RUNNING',started_at=now(),lease_id=${randomUUID()},attempts=attempts+1
       WHERE id=(SELECT id FROM public.report_exports
-        WHERE status='PENDING' OR (status='RUNNING' AND started_at<now()-${LEASE})
+        WHERE (status='PENDING' AND available_at<=now())
+          OR (${LEASE_EXPIRED} AND attempts<${REPORT_MAX_ATTEMPTS})
         ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1)
-      RETURNING ${FIELDS},owner_id AS "ownerId",owner_role AS "ownerRole",lease_id AS "leaseId"`;
+      RETURNING ${LEASE_FIELDS}`;
     return lease ?? null;
+  }
+
+  failAbandoned(): Promise<ReportExportLease[]> {
+    return this.db.$queryRaw<ReportExportLease[]>`
+      UPDATE public.report_exports SET status='FAILED',finished_at=now()
+      WHERE ${LEASE_EXPIRED} AND attempts>=${REPORT_MAX_ATTEMPTS}
+      RETURNING ${LEASE_FIELDS}`;
+  }
+
+  async retryLater(lease: ReportExportLease, delayMs: number): Promise<void> {
+    await this.db.$executeRaw`
+      UPDATE public.report_exports
+      SET status='PENDING',started_at=NULL,lease_id=NULL,
+        available_at=now()+make_interval(secs => ${delayMs / 1_000}::float8)
+      WHERE id=${lease.id} AND lease_id=${lease.leaseId} AND status='RUNNING'`;
   }
 
   async markFailed(lease: ReportExportLease): Promise<void> {
@@ -108,7 +129,7 @@ export class PrismaReportExportDao extends ReportExportDao {
 
   async findRequester(
     userId: string,
-    tx: Transaction,
+    tx?: Transaction,
   ): Promise<ReportRequester | null> {
     const user = await transactionClient(this.db, tx).user.findUnique({
       where: { id: userId },

@@ -1,5 +1,5 @@
 import type { Transaction } from '../../../common/ports/transaction-runner.js';
-import type { ReportFilters } from '../reports.types.js';
+import type { ReportFilterNames, ReportFilters } from '../reports.types.js';
 
 /** Reads the data of the reports from the consolidated views (public.v_*). */
 export abstract class ReportDataDao {
@@ -11,6 +11,12 @@ export abstract class ReportDataDao {
    * sees the same data.
    */
   abstract runInSnapshot<T>(work: (tx: Transaction) => Promise<T>): Promise<T>;
+
+  /** Names of the period, IES, program and student in the filters. */
+  abstract filterNames(
+    filters: ReportFilters,
+    tx: Transaction,
+  ): Promise<ReportFilterNames>;
 
   /** Reads the rows of the report in batches, in column order. */
   abstract readRows(

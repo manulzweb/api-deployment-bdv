@@ -156,6 +156,30 @@ export class MailService {
     });
   }
 
+  /** Tells the requester their report could not be generated (BDV-020). */
+  async sendReportFailedEmail(
+    email: string,
+    name: string,
+    link: string,
+  ): Promise<void> {
+    await this.mailerService.sendMail({
+      to: email,
+      subject: 'Beca de tu Vida · Report failed',
+      text: [
+        `Hello, ${name}.`,
+        '',
+        `Your report could not be generated. Sign in and request it again: ${link}`,
+      ].join('\n'),
+      html: renderEmailLayout(
+        `<h2 style="margin-top: 0; color: #0f4c81;">Beca de tu Vida</h2>
+         <p>Hello, <strong>${escapeHtml(name)}</strong>.</p>
+         <p>Your report could not be generated. Sign in and request it again.</p>
+         <p><a href="${escapeHtml(link)}">Open the report</a></p>`,
+      ),
+      attachments: [logoAttachment()],
+    });
+  }
+
   /** Email with a single-use link to choose a password. */
   private async sendLinkEmail(
     email: string,

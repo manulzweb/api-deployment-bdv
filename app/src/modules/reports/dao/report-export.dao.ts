@@ -39,16 +39,28 @@ export abstract class ReportExportDao {
   /** Deletes the files whose download time is over and marks them EXPIRED. */
   abstract expireOldFiles(): Promise<void>;
 
-  /** Takes the oldest pending export, or one whose lease ran out. */
+  /**
+   * Takes the oldest pending export whose wait is over, or one whose lease
+   * ran out with attempts left, and counts the attempt.
+   */
   abstract claimNext(): Promise<ReportExportLease | null>;
+
+  /**
+   * Marks FAILED the exports whose lease ran out without attempts left (the
+   * worker crashed every time) and returns them.
+   */
+  abstract failAbandoned(): Promise<ReportExportLease[]>;
 
   /** Marks the export FAILED if this worker still holds it. */
   abstract markFailed(lease: ReportExportLease): Promise<void>;
 
+  /** Puts the export back in the queue, after a wait, if this worker holds it. */
+  abstract retryLater(lease: ReportExportLease, delayMs: number): Promise<void>;
+
   /** The current data of the user who asked for the export. */
   abstract findRequester(
     userId: string,
-    tx: Transaction,
+    tx?: Transaction,
   ): Promise<ReportRequester | null>;
 
   /** Stores the file and marks the export READY. False if the lease was lost. */

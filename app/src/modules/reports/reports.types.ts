@@ -27,6 +27,8 @@ export interface ReportExportLease extends ReportExport {
   /** Role of the owner when the export was requested. */
   ownerRole: Role;
   leaseId: string;
+  /** Times a worker took the export, this one included. */
+  attempts: number;
 }
 
 /**
@@ -59,4 +61,20 @@ export interface ReportFile {
 export interface ReportExportWithFile {
   export: ReportExport;
   bytes: Uint8Array | null;
+}
+
+/** Cutoff grades shown in the GRADES report, by position in the model. */
+export const CUTOFF_COLUMNS = 6;
+
+/** Whether the student sent a self-report in the period (COMPLIANCE). */
+export const SELF_REPORT_SUBMITTED = 'SUBMITTED';
+export const SELF_REPORT_NOT_SUBMITTED = 'NOT_SUBMITTED';
+
+/** Names of what the filters point to, for the heading of the workbook. */
+export interface ReportFilterNames {
+  period: string | null;
+  ies: string | null;
+  program: string | null;
+  /** Name and document of the student. */
+  beneficiary: string | null;
 }
