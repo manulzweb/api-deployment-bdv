@@ -113,6 +113,32 @@ describe('AccessPolicy', () => {
     });
   });
 
+  describe('wellbeing indicators (HU-12)', () => {
+    const holdersOf = (permission: Permission) =>
+      Object.values(Role).filter((role) =>
+        PERMISSIONS_BY_ROLE[role].includes(permission),
+      );
+
+    it('only the operator registers and corrects them', () => {
+      expect(holdersOf(Permission.WELLBEING_RECORD)).toEqual([
+        Role.IES_OPERATOR,
+      ]);
+    });
+
+    it('only the Admin and the operator read them: reports:view is not enough', () => {
+      expect(holdersOf(Permission.WELLBEING_VIEW)).toEqual([
+        Role.ADMIN,
+        Role.IES_OPERATOR,
+      ]);
+      expect(PERMISSIONS_BY_ROLE[Role.STUDENT]).toContain(
+        Permission.REPORTS_VIEW,
+      );
+      expect(PERMISSIONS_BY_ROLE[Role.SUPERVISOR]).toContain(
+        Permission.REPORTS_VIEW,
+      );
+    });
+  });
+
   describe('user management (HU-21)', () => {
     it('only the Admin holds users:manage', () => {
       const holders = Object.values(Role).filter((role) =>

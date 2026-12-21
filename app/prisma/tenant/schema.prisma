@@ -150,6 +150,14 @@ enum WellbeingDimension {
   LIFE_PROJECT
 }
 
+/// Scale a wellbeing value was given in (HU-12): LEVEL is LOW/MEDIUM/HIGH,
+/// NUMERIC is an integer from 1 to 5. Stored with each value so its reading
+/// does not change when the scale in use changes.
+enum WellbeingScale {
+  LEVEL
+  NUMERIC
+}
+
 /// Result of moving a beneficiary to the next semester.
 model Promotion {
   id               String          @id @default(uuid())
@@ -268,13 +276,19 @@ model EnglishRecord {
   @@map("english_records")
 }
 
+/// One wellbeing or life-project indicator of a tracking record (HU-12).
+/// Rows written before HU-12 have no scale: they are kept as they were.
 model WellbeingIndicator {
   id               String             @id @default(uuid())
   trackingRecordId String             @map("tracking_record_id")
   dimension        WellbeingDimension
   indicator        String             @db.VarChar(100)
   value            String
+  /// Null only on rows written before HU-12 (CHECK constraints in the migration).
+  scale            WellbeingScale?
   notes            String?
+  registeredById   String?            @map("registered_by_id")
+  updatedById      String?            @map("updated_by_id")
   createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
 

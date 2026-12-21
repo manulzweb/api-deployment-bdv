@@ -409,6 +409,29 @@ describe('Academic period services', () => {
       await expect(extend(id, '2027-06-25')).rejects.toThrow(ConflictException);
     });
 
+    it('locks the period before reading it when approving a closure', async () => {
+      const { id } = await createOpenPeriod();
+      const key = { periodId: id, iesId: 'ies-1' };
+      await periodIes.requestClosure(key, {}, operatorOf('ies-1'));
+      const calls: string[] = [];
+      vi.spyOn(periodDao, 'lockForClosure').mockImplementationOnce(
+        async (periodId) => {
+          calls.push(`lock ${periodId}`);
+        },
+      );
+      const findById = periodDao.findById.bind(periodDao);
+      vi.spyOn(periodDao, 'findById').mockImplementation(
+        async (periodId, tx) => {
+          calls.push(`read ${periodId}`);
+          return findById(periodId, tx);
+        },
+      );
+
+      await periodIes.approveClosure(key, {}, adminUser);
+
+      expect(calls.slice(0, 2)).toEqual([`lock ${id}`, `read ${id}`]);
+    });
+
     it('only allows scoped operators to request closure on an OPEN period', async () => {
       const { id } = await createPeriod();
       const key = { periodId: id, iesId: 'ies-1' };

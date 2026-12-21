@@ -33,3 +33,4 @@ Las demás se rechazan.
 - Un operador solo solicita el cierre de su IES y no puede aprobarlo: `403`.
 - Reabrir con una fecha límite pasada: `400`.
 - Las transiciones, ampliaciones y cierres quedan en la bitácora.
+- La aprobación del cierre de una IES bloquea la fila del periodo (`FOR NO KEY UPDATE`) antes de leerlo: espera a las escrituras de bienestar en curso, que bloquean el periodo con `FOR SHARE` (HU-12, D-9). No afecta a las claves foráneas ni a la carga de notas.

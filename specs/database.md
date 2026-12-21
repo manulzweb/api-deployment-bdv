@@ -89,6 +89,11 @@ Campos de `specs/features/beneficiaries/spec.md`: `full_name`, `document_number`
 - `public.self_report_forms`: versiones; `questions` guarda una copia inmutable de cada pregunta habilitada (texto, tipo, orden, obligatoriedad, condición, si puntúa, y sus opciones con puntaje) tal como estaba al publicar, y `trend_bands` las bandas de tendencia. Un cambio del banco no altera las versiones publicadas. Las versiones del formato antiguo se conservan y se leen como `legacy`.
 - `ies_<código>.self_report_answers`: una fila por respuesta, con FK compuesta `(question_id, option_id)` a las opciones de esa pregunta. No está en las vistas consolidadas: se lee por IES.
 
+### Bienestar y proyecto de vida (HU-12)
+
+- `ies_<código>.wellbeing_indicators`: un indicador por `(tracking_record_id, indicator)`. HU-12 añade `scale` (`LEVEL` o `NUMERIC`), `registered_by_id` y `updated_by_id` (FK a `public."user"`, `ON DELETE SET NULL`). Con `scale` no nula, tres CHECK exigen un valor de su escala (`LOW`/`MEDIUM`/`HIGH` o `1`–`5`), un indicador del catálogo en su dimensión y observaciones de 1 a 1000 caracteres. Las filas anteriores a HU-12 conservan `scale` nula y sus datos originales.
+- El trigger `trg_wellbeing_indicators_valid` (`bdv_tracking_detail_valid`) rechaza escribir en una ficha `CLOSED` o en un periodo cerrado, también para la IES.
+
 ## 4. Reglas de calificación
 
 La base de datos hace cumplir el número de cortes de cada IES (de 1 a 6), los pesos, la escala, el bloqueo de lo publicado o enviado y el cierre. La lista completa, comparada con el diseño funcional, está en `docs/guides/reglas-diseno-base-de-datos.md`.
@@ -120,6 +125,7 @@ La base de datos hace cumplir el número de cortes de cada IES (de 1 a 6), los p
 | `20261215000000_cutoff_grade_correction_reason` | Columna `cutoff_grades.correction_reason`                                                        |
 | `20261215000100_grading_rules`                  | Reglas de notas, fichas y cierres (checks `NOT VALID`)                                           |
 | `20261216100000_self_report_answers`            | HU-14: `self_report_answers` (una fila por respuesta) y `self_reports.answers` admite nulo       |
+| `20261218120000_wellbeing_scale`                | HU-12: escala, usuarios y CHECK de catálogo, valor y observaciones en `wellbeing_indicators`     |
 
 ### Cómo se aplican
 

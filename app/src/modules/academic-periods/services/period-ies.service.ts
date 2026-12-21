@@ -114,13 +114,18 @@ export class PeriodIesService {
     });
   }
 
-  /** Approves a pending closure request. */
+  /**
+   * Approves a pending closure request. The period row is locked first, as
+   * the wellbeing writes do: an approval waits for the writes in progress,
+   * even when the configuration of the IES did not exist when they started.
+   */
   async approveClosure(
     key: PeriodIesKey,
     { reason }: ClosePeriodDto,
     user: AuthUser,
   ): Promise<PeriodIesConfig> {
     return this.transactions.run(async (tx) => {
+      await this.periodDao.lockForClosure(key.periodId, tx);
       const { period, config } = await this.load(key, tx);
       if (period.status !== PeriodStatus.OPEN) {
         throw new ConflictException(

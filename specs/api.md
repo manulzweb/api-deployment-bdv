@@ -211,6 +211,18 @@ Asignación: `{ "versionId": "…", "fromPeriodId": "…", "programId": null, "r
 | POST   | `/tracking-records/:id/close`                              | `tracking-record:review`                                            | Pasa `CLOSURE_REQUESTED` → `CLOSED` y bloquea edición                                                                                                   |
 | POST   | `/tracking-records/:id/return-for-correction`              | `tracking-record:review`                                            | Pasa `CLOSURE_REQUESTED` / `CLOSED` → `CORRECTION_PENDING` con `reason` obligatorio                                                                     |
 
+### Bienestar y proyecto de vida (HU-12)
+
+| Método | Ruta                                                                    | Permiso            | Descripción                                                                                                                |
+| ------ | ----------------------------------------------------------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/tracking-records/:trackingRecordId/wellbeing-indicators`              | `wellbeing:view`   | Indicadores de la ficha, paginados, por dimensión e indicador                                                              |
+| POST   | `/tracking-records/:trackingRecordId/wellbeing-indicators`              | `wellbeing:record` | Registra un indicador del catálogo con escala `LEVEL` o `NUMERIC` y observación opcional; `201` con `Location`             |
+| GET    | `/tracking-records/:trackingRecordId/wellbeing-indicators/:indicatorId` | `wellbeing:view`   | Un indicador de la ficha; `404` fuera del alcance                                                                          |
+| PATCH  | `/tracking-records/:trackingRecordId/wellbeing-indicators/:indicatorId` | `wellbeing:record` | Corrige valor (escala y valor juntos) u observación, con código de motivo opcional; el valor anterior queda en la bitácora |
+| GET    | `/beneficiaries/:beneficiaryId/wellbeing-indicators`                    | `wellbeing:view`   | Historial del beneficiario; filtros `periodId`, `dimension`, `indicator`, `from`, `to`; más reciente primero               |
+
+Detalle en `specs/features/wellbeing/spec.md`.
+
 ## 10. Bitácora
 
 | Método | Ruta             | Permiso          | Descripción                                                                            |

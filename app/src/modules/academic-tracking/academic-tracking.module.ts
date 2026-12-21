@@ -39,6 +39,8 @@ import { TrackingWorkflowService } from './services/tracking-workflow.service.js
     { provide: GradeCalculator, useClass: PureGradeCalculator },
   ],
   exports: [
+    // Lock, scope and period checks of the records, shared with HU-12 (wellbeing).
+    TrackingContextService,
     TrackingRecordsService,
     TrackingCutoffGradesService,
     TrackingMetricsService,

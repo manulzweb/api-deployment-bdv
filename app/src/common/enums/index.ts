@@ -40,6 +40,9 @@ export enum Permission {
   EXPORT = 'export',
   AUDIT_LOG_VIEW = 'audit-log:view',
   USERS_MANAGE = 'users:manage', // HU-21: Admin only
+  // HU-12: wellbeing data is sensitive; REPORTS_VIEW (held by students) does not reach it.
+  WELLBEING_VIEW = 'wellbeing:view',
+  WELLBEING_RECORD = 'wellbeing:record',
 }
 
 /** Section 11 matrix: the permissions of each role. */
@@ -62,6 +65,7 @@ export const PERMISSIONS_BY_ROLE: Record<Role, Permission[]> = {
     Permission.EXPORT,
     Permission.AUDIT_LOG_VIEW,
     Permission.USERS_MANAGE,
+    Permission.WELLBEING_VIEW, // section 11: the Admin reviews tracking records
   ],
   // Section 3.1: approves or rejects plans, reviews risk, views and exports reports.
   [Role.SUPERVISOR]: [
@@ -82,6 +86,8 @@ export const PERMISSIONS_BY_ROLE: Record<Role, Permission[]> = {
     Permission.EVIDENCE_UPLOAD,
     Permission.REPORTS_VIEW,
     Permission.EXPORT,
+    Permission.WELLBEING_VIEW,
+    Permission.WELLBEING_RECORD, // F7: the operator registers the indicators
   ],
   [Role.STUDENT]: [
     Permission.SELF_REPORT_FILL,
@@ -247,4 +253,36 @@ export enum AcademicStatus {
 export enum TrackingWarningCode {
   SHARP_GRADE_DROP = 'SHARP_GRADE_DROP',
   LOW_ATTENDANCE = 'LOW_ATTENDANCE',
+}
+
+/** Dimension of a wellbeing indicator (HU-12, section 8.1 of the design). */
+export enum WellbeingDimension {
+  WELLBEING = 'WELLBEING',
+  LIFE_PROJECT = 'LIFE_PROJECT',
+}
+
+/** Scale of a wellbeing value: LOW/MEDIUM/HIGH or an integer from 1 to 5. */
+export enum WellbeingScale {
+  LEVEL = 'LEVEL',
+  NUMERIC = 'NUMERIC',
+}
+
+/**
+ * Why a wellbeing value is corrected (HU-12). A code instead of free text:
+ * the audit log keeps it for good and cannot be cleaned of health details.
+ * Provisional list (D-8); only the Zod schema reads most members.
+ * @public
+ */
+export enum WellbeingCorrectionReason {
+  DATA_ENTRY_ERROR = 'DATA_ENTRY_ERROR',
+  WRONG_SCALE = 'WRONG_SCALE',
+  UPDATED_ASSESSMENT = 'UPDATED_ASSESSMENT',
+  OTHER = 'OTHER',
+}
+
+/** Values of the LEVEL scale (Bajo, Medio, Alto). They are not risk levels. */
+export enum WellbeingLevel {
+  LOW = 'LOW',
+  MEDIUM = 'MEDIUM',
+  HIGH = 'HIGH',
 }

@@ -19,6 +19,7 @@ import { PasswordRecoveryModule } from './modules/password-recovery/password-rec
 import { UsersModule } from './modules/users/users.module.js';
 import { ProgramsModule } from './modules/programs/programs.module.js';
 import { SelfReportsModule } from './modules/self-reports/self-reports.module.js';
+import { WellbeingModule } from './modules/wellbeing/wellbeing.module.js';
 import { PrismaModule } from './database/prisma.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { DashboardModule } from './modules/dashboard/dashboard.module.js';
@@ -48,6 +49,7 @@ import { DashboardModule } from './modules/dashboard/dashboard.module.js';
     GradingModelsModule,
     AcademicTrackingModule,
     SelfReportsModule,
+    WellbeingModule,
     DashboardModule,
   ],
   providers: [{ provide: APP_INTERCEPTOR, useClass: AuditInterceptor }],

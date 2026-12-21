@@ -26,6 +26,10 @@ export function createOpenApiDocument(app: INestApplication): OpenAPIObject {
       'Student tracking records, cutoff grades, metrics and consolidated views',
     )
     .addTag(
+      'Wellbeing',
+      'Wellbeing and life-project indicators of the tracking records',
+    )
+    .addTag(
       'Self-report configuration',
       'Question bank and form versions of the self-reports (administrators only)',
     )
