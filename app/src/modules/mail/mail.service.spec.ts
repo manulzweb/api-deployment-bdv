@@ -55,3 +55,50 @@ describe('MailService period deadline email', () => {
     expect(message.html).toContain('Cutoff 1');
   });
 });
+
+describe('MailService report ready email', () => {
+  it('sends the link and escapes the name in the HTML', async () => {
+    const mailerService = { sendMail: vi.fn().mockResolvedValue(undefined) };
+    const mail = new MailService(mailerService as never);
+
+    await mail.sendReportReadyEmail(
+      'admin@example.com',
+      'Ana <b>',
+      'https://app.example.com/reports/exports/export-1',
+    );
+
+    const message = mailerService.sendMail.mock.calls[0]?.[0] as {
+      to: string;
+      text: string;
+      html: string;
+    };
+    expect(message.to).toBe('admin@example.com');
+    expect(message.text).toContain(
+      'https://app.example.com/reports/exports/export-1',
+    );
+    expect(message.html).toContain('Ana &lt;b&gt;');
+    expect(message.html).not.toContain('Ana <b>');
+  });
+});
+
+describe('MailService report failed email', () => {
+  it('tells the requester to ask again and escapes the name', async () => {
+    const mailerService = { sendMail: vi.fn().mockResolvedValue(undefined) };
+    const mail = new MailService(mailerService as never);
+
+    await mail.sendReportFailedEmail(
+      'admin@example.com',
+      'Ana <b>',
+      'https://app.example.com/reports/exports/export-1',
+    );
+
+    const message = mailerService.sendMail.mock.calls[0]?.[0] as {
+      subject: string;
+      text: string;
+      html: string;
+    };
+    expect(message.subject).toBe('Beca de tu Vida · Report failed');
+    expect(message.text).toContain('request it again');
+    expect(message.html).toContain('Ana &lt;b&gt;');
+  });
+});

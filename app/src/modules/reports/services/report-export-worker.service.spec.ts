@@ -1,0 +1,141 @@
+import type { ConfigService } from '@nestjs/config';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ReportType, Role, UserStatus } from '../../../common/enums/index.js';
+import {
+  REPORT_MAX_ATTEMPTS,
+  REPORT_RETRY_BASE_DELAY_MS,
+} from '../../../config/report-exports.js';
+import {
+  InMemoryReportDataDao,
+  InMemoryReportExportDao,
+  RecordingAuditLogger,
+  requesterOf,
+} from '../../../../test/support/report-export-fakes.js';
+import type { MailService } from '../../mail/mail.service.js';
+import { ReportExportRunner } from './report-export-runner.service.js';
+import { ReportExportWorker } from './report-export-worker.service.js';
+
+const OWNER = { id: 'user-1', role: Role.ADMIN, iesId: null };
+
+describe('ReportExportWorker', () => {
+  let exports: InMemoryReportExportDao;
+  let data: InMemoryReportDataDao;
+  let sendReportReadyEmail: ReturnType<typeof vi.fn>;
+  let sendReportFailedEmail: ReturnType<typeof vi.fn>;
+  let worker: ReportExportWorker;
+
+  beforeEach(() => {
+    exports = new InMemoryReportExportDao();
+    exports.requesters.set(OWNER.id, requesterOf(Role.ADMIN));
+    data = new InMemoryReportDataDao();
+    const runner = new ReportExportRunner(
+      exports,
+      data,
+      new RecordingAuditLogger(),
+    );
+    sendReportReadyEmail = vi.fn().mockResolvedValue(undefined);
+    sendReportFailedEmail = vi.fn().mockResolvedValue(undefined);
+    const mail = {
+      sendReportReadyEmail,
+      sendReportFailedEmail,
+    } as unknown as MailService;
+    const config = {
+      get: (_key: string, fallback: string) => fallback,
+    } as unknown as ConfigService;
+    worker = new ReportExportWorker(exports, runner, mail, config);
+  });
+
+  async function queue() {
+    const created = await exports.create(OWNER, {
+      reportType: ReportType.COMPLIANCE,
+    });
+    if (!created) throw new Error('Export not created.');
+    return created;
+  }
+
+  it('expires old files even when nothing is pending', async () => {
+    await worker.drain();
+
+    expect(exports.expireCalls).toBe(1);
+    expect(sendReportReadyEmail).not.toHaveBeenCalled();
+  });
+
+  it('generates the next export and emails a link to its screen in the frontend', async () => {
+    const created = await queue();
+
+    await worker.drain();
+
+    expect(exports.rows.get(created.id)?.status).toBe('READY');
+    expect(sendReportReadyEmail).toHaveBeenCalledWith(
+      'ana@example.com',
+      'Ana Pérez',
+      `http://localhost:5173/reports/exports/${created.id}`,
+    );
+  });
+
+  it('fails without retrying nor emailing when the requester lost access', async () => {
+    exports.requesters.set(OWNER.id, {
+      ...requesterOf(Role.ADMIN),
+      status: UserStatus.INACTIVE,
+    });
+    const created = await queue();
+
+    await worker.drain();
+
+    expect(exports.rows.get(created.id)?.status).toBe('FAILED');
+    expect(exports.retried).toEqual([]);
+    expect(sendReportReadyEmail).not.toHaveBeenCalled();
+    expect(sendReportFailedEmail).not.toHaveBeenCalled();
+  });
+
+  it('queues a transient failure again with a growing wait', async () => {
+    data.readRows = () => Promise.reject(new Error('Connection reset'));
+    const created = await queue();
+
+    await worker.drain();
+    await worker.drain();
+
+    expect(exports.retried).toEqual([
+      { id: created.id, delayMs: REPORT_RETRY_BASE_DELAY_MS },
+      { id: created.id, delayMs: REPORT_RETRY_BASE_DELAY_MS * 2 },
+    ]);
+    expect(exports.rows.get(created.id)?.status).toBe('PENDING');
+  });
+
+  it('fails and tells the requester when the attempts are used', async () => {
+    data.readRows = () => Promise.reject(new Error('Connection reset'));
+    const created = await queue();
+
+    for (let i = 0; i < REPORT_MAX_ATTEMPTS; i++) await worker.drain();
+
+    expect(exports.rows.get(created.id)?.status).toBe('FAILED');
+    expect(sendReportFailedEmail).toHaveBeenCalledWith(
+      'ana@example.com',
+      'Ana Pérez',
+      `http://localhost:5173/reports/exports/${created.id}`,
+    );
+  });
+
+  it('tells the requester of an export abandoned by crashed workers', async () => {
+    const created = await queue();
+    const lease = await exports.claimNext();
+    if (!lease) throw new Error('Nothing to claim.');
+    exports.abandoned = [lease];
+
+    await worker.drain();
+
+    expect(sendReportFailedEmail).toHaveBeenCalledWith(
+      'ana@example.com',
+      'Ana Pérez',
+      `http://localhost:5173/reports/exports/${created.id}`,
+    );
+  });
+
+  it('keeps a ready export when the email cannot be sent', async () => {
+    sendReportReadyEmail.mockRejectedValue(new Error('SMTP down'));
+    const created = await queue();
+
+    await expect(worker.drain()).resolves.toBeUndefined();
+    expect(exports.rows.get(created.id)?.status).toBe('READY');
+  });
+});

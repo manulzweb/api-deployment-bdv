@@ -11,6 +11,7 @@ import type {
 } from '../self-reports.types.js';
 import {
   SelfReportWorkbookMapper,
+  type SelfReportWorkbookHeading,
   type SelfReportWorkbookInput,
 } from './self-report-workbook.mapper.js';
 
@@ -40,6 +41,12 @@ const summary = (rows: SelfReportSummary[]): SelfReportWorkbookInput => ({
   forms: new Map(),
 });
 
+const HEADING: SelfReportWorkbookHeading = {
+  filters: { format: 'SUMMARY', iesId: 'ies-a' },
+  requester: 'Synthetic Admin',
+  generatedAt: new Date('2027-03-11T15:00:00.000Z'),
+};
+
 const sheetOf = (
   input: SelfReportSummary[] | SelfReportWorkbookInput,
 ): string =>
@@ -47,38 +54,82 @@ const sheetOf = (
     unzipSync(
       SelfReportWorkbookMapper.toWorkbook(
         Array.isArray(input) ? summary(input) : input,
+        HEADING,
       ),
     )['xl/worksheets/sheet1.xml'] ?? new Uint8Array(),
   );
 
-const cellsOf = (xml: string): string[] =>
-  [...xml.matchAll(/<t xml:space="preserve">([^<]*)<\/t>/g)].map(
-    ([, text]) => text ?? '',
-  );
+/** Zero-based index of a column name: A → 0, AA → 26. */
+const columnIndex = (name: string): number =>
+  name
+    .split('')
+    .reduce((index, letter) => index * 26 + letter.charCodeAt(0) - 64, 0) - 1;
+
+/**
+ * The table under the heading, column names first: the text or the number
+ * of each cell, by position, with '' for an empty cell.
+ */
+const tableOf = (xml: string): string[][] => {
+  const rows = [...xml.matchAll(/<row r="(\d+)"[^>]*>(.*?)<\/row>/g)]
+    .filter(([, number]) => Number(number) >= 4)
+    .map(([, , cells]) =>
+      [
+        ...(cells ?? '').matchAll(
+          /<c r="([A-Z]+)\d+"[^>]*?(?:\/>|>(.*?)<\/c>)/g,
+        ),
+      ].map(([, column, body]) => ({
+        index: columnIndex(column ?? 'A'),
+        value: /<(?:t[^>]*|v)>([^<]*)</.exec(body ?? '')?.[1] ?? '',
+      })),
+    );
+  const width = Math.max(0, ...rows.flat().map(({ index }) => index + 1));
+  return rows.map((cells) => {
+    const line = Array<string>(width).fill('');
+    for (const { index, value } of cells) line[index] = value;
+    return line;
+  });
+};
 
 describe('SelfReportWorkbookMapper', () => {
-  it('writes the proposed header and one row per report', () => {
-    expect(cellsOf(sheetOf([row()]))).toEqual([
-      'Submitted at (Colombia)',
-      'Student',
-      'Document',
-      'Trend',
-      'University',
-      'Program',
-      '2027-03-10 10:30',
-      'Synthetic Student',
-      '0012345',
-      'POSITIVE',
-      'Synthetic University',
-      'Synthetic Program',
+  it('writes the institutional heading with the filters in Spanish', () => {
+    const xml = sheetOf([row()]);
+
+    expect(xml).toContain('Beca de tu Vida — Autorreportes');
+    expect(xml).toContain(
+      'Filtros: IES: Synthetic University · Formato: Resumen',
+    );
+    expect(xml).toContain('por Synthetic Admin');
+    expect(xml).toContain('<drawing r:id="rId1"/>');
+  });
+
+  it('writes the Spanish header and one row per report, the date as a date', () => {
+    expect(tableOf(sheetOf([row()]))).toEqual([
+      [
+        'Fecha de envío',
+        'Estudiante',
+        'Documento',
+        'Tendencia',
+        'IES',
+        'Programa',
+      ],
+      [
+        // 2027-03-10 10:30 in Colombia.
+        '46456.4375',
+        'Synthetic Student',
+        '0012345',
+        'Positiva',
+        'Synthetic University',
+        'Synthetic Program',
+      ],
     ]);
   });
 
   it('writes the date in Colombia, also across midnight UTC', () => {
-    const cells = cellsOf(
+    const [, cells] = tableOf(
       sheetOf([row({ submittedAt: new Date('2027-04-01T03:00:00.000Z') })]),
     );
-    expect(cells[6]).toBe('2027-03-31 22:00');
+    // 2027-03-31 22:00.
+    expect(Number(cells?.[0])).toBeCloseTo(46477 + 22 / 24, 6);
   });
 
   it('leaves the answers out of the summary, even when they were read', () => {
@@ -100,19 +151,21 @@ describe('SelfReportWorkbookMapper', () => {
   });
 
   it('keeps a name that starts like a formula as text', () => {
-    const cells = cellsOf(sheetOf([row({ fullName: '=1+1' })]));
-    expect(cells[7]).toBe('&apos;=1+1');
+    const [, cells] = tableOf(sheetOf([row({ fullName: '=1+1' })]));
+    expect(cells?.[1]).toBe('&apos;=1+1');
   });
 
   it('leaves empty cells for a missing trend, IES or program', () => {
-    const cells = cellsOf(
+    const [, cells] = tableOf(
       sheetOf([row({ trend: null, iesName: null, programName: null })]),
     );
-    expect(cells.slice(9)).toEqual(['', '', '']);
+    expect(cells?.slice(3)).toEqual(['', '', '']);
   });
 
   it('writes only the header when nothing matches', () => {
-    expect(cellsOf(sheetOf([]))).toHaveLength(6);
+    const table = tableOf(sheetOf([]));
+    expect(table).toHaveLength(1);
+    expect(table[0]).toHaveLength(6);
   });
 });
 
@@ -135,10 +188,10 @@ describe('SelfReportWorkbookMapper, DETAILED', () => {
   });
 
   it('adds the version and one column per question, in the order of the bank', () => {
-    const cells = cellsOf(sheetOf(input([row()])));
+    const [header] = tableOf(sheetOf(input([row()])));
 
-    expect(cells.slice(6, 12)).toEqual([
-      'Form version',
+    expect(header?.slice(6, 12)).toEqual([
+      'Versión del formulario',
       'S1. Synthetic question 1',
       'S2. Synthetic question 2',
       'S3. Synthetic question 3',
@@ -148,15 +201,15 @@ describe('SelfReportWorkbookMapper, DETAILED', () => {
   });
 
   it('writes the label chosen or the text, and empty cells for the rest', () => {
-    const cells = cellsOf(sheetOf(input([row()])));
+    const [, cells] = tableOf(sheetOf(input([row()])));
 
-    expect(cells.slice(18)).toEqual(['1', 'Siempre', '', 'Sí', 'Tutoring', '']);
+    expect(cells?.slice(6)).toEqual(['1', 'Siempre', '', 'Sí', 'Tutoring', '']);
   });
 
   it('leaves the answer cells empty for a report without itemized answers', () => {
-    const cells = cellsOf(sheetOf(input([row({ id: 'legacy' })])));
+    const [, cells] = tableOf(sheetOf(input([row({ id: 'legacy' })])));
 
-    expect(cells.slice(18)).toEqual(['1', '', '', '', '', '']);
+    expect(cells?.slice(6)).toEqual(['1', '', '', '', '', '']);
   });
 });
 
@@ -201,19 +254,14 @@ describe('SelfReportWorkbookMapper, DETAILED across versions', () => {
     forms: new Map(forms.map((form) => [form.id, form])),
   });
   /** The cells of one sheet row of the generated file, header first. */
-  const sheetRows = (input: SelfReportWorkbookInput): string[][] => {
-    const cells = cellsOf(sheetOf(input));
-    const width = cells.length / (input.rows.length + 1);
-    return Array.from({ length: input.rows.length + 1 }, (_, index) =>
-      cells.slice(index * width, (index + 1) * width),
-    );
-  };
+  const sheetRows = (input: SelfReportWorkbookInput): string[][] =>
+    tableOf(sheetOf(input));
 
   it('gives each variant of a changed question its own column, named after its versions', () => {
     const [header] = sheetRows(twoVersions([v1, v2]));
 
     expect(header?.slice(6, 9)).toEqual([
-      'Form version',
+      'Versión del formulario',
       'S1. Synthetic question 1 (v1)',
       'S1. Synthetic question 1, reworded (v2)',
     ]);
@@ -232,7 +280,7 @@ describe('SelfReportWorkbookMapper, DETAILED across versions', () => {
     const [header, old, fresh] = sheetRows(twoVersions([v1, same]));
 
     expect(header?.slice(6, 8)).toEqual([
-      'Form version',
+      'Versión del formulario',
       'S1. Synthetic question 1',
     ]);
     expect(old?.slice(6, 8)).toEqual(['1', 'Siempre']);

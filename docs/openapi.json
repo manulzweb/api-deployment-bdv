@@ -28883,7 +28883,7 @@
     },
     "/api/v1/self-report-exports": {
       "get": {
-        "description": "Every self-report that matches the filters of the list, inside the user scope. SUMMARY (default): date, student, document, trend, university and program. DETAILED (administrator only, otherwise 403): adds the form version and one column per question with the answer. Up to 10000 rows. Each export is recorded in the audit log.",
+        "description": "Every self-report that matches the filters of the list, inside the user scope, in the institutional format: logo, title, filters, generation date and requester, with the column names and trends in Spanish. SUMMARY (default): date, student, document, trend, university and program. DETAILED (administrator only, otherwise 403): adds the form version and one column per question with the answer. Up to 10000 rows. Each export is recorded in the audit log.",
         "operationId": "SelfReportExportsController_export_v1",
         "parameters": [
           {
@@ -31682,7 +31682,7 @@
     },
     "/api/v1/report-exports": {
       "post": {
-        "description": "The workbook is built in the background, limited to the IES of the user. One pending report per user.",
+        "description": "Queues a report with the given filters, inside the user scope. The file is generated in the background and the requester gets an email when it is ready. Only one export per user can be pending or running.",
         "operationId": "ReportsController_create_v1",
         "parameters": [],
         "requestBody": {
@@ -31907,7 +31907,7 @@
         "tags": ["Reports"]
       },
       "get": {
-        "description": "Only the reports requested by the current user.",
+        "description": "Exports requested by the signed-in user, newest first.",
         "operationId": "ReportsController_list_v1",
         "parameters": [
           {
@@ -32151,7 +32151,7 @@
     },
     "/api/v1/report-exports/{id}": {
       "get": {
-        "description": "Poll until the status is READY or FAILED.",
+        "description": "Status of one export of the signed-in user. Exports of other users respond 404.",
         "operationId": "ReportsController_get_v1",
         "parameters": [
           {
@@ -32319,7 +32319,7 @@
     },
     "/api/v1/report-exports/{id}/file": {
       "get": {
-        "description": "Returns the workbook of a READY report owned by the current user.",
+        "description": "The XLSX file of a ready export of the signed-in user. A pending, failed or expired export responds 409.",
         "operationId": "ReportsController_file_v1",
         "parameters": [
           {
@@ -32466,16 +32466,16 @@
       "description": "Supporting files of each beneficiary and period"
     },
     {
-      "name": "Reports",
-      "description": "Asynchronous institutional Excel reports"
-    },
-    {
       "name": "Audit",
       "description": "Audit log"
     },
     {
       "name": "Dashboard",
       "description": "Program analytics"
+    },
+    {
+      "name": "Reports",
+      "description": "Institutional report exports generated in the background"
     },
     {
       "name": "Risk",

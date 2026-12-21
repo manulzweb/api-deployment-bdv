@@ -158,14 +158,39 @@ const matches = (
   value: unknown,
 ) => expect(schema.safeParse(value).success).toBe(true);
 
-/** Reads the downloaded workbook back with the hardened reader of HU-06. */
+/** Title, generation and filters come before the column names. */
+const TABLE_FIRST_ROW = 4;
+
+/**
+ * Reads the table of the downloaded workbook back with the hardened reader
+ * of HU-06: column names first, each cell by position ('' when empty).
+ */
 function cellsOf(file: Buffer): string[][] {
-  return readFirstWorksheet(new Uint8Array(file), IMPORT_LIMITS).rows.map(
-    ({ cells }) =>
-      [...cells.values()].map((cell) =>
-        cell.kind === 'text' ? cell.value : '',
-      ),
+  const rows = readFirstWorksheet(new Uint8Array(file), IMPORT_LIMITS).rows;
+  const table = rows.filter(({ rowNumber }) => rowNumber >= TABLE_FIRST_ROW);
+  const width = Math.max(
+    0,
+    ...table.flatMap(({ cells }) =>
+      [...cells.keys()].map((index) => index + 1),
+    ),
   );
+  return table.map(({ cells }) =>
+    Array.from({ length: width }, (_, index) => {
+      const cell = cells.get(index);
+      if (cell?.kind === 'text') return cell.value;
+      if (cell?.kind === 'number') return String(cell.value);
+      return '';
+    }),
+  );
+}
+
+/** The heading of the downloaded workbook, as text. */
+function headingOf(file: Buffer): string {
+  return readFirstWorksheet(new Uint8Array(file), IMPORT_LIMITS)
+    .rows.filter(({ rowNumber }) => rowNumber < TABLE_FIRST_ROW)
+    .flatMap(({ cells }) => [...cells.values()])
+    .map((cell) => (cell.kind === 'text' ? cell.value : ''))
+    .join(' | ');
 }
 
 describe('SelfReportsModule registration', () => {
@@ -619,20 +644,23 @@ describe('Self-reports (e2e): student flow, queries and export', () => {
       'attachment; filename="self-reports.xlsx"',
     );
     const rows = cellsOf(response.body as Buffer);
+    expect(headingOf(response.body as Buffer)).toMatch(
+      /Beca de tu Vida — Autorreportes.*Generado el .* por .*Filtros: Documento: 1000000001 · Formato: Resumen/,
+    );
     expect(rows[0]).toEqual([
-      'Submitted at (Colombia)',
-      'Student',
-      'Document',
-      'Trend',
-      'University',
-      'Program',
+      'Fecha de envío',
+      'Estudiante',
+      'Documento',
+      'Tendencia',
+      'IES',
+      'Programa',
     ]);
     expect(rows.slice(1)).toEqual([
       [
         expect.any(String),
         'Synthetic A',
         '1000000001',
-        'POSITIVE',
+        'Positiva',
         'IES ies-a',
         'Program prog-a',
       ],
@@ -648,7 +676,7 @@ describe('Self-reports (e2e): student flow, queries and export', () => {
 
     const [header, row] = cellsOf(response.body as Buffer);
     expect(header?.slice(6)).toEqual([
-      'Form version',
+      'Versión del formulario',
       'S1. Synthetic question 1',
       'S2. Synthetic question 2',
       'S3. Synthetic question 3',
@@ -689,7 +717,7 @@ describe('Self-reports (e2e): student flow, queries and export', () => {
         expect.any(String),
         'Synthetic B',
         '1000000002',
-        'VERY_POSITIVE',
+        'Muy positiva',
         'IES ies-b',
         'Program prog-b',
       ],

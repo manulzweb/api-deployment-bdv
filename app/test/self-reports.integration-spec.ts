@@ -163,18 +163,41 @@ const positiveAnswers = (): SubmittedAnswer[] => [
   chose('srq-17', 'NO'),
 ];
 
-/** The rows of the first sheet of a generated XLSX, as the text of each cell. */
+/** Title, generation and filters come before the column names. */
+const TABLE_FIRST_ROW = 4;
+
+/** Zero-based index of a column name: A → 0, AA → 26. */
+const columnIndex = (name: string): number =>
+  name
+    .split('')
+    .reduce((index, letter) => index * 26 + letter.charCodeAt(0) - 64, 0) - 1;
+
+/**
+ * The table of the first sheet of a generated XLSX, under the institutional
+ * heading: the text or number of each cell by position, '' when empty.
+ */
 const workbookRows = (file: Uint8Array): string[][] => {
   const xml = strFromU8(
     unzipSync(file)['xl/worksheets/sheet1.xml'] ?? new Uint8Array(),
   );
-  return [...xml.matchAll(/<row [^>]*>(.*?)<\/row>/gs)].map(([, cells]) =>
-    [
-      ...(cells ?? '').matchAll(
-        /<c [^>]*>(?:<is><t[^>]*>([^<]*)<\/t><\/is>)?<\/c>|<c [^>]*\/>/g,
-      ),
-    ].map(([, text]) => text ?? ''),
-  );
+  const rows = [...xml.matchAll(/<row r="(\d+)"[^>]*>(.*?)<\/row>/gs)]
+    .filter(([, number]) => Number(number) >= TABLE_FIRST_ROW)
+    .map(([, , cells]) =>
+      [
+        ...(cells ?? '').matchAll(
+          /<c r="([A-Z]+)\d+"[^>]*?(?:\/>|>(.*?)<\/c>)/g,
+        ),
+      ].map(([, column, body]) => ({
+        index: columnIndex(column ?? 'A'),
+        value: /<(?:t[^>]*|v)>([^<]*)</.exec(body ?? '')?.[1] ?? '',
+      })),
+    );
+  const width = Math.max(0, ...rows.flat().map(({ index }) => index + 1));
+  return rows.map((cells) => {
+    const line = Array<string>(width).fill('');
+    for (const { index, value } of cells) line[index] = value;
+    return line;
+  });
 };
 
 const stored = (answers: SubmittedAnswer[]): SelfReportAnswer[] =>
@@ -892,7 +915,13 @@ describe('Self-reports persistence (PostgreSQL)', () => {
       const oldForm = result.forms.get(formId);
       const newForm = result.forms.get(newFormId);
       const oldText = oldForm?.questions[0]?.text ?? '';
-      const sheet = workbookRows(SelfReportWorkbookMapper.toWorkbook(result));
+      const sheet = workbookRows(
+        SelfReportWorkbookMapper.toWorkbook(result, {
+          filters: { format: 'DETAILED', dateFrom: new Date(JUNE.start) },
+          requester: 'Synthetic Admin',
+          generatedAt: new Date(),
+        }),
+      );
       const header = sheet[0] ?? [];
       const oldColumn = header.indexOf(
         `Q01. ${oldText} (v${oldForm?.version})`,
