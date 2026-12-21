@@ -27,13 +27,13 @@ const planColumns = Prisma.sql`p.modality,p.status::text,p.intensity_hours::floa
 
 /** Columns after the base ones, in the order of REPORT_COLUMNS. */
 const COLUMNS: Record<ReportType, Prisma.Sql> = {
-  [ReportType.COMPLIANCE]: Prisma.sql`t.semester,t.final_grade::float8,t.academic_status::text,t.attendance_pct::float8/100,
+  [ReportType.COMPLIANCE]: Prisma.sql`t.semester,t.final_grade::float8,t.normalized_grade::float8,t.academic_status::text,t.attendance_pct::float8/100,
  ${localDate(Prisma.sql`t.updated_at`)},s.total,
  CASE WHEN s.total>0 THEN ${SELF_REPORT_SUBMITTED} ELSE ${SELF_REPORT_NOT_SUBMITTED} END,
- ${localDate(Prisma.sql`s.last_at`)},s.last_trend,${planColumns}`,
+ s.dates,s.last_trend,${planColumns}`,
   [ReportType.GRADES]: Prisma.sql`gm.name || ' v' || gv.version,t.semester,c.a1,c.a2,c.a3,c.a4,c.a5,c.a6,
  t.final_grade::float8,t.normalized_grade::float8,t.academic_status::text,t.attendance_pct::float8/100,${localDate(Prisma.sql`t.updated_at`)}`,
-  [ReportType.RISK]: Prisma.sql`t.semester,t.estimated_grade::float8,t.final_grade::float8,e.evaluated,t.failed_subjects,t.merits,
+  [ReportType.RISK]: Prisma.sql`t.semester,c.a1,c.a2,c.a3,c.a4,c.a5,c.a6,t.estimated_grade::float8,t.final_grade::float8,e.evaluated,t.failed_subjects,t.merits,
  t.attendance_pct::float8/100,t.academic_status::text,r.overall,r.trend,r.academic,r.wellbeing,r.life_project,r.condonation,
  ${localDate(Prisma.sql`r.calculated_at`)}`,
   // start_date and end_date are DATE columns: no time zone to convert.
@@ -41,20 +41,26 @@ const COLUMNS: Record<ReportType, Prisma.Sql> = {
  to_char(p.end_date,'YYYY-MM-DD'),${planColumns}`,
 };
 
+/** The grades of the cutoffs of a record, in one row (c.a1 to c.a6). */
+const cutoffJoin = Prisma.sql`
+ LEFT JOIN LATERAL (SELECT ${cutoffs} FROM public.v_cutoff_grades c JOIN public.grading_model_components m ON m.id=c.component_id
+  WHERE c.ies_id=b.ies_id AND c.tracking_record_id=t.id) c(a1,a2,a3,a4,a5,a6) ON true`;
+
 /** Data that only one kind of report reads. */
 const JOINS: Record<ReportType, Prisma.Sql> = {
   [ReportType.COMPLIANCE]: Prisma.sql`
- LEFT JOIN LATERAL (SELECT COUNT(*)::int AS total,MAX(s.submitted_at) AS last_at,
+ LEFT JOIN LATERAL (SELECT COUNT(*)::int AS total,
+  string_agg(to_char(s.submitted_at AT TIME ZONE 'America/Bogota','DD/MM/YYYY'),', ' ORDER BY s.submitted_at) AS dates,
   (array_agg(s.trend::text ORDER BY s.submitted_at DESC))[1] AS last_trend
   FROM public.v_self_reports s WHERE s.ies_id=b.ies_id AND s.beneficiary_id=b.id AND s.period_id=a.id) s ON true`,
   [ReportType.GRADES]: Prisma.sql`
  LEFT JOIN public.grading_model_versions gv ON gv.id=t.version_id
  LEFT JOIN public.grading_models gm ON gm.id=gv.grading_model_id
- LEFT JOIN LATERAL (SELECT ${cutoffs} FROM public.v_cutoff_grades c JOIN public.grading_model_components m ON m.id=c.component_id
-  WHERE c.ies_id=b.ies_id AND c.tracking_record_id=t.id) c(a1,a2,a3,a4,a5,a6) ON true`,
+ ${cutoffJoin}`,
   // Share of the grade already evaluated: by weight, or by count when the
   // model gives no weights.
   [ReportType.RISK]: Prisma.sql`
+ ${cutoffJoin}
  LEFT JOIN LATERAL (SELECT COALESCE(
    SUM(m.weight_pct) FILTER (WHERE x.graded)/NULLIF(SUM(m.weight_pct),0),
    COUNT(*) FILTER (WHERE x.graded)::numeric/NULLIF(COUNT(*),0))::float8 AS evaluated

@@ -28,6 +28,7 @@ import { SelfReportExportsController } from '../src/modules/self-reports/self-re
 import { SelfReportFormsController } from '../src/modules/self-reports/self-report-forms.controller.js';
 import { SelfReportQuestionsController } from '../src/modules/self-reports/self-report-questions.controller.js';
 import { SelfReportsController } from '../src/modules/self-reports/self-reports.controller.js';
+import { StudentRiskRefresher } from '../src/common/ports/student-risk-refresher.js';
 import { SelfReportsModule } from '../src/modules/self-reports/self-reports.module.js';
 import { SelfReportContextService } from '../src/modules/self-reports/services/self-report-context.service.js';
 import { SelfReportExportService } from '../src/modules/self-reports/services/self-report-export.service.js';
@@ -142,6 +143,7 @@ function doublesFor({ scored }: { scored: boolean }) {
       { provide: SelfReportFormDao, useValue: doubles.forms },
       { provide: SelfReportDao, useValue: doubles.reports },
       { provide: SelfReportBeneficiaryLookup, useValue: doubles.beneficiaries },
+      { provide: StudentRiskRefresher, useValue: { refresh: async () => {} } },
     ],
   })
   class SelfReportRoutesModule {}

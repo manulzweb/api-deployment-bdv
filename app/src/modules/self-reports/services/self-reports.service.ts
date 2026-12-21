@@ -2,6 +2,7 @@ import { ConflictException, Injectable } from '@nestjs/common';
 import type { AuthUser } from '../../../common/decorators/index.js';
 import { AuditLogger } from '../../../common/ports/audit-logger.js';
 import { EventPublisher } from '../../../common/ports/event-publisher.js';
+import { StudentRiskRefresher } from '../../../common/ports/student-risk-refresher.js';
 import { TenantTransactionRunner } from '../../../common/ports/tenant-transaction-runner.js';
 import type { Transaction } from '../../../common/ports/transaction-runner.js';
 import {
@@ -44,6 +45,7 @@ export class SelfReportsService {
     private readonly transactions: TenantTransactionRunner,
     private readonly audit: AuditLogger,
     private readonly events: EventPublisher,
+    private readonly risk: StudentRiskRefresher,
   ) {}
 
   /**
@@ -98,8 +100,8 @@ export class SelfReportsService {
       submittedAt: now,
     };
 
-    // The report, its answers and its audit row commit together in the
-    // schema of the IES.
+    // The report, its answers, its audit row and the refreshed risk commit
+    // together in the schema of the IES.
     const report = await this.transactions.run(key.iesId, (tx) =>
       this.store(data, user, tx),
     );
@@ -151,6 +153,14 @@ export class SelfReportsService {
           formId: report.formId,
           answerCount: data.answers.length,
         },
+      },
+      tx,
+    );
+    await this.risk.refresh(
+      {
+        iesId: report.iesId,
+        beneficiaryId: report.beneficiaryId,
+        periodId: report.periodId,
       },
       tx,
     );

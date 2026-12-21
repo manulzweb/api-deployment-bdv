@@ -48,5 +48,11 @@ export abstract class AcademicPeriodDao {
    * hold the period with `FOR SHARE` finish first, and those that start later
    * wait and then see the closure. Foreign keys to the period still work.
    */
+  /** Names of the self-report windows of a period that already have reports. */
+  abstract answeredSelfReportWindows(
+    periodId: string,
+    tx: Transaction,
+  ): Promise<string[]>;
+
   abstract lockForClosure(id: string, tx: Transaction): Promise<void>;
 }

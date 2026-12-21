@@ -1,18 +1,25 @@
 import type { Readable } from 'node:stream';
 
 /**
- * A file in the private storage of the API: the folder of its IES and an
- * opaque name. Neither part ever comes from the request.
+ * A file in the private storage of the API: the folder of its IES, the folder
+ * of its student and an opaque name. No part ever comes from the request.
  */
 export interface StoredFileRef {
   folder: string;
+  /** Absent in files stored before the folder per student. */
+  subfolder?: string;
   name: string;
+}
+
+/** "folder/subfolder/name", as it is kept in the database. */
+export function storedPath({ folder, subfolder, name }: StoredFileRef): string {
+  return [folder, subfolder, name].filter(Boolean).join('/');
 }
 
 /** Thrown when a stored file is missing from the storage. */
 export class StoredFileNotFoundError extends Error {
   constructor(readonly file: StoredFileRef) {
-    super(`Stored file ${file.folder}/${file.name} does not exist.`);
+    super(`Stored file ${storedPath(file)} does not exist.`);
     this.name = StoredFileNotFoundError.name;
   }
 }

@@ -405,6 +405,16 @@ describe('SelfReportsService', () => {
       expect(ctx.events.events).toEqual([]);
     });
 
+    it('refreshes the risk of the period inside the same transaction', async () => {
+      await setUp();
+      const report = await ctx.selfReports.submit(student, body, MARCH_NOW);
+
+      expect(ctx.risk.refresh).toHaveBeenCalledExactlyOnceWith(
+        { iesId: 'ies-a', beneficiaryId: 'b1', periodId: report.periodId },
+        expect.anything(),
+      );
+    });
+
     it('publishes one event with the trend and no answers', async () => {
       const report = await ctx.selfReports.submit(student, body, MARCH_NOW);
 

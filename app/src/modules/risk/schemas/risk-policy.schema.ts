@@ -18,6 +18,7 @@ export const indicators = {
     'pass_rate',
     'failed',
     'at_risk',
+    'not_promoted',
   ],
   WELLBEING: [
     'self_report',
@@ -30,6 +31,10 @@ export const indicators = {
   CONDONATION: ['plan_status', 'hours_pct', 'approved_evidence', 'rejections'],
   OVERALL: ['score'],
 } as const;
+/** Rules may spell an indicator in camelCase or snake_case. */
+export const indicatorKey = (indicator: string): string =>
+  indicator.replace(/[A-Z]/g, (letter) => '_' + letter.toLowerCase());
+
 const percentage = z.number().min(0).max(100);
 export const ruleSchema = z.strictObject({
   dimension: z.enum(RiskDimension),

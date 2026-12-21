@@ -4,8 +4,13 @@ import {
   CutoffGradeType,
   EnglishMode,
   GradingModelType,
+  RiskLevel,
   SingleGradeMode,
 } from '../../../common/enums/index.js';
+import {
+  indicatorKey,
+  indicators,
+} from '../../risk/schemas/risk-policy.schema.js';
 import type { VersionContentInput } from '../grading-models.types.js';
 
 /** Cutoffs of a CUTOFFS version (section 4.2 of the functional design). */
@@ -16,7 +21,8 @@ const MAX_AVERAGE_GRADES = 5;
 /** Weighted components must add up to exactly this percentage. */
 const TOTAL_WEIGHT_PCT = 100;
 
-type Content = Omit<VersionContentInput, 'promotionRules' | 'riskRules'>;
+type Content = Omit<VersionContentInput, 'promotionRules' | 'riskRules'> &
+  Partial<Pick<VersionContentInput, 'riskRules'>>;
 
 /** Throws 400 with every problem that prevents storing the version as a DRAFT. */
 export function assertValidDraft(
@@ -68,6 +74,7 @@ export function draftIssues(
     ...optionalRuleIssues(content),
     ...configIssues(modelType, content),
     ...componentIssues(modelType, content),
+    ...riskRuleIssues(content),
   ];
 }
 
@@ -145,6 +152,21 @@ function optionalRuleIssues(content: Content): string[] {
     );
   }
   return issues;
+}
+
+/** The risk engine skips what it does not know, so reject it here. */
+function riskRuleIssues({ riskRules = [] }: Content): string[] {
+  return riskRules.flatMap(({ dimension, indicator, level }) => {
+    const known: readonly string[] = indicators[dimension];
+    const issues: string[] = [];
+    if (!known.includes(indicatorKey(indicator)))
+      issues.push(
+        `Unknown risk indicator "${indicator}" for ${dimension}. Allowed: ${known.join(', ')}.`,
+      );
+    if (level === RiskLevel.NO_DATA)
+      issues.push('A risk rule cannot assign the level NO_DATA.');
+    return issues;
+  });
 }
 
 function configIssues(modelType: GradingModelType, content: Content): string[] {

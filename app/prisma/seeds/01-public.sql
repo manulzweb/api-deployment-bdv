@@ -90,8 +90,9 @@ ON CONFLICT DO NOTHING;
 
 INSERT INTO risk_rules (id, dimension, indicator, operator, value, level, updated_at)
 VALUES
-  ('sim-risk-rule-1', 'ACADEMIC', 'estimated_grade', '<', 3, 'HIGH', now()),
-  ('sim-risk-rule-2', 'ACADEMIC', 'estimated_grade', '<', 3.3, 'MODERATE', now())
+  ('sim-risk-rule-1', 'ACADEMIC', 'normalized_grade', '<', 60, 'HIGH', now()),
+  ('sim-risk-rule-2', 'ACADEMIC', 'normalized_grade', '<', 66, 'MODERATE', now()),
+  ('sim-risk-rule-3', 'ACADEMIC', 'normalized_grade', '<', 90, 'LOW', now())
 ON CONFLICT DO NOTHING;
 
 INSERT INTO self_report_forms (id, version, questions)

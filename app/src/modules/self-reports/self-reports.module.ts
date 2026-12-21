@@ -1,5 +1,8 @@
 import { Module } from '@nestjs/common';
 import { CommonModule } from '../../common/common.module.js';
+import { StudentRiskRefresher } from '../../common/ports/student-risk-refresher.js';
+import { RiskModule } from '../risk/risk.module.js';
+import { RiskEngine } from '../risk/services/risk-engine.service.js';
 import { AcademicPeriodsModule } from '../academic-periods/academic-periods.module.js';
 import { BeneficiariesModule } from '../beneficiaries/beneficiaries.module.js';
 import {
@@ -33,7 +36,12 @@ import { SelfReportsService } from './services/self-reports.service.js';
  * answers in the schema of each IES. The beneficiary is read through HU-06.
  */
 @Module({
-  imports: [CommonModule, AcademicPeriodsModule, BeneficiariesModule],
+  imports: [
+    CommonModule,
+    AcademicPeriodsModule,
+    BeneficiariesModule,
+    RiskModule,
+  ],
   controllers: [
     SelfReportQuestionsController,
     SelfReportFormsController,
@@ -55,6 +63,15 @@ import { SelfReportsService } from './services/self-reports.service.js';
     {
       provide: SelfReportBeneficiaryLookup,
       useClass: BeneficiariesServiceLookup,
+    },
+    {
+      provide: StudentRiskRefresher,
+      inject: [RiskEngine],
+      useFactory: (engine: RiskEngine): StudentRiskRefresher => ({
+        async refresh(student, tx) {
+          await engine.recalculate(student, tx);
+        },
+      }),
     },
   ],
   exports: [SelfReportCompletionService],

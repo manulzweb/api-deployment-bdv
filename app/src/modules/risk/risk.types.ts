@@ -35,6 +35,7 @@ export interface StoredAssessment extends Assessment {
 export interface RiskInputs {
   signals: Signals;
   versionId: string | null;
+  cutoffs?: number;
   policy: RiskPolicy;
   rules: RiskRule[];
 }

@@ -1,23 +1,24 @@
 # Datos de demostración de La Beca de tu Vida
 
-## Recorrido para el 17 de diciembre de 2026
+## Recorrido
 
 Entra con `admin@example.com` y la contraseña local `SEED_PASSWORD` de `.env`. La misma contraseña sirve para los demás perfiles. Los correos de acceso son ficticios. Los contactos de las IES son oficinas institucionales públicas. No envíes mensajes ni uses los teléfonos de los estudiantes.
 
-1. Abre las cuatro IES activas. Revisa el contacto, el NIT y la asignación de modelo. Para mostrar la creación sin alterar las cifras, abre el formulario y cancela antes de guardar. La carga crea directamente las IES en PostgreSQL y no fabrica eventos de auditoría.
-2. En programas comprueba 20 en total, 12 activos, 8 inactivos y 183 beneficiarios. Las jornadas y la disponibilidad dentro de la beca son simuladas.
-3. Filtra los 112 becarios activos y los 71 aplazados, suspendidos, retirados o con pérdida del beneficio. Solo los activos tienen seguimiento abierto y acceso. Los demás conservan su historial.
-4. Compara los periodos cerrados 2025-2 y 2026-1 con 2026-2 abierto y 2027-1 programado. El plazo ordinario termina el 20 de diciembre en Colombia. La CUC tiene prórroga.
-5. Entra con cada operador para comprobar el alcance. Usa `supervisor@example.com` para supervisión, `beca.uninorte.1@example.com` para el perfil estudiantil y `beca.uninorte.4@example.com` para mostrar el rechazo de una cuenta inactiva.
+La carga simula un año de uso: los periodos cerrados 2025-2 y 2026-1, el periodo abierto 2026-2 y 2027-1 programado.
 
-| IES           | Operador                      | Becarios | Activos | Otros |
-| ------------- | ----------------------------- | -------: | ------: | ----: |
-| Norte         | operator.uninorte@example.com |       57 |      35 |    22 |
-| Simón Bolívar | operator.unisimon@example.com |       49 |      30 |    19 |
-| Libre         | operator.unilibre@example.com |       36 |      22 |    14 |
-| Costa         | operator.cuc@example.com      |       41 |      25 |    16 |
+1. En el dashboard elige 2026-2: 450 beneficiarios, 400 activos, 400 fichas (374 cerradas y 26 pendientes), semáforo general 174 mínimo, 159 bajo, 72 moderado, 27 alto y 18 sin información, y 180 planes de condonación (114 en ejecución, 42 por revisar).
+2. Entra con cada operador para comprobar el alcance. Usa `supervisor@example.com` para supervisión, `beca.uninorte.1@example.com` para el perfil estudiantil y `beca.uninorte.150@example.com` para mostrar el rechazo de una cuenta inactiva.
 
-La base contiene 366 seguimientos cerrados y 112 abiertos, con notas, materias, inglés, bienestar, autorreportes, riesgos, alertas, tareas, entrevistas, promociones y planes de condonación. La disponibilidad de pantallas depende del cliente y de las rutas implementadas. Las evidencias solo tienen metadatos, sin archivos descargables.
+| IES           | Operador                      | Becarios | Activos | Riesgo alto | Fichas pendientes |
+| ------------- | ----------------------------- | -------: | ------: | ----------: | ----------------: |
+| Norte         | operator.uninorte@example.com |      150 |     134 |          13 |                 6 |
+| Simón Bolívar | operator.unisimon@example.com |      120 |     107 |           8 |                11 |
+| Libre         | operator.unilibre@example.com |      100 |      89 |           5 |                 7 |
+| Costa         | operator.cuc@example.com      |       80 |      70 |           1 |                 2 |
+
+El riesgo del periodo abierto no está escrito en la semilla: lo calcula el motor con las notas, asistencia, indicadores, autorreportes, entrevistas y planes. Al arrancar la API, la cola tarda cerca de dos minutos en calcular los 432 estudiantes; hasta entonces el semáforo aparece «Sin información». El periodo 2026-1 trae niveles guardados (referencia de la tendencia) y alertas ya atendidas. Las evidencias solo tienen metadatos, sin archivos descargables.
+
+Las cifras por dimensión (académico 24, bienestar 20, proyecto de vida 13, condonación 6 en riesgo alto) no pueden superar el riesgo general de cada estudiante. Autorreportes, inglés y entrevistas del panel no dependen de la semilla: el cliente no los consulta todavía.
 
 ## Fuentes y supuestos
 
@@ -73,14 +74,14 @@ Tres cortes del 30 % y una evaluación de competencias genéricas del 10 %.
 
 ## Carga y aislamiento
 
-En desarrollo, Docker Compose usa `API_POSTGRES_DB` si está definida y en otro caso usa `POSTGRES_DB`. Para esta demo se creó `bdv_demo_20261217` sobre el servidor local existente. Para regresar a la base anterior, retira la variable de la API y usa la versión anterior del seed antes de reiniciar. Evita ejecutar la nueva carga sobre una base con el catálogo antiguo. Usa una base nueva y migrada.
+Docker Compose carga la semilla al arrancar en desarrollo. La semilla solo agrega filas, así que sobre una carga anterior las cifras no coinciden: para empezar de cero ejecuta `docker compose down -v` (borra la base, Redis y los archivos subidos) y después `docker compose up -d --build`.
 
-Con `NODE_ENV` en `development` o `test`, `DATABASE_URL` configurada y `SEED_PASSWORD` de ocho caracteres o más, ejecuta `npm run seed` desde `app/`. El proceso carga las tablas públicas, crea el administrador y el supervisor, migra los esquemas y completa el historial. Sin contraseña válida, Compose solo carga el catálogo y los beneficiarios. El script no sobrescribe contraseñas ni elimina datos al reiniciar.
+Con `NODE_ENV` en `development` o `test`, `DATABASE_URL` configurada y `SEED_PASSWORD` de ocho caracteres o más, `npm run seed` desde `app/` carga las tablas públicas, crea el administrador y el supervisor, migra los esquemas y completa el historial. Sin contraseña válida, Compose solo carga el catálogo y los beneficiarios. El script no sobrescribe contraseñas ni elimina datos al reiniciar.
 
 La prueba `npm run test:integration -- test/seeds.integration-spec.ts` utiliza un PostgreSQL desechable. Las pruebas de restricciones usan un conjunto mínimo aislado en `test/support/database-fixture.ts` que solo admite `NODE_ENV=test`.
 
 ## Autorreportes (HU-14)
 
 - `01-public.sql` pone una escala de **DEMOSTRACIÓN** (0 a 4, Q17 inversa) solo en las opciones con `score` nulo, así que nunca pisa una escala aprobada. También crea la versión `sim-form-2` (las 26 preguntas con su copia de textos, opciones y puntajes, y bandas de demostración); `sim-form-1` queda como versión antigua.
-- `02-tenant.sql` da autorreporte a todos los seguimientos cerrados y, en el periodo abierto (`sim-period-2026-2`), a los que tienen menos del 95 % de asistencia. Los de periodos cerrados usan el formato antiguo (JSON); los del periodo abierto, una fila por respuesta en `sim-form-2`, con respuestas sintéticas y la tendencia calculada como la API, con los puntajes de la copia de `sim-form-2`. Solo pone tendencia a sus reportes `sim-track-…` que no la tienen: volver a ejecutarlo no cambia tendencias guardadas.
+- `02-tenant.sql` da autorreporte a todos los seguimientos cerrados de periodos anteriores, en el formato antiguo (JSON). En el periodo abierto los activos responden las ventanas de septiembre y diciembre en `sim-form-2`, una fila por respuesta; 20 no responden la de diciembre.
 - La escala y las bandas de demostración no son las oficiales: están pendientes de aprobación (`specs/features/self-reports/spec.md`, escala propuesta).

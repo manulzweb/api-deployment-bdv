@@ -952,4 +952,64 @@ describe('Self-reports persistence (PostgreSQL)', () => {
       ).resolves.toMatchObject({ showScores: false });
     });
   });
+
+  describe('risk after a submission', () => {
+    it('leaves an alert open for an ON_ALERT report the weighted level hides', async () => {
+      await db.query(
+        `INSERT INTO public.risk_policies (scope, ies_id, settings)
+         VALUES ('global', NULL, $1)`,
+        [
+          JSON.stringify({
+            mode: 'WEIGHTED',
+            weights: {
+              ACADEMIC: 25,
+              WELLBEING: 25,
+              LIFE_PROJECT: 25,
+              CONDONATION: 25,
+            },
+            // No score reaches this band: the overall level stays MINIMAL.
+            rules: [
+              {
+                dimension: 'OVERALL',
+                indicator: 'score',
+                operator: '>',
+                value: 100,
+                level: 'HIGH',
+              },
+            ],
+          }),
+        ],
+      );
+      const service = app.get(SelfReportsService);
+      const student = studentUser('ben-a1', IES_A);
+      const { form } = await service.availability(student, JUNE_NOW);
+      const answers = (form?.questions ?? []).flatMap((question) => {
+        const [worst] = question.options.toSorted(
+          (a, b) => (a.score ?? 0) - (b.score ?? 0),
+        );
+        return worst ? [chose(question.id, worst.value)] : [];
+      });
+
+      const report = await service.submit(
+        student,
+        { formId: form?.id ?? '', answers },
+        JUNE_NOW,
+      );
+
+      expect(report.trend).toBe('ON_ALERT');
+      const { rows } = await db.query(
+        `SELECT a.status::text, a.reason, r.level::text
+         FROM ${SCHEMA_A}.alerts a
+         JOIN ${SCHEMA_A}.risk_assessments r ON r.id = a.risk_assessment_id
+         WHERE a.beneficiary_id = 'ben-a1'`,
+      );
+      expect(rows).toEqual([
+        {
+          status: 'OPEN',
+          level: 'MINIMAL',
+          reason: 'Overall risk is MINIMAL. Self-report is ON_ALERT.',
+        },
+      ]);
+    });
+  });
 });

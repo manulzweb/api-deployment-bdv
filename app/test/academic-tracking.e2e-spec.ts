@@ -511,6 +511,15 @@ describe('Academic tracking (e2e)', () => {
     });
     const own = await studentSession.get(current).expect(200);
     expect(own.body).toEqual(first.body);
+    const explanation = `/beneficiaries/${studentAId}/risk-explanations?periodId=${periodId}`;
+    const explained = await operatorA.get(explanation).expect(200);
+    expect(explained.body).toMatchObject({
+      periodId,
+      overall: { criticalReasons: [] },
+    });
+    await supervisor.get(explanation).expect(200);
+    await operatorB.get(explanation).expect(404);
+    await studentSession.get(explanation).expect(403);
     const mismatched = await api.signInAs(Role.STUDENT, iesBId, studentAId);
     await mismatched.get(current).expect(404);
     await mismatched.get(history).expect(404);

@@ -20,6 +20,7 @@ Fuente: diseño funcional, F10 y secciones 7, 11 y 14.4.
 - El archivo se guarda con la extensión de su tipo (un `.doc` y un `.docx` comparten el formato `WORD`), y la descarga toma la extensión y el tipo MIME del nombre guardado.
 - Los archivos se guardan en el mismo servidor, en el volumen `evidence_data` que solo monta la API. No hay rutas estáticas ni listados: todo se consume por la API con sesión y token, y CORS solo admite los orígenes configurados.
 - Cada IES tiene su carpeta, nombrada con su NIT, que se crea al registrarla. Con archivos dentro, el NIT no se puede cambiar, ni reutilizar en otra IES.
+- Dentro, cada estudiante tiene su carpeta, nombrada con su número de documento (los caracteres que no sean letras, números, `-` o `_` se cambian por `-`): `NIT/documento/archivo`. Si el documento se corrige, los archivos anteriores conservan su ruta y los nuevos van a la carpeta nueva.
 - El nombre del archivo es aleatorio y se conserva su hash SHA-256. Cada ruta de evidencias admite 60 peticiones por minuto y cuenta.
 - Un reemplazo (`previousEvidenceId`) debe ser del mismo estudiante, periodo, plan, entrevista, ficha y tipo, y suma una versión. La anterior no se borra. Solo se reemplaza la última versión: si la anterior ya tiene una más nueva responde `409`. El bloqueo por beneficiario pone en fila los reemplazos simultáneos.
 - La entrevista y la ficha, si se indican, deben ser del estudiante y del periodo (`404` si no).

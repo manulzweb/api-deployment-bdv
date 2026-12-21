@@ -15,6 +15,8 @@ import {
 const MAX_GRADE_VALUE = 999.99;
 /** Largest value of a `numeric(7,2)` column (rule thresholds). */
 const MAX_RULE_VALUE = 99999.99;
+/** Highest scale a program can use (functional design 4.2: 0-5, 0-10 or 0-100). */
+const MAX_SCALE = 100;
 const MAX_PERCENT = 100;
 const MAX_DECIMALS = 2;
 const MAX_FAILED_SUBJECTS = 99;
@@ -79,7 +81,7 @@ export const riskRuleInputSchema = z.strictObject({
  */
 export const versionContentSchema = z.strictObject({
   scaleMin: z.number().min(0).max(0).meta({ example: 0 }),
-  scaleMax: decimalSchema(0.01, 10).meta({ example: 5 }),
+  scaleMax: decimalSchema(0.01, MAX_SCALE).meta({ example: 5 }),
   decimals: z.int().min(0).max(MAX_DECIMALS).default(1),
   passingGrade: gradeValueSchema.meta({ example: 3 }),
   riskThreshold: gradeValueSchema.nullable().default(null),

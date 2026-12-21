@@ -6,6 +6,8 @@ import { BeneficiariesService } from '../beneficiaries/beneficiaries.service.js'
 export interface EvidenceOwner {
   id: string;
   iesId: string;
+  /** Names the folder of the student. */
+  documentNumber: string;
 }
 
 /** Finds a beneficiary within the user's scope, or answers 404. */
@@ -21,7 +23,10 @@ export class BeneficiariesServiceDirectory extends BeneficiaryDirectory {
   }
 
   async findAccessible(id: string, user: AuthUser): Promise<EvidenceOwner> {
-    const { iesId } = await this.beneficiaries.findOne(id, user);
-    return { id, iesId };
+    const { iesId, documentNumber } = await this.beneficiaries.findOne(
+      id,
+      user,
+    );
+    return { id, iesId, documentNumber };
   }
 }

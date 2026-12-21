@@ -19,6 +19,7 @@ export function createOpenApiDocument(app: INestApplication): OpenAPIObject {
       'Condonation plans: proposal, review, execution and evaluation',
     )
     .addTag('IES', 'Higher education institutions')
+    .addTag('Alert actions', 'Follow-up actions of risk alerts')
     .addTag('Programs', 'Academic programs of each IES')
     .addTag('Academic Periods', 'Academic periods and their deadlines per IES')
     .addTag(

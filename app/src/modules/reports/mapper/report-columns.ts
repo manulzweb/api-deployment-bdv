@@ -54,6 +54,16 @@ const FINAL_GRADE: WorkbookColumn = {
   type: DECIMAL,
   width: 11,
 };
+const NORMALIZED_GRADE: WorkbookColumn = {
+  header: 'Nota normalizada',
+  type: DECIMAL,
+  width: 13,
+};
+/** One column per cutoff, so the cutoffs of a student read in one row. */
+const CUTOFFS: WorkbookColumn[] = Array.from(
+  { length: CUTOFF_COLUMNS },
+  (_, i) => ({ header: `Corte ${i + 1}`, type: DECIMAL, width: 9 }),
+);
 const ACADEMIC_STATUS: WorkbookColumn = {
   header: 'Estado académico',
   type: TEXT,
@@ -96,6 +106,7 @@ export const REPORT_COLUMNS: Record<ReportType, WorkbookColumn[]> = {
     ...BASE,
     SEMESTER,
     FINAL_GRADE,
+    NORMALIZED_GRADE,
     ACADEMIC_STATUS,
     ATTENDANCE,
     { header: 'Fecha de seguimiento', type: DATE, width: 14 },
@@ -106,7 +117,7 @@ export const REPORT_COLUMNS: Record<ReportType, WorkbookColumn[]> = {
       width: 16,
       labels: SELF_REPORT_STATUS_LABELS,
     },
-    { header: 'Último autorreporte', type: DATE, width: 14 },
+    { header: 'Fechas de los autorreportes', type: TEXT, width: 34 },
     {
       header: 'Última tendencia',
       type: TEXT,
@@ -119,13 +130,9 @@ export const REPORT_COLUMNS: Record<ReportType, WorkbookColumn[]> = {
     ...BASE,
     { header: 'Modelo de calificación', type: TEXT, width: 26 },
     SEMESTER,
-    ...Array.from({ length: CUTOFF_COLUMNS }, (_, i): WorkbookColumn => ({
-      header: `Corte ${i + 1}`,
-      type: DECIMAL,
-      width: 9,
-    })),
+    ...CUTOFFS,
     FINAL_GRADE,
-    { header: 'Nota normalizada', type: DECIMAL, width: 13 },
+    NORMALIZED_GRADE,
     ACADEMIC_STATUS,
     ATTENDANCE,
     { header: 'Fecha de actualización', type: DATE, width: 14 },
@@ -133,6 +140,7 @@ export const REPORT_COLUMNS: Record<ReportType, WorkbookColumn[]> = {
   [ReportType.RISK]: [
     ...BASE,
     SEMESTER,
+    ...CUTOFFS,
     { header: 'Nota estimada', type: DECIMAL, width: 11 },
     FINAL_GRADE,
     { header: 'Cortes evaluados', type: PERCENT, width: 12 },

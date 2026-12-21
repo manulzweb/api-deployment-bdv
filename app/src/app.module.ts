@@ -4,6 +4,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { RateLimitModule } from './config/throttle.js';
+import { AlertActionsModule } from './modules/alert-actions/alert-actions.module.js';
 import { AcademicPeriodsModule } from './modules/academic-periods/academic-periods.module.js';
 import { AcademicTrackingModule } from './modules/academic-tracking/academic-tracking.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
@@ -26,7 +27,9 @@ import { EvidencesModule } from './modules/evidences/evidences.module.js';
 import { WellbeingModule } from './modules/wellbeing/wellbeing.module.js';
 import { PrismaModule } from './database/prisma.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
+import { AlertSweepModule } from './modules/notifications/alert-sweep.module.js';
 import { DashboardModule } from './modules/dashboard/dashboard.module.js';
+import { RiskOverviewModule } from './modules/risk/risk-overview.module.js';
 
 @Module({
   imports: [
@@ -51,6 +54,7 @@ import { DashboardModule } from './modules/dashboard/dashboard.module.js';
     UsersModule,
     ProgramsModule,
     NotificationsModule,
+    AlertSweepModule,
     GradingModelsModule,
     AcademicTrackingModule,
     PromotionsModule,
@@ -58,6 +62,8 @@ import { DashboardModule } from './modules/dashboard/dashboard.module.js';
     WellbeingModule,
     EvidencesModule,
     DashboardModule,
+    RiskOverviewModule,
+    AlertActionsModule,
     ReportsModule,
   ],
   providers: [{ provide: APP_INTERCEPTOR, useClass: AuditInterceptor }],

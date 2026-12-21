@@ -540,12 +540,16 @@ model RiskPolicy {
 
 /// Durable, coalescing work queue. A newer revision supersedes a pending one.
 model RiskJob {
-  iesId         String   @map("ies_id")
-  beneficiaryId String   @map("beneficiary_id")
-  periodId      String   @map("period_id")
-  revision      String   @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  isFinal       Boolean  @default(false) @map("is_final")
-  availableAt   DateTime @default(now()) @map("available_at") @db.Timestamptz(3)
+  iesId         String    @map("ies_id")
+  beneficiaryId String    @map("beneficiary_id")
+  periodId      String    @map("period_id")
+  revision      String    @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  isFinal       Boolean   @default(false) @map("is_final")
+  availableAt   DateTime  @default(now()) @map("available_at") @db.Timestamptz(3)
+  attempts      Int       @default(0)
+  lastError     String?   @map("last_error")
+  /// Set when the job ran out of attempts; queuing it again clears it.
+  failedAt      DateTime? @map("failed_at") @db.Timestamptz(3)
 
   @@id([iesId, beneficiaryId, periodId])
   @@index([availableAt])

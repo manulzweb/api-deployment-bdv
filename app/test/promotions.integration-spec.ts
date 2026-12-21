@@ -8,6 +8,7 @@ import { resolve } from 'node:path';
 import {
   ConflictException,
   type INestApplicationContext,
+  NotFoundException,
 } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
@@ -58,6 +59,11 @@ import { PromotionEvaluationsService } from '../src/modules/promotions/services/
 import { PromotionExceptionsService } from '../src/modules/promotions/services/promotion-exceptions.service.js';
 import { PromotionExecutionService } from '../src/modules/promotions/services/promotion-execution.service.js';
 import { SelfReportsModule } from '../src/modules/self-reports/self-reports.module.js';
+import { RiskEngine } from '../src/modules/risk/services/risk-engine.service.js';
+import { RiskOverviewModule } from '../src/modules/risk/risk-overview.module.js';
+import { RiskOverviewService } from '../src/modules/risk/services/risk-overview.service.js';
+import { RiskService } from '../src/modules/risk/services/risk.service.js';
+import { PromotionRiskEvaluator } from '../src/common/ports/promotion-risk-evaluator.js';
 import { adminUser, operatorOf } from './support/users.js';
 
 const ROOT = resolve(import.meta.dirname, '..');
@@ -197,6 +203,7 @@ describe('Promotions on Postgres (integration)', () => {
         BeneficiariesModule,
         SelfReportsModule,
         PromotionsModule,
+        RiskOverviewModule,
       ],
     }).compile();
 
@@ -446,5 +453,167 @@ describe('Promotions on Postgres (integration)', () => {
         admin,
       ),
     ).rejects.toThrow(ConflictException);
+  });
+
+  it('assesses and alerts a student not promoted in an already closed period', async () => {
+    const { rows: updated } = await db.query<{ period_id: string }>(
+      `UPDATE ${IES_SCHEMA}.promotions SET result = 'NOT_PROMOTED', new_semester = previous_semester
+       WHERE beneficiary_id = $1 RETURNING period_id`,
+      [BEN_EXCEPTION_ID],
+    );
+    const periodId = updated[0]?.period_id ?? '';
+
+    await app.get(TenantTransactionRunner).run(IES_ID, (tx) =>
+      app.get(PromotionRiskEvaluator).evaluatePromotionRisk(
+        {
+          iesId: IES_ID,
+          beneficiaryId: BEN_EXCEPTION_ID,
+          periodId,
+          promotionId: 'promotion',
+          trackingRecordId: null,
+          result: PromotionResult.NOT_PROMOTED,
+          previousSemester: 1,
+          newSemester: 1,
+        },
+        tx,
+      ),
+    );
+
+    const { rows } = await db.query(
+      `SELECT a.status::text, a.reason, r.level::text, r.period_id
+       FROM ${IES_SCHEMA}.alerts a
+       JOIN ${IES_SCHEMA}.risk_assessments r ON r.id = a.risk_assessment_id
+       WHERE a.beneficiary_id = $1 AND a.alert_type = 'RISK_ESCALATION'
+         AND a.status = 'OPEN'`,
+      [BEN_EXCEPTION_ID],
+    );
+    expect(rows).toEqual([
+      {
+        status: 'OPEN',
+        level: 'HIGH',
+        reason: 'Overall risk is HIGH. Beneficiary was not promoted.',
+        period_id: periodId,
+      },
+    ]);
+  });
+
+  it('keeps an alert a person closed until a new critical reason appears', async () => {
+    const { rows: promotions } = await db.query<{ period_id: string }>(
+      `SELECT period_id FROM ${IES_SCHEMA}.promotions
+       WHERE beneficiary_id = $1 AND result = 'NOT_PROMOTED'`,
+      [BEN_EXCEPTION_ID],
+    );
+    const target = {
+      iesId: IES_ID,
+      beneficiaryId: BEN_EXCEPTION_ID,
+      periodId: promotions[0]?.period_id ?? '',
+    };
+    await db.query(
+      `UPDATE ${IES_SCHEMA}.alerts
+       SET status = 'CLOSED', closed_at = now(), closing_reason = 'Handled'
+       WHERE beneficiary_id = $1 AND status = 'OPEN'`,
+      [BEN_EXCEPTION_ID],
+    );
+    await db.query(
+      `INSERT INTO public.self_report_forms (id, version, questions)
+       VALUES ('promo-form', 1, '[]')`,
+    );
+    const report = (id: string, window: string, trend: string) =>
+      db.query(
+        `INSERT INTO ${IES_SCHEMA}.self_reports
+           (id, beneficiary_id, period_id, form_id, window_name, trend)
+         VALUES ($1, $2, $3, 'promo-form', $4, $5)`,
+        [id, BEN_EXCEPTION_ID, target.periodId, window, trend],
+      );
+    const openReasons = async () => {
+      const { rows } = await db.query<{ reason: string }>(
+        `SELECT reason FROM ${IES_SCHEMA}.alerts
+         WHERE beneficiary_id = $1 AND status = 'OPEN'`,
+        [BEN_EXCEPTION_ID],
+      );
+      return rows.map((row) => row.reason);
+    };
+    const engine = app.get(RiskEngine);
+
+    // A new assessment with the same reasons does not reopen it.
+    await report('promo-neutral', 'March', 'NEUTRAL');
+    await engine.recalculateClosed(target);
+    expect(await openReasons()).toEqual([]);
+
+    await report('promo-on-alert', 'June', 'ON_ALERT');
+    await engine.recalculateClosed(target);
+    expect(await openReasons()).toEqual([
+      'Overall risk is HIGH. Self-report is ON_ALERT. Beneficiary was not promoted.',
+    ]);
+  });
+
+  it('keeps one alert and its history while the risk escalates', async () => {
+    const beneficiaryId = 'ben-promo-history';
+    await db.query(
+      `INSERT INTO ${IES_SCHEMA}.beneficiaries
+         (id, full_name, document_number, email, phone, origin_school, program_id, current_semester, admission_date, cohort_year, status, updated_at)
+       VALUES ($1, 'History Student', 'PRM-INT-4', 'hist@example.com', '3001112266', 'School D', $2, 1, '2026-02-01', 2026, 'ACTIVE', now())`,
+      [beneficiaryId, PROGRAM_ID],
+    );
+    const { rows: periodRows } = await db.query<{ id: string }>(
+      `SELECT id FROM public.academic_periods WHERE code = 'PRM-INT-2027-1'`,
+    );
+    const periodId = periodRows[0]?.id ?? '';
+    await db.query(
+      `INSERT INTO public.self_report_forms (id, version, questions)
+       VALUES ('promo-form', 1, '[]') ON CONFLICT DO NOTHING`,
+    );
+    const report = (window: string, trend: string) =>
+      db.query(
+        `INSERT INTO ${IES_SCHEMA}.self_reports
+           (id, beneficiary_id, period_id, form_id, window_name, trend)
+         VALUES ($1, $2, $3, 'promo-form', $4, $5)`,
+        [randomUUID(), beneficiaryId, periodId, window, trend],
+      );
+    const alerts = async () => {
+      const { rows } = await db.query<{ id: string; pending: boolean }>(
+        `SELECT id, notified_at IS NULL AS pending FROM ${IES_SCHEMA}.alerts
+         WHERE beneficiary_id = $1`,
+        [beneficiaryId],
+      );
+      return rows;
+    };
+    const engine = app.get(RiskEngine);
+    const target = { iesId: IES_ID, beneficiaryId, periodId };
+
+    await report('March', 'NEUTRAL');
+    await engine.recalculateClosed(target);
+    const [opened] = await alerts();
+    expect(opened?.pending).toBe(true);
+    await db.query(
+      `UPDATE ${IES_SCHEMA}.alerts SET notified_at = now() WHERE id = $1`,
+      [opened?.id],
+    );
+
+    await report('June', 'ON_ALERT');
+    await engine.recalculateClosed(target);
+
+    expect(await alerts()).toEqual([{ id: opened?.id, pending: true }]);
+    const overview = app.get(RiskOverviewService);
+    const page = { page: 1, limit: 20 };
+    const history = await overview.history(opened?.id ?? '', page, operator);
+    expect(history.data.map((entry) => entry.level)).toEqual([
+      'MODERATE',
+      'HIGH',
+    ]);
+    const outsider = operatorOf('another-ies');
+    await expect(
+      overview.history(opened?.id ?? '', page, outsider),
+    ).rejects.toThrow(NotFoundException);
+    await expect(
+      app.get(RiskService).current(beneficiaryId, periodId, outsider),
+    ).rejects.toThrow(NotFoundException);
+
+    await overview.close(opened?.id ?? '', 'Interview held', operator);
+    const closed = await overview.history(opened?.id ?? '', page, operator);
+    expect(closed.data.at(-1)).toMatchObject({
+      level: 'HIGH',
+      reason: 'Interview held',
+    });
   });
 });
