@@ -64,13 +64,25 @@ export class PrismaSelfReportDao extends SelfReportDao {
     tx?: Transaction,
   ): Promise<SelfReport | null> {
     const client = await this.tenantClient(key.iesId, tx);
-    const row = await client.selfReport.findUnique({
+    // Serialize submissions even when two requests saw different window names.
+    // A separate statement lets the waiting transaction see the committed row.
+    if (tx && key.interval) {
+      const identity = JSON.stringify([
+        'self-report',
+        key.iesId,
+        key.periodId,
+        key.beneficiaryId,
+      ]);
+      await client.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${identity},0))`;
+    }
+    const row = await client.selfReport.findFirst({
       where: {
-        beneficiaryId_periodId_windowName: {
-          beneficiaryId: key.beneficiaryId,
-          periodId: key.periodId,
-          windowName: key.windowName,
-        },
+        beneficiaryId: key.beneficiaryId,
+        periodId: key.periodId,
+        OR: [
+          { windowName: key.windowName },
+          ...(key.interval ? [{ submittedAt: key.interval }] : []),
+        ],
       },
     });
     return row ? fromTenantRow(key.iesId, row) : null;

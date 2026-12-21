@@ -5,7 +5,7 @@ Estado: implementada, persistente y publicada en la API (16/12/2026; revisada el
 ## Requisitos confirmados (diseño funcional, F8, sección 9.3 y sección 11)
 
 - F8.1: el formulario solo se habilita en las ventanas configuradas por el Administrador (`selfReportWindows` del periodo).
-- F8.2: un autorreporte por periodo y ventana; si ya envió, se muestra el resultado y se bloquea.
+- F8.2: un autorreporte por periodo y ventana; si ya envió, se muestra el resultado y se bloquea. Se consulta por nombre o por fecha de envío dentro del intervalo de la ventana en el mismo periodo, IES y beneficiario. Los envíos se serializan dentro de la transacción. Si se cambian a la vez nombre e intervalo y se excluye la fecha del envío anterior, hace falta una identidad estable de ventana.
 - F8.3: tendencia general (Muy positiva, Positiva, Neutra, En alerta), guardada con su fecha.
 - F8.4: «En alerta» alimenta alertas y riesgo de bienestar (consumidores en F11).
 - F8.5 y 9.3: Administrador y Operador consultan con filtros (fecha, documento, universidad, programa) y exportan (fecha, estudiante, tendencia, universidad, programa y respuestas). La bitácora registra cambios y exportaciones.
@@ -71,7 +71,7 @@ Todas responden también `401` sin sesión y `403` sin permiso (los documentan `
 - **Envío:** `{ formId, answers: [{ questionId, optionId } | { questionId, text }] }`, estricto: cualquier otro campo (`beneficiaryId`, `iesId`, `windowName`, `trend`, `score`…) responde `400`. Devuelve el autorreporte con sus respuestas.
 - **Lista:** `page`, `limit` (máx. 100), `dateFrom`, `dateTo` (día completo en Colombia), `documentNumber` (exacto), `iesId` y `programId`. Las filas no traen respuestas; la más reciente va primero.
 - **Detalle:** el administrador y el estudiante dueño reciben `form` (la versión respondida, con su copia de preguntas y opciones) y `answers`; el resto recibe `null`. El `form` tiene dos formas (`anyOf` en OpenAPI): el administrador recibe `scored` en cada pregunta y `score` en cada opción; el estudiante recibe la misma forma que en la disponibilidad, **sin** `scored` ni `score` (cambio de contrato autorizado el 17/12/2026). Las bandas no viajan en el detalle. `legacyAnswers` marca un reporte del formato antiguo.
-- **Exportación:** mismos filtros que la lista, más `format=SUMMARY|DETAILED` (máximo 10 000 filas).
+- **Exportación:** mismos filtros que la lista, más `format=SUMMARY|DETAILED` (máximo 10 000 filas). El XLSX descargado lleva logo de la Alcaldía, título, fecha en Colombia, filtros y encabezados y tendencias en español.
   - `SUMMARY`: fecha (Colombia), estudiante, documento, tendencia, universidad y programa.
   - `DETAILED` (solo `ADMIN`): añade la versión y una columna por pregunta con la opción elegida o el texto, leídos de la versión que respondió cada estudiante.
   - Si una pregunta cambió de texto u opciones entre las versiones exportadas, cada variante tiene su propia columna, con sus versiones en el título (`Q01. Texto (v1)`, `Q01. Texto nuevo (v2)`); cada reporte llena solo la de su versión. Si las versiones la muestran igual (un cambio solo de puntajes no se ve), queda una sola columna, `Q01. Texto`.

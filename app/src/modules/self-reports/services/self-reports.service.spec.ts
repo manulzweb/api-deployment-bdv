@@ -435,6 +435,15 @@ describe('SelfReportsService', () => {
       expect(JSON.stringify(ctx.events.events)).not.toContain('sq-1');
     });
 
+    it('blocks a second submission after a window rename', async () => {
+      await ctx.selfReports.submit(student, body, MARCH_NOW);
+      const previous = ctx.reports.reports[0];
+      previous.windowName = 'Original name';
+      await expect(
+        ctx.selfReports.submit(student, body, MARCH_NOW),
+      ).rejects.toThrow(ConflictException);
+      expect(ctx.reports.reports).toHaveLength(1);
+    });
     it('answers 409 to a second submission in the same window', async () => {
       await ctx.selfReports.submit(student, body, MARCH_NOW);
 
