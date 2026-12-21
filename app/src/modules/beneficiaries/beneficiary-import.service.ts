@@ -1,3 +1,7 @@
+import { IesService } from '../ies/ies.service.js';
+import { ProgramsService } from '../programs/programs.service.js';
+import { normalized } from './import/spanish-template.js';
+import type { Page } from '../../common/dto/page.js';
 import {
   BadRequestException,
   Injectable,
@@ -44,13 +48,17 @@ const { ALREADY_REGISTERED, EMAIL_IN_USE, INVALID_ROW, NOT_FOUND } =
  */
 @Injectable()
 export class BeneficiaryImportService {
-  constructor(private readonly beneficiaries: BeneficiariesService) {}
+  constructor(
+    private readonly beneficiaries: BeneficiariesService,
+    private readonly institutions: IesService,
+    private readonly programs: ProgramsService,
+  ) {}
 
   async importWorkbook(
     file: ImportFile,
     user: AuthUser,
   ): Promise<BeneficiaryImport> {
-    const validation = parseWorkbook(file);
+    const validation = await this.review(file, user);
     const imported: BeneficiaryImport['imported'] = [];
     const rejected = [...validation.rejectedRows];
 
@@ -73,7 +81,7 @@ export class BeneficiaryImportService {
     file: ImportFile,
     user: AuthUser,
   ): Promise<BeneficiaryImportReview> {
-    const validation = parseWorkbook(file);
+    const validation = await this.review(file, user);
     const rejected = [...validation.rejectedRows];
 
     for (const { row, data } of validation.validRows) {
@@ -92,6 +100,77 @@ export class BeneficiaryImportService {
     };
   }
 
+  private async review(file: ImportFile, user: AuthUser) {
+    const sheet = parseWorkbook(file);
+    const headers = new Map<number, string>();
+    for (const [index, cell] of sheet.rows[0]?.cells ?? []) {
+      if (cell.kind === 'text') headers.set(index, normalized(cell.value));
+    }
+    const names = [...headers.values()];
+    const nit = names.includes('nit de la ies');
+    const byName =
+      names.includes('nombre del programa') || names.includes('programa');
+    const result = validateSheet(sheet);
+    if (!nit && !byName) return result;
+    const institutions = await pages((page) =>
+      this.institutions.findAll({ page, limit: 100 }, user),
+    );
+    const byInstitution = new Map(
+      institutions.map((ies) => [nit ? ies.taxId : ies.id, ies.id]),
+    );
+    const cache = new Map<string, Map<string, string | null>>();
+    const validRows: ImportValidation['validRows'] = [];
+    for (const item of result.validRows) {
+      const { data, row } = item;
+      const iesId = byInstitution.get(data.iesId);
+      if (!iesId) {
+        result.rejectedRows.push({
+          row,
+          reason: NOT_FOUND,
+          errors: [{ field: 'iesId', message: 'Institution not found.' }],
+        });
+        continue;
+      }
+      data.iesId = iesId;
+      if (byName) {
+        const programs =
+          cache.get(iesId) ?? (await this.programNames(iesId, user));
+        cache.set(iesId, programs);
+        const id = programs.get(normalized(data.programId));
+        if (!id) {
+          result.rejectedRows.push({
+            row,
+            reason: id === null ? INVALID_ROW : NOT_FOUND,
+            errors: [
+              {
+                field: 'programId',
+                message:
+                  'Program name must identify exactly one program in this institution.',
+              },
+            ],
+          });
+          continue;
+        }
+        data.programId = id;
+      }
+      validRows.push(item);
+    }
+    return { ...result, validRows };
+  }
+
+  /** A null entry marks an ambiguous name, including across catalog pages. */
+  private async programNames(iesId: string, user: AuthUser) {
+    const programs = await pages((page) =>
+      this.programs.findAll({ page, limit: 100, iesId }, user),
+    );
+    const names = new Map<string, string | null>();
+    for (const { id, name } of programs) {
+      const key = normalized(name);
+      names.set(key, names.has(key) ? null : id);
+    }
+    return names;
+  }
+
   private async register(
     row: number,
     data: CreateBeneficiaryDto,
@@ -108,12 +187,12 @@ export class BeneficiaryImportService {
 }
 
 /** Checks the extension and the workbook; a bad file answers 400. */
-function parseWorkbook({ content, fileName }: ImportFile): ImportValidation {
+function parseWorkbook({ content, fileName }: ImportFile) {
   if (!XLSX_EXTENSION.test(fileName)) {
     throw new BadRequestException('Only .xlsx workbooks are accepted.');
   }
   try {
-    return validateWorksheet(readFirstWorksheet(content, IMPORT_LIMITS));
+    return readFirstWorksheet(content, IMPORT_LIMITS);
   } catch (error) {
     if (error instanceof WorkbookFormatError) {
       throw new BadRequestException(error.message);
@@ -162,4 +241,22 @@ function toRejection(row: number, error: unknown): ImportRejectionDto | null {
     };
   }
   return null;
+}
+
+function validateSheet(sheet: ReturnType<typeof readFirstWorksheet>) {
+  try {
+    return validateWorksheet(sheet);
+  } catch (error) {
+    if (error instanceof WorkbookFormatError)
+      throw new BadRequestException(error.message);
+    throw error;
+  }
+}
+async function pages<T>(load: (page: number) => Promise<Page<T>>) {
+  const result: T[] = [];
+  for (let page = 1; ; page++) {
+    const { data, meta } = await load(page);
+    result.push(...data);
+    if (!meta.hasNext) return result;
+  }
 }

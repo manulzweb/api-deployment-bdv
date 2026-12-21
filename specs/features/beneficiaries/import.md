@@ -9,10 +9,10 @@ Detalle de `POST /api/v1/beneficiaries/import`. Las reglas generales de HU-06 es
 - **Cuerpo:** `multipart/form-data` con un único campo de archivo `file`; no se admiten otros campos.
 - **Cargas simultáneas:** cada instancia del servidor atiende a la vez como máximo 2 cargas, sumando `POST /beneficiaries/import/validate` y `POST /beneficiaries/import`. Una tercera recibe `429` con `Retry-After: 30` antes de leer el archivo: no hay cola. El límite se comprueba después de la autenticación y del permiso, así que una petición sin sesión no ocupa un turno. Se libera al terminar la petición, también si falla, si el cliente se desconecta durante la subida o si el código lanza una excepción. Es por instancia: con _N_ instancias el total es _N_ × 2. Las demás rutas no se ven afectadas. Los valores salen de la medición de abajo; no son umbrales oficiales.
 - **Formato y límites:** extensión `.xlsx` (el tipo MIME no se tiene en cuenta), máximo 2 MiB, primera hoja, fila 1 con las cabeceras y como máximo 1000 filas de datos. Además: 50 columnas, 100 000 celdas, 100 000 textos, 32 767 caracteres por celda, 8 MiB descomprimidos, 256 partes del ZIP, 64 atributos por elemento XML y 64 niveles de anidamiento. Se rechazan las macros, las fórmulas, los vínculos externos, las DTD y los caracteres que no admite XML 1.0 (NUL y otros controles, sustitutos sueltos, U+FFFE y U+FFFF), también como referencia numérica.
-- **Cabeceras obligatorias (exactas, en cualquier orden, sin repetir ni añadir otras):** `fullName`, `documentNumber`, `email`, `phone`, `originSchool`, `iesId`, `programId`, `currentSemester`, `admissionDate`, `cohortYear`.
+- **Cabeceras anteriores obligatorias (exactas, en cualquier orden, sin repetir ni añadir otras):** `fullName`, `documentNumber`, `email`, `phone`, `originSchool`, `iesId`, `programId`, `currentSemester`, `admissionDate`, `cohortYear`.
 - **Cabecera opcional:** `sex` (`FEMALE`, `MALE`, `OTHER` o `NOT_REPORTED`). Si la columna falta o la celda está vacía, vale `NOT_REPORTED`.
 - **Tipos de celda aceptados:**
-  - Columnas de texto (`fullName`, `documentNumber`, `email`, `phone`, `sex`, `originSchool`, `iesId`, `programId`): solo celdas de texto. Un número se rechaza, porque pierde los ceros a la izquierda.
+  - Columnas de texto (`fullName`, `documentNumber`, `email`, `phone`, `sex`, `originSchool`, `iesId`, `programId`): documento, teléfono e identificación de la IES admiten también enteros no negativos de hasta 15 dígitos. Excel no conserva los ceros iniciales en números.
   - `currentSemester` y `cohortYear`: número entero o texto con solo dígitos.
   - `admissionDate`: texto `YYYY-MM-DD` o celda de fecha de Excel sin hora (sistemas 1900 y 1904).
   - Fórmulas, errores, booleanos y otros tipos: fila rechazada.
@@ -143,20 +143,6 @@ Compatibilidad probada (18/12/2026): dos libros guardados por Microsoft Excel 16
 
 ## Coordinación con el frontend
 
-Decisión vigente (opción A): cabeceras en inglés, IES por `iesId`, columna `sex` opcional. No se admiten alias ni un segundo contrato.
+Descargar la plantilla en GET /api/v1/beneficiaries/import/template. La primera fila contiene Nombre completo, Número de documento, Correo electrónico, Teléfono, Sexo (opcional), Colegio de procedencia, NIT de la IES, Nombre del programa, Semestre actual, Fecha de ingreso y Año de cohorte. Documento, teléfono y NIT tienen formato de texto. Sexo admite Femenino, Masculino, Otro y No reportado.
 
-Ramas revisadas el 18/12/2026, sin modificar el repositorio del frontend:
-
-- `develop` (local, `2e52a6d`): plantilla con cabeceras en inglés e `iesId`, sin `sex`. Compatible.
-- `refactor/uiux` (local): cabeceras en inglés, `iesId` y `sex`. Compatible.
-- `fix/performance` (copia `bdv-frontend-fix-performance.zip`, la que revisó ChatGPT): **no compatible.**
-- `fix/beneficiary-import` (existe en el remoto): no revisada. Leerla exigía `git fetch`, que cambia las referencias del repositorio del frontend, y `gh` no está instalado. Hay que revisarla antes de integrar.
-
-Cambios que necesita `fix/performance` (para su responsable):
-
-1. `app/modules/students/constants/importTemplate.ts`: la fila 1 debe llevar los nombres técnicos (`fullName`, `documentNumber`, `email`, `phone`, `originSchool`, `iesId`, `programId`, `currentSemester`, `admissionDate`, `cohortYear` y, si se usa, `sex`), no las etiquetas en español de `IMPORT_FIELD_LABELS`. Las etiquetas pueden quedar como ayuda visual fuera de la fila 1 o en la interfaz. Hoy el backend rechaza el libro completo con `400`.
-2. Cambiar `iesTaxId` («NIT de la IES») por `iesId`. El backend no resuelve la IES por NIT.
-3. Agregar la columna opcional `sex` (`FEMALE`, `MALE`, `OTHER`, `NOT_REPORTED`; vacía vale `NOT_REPORTED`) y su etiqueta, como en `refactor/uiux`.
-4. Regenerar `public/beneficiarios-plantilla.xlsx` y `public/beneficiarios-prueba.xlsx` con `scripts/generate-import-templates.mjs` y actualizar `importTemplate.test.ts`.
-5. Tratar `429`: mostrar «Hay otras cargas en curso; inténtalo de nuevo en unos segundos» y esperar `Retry-After` antes de reintentar. Hoy `errorText` mostraría el mensaje técnico en inglés.
-6. Sin cambios: motivos de rechazo (`INVALID_ROW`, `DUPLICATE_IN_FILE`, `ALREADY_REGISTERED`, `EMAIL_IN_USE`, `NOT_FOUND`), informes de validación (`totalRows`, `validRows`, `rejectedRows`, `rejected`) y de importación (`importedRows`, `imported`), `413` y estados de beneficiario.
+Se conservan los encabezados anteriores en inglés con identificadores. También se acepta ID del programa con el identificador. La búsqueda por NIT respeta el alcance del usuario. El nombre debe identificar un único programa de esa IES. La validación previa y la importación usan la misma resolución. Los documentos numéricos con puntos de millares se guardan sin puntos.

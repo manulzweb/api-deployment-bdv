@@ -385,7 +385,8 @@ describe('readFirstWorksheet hardening', () => {
       ).toEqual([
         [3, 'INVALID_ROW', 'email'],
         [5, 'DUPLICATE_IN_FILE', 'documentNumber'],
-        [6, 'INVALID_ROW', 'documentNumber'],
+
+        [6, 'DUPLICATE_IN_FILE', 'email'],
         [7, 'INVALID_ROW', 'cohortYear'],
       ]);
     });

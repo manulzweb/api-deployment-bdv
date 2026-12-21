@@ -21,9 +21,7 @@ export const IMPORT_COLUMNS = [
 export type ImportColumn = (typeof IMPORT_COLUMNS)[number];
 
 /**
- * How a cell of each column is read. Text columns only accept text cells, so
- * a document number typed as a number (which loses its leading zeros) is
- * rejected instead of being converted.
+ * How a cell of each column is read. Safe numeric identifiers are converted to text. Enter them as text to preserve leading zeros.
  */
 export type ColumnKind = 'text' | 'integer' | 'date';
 

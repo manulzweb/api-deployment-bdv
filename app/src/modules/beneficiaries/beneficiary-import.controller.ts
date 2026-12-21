@@ -1,3 +1,6 @@
+import { Get, StreamableFile } from '@nestjs/common';
+import { XLSX_CONTENT_TYPE } from '../../common/utils/xlsx-writer.js';
+import { template } from './import/spanish-template.js';
 // cspell:words originalname
 import {
   BadRequestException,
@@ -80,6 +83,24 @@ export class BeneficiaryImportController {
   constructor(
     private readonly beneficiaryImportService: BeneficiaryImportService,
   ) {}
+
+  @Get('import/template')
+  @ApiOperation({
+    summary: 'Download the beneficiary import template',
+    description:
+      'Download the Spanish beneficiary template with IES tax ID and program name. Legacy English headers and IDs remain supported.',
+  })
+  @ApiOkResponse({
+    content: {
+      [XLSX_CONTENT_TYPE]: { schema: { type: 'string', format: 'binary' } },
+    },
+  })
+  downloadTemplate() {
+    return new StreamableFile(template(), {
+      type: XLSX_CONTENT_TYPE,
+      disposition: 'attachment; filename="beneficiarios.xlsx"',
+    });
+  }
 
   /** Checks the workbook without storing any beneficiaries. */
   @Post('import/validate')

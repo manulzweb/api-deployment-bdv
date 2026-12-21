@@ -1,3 +1,4 @@
+import { template } from './spanish-template.js';
 import { describe, expect, it } from 'vitest';
 import { emailOfLength } from '../../../../test/fixtures/beneficiaries.js';
 import {
@@ -191,11 +192,11 @@ describe('validateWorksheet', () => {
     ['an invalid email', { email: 'invalid-email' }, 'email'],
     ['an invalid phone', { phone: '12' }, 'phone'],
     [
-      'a document number typed as a number',
-      { documentNumber: 1000000001 },
+      'a document with lost precision',
+      { documentNumber: 1000000000000000 },
       'documentNumber',
     ],
-    ['a phone typed as a number', { phone: 3001234567 }, 'phone'],
+    ['a decimal phone', { phone: 3001234567.5 }, 'phone'],
     ['a decimal semester', { currentSemester: 1.5 }, 'currentSemester'],
     ['a negative semester', { currentSemester: -1 }, 'currentSemester'],
     ['a text semester', { currentSemester: 'first' }, 'currentSemester'],
@@ -323,4 +324,27 @@ describe('validateWorksheet', () => {
       rejects([[...header, 'email'], row()], 'The header "email" is repeated.');
     });
   });
+});
+
+it('preserves safe integers and detects grouped duplicate documents', () => {
+  const result = validate([
+    header,
+    row({ documentNumber: 1045678, phone: 3001234567 }),
+    row({ documentNumber: '1.045.678' }),
+  ]);
+  expect(result.validRows[0]?.data).toMatchObject({
+    documentNumber: '1045678',
+    phone: '3001234567',
+  });
+  expect(result.rejectedRows[0]?.reason).toBe('DUPLICATE_IN_FILE');
+});
+
+it('reads the downloadable template with Spanish labels', () => {
+  const sheet = readFirstWorksheet(template(), IMPORT_LIMITS);
+  const data = readFirstWorksheet(
+    buildXlsx({ rows: [header, row({ sex: 'Femenino' })] }),
+    IMPORT_LIMITS,
+  );
+  sheet.rows.push(...data.rows.slice(1));
+  expect(validateWorksheet(sheet).validRows[0]?.data.sex).toBe('FEMALE');
 });

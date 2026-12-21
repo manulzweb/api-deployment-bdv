@@ -1,3 +1,4 @@
+import { fieldName, normalized } from './spanish-template.js';
 import type { ImportRejectionDto } from '../dto/beneficiary-import-response.dto.js';
 import type { CreateBeneficiaryDto } from '../dto/create-beneficiary.dto.js';
 import { importRejectionReasonSchema } from '../schemas/beneficiary-import-response.schema.js';
@@ -106,7 +107,7 @@ function readHeaders(header: WorksheetRow): Map<number, ImportColumn> {
   const problems: string[] = [];
 
   for (const [column, cell] of header.cells) {
-    const name = cell.kind === 'text' ? cell.value.trim() : '';
+    const name = cell.kind === 'text' ? fieldName(cell.value) : '';
     if (!isImportColumn(name)) {
       problems.push(`Column ${columnLetter(column)} has an unknown header.`);
       continue;
@@ -144,7 +145,11 @@ function validateRow(
       });
       continue;
     }
-    const normalized = normalizeCell(cell, COLUMN_KINDS[field], date1904);
+    const normalized = normalizeCell(
+      importCell(field, cell),
+      COLUMN_KINDS[field],
+      date1904,
+    );
     if ('error' in normalized)
       errors.push({ field, message: normalized.error });
     else input[field] = normalized.value;
@@ -271,4 +276,28 @@ function columnLetter(column: number): string {
   return column < 26
     ? letter
     : columnLetter(Math.floor(column / 26) - 1) + letter;
+}
+
+function importCell(field: ImportColumn, cell: CellValue): CellValue {
+  if (
+    ['documentNumber', 'phone', 'iesId'].includes(field) &&
+    cell.kind === 'number' &&
+    Number.isSafeInteger(cell.value) &&
+    cell.value >= 0 &&
+    cell.value < 1e15
+  )
+    return { kind: 'text', value: String(cell.value) };
+  if (field === 'sex' && cell.kind === 'text') {
+    const values = new Map([
+      ['femenino', 'FEMALE'],
+      ['masculino', 'MALE'],
+      ['otro', 'OTHER'],
+      ['no reportado', 'NOT_REPORTED'],
+    ]);
+    return {
+      kind: 'text',
+      value: values.get(normalized(cell.value)) ?? cell.value,
+    };
+  }
+  return cell;
 }

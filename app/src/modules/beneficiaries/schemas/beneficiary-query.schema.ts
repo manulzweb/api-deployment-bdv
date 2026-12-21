@@ -23,7 +23,7 @@ export const beneficiaryQuerySchema = z.strictObject({
   direction: z.enum(['asc', 'desc']).optional(),
   status: beneficiaryResponseSchema.shape.status.optional(),
 
-  sex: beneficiaryResponseSchema.shape.sex.optional(),
+  sex: beneficiaryResponseSchema.shape.sex.removeDefault().optional(),
 
   cohortYear: queryInteger.pipe(cohortYearSchema).optional(),
 

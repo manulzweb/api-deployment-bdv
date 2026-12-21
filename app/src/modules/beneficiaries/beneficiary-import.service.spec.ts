@@ -1,3 +1,6 @@
+import { labels } from './import/spanish-template.js';
+import { IesService } from '../ies/ies.service.js';
+import { ProgramsService } from '../programs/programs.service.js';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { AuthorizationModule } from '@nestjs/authorization';
 import { Test } from '@nestjs/testing';
@@ -73,6 +76,28 @@ describe('BeneficiaryImportService', () => {
     const moduleRef = await Test.createTestingModule({
       imports: [AuthorizationModule.forRoot()],
       providers: [
+        {
+          provide: IesService,
+          useValue: {
+            findAll: async () => ({
+              data: [{ id: 'ies-a', taxId: '123-4' }],
+              meta: { hasNext: false },
+            }),
+          },
+        },
+        {
+          provide: ProgramsService,
+          useValue: {
+            findAll: async () => ({
+              data: [
+                { id: 'program-a', name: 'Medicina' },
+                { id: 'first', name: 'Física' },
+                { id: 'second', name: 'FISICA' },
+              ],
+              meta: { hasNext: false },
+            }),
+          },
+        },
         BeneficiariesService,
         BeneficiaryImportService,
         AccessPolicy,
@@ -92,6 +117,43 @@ describe('BeneficiaryImportService', () => {
     return moduleRef.get(BeneficiaryImportService);
   };
 
+  it('rejects hidden institutions and ambiguous or missing programs before writing', async () => {
+    const file = {
+      fileName: 'registro.xlsx',
+      content: buildXlsx({
+        rows: [
+          labels,
+          row('1', { iesId: '999-9', programId: 'Medicina' }),
+          row('2', { iesId: '123-4', programId: 'Física' }),
+          row('3', { iesId: '123-4', programId: 'Missing' }),
+        ],
+      }),
+    };
+    const user = operatorOf('ies-a');
+    const review = await importService.validateWorkbook(file, user);
+    const saved = await importService.importWorkbook(file, user);
+    expect(saved.rejected).toEqual(review.rejected);
+    expect(saved.rejected.map(({ row, reason }) => [row, reason])).toEqual([
+      [2, 'NOT_FOUND'],
+      [3, 'INVALID_ROW'],
+      [4, 'NOT_FOUND'],
+    ]);
+    expect(dao.rows.size).toBe(0);
+  });
+  it('resolves a Spanish workbook in both review and import', async () => {
+    const file = {
+      fileName: 'registro.xlsx',
+      content: buildXlsx({
+        rows: [labels, row('1', { iesId: '123-4', programId: 'Medicina' })],
+      }),
+    };
+    expect(
+      (await importService.validateWorkbook(file, adminUser)).rejected,
+    ).toEqual([]);
+    expect(
+      (await importService.importWorkbook(file, adminUser)).imported,
+    ).toHaveLength(1);
+  });
   beforeEach(async () => {
     dao = new InMemoryBeneficiaryDao();
     audit = new RecordingAuditLogger();
@@ -301,6 +363,8 @@ describe('BeneficiaryImportService', () => {
     const unrelated = new ConflictException('Some other conflict.');
     const moduleRef = await Test.createTestingModule({
       providers: [
+        { provide: IesService, useValue: {} },
+        { provide: ProgramsService, useValue: {} },
         BeneficiaryImportService,
         {
           provide: BeneficiariesService,
