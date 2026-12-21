@@ -930,8 +930,16 @@ describe('Wellbeing indicators on Postgres (integration)', () => {
         (row) => row.action === 'UPDATE',
       );
       expect(updates).toHaveLength(2);
-      expect(updates[0]?.old_value).toMatchObject({ value: 'LOW' });
-      expect(updates[1]?.old_value?.value).toBe(updates[0]?.new_value.value);
+      // Transaction timestamps can precede the row lock. Verify the actual chain.
+      const first = updates.find((row) => row.old_value?.value === 'LOW');
+      const last = updates.find((row) => row !== first);
+      expect(first).toBeDefined();
+      expect(updates.map((row) => row.new_value.value)).toEqual(
+        expect.arrayContaining([2, 5]),
+      );
+      expect(last?.old_value?.value).toBe(first?.new_value.value);
+      const current = await wellbeing.findOne(recordId, id, operator);
+      expect(String(last?.new_value.value)).toBe(current.value);
     });
 
     it('registers one indicator while another one is corrected', async () => {

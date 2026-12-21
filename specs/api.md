@@ -223,7 +223,24 @@ Asignación: `{ "versionId": "…", "fromPeriodId": "…", "programId": null, "r
 
 Detalle en `specs/features/wellbeing/spec.md`.
 
-## 10. Bitácora
+## 10. Promoción estudiantil
+
+| Método | Ruta                                    | Permiso                                                         | Descripción                                                                                                       |
+| ------ | --------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| POST   | `/promotion-evaluations`                | `promotion:run`                                                 | Evalúa reglas de promoción de un periodo/IES cerrado (`409` si sigue abierto)                                     |
+| GET    | `/promotion-evaluations`                | `promotion:run`, `promotion:approve-exception` o `reports:view` | Lista paginada de evaluaciones dentro del alcance institucional                                                   |
+| GET    | `/promotion-evaluations/:id`            | `promotion:run`, `promotion:approve-exception` o `reports:view` | Detalle de evaluación con reglas evaluadas y contexto académico                                                   |
+| PATCH  | `/promotion-evaluations/:id/adjustment` | `promotion:run`                                                 | Ajuste manual de `effectiveClassification` con `reason` obligatorio antes de ejecutar (`409` si ya fue promovido) |
+| POST   | `/promotion-exceptions`                 | `promotion:run`                                                 | Crea solicitud de excepción en `PENDING` para evaluaciones no `ELIGIBLE` (`201`)                                  |
+| GET    | `/promotion-exceptions`                 | `promotion:run`, `promotion:approve-exception` o `reports:view` | Lista paginada de excepciones dentro del alcance institucional                                                    |
+| GET    | `/promotion-exceptions/:id`             | `promotion:run`, `promotion:approve-exception` o `reports:view` | Detalle de solicitud de excepción                                                                                 |
+| POST   | `/promotion-exceptions/:id/approve`     | `promotion:approve-exception` (`ADMIN`)                         | Aprueba excepción `PENDING` → `APPROVED`                                                                          |
+| POST   | `/promotion-exceptions/:id/reject`      | `promotion:approve-exception` (`ADMIN`)                         | Rechaza excepción `PENDING` → `REJECTED` con `reason` obligatorio                                                 |
+| POST   | `/promotions/execute`                   | `promotion:run`                                                 | Ejecuta promoción individual o masiva, avanza semestre o gradúa y abre ficha siguiente si hay periodo `OPEN`      |
+| GET    | `/promotions`                           | `promotion:run`, `promotion:approve-exception` o `reports:view` | Historial paginado de promociones ejecutadas (el estudiante ve únicamente su propio historial)                    |
+| GET    | `/promotions/:id`                       | `promotion:run`, `promotion:approve-exception` o `reports:view` | Detalle de promoción ejecutada                                                                                    |
+
+## 11. Bitácora
 
 | Método | Ruta             | Permiso          | Descripción                                                                            |
 | ------ | ---------------- | ---------------- | -------------------------------------------------------------------------------------- |
@@ -231,7 +248,7 @@ Detalle en `specs/features/wellbeing/spec.md`.
 
 Filtros: `userId`, `iesId`, `action`, `entity`, `entityId`, `studentId`, `dateFrom`, `dateTo` (`dateFrom <= dateTo`).
 
-## 11. Estado del servicio
+## 12. Estado del servicio
 
 | Método | Ruta      | Acceso  | Descripción                                           |
 | ------ | --------- | ------- | ----------------------------------------------------- |

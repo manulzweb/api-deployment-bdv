@@ -209,6 +209,20 @@ export class PrismaBeneficiaryDao extends BeneficiaryDao {
     });
   }
 
+  async updateSemester(
+    id: string,
+    currentSemester: number,
+    tx: Transaction,
+  ): Promise<Beneficiary> {
+    return this.onBeneficiary(id, tx, async (client, iesId) => {
+      const row = await client.beneficiary.update({
+        where: { id },
+        data: { currentSemester },
+      });
+      return toBeneficiary(iesId, row);
+    });
+  }
+
   async changeStatus(
     id: string,
     change: BeneficiaryStatusChange,

@@ -21,6 +21,7 @@ import type {
 import type {
   CalendarDate,
   CutoffGrade,
+  EnglishRecord,
   TrackingRecord,
   TrackingWarning,
 } from '../academic-tracking.types.js';
@@ -270,6 +271,29 @@ export function assertReadyForClosure(
   if (record.finalGrade === null || record.normalizedGrade === null) {
     throw new ConflictException(
       'Closure requires both final and normalized grades.',
+    );
+  }
+}
+
+/** Ensures extracurricular English has been completed before closing a record. */
+export function assertEnglishRecordCompletedForClosure(
+  version: GradingModelVersion,
+  englishRecord: EnglishRecord | null,
+): void {
+  if (version.englishMode !== EnglishMode.EXTRACURRICULAR) {
+    return;
+  }
+  if (!englishRecord) {
+    throw new ConflictException(
+      'Cannot request or approve closure without recording extracurricular English.',
+    );
+  }
+  if (
+    englishRecord.applies &&
+    (englishRecord.grade === null || englishRecord.passed === null)
+  ) {
+    throw new ConflictException(
+      'Cannot request or approve closure without a grade for extracurricular English.',
     );
   }
 }

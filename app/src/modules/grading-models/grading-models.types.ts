@@ -48,7 +48,7 @@ interface GradingComponent {
 }
 
 /** Rule checked when a beneficiary is promoted (`promotion_rules`). */
-interface PromotionRule {
+export interface PromotionRule {
   id: string;
   indicator: string;
   operator: RuleOperator;

@@ -6,6 +6,7 @@ import {
 import type { AuthUser } from '../../../common/decorators/index.js';
 import { BeneficiaryStatus } from '../../../common/enums/index.js';
 import { AuditLogger } from '../../../common/ports/audit-logger.js';
+import type { Transaction } from '../../../common/ports/transaction-runner.js';
 import { AuditAction } from '../../../generated/prisma/enums.js';
 import {
   TRACKING_RECORD_AUDIT_ENTITY,
@@ -68,6 +69,71 @@ export class TrackingRecordsService {
     return this.context.enrichDetail(bundle);
   }
 
+  /**
+   * Opens the next-period tracking record idempotently when a promoted ACTIVE
+   * beneficiary enters an already-open target period (F6 #3).
+   */
+  async createForPromotion(
+    params: {
+      iesId: string;
+      beneficiaryId: string;
+      periodId: string;
+      programId: string;
+      semester: number;
+      userId: string;
+      requireAssignedModel?: boolean;
+    },
+    tx?: Transaction,
+  ): Promise<{ detail: TrackingRecordDetail; created: boolean } | null> {
+    const existing = await this.trackingDao.findByBeneficiaryAndPeriod(
+      params.iesId,
+      params.beneficiaryId,
+      params.periodId,
+      tx,
+    );
+    if (existing) {
+      return {
+        detail: await this.context.enrichDetail(existing),
+        created: false,
+      };
+    }
+
+    await this.context.findPeriod(params.periodId);
+    await this.context.assertWritableForIes(params.periodId, params.iesId);
+
+    let versionId: string;
+    try {
+      versionId = await this.context.resolveVersionId(
+        params.iesId,
+        params.programId,
+        params.periodId,
+      );
+    } catch (error) {
+      if (
+        params.requireAssignedModel === false &&
+        error instanceof ConflictException
+      ) {
+        return null;
+      }
+      throw error;
+    }
+
+    const bundle = await this.insertTrackingRecord(
+      {
+        id: params.beneficiaryId,
+        iesId: params.iesId,
+        programId: params.programId,
+        currentSemester: params.semester,
+        status: BeneficiaryStatus.ACTIVE,
+      },
+      params.periodId,
+      versionId,
+      params.userId,
+      tx,
+    );
+    return { detail: await this.context.enrichDetail(bundle), created: true };
+  }
+
   /** Returns the tracking record for `(beneficiaryId, periodId)`; never creates one. */
   async findForPeriod(
     beneficiaryId: string,
@@ -112,34 +178,38 @@ export class TrackingRecordsService {
     periodId: string,
     versionId: string,
     userId: string,
+    existingTx?: Transaction,
   ): Promise<TrackingRecordBundle> {
+    const write = async (tx: Transaction) => {
+      const created = await this.trackingDao.create(
+        {
+          iesId: beneficiary.iesId,
+          beneficiaryId: beneficiary.id,
+          periodId,
+          programId: beneficiary.programId,
+          semester: beneficiary.currentSemester,
+          versionId,
+        },
+        tx,
+      );
+      await this.audit.record(
+        {
+          userId,
+          action: AuditAction.CREATE,
+          entity: TRACKING_RECORD_AUDIT_ENTITY,
+          entityId: created.record.id,
+          iesId: beneficiary.iesId,
+          studentId: beneficiary.id,
+          newValue: created.record,
+        },
+        tx,
+      );
+      return created;
+    };
     try {
-      return await this.context.runInIes(beneficiary.iesId, async (tx) => {
-        const created = await this.trackingDao.create(
-          {
-            iesId: beneficiary.iesId,
-            beneficiaryId: beneficiary.id,
-            periodId,
-            programId: beneficiary.programId,
-            semester: beneficiary.currentSemester,
-            versionId,
-          },
-          tx,
-        );
-        await this.audit.record(
-          {
-            userId,
-            action: AuditAction.CREATE,
-            entity: TRACKING_RECORD_AUDIT_ENTITY,
-            entityId: created.record.id,
-            iesId: beneficiary.iesId,
-            studentId: beneficiary.id,
-            newValue: created.record,
-          },
-          tx,
-        );
-        return created;
-      });
+      return existingTx
+        ? await write(existingTx)
+        : await this.context.runInIes(beneficiary.iesId, write);
     } catch (error) {
       if (error instanceof DuplicateTrackingRecordError) {
         throw new ConflictException(error.message);

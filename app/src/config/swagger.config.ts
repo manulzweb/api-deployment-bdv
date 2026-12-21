@@ -30,6 +30,10 @@ export function createOpenApiDocument(app: INestApplication): OpenAPIObject {
       'Student tracking records, cutoff grades, metrics and consolidated views',
     )
     .addTag(
+      'Promotions',
+      'Student promotion evaluations, exception approvals and execution',
+    )
+    .addTag(
       'Wellbeing',
       'Wellbeing and life-project indicators of the tracking records',
     )

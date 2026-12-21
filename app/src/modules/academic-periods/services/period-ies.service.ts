@@ -11,14 +11,17 @@ import {
   AuditLogger,
   type AuditedAction,
 } from '../../../common/ports/audit-logger.js';
+import { EventPublisher } from '../../../common/ports/event-publisher.js';
 import {
   TransactionRunner,
   type Transaction,
 } from '../../../common/ports/transaction-runner.js';
 import { IesService } from '../../ies/ies.service.js';
-import type {
-  AcademicPeriod,
-  PeriodIesConfig,
+import {
+  PERIOD_IES_CLOSED_EVENT,
+  type AcademicPeriod,
+  type PeriodIesClosedEvent,
+  type PeriodIesConfig,
 } from '../academic-periods.types.js';
 import type { ClosePeriodDto } from '../dto/close-period.dto.js';
 import type { RejectClosureDto } from '../dto/reject-closure.dto.js';
@@ -52,6 +55,7 @@ export class PeriodIesService {
     private readonly scope: ScopeService,
     private readonly transactions: TransactionRunner,
     private readonly audit: AuditLogger,
+    private readonly events: EventPublisher,
   ) {}
 
   /** Gives an IES more time to submit its grades. */
@@ -124,7 +128,7 @@ export class PeriodIesService {
     { reason }: ClosePeriodDto,
     user: AuthUser,
   ): Promise<PeriodIesConfig> {
-    return this.transactions.run(async (tx) => {
+    const saved = await this.transactions.run(async (tx) => {
       await this.periodDao.lockForClosure(key.periodId, tx);
       const { period, config } = await this.load(key, tx);
       if (period.status !== PeriodStatus.OPEN) {
@@ -151,6 +155,15 @@ export class PeriodIesService {
         tx,
       );
     });
+
+    const event: PeriodIesClosedEvent = {
+      periodId: key.periodId,
+      iesId: key.iesId,
+      userId: user.id,
+      closedAt: saved.closedAt ?? new Date(),
+    };
+    await this.events.publish(PERIOD_IES_CLOSED_EVENT, event);
+    return saved;
   }
 
   /** Rejects a pending closure request and records the rejection reason. */
@@ -188,6 +201,15 @@ export class PeriodIesService {
     return (
       !config?.closed && referenceDate <= getEffectiveDeadline(period, config)
     );
+  }
+
+  /** Whether the period is closed globally or specifically for the IES. */
+  async isClosedForIes(key: PeriodIesKey): Promise<boolean> {
+    const period = await this.periodDao.findById(key.periodId);
+    if (!period) return false;
+    if (period.status === PeriodStatus.CLOSED) return true;
+    const config = await this.configs.find(key);
+    return config?.closed === true;
   }
 
   private async load(

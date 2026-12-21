@@ -76,9 +76,11 @@ model Beneficiary {
   createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  statusHistory    BeneficiaryStatusHistory[]
-  promotions       Promotion[]
-  trackingRecords  TrackingRecord[]
+  statusHistory        BeneficiaryStatusHistory[]
+  promotions           Promotion[]
+  promotionEvaluations PromotionEvaluation[]
+  promotionExceptions  PromotionException[]
+  trackingRecords      TrackingRecord[]
   interviews       Interview[]
   selfReports      SelfReport[]
   condonationPlans CondonationPlan[]
@@ -117,6 +119,18 @@ enum PromotionResult {
   PROMOTED
   NOT_PROMOTED
   EXCEPTION_APPROVED
+}
+
+enum PromotionClassification {
+  ELIGIBLE
+  NOT_ELIGIBLE
+  REQUIRES_DECISION
+}
+
+enum PromotionExceptionStatus {
+  PENDING
+  APPROVED
+  REJECTED
 }
 
 enum AcademicStatus {
@@ -180,6 +194,56 @@ model Promotion {
   @@map("promotions")
 }
 
+/// Proposal generated when evaluating promotion rules for a closed period.
+model PromotionEvaluation {
+  id                       String                  @id @default(uuid())
+  beneficiaryId            String                  @map("beneficiary_id")
+  periodId                 String                  @map("period_id")
+  trackingRecordId         String?                 @unique @map("tracking_record_id")
+  currentSemester          Int                     @map("current_semester")
+  programDurationSemesters Int                     @map("program_duration_semesters")
+  computedClassification   PromotionClassification @map("computed_classification")
+  effectiveClassification  PromotionClassification @map("effective_classification")
+  evaluatedRules           Json                    @map("evaluated_rules")
+  manualAdjustmentReason   String?                 @map("manual_adjustment_reason")
+  adjustedById             String?                 @map("adjusted_by_id")
+  adjustedAt               DateTime?               @map("adjusted_at") @db.Timestamptz(3)
+  evaluatedAt              DateTime                @default(now()) @map("evaluated_at") @db.Timestamptz(3)
+  updatedAt                DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  beneficiary      Beneficiary         @relation(fields: [beneficiaryId], references: [id], onDelete: Restrict)
+  trackingRecord   TrackingRecord?     @relation(fields: [trackingRecordId], references: [id], onDelete: SetNull)
+  exceptionRequest PromotionException?
+
+  @@unique([beneficiaryId, periodId])
+  @@index([periodId, effectiveClassification])
+  @@map("promotion_evaluations")
+}
+
+/// Exception request submitted for a beneficiary requiring Administrator review.
+model PromotionException {
+  id            String                   @id @default(uuid())
+  evaluationId  String                   @unique @map("evaluation_id")
+  beneficiaryId String                   @map("beneficiary_id")
+  periodId      String                   @map("period_id")
+  reason        String
+  status        PromotionExceptionStatus @default(PENDING)
+  requestedById String                   @map("requested_by_id")
+  requestedAt   DateTime                 @default(now()) @map("requested_at") @db.Timestamptz(3)
+  reviewedById  String?                  @map("reviewed_by_id")
+  reviewedAt    DateTime?                @map("reviewed_at") @db.Timestamptz(3)
+  reviewComment String?                  @map("review_comment")
+  createdAt     DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  evaluation  PromotionEvaluation @relation(fields: [evaluationId], references: [id], onDelete: Restrict)
+  beneficiary Beneficiary         @relation(fields: [beneficiaryId], references: [id], onDelete: Restrict)
+
+  @@unique([beneficiaryId, periodId])
+  @@index([periodId, status])
+  @@map("promotion_exceptions")
+}
+
 /// Tracking record ("ficha de seguimiento"): one per beneficiary and period.
 model TrackingRecord {
   id              String               @id @default(uuid())
@@ -212,6 +276,7 @@ model TrackingRecord {
   wellbeingIndicators WellbeingIndicator[]
   evidences           Evidence[]
   promotion           Promotion?
+  promotionEvaluation PromotionEvaluation?
 
   @@unique([beneficiaryId, periodId])
   @@index([periodId])

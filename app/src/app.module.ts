@@ -19,6 +19,7 @@ import { MailModule } from './modules/mail/mail.module.js';
 import { PasswordRecoveryModule } from './modules/password-recovery/password-recovery.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 import { ProgramsModule } from './modules/programs/programs.module.js';
+import { PromotionsModule } from './modules/promotions/promotions.module.js';
 import { SelfReportsModule } from './modules/self-reports/self-reports.module.js';
 import { WellbeingModule } from './modules/wellbeing/wellbeing.module.js';
 import { PrismaModule } from './database/prisma.module.js';
@@ -50,6 +51,7 @@ import { DashboardModule } from './modules/dashboard/dashboard.module.js';
     NotificationsModule,
     GradingModelsModule,
     AcademicTrackingModule,
+    PromotionsModule,
     SelfReportsModule,
     WellbeingModule,
     DashboardModule,

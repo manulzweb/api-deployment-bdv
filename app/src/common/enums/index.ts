@@ -297,6 +297,27 @@ export enum TrackingWarningCode {
   LOW_ATTENDANCE = 'LOW_ATTENDANCE',
 }
 
+/** Final outcome stored when executing promotion for a beneficiary in a period. */
+export enum PromotionResult {
+  PROMOTED = 'PROMOTED',
+  NOT_PROMOTED = 'NOT_PROMOTED',
+  EXCEPTION_APPROVED = 'EXCEPTION_APPROVED',
+}
+
+/** Pre-execution classification computed from promotion rules (F6 #1). */
+export enum PromotionClassification {
+  ELIGIBLE = 'ELIGIBLE',
+  NOT_ELIGIBLE = 'NOT_ELIGIBLE',
+  REQUIRES_DECISION = 'REQUIRES_DECISION',
+}
+
+/** Review status of an administrator promotion exception request (F6 #4). */
+export enum PromotionExceptionStatus {
+  PENDING = 'PENDING',
+  APPROVED = 'APPROVED',
+  REJECTED = 'REJECTED',
+}
+
 /** Dimension of a wellbeing indicator (HU-12, section 8.1 of the design). */
 export enum WellbeingDimension {
   WELLBEING = 'WELLBEING',

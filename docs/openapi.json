@@ -19672,7 +19672,7 @@
             }
           },
           "409": {
-            "description": "Invalid state transition, period closed, or pending cutoffs.",
+            "description": "Invalid state transition, period closed, pending cutoffs, or pending extracurricular English.",
             "content": {
               "application/json": {
                 "schema": {
@@ -20203,7 +20203,7 @@
             }
           },
           "409": {
-            "description": "Invalid state transition, period closed, or pending cutoffs.",
+            "description": "Invalid state transition, period closed, pending cutoffs, or pending extracurricular English.",
             "content": {
               "application/json": {
                 "schema": {
@@ -21890,6 +21890,4256 @@
         ],
         "summary": "Configure the global or institutional risk policy",
         "tags": ["Risk"]
+      }
+    },
+    "/api/v1/promotion-evaluations": {
+      "post": {
+        "description": "Evaluates active beneficiaries against grading model or global promotion rules for a closed period/IES and stores pre-execution classifications.",
+        "operationId": "PromotionsController_evaluate_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "periodId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "iesId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "beneficiaryIds": {
+                    "minItems": 1,
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    }
+                  }
+                },
+                "required": ["periodId"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Pre-execution promotion evaluations generated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "periodId": {
+                      "type": "string"
+                    },
+                    "iesId": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "evaluatedCount": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "skippedExecutedCount": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "eligibleCount": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "notEligibleCount": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "requiresDecisionCount": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "evaluations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "iesId": {
+                            "type": "string"
+                          },
+                          "iesName": {
+                            "type": "string"
+                          },
+                          "beneficiaryId": {
+                            "type": "string"
+                          },
+                          "beneficiaryName": {
+                            "type": "string"
+                          },
+                          "documentNumber": {
+                            "type": "string"
+                          },
+                          "beneficiaryStatus": {
+                            "type": "string",
+                            "enum": [
+                              "ACTIVE",
+                              "DEFERRED",
+                              "SUSPENDED",
+                              "BENEFIT_LOST",
+                              "WITHDRAWN",
+                              "GRADUATED",
+                              "CONDONED"
+                            ]
+                          },
+                          "programId": {
+                            "type": "string"
+                          },
+                          "programName": {
+                            "type": "string"
+                          },
+                          "periodId": {
+                            "type": "string"
+                          },
+                          "periodCode": {
+                            "type": "string"
+                          },
+                          "trackingRecordId": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "trackingStatus": {
+                            "nullable": true,
+                            "type": "string",
+                            "enum": [
+                              "OPEN",
+                              "CLOSURE_REQUESTED",
+                              "CORRECTION_PENDING",
+                              "CLOSED"
+                            ]
+                          },
+                          "currentSemester": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "programDurationSemesters": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "willGraduateIfPromoted": {
+                            "type": "boolean"
+                          },
+                          "finalGrade": {
+                            "nullable": true,
+                            "type": "number"
+                          },
+                          "normalizedGrade": {
+                            "nullable": true,
+                            "type": "number"
+                          },
+                          "academicStatus": {
+                            "nullable": true,
+                            "type": "string",
+                            "enum": ["PASSED", "FAILED", "AT_RISK"]
+                          },
+                          "failedSubjects": {
+                            "nullable": true,
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "attendancePct": {
+                            "nullable": true,
+                            "type": "number"
+                          },
+                          "englishPassed": {
+                            "nullable": true,
+                            "type": "boolean"
+                          },
+                          "selfReportSubmitted": {
+                            "type": "boolean"
+                          },
+                          "computedClassification": {
+                            "type": "string",
+                            "enum": [
+                              "ELIGIBLE",
+                              "NOT_ELIGIBLE",
+                              "REQUIRES_DECISION"
+                            ]
+                          },
+                          "effectiveClassification": {
+                            "type": "string",
+                            "enum": [
+                              "ELIGIBLE",
+                              "NOT_ELIGIBLE",
+                              "REQUIRES_DECISION"
+                            ]
+                          },
+                          "evaluatedRules": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "ruleId": {
+                                  "nullable": true,
+                                  "type": "string"
+                                },
+                                "indicator": {
+                                  "type": "string"
+                                },
+                                "operator": {
+                                  "type": "string"
+                                },
+                                "expectedValue": {
+                                  "anyOf": [
+                                    {
+                                      "type": "number"
+                                    },
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "boolean"
+                                    }
+                                  ]
+                                },
+                                "actualValue": {
+                                  "nullable": true,
+                                  "anyOf": [
+                                    {
+                                      "type": "number"
+                                    },
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "boolean"
+                                    }
+                                  ]
+                                },
+                                "blocking": {
+                                  "type": "boolean"
+                                },
+                                "passed": {
+                                  "type": "boolean"
+                                },
+                                "source": {
+                                  "type": "string",
+                                  "enum": [
+                                    "MODEL",
+                                    "GLOBAL",
+                                    "FALLBACK",
+                                    "TRACKING_CLOSURE"
+                                  ]
+                                },
+                                "message": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "ruleId",
+                                "indicator",
+                                "operator",
+                                "expectedValue",
+                                "actualValue",
+                                "blocking",
+                                "passed",
+                                "source"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "manualAdjustmentReason": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "adjustedById": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "adjustedByName": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "adjustedAt": {
+                            "nullable": true,
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "evaluatedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "exceptionRequest": {
+                            "nullable": true,
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": ["PENDING", "APPROVED", "REJECTED"]
+                              },
+                              "reason": {
+                                "type": "string"
+                              },
+                              "requestedById": {
+                                "type": "string"
+                              },
+                              "requestedAt": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              "reviewedById": {
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "reviewedAt": {
+                                "nullable": true,
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              "reviewComment": {
+                                "nullable": true,
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "status",
+                              "reason",
+                              "requestedById",
+                              "requestedAt",
+                              "reviewedById",
+                              "reviewedAt",
+                              "reviewComment"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "promotion": {
+                            "nullable": true,
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "result": {
+                                "type": "string",
+                                "enum": [
+                                  "PROMOTED",
+                                  "NOT_PROMOTED",
+                                  "EXCEPTION_APPROVED"
+                                ]
+                              },
+                              "previousSemester": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "newSemester": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "notes": {
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "registeredById": {
+                                "type": "string"
+                              },
+                              "approvedById": {
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "createdAt": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "result",
+                              "previousSemester",
+                              "newSemester",
+                              "notes",
+                              "registeredById",
+                              "approvedById",
+                              "createdAt"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "iesId",
+                          "iesName",
+                          "beneficiaryId",
+                          "beneficiaryName",
+                          "documentNumber",
+                          "beneficiaryStatus",
+                          "programId",
+                          "programName",
+                          "periodId",
+                          "periodCode",
+                          "trackingRecordId",
+                          "trackingStatus",
+                          "currentSemester",
+                          "programDurationSemesters",
+                          "willGraduateIfPromoted",
+                          "finalGrade",
+                          "normalizedGrade",
+                          "academicStatus",
+                          "failedSubjects",
+                          "attendancePct",
+                          "englishPassed",
+                          "selfReportSubmitted",
+                          "computedClassification",
+                          "effectiveClassification",
+                          "evaluatedRules",
+                          "manualAdjustmentReason",
+                          "adjustedById",
+                          "adjustedByName",
+                          "adjustedAt",
+                          "evaluatedAt",
+                          "updatedAt",
+                          "exceptionRequest",
+                          "promotion"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "periodId",
+                    "iesId",
+                    "evaluatedCount",
+                    "skippedExecutedCount",
+                    "eligibleCount",
+                    "notEligibleCount",
+                    "requiresDecisionCount",
+                    "evaluations"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires one of these permissions: promotion:run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Academic period or IES not found, or outside user scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Academic period is not closed for the target IES.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Evaluate promotion rules for a closed period",
+        "tags": ["Promotions"]
+      },
+      "get": {
+        "description": "Returns paginated pre-execution promotion evaluations scoped to the caller.",
+        "operationId": "PromotionsController_findEvaluations_v1",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "iesId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "periodId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "programId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "beneficiaryId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "classification",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["ELIGIBLE", "NOT_ELIGIBLE", "REQUIRES_DECISION"]
+            }
+          },
+          {
+            "name": "exceptionStatus",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["PENDING", "APPROVED", "REJECTED"]
+            }
+          },
+          {
+            "name": "pendingExecutionOnly",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["true", "false"]
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 150
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated promotion evaluations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "iesId": {
+                            "type": "string"
+                          },
+                          "iesName": {
+                            "type": "string"
+                          },
+                          "beneficiaryId": {
+                            "type": "string"
+                          },
+                          "beneficiaryName": {
+                            "type": "string"
+                          },
+                          "documentNumber": {
+                            "type": "string"
+                          },
+                          "beneficiaryStatus": {
+                            "type": "string",
+                            "enum": [
+                              "ACTIVE",
+                              "DEFERRED",
+                              "SUSPENDED",
+                              "BENEFIT_LOST",
+                              "WITHDRAWN",
+                              "GRADUATED",
+                              "CONDONED"
+                            ]
+                          },
+                          "programId": {
+                            "type": "string"
+                          },
+                          "programName": {
+                            "type": "string"
+                          },
+                          "periodId": {
+                            "type": "string"
+                          },
+                          "periodCode": {
+                            "type": "string"
+                          },
+                          "trackingRecordId": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "trackingStatus": {
+                            "nullable": true,
+                            "type": "string",
+                            "enum": [
+                              "OPEN",
+                              "CLOSURE_REQUESTED",
+                              "CORRECTION_PENDING",
+                              "CLOSED"
+                            ]
+                          },
+                          "currentSemester": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "programDurationSemesters": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "willGraduateIfPromoted": {
+                            "type": "boolean"
+                          },
+                          "finalGrade": {
+                            "nullable": true,
+                            "type": "number"
+                          },
+                          "normalizedGrade": {
+                            "nullable": true,
+                            "type": "number"
+                          },
+                          "academicStatus": {
+                            "nullable": true,
+                            "type": "string",
+                            "enum": ["PASSED", "FAILED", "AT_RISK"]
+                          },
+                          "failedSubjects": {
+                            "nullable": true,
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "attendancePct": {
+                            "nullable": true,
+                            "type": "number"
+                          },
+                          "englishPassed": {
+                            "nullable": true,
+                            "type": "boolean"
+                          },
+                          "selfReportSubmitted": {
+                            "type": "boolean"
+                          },
+                          "computedClassification": {
+                            "type": "string",
+                            "enum": [
+                              "ELIGIBLE",
+                              "NOT_ELIGIBLE",
+                              "REQUIRES_DECISION"
+                            ]
+                          },
+                          "effectiveClassification": {
+                            "type": "string",
+                            "enum": [
+                              "ELIGIBLE",
+                              "NOT_ELIGIBLE",
+                              "REQUIRES_DECISION"
+                            ]
+                          },
+                          "evaluatedRules": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "ruleId": {
+                                  "nullable": true,
+                                  "type": "string"
+                                },
+                                "indicator": {
+                                  "type": "string"
+                                },
+                                "operator": {
+                                  "type": "string"
+                                },
+                                "expectedValue": {
+                                  "anyOf": [
+                                    {
+                                      "type": "number"
+                                    },
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "boolean"
+                                    }
+                                  ]
+                                },
+                                "actualValue": {
+                                  "nullable": true,
+                                  "anyOf": [
+                                    {
+                                      "type": "number"
+                                    },
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "boolean"
+                                    }
+                                  ]
+                                },
+                                "blocking": {
+                                  "type": "boolean"
+                                },
+                                "passed": {
+                                  "type": "boolean"
+                                },
+                                "source": {
+                                  "type": "string",
+                                  "enum": [
+                                    "MODEL",
+                                    "GLOBAL",
+                                    "FALLBACK",
+                                    "TRACKING_CLOSURE"
+                                  ]
+                                },
+                                "message": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "ruleId",
+                                "indicator",
+                                "operator",
+                                "expectedValue",
+                                "actualValue",
+                                "blocking",
+                                "passed",
+                                "source"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "manualAdjustmentReason": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "adjustedById": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "adjustedByName": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "adjustedAt": {
+                            "nullable": true,
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "evaluatedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "exceptionRequest": {
+                            "nullable": true,
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": ["PENDING", "APPROVED", "REJECTED"]
+                              },
+                              "reason": {
+                                "type": "string"
+                              },
+                              "requestedById": {
+                                "type": "string"
+                              },
+                              "requestedAt": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              "reviewedById": {
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "reviewedAt": {
+                                "nullable": true,
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              "reviewComment": {
+                                "nullable": true,
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "status",
+                              "reason",
+                              "requestedById",
+                              "requestedAt",
+                              "reviewedById",
+                              "reviewedAt",
+                              "reviewComment"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "promotion": {
+                            "nullable": true,
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "result": {
+                                "type": "string",
+                                "enum": [
+                                  "PROMOTED",
+                                  "NOT_PROMOTED",
+                                  "EXCEPTION_APPROVED"
+                                ]
+                              },
+                              "previousSemester": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "newSemester": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "notes": {
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "registeredById": {
+                                "type": "string"
+                              },
+                              "approvedById": {
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "createdAt": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "result",
+                              "previousSemester",
+                              "newSemester",
+                              "notes",
+                              "registeredById",
+                              "approvedById",
+                              "createdAt"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "iesId",
+                          "iesName",
+                          "beneficiaryId",
+                          "beneficiaryName",
+                          "documentNumber",
+                          "beneficiaryStatus",
+                          "programId",
+                          "programName",
+                          "periodId",
+                          "periodCode",
+                          "trackingRecordId",
+                          "trackingStatus",
+                          "currentSemester",
+                          "programDurationSemesters",
+                          "willGraduateIfPromoted",
+                          "finalGrade",
+                          "normalizedGrade",
+                          "academicStatus",
+                          "failedSubjects",
+                          "attendancePct",
+                          "englishPassed",
+                          "selfReportSubmitted",
+                          "computedClassification",
+                          "effectiveClassification",
+                          "evaluatedRules",
+                          "manualAdjustmentReason",
+                          "adjustedById",
+                          "adjustedByName",
+                          "adjustedAt",
+                          "evaluatedAt",
+                          "updatedAt",
+                          "exceptionRequest",
+                          "promotion"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "page": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        },
+                        "limit": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        },
+                        "total": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "totalPages": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "hasNext": {
+                          "type": "boolean"
+                        },
+                        "hasPrev": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "page",
+                        "limit",
+                        "total",
+                        "totalPages",
+                        "hasNext",
+                        "hasPrev"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["data", "meta"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires one of these permissions: promotion:run, promotion:approve-exception, reports:view.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List promotion evaluations",
+        "tags": ["Promotions"]
+      }
+    },
+    "/api/v1/promotion-evaluations/{id}": {
+      "get": {
+        "description": "Returns one pre-execution promotion evaluation with evaluated rules and academic context.",
+        "operationId": "PromotionsController_findOneEvaluation_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Promotion evaluation detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "iesId": {
+                      "type": "string"
+                    },
+                    "iesName": {
+                      "type": "string"
+                    },
+                    "beneficiaryId": {
+                      "type": "string"
+                    },
+                    "beneficiaryName": {
+                      "type": "string"
+                    },
+                    "documentNumber": {
+                      "type": "string"
+                    },
+                    "beneficiaryStatus": {
+                      "type": "string",
+                      "enum": [
+                        "ACTIVE",
+                        "DEFERRED",
+                        "SUSPENDED",
+                        "BENEFIT_LOST",
+                        "WITHDRAWN",
+                        "GRADUATED",
+                        "CONDONED"
+                      ]
+                    },
+                    "programId": {
+                      "type": "string"
+                    },
+                    "programName": {
+                      "type": "string"
+                    },
+                    "periodId": {
+                      "type": "string"
+                    },
+                    "periodCode": {
+                      "type": "string"
+                    },
+                    "trackingRecordId": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "trackingStatus": {
+                      "nullable": true,
+                      "type": "string",
+                      "enum": [
+                        "OPEN",
+                        "CLOSURE_REQUESTED",
+                        "CORRECTION_PENDING",
+                        "CLOSED"
+                      ]
+                    },
+                    "currentSemester": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "programDurationSemesters": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "willGraduateIfPromoted": {
+                      "type": "boolean"
+                    },
+                    "finalGrade": {
+                      "nullable": true,
+                      "type": "number"
+                    },
+                    "normalizedGrade": {
+                      "nullable": true,
+                      "type": "number"
+                    },
+                    "academicStatus": {
+                      "nullable": true,
+                      "type": "string",
+                      "enum": ["PASSED", "FAILED", "AT_RISK"]
+                    },
+                    "failedSubjects": {
+                      "nullable": true,
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "attendancePct": {
+                      "nullable": true,
+                      "type": "number"
+                    },
+                    "englishPassed": {
+                      "nullable": true,
+                      "type": "boolean"
+                    },
+                    "selfReportSubmitted": {
+                      "type": "boolean"
+                    },
+                    "computedClassification": {
+                      "type": "string",
+                      "enum": ["ELIGIBLE", "NOT_ELIGIBLE", "REQUIRES_DECISION"]
+                    },
+                    "effectiveClassification": {
+                      "type": "string",
+                      "enum": ["ELIGIBLE", "NOT_ELIGIBLE", "REQUIRES_DECISION"]
+                    },
+                    "evaluatedRules": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "ruleId": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "indicator": {
+                            "type": "string"
+                          },
+                          "operator": {
+                            "type": "string"
+                          },
+                          "expectedValue": {
+                            "anyOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "boolean"
+                              }
+                            ]
+                          },
+                          "actualValue": {
+                            "nullable": true,
+                            "anyOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "boolean"
+                              }
+                            ]
+                          },
+                          "blocking": {
+                            "type": "boolean"
+                          },
+                          "passed": {
+                            "type": "boolean"
+                          },
+                          "source": {
+                            "type": "string",
+                            "enum": [
+                              "MODEL",
+                              "GLOBAL",
+                              "FALLBACK",
+                              "TRACKING_CLOSURE"
+                            ]
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "ruleId",
+                          "indicator",
+                          "operator",
+                          "expectedValue",
+                          "actualValue",
+                          "blocking",
+                          "passed",
+                          "source"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "manualAdjustmentReason": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "adjustedById": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "adjustedByName": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "adjustedAt": {
+                      "nullable": true,
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "evaluatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "exceptionRequest": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": ["PENDING", "APPROVED", "REJECTED"]
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "requestedById": {
+                          "type": "string"
+                        },
+                        "requestedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "reviewedById": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "reviewedAt": {
+                          "nullable": true,
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "reviewComment": {
+                          "nullable": true,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "status",
+                        "reason",
+                        "requestedById",
+                        "requestedAt",
+                        "reviewedById",
+                        "reviewedAt",
+                        "reviewComment"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "promotion": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "result": {
+                          "type": "string",
+                          "enum": [
+                            "PROMOTED",
+                            "NOT_PROMOTED",
+                            "EXCEPTION_APPROVED"
+                          ]
+                        },
+                        "previousSemester": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "newSemester": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "notes": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "registeredById": {
+                          "type": "string"
+                        },
+                        "approvedById": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "result",
+                        "previousSemester",
+                        "newSemester",
+                        "notes",
+                        "registeredById",
+                        "approvedById",
+                        "createdAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "iesId",
+                    "iesName",
+                    "beneficiaryId",
+                    "beneficiaryName",
+                    "documentNumber",
+                    "beneficiaryStatus",
+                    "programId",
+                    "programName",
+                    "periodId",
+                    "periodCode",
+                    "trackingRecordId",
+                    "trackingStatus",
+                    "currentSemester",
+                    "programDurationSemesters",
+                    "willGraduateIfPromoted",
+                    "finalGrade",
+                    "normalizedGrade",
+                    "academicStatus",
+                    "failedSubjects",
+                    "attendancePct",
+                    "englishPassed",
+                    "selfReportSubmitted",
+                    "computedClassification",
+                    "effectiveClassification",
+                    "evaluatedRules",
+                    "manualAdjustmentReason",
+                    "adjustedById",
+                    "adjustedByName",
+                    "adjustedAt",
+                    "evaluatedAt",
+                    "updatedAt",
+                    "exceptionRequest",
+                    "promotion"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires one of these permissions: promotion:run, promotion:approve-exception, reports:view.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Promotion evaluation not found or outside scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get a promotion evaluation detail",
+        "tags": ["Promotions"]
+      }
+    },
+    "/api/v1/promotion-evaluations/{id}/adjustment": {
+      "patch": {
+        "description": "Overrides the effective promotion classification before execution with a mandatory audited reason.",
+        "operationId": "PromotionsController_adjustEvaluation_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "classification": {
+                    "type": "string",
+                    "enum": ["ELIGIBLE", "NOT_ELIGIBLE", "REQUIRES_DECISION"]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "required": ["classification", "reason"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Promotion evaluation classification updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "iesId": {
+                      "type": "string"
+                    },
+                    "iesName": {
+                      "type": "string"
+                    },
+                    "beneficiaryId": {
+                      "type": "string"
+                    },
+                    "beneficiaryName": {
+                      "type": "string"
+                    },
+                    "documentNumber": {
+                      "type": "string"
+                    },
+                    "beneficiaryStatus": {
+                      "type": "string",
+                      "enum": [
+                        "ACTIVE",
+                        "DEFERRED",
+                        "SUSPENDED",
+                        "BENEFIT_LOST",
+                        "WITHDRAWN",
+                        "GRADUATED",
+                        "CONDONED"
+                      ]
+                    },
+                    "programId": {
+                      "type": "string"
+                    },
+                    "programName": {
+                      "type": "string"
+                    },
+                    "periodId": {
+                      "type": "string"
+                    },
+                    "periodCode": {
+                      "type": "string"
+                    },
+                    "trackingRecordId": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "trackingStatus": {
+                      "nullable": true,
+                      "type": "string",
+                      "enum": [
+                        "OPEN",
+                        "CLOSURE_REQUESTED",
+                        "CORRECTION_PENDING",
+                        "CLOSED"
+                      ]
+                    },
+                    "currentSemester": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "programDurationSemesters": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "willGraduateIfPromoted": {
+                      "type": "boolean"
+                    },
+                    "finalGrade": {
+                      "nullable": true,
+                      "type": "number"
+                    },
+                    "normalizedGrade": {
+                      "nullable": true,
+                      "type": "number"
+                    },
+                    "academicStatus": {
+                      "nullable": true,
+                      "type": "string",
+                      "enum": ["PASSED", "FAILED", "AT_RISK"]
+                    },
+                    "failedSubjects": {
+                      "nullable": true,
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "attendancePct": {
+                      "nullable": true,
+                      "type": "number"
+                    },
+                    "englishPassed": {
+                      "nullable": true,
+                      "type": "boolean"
+                    },
+                    "selfReportSubmitted": {
+                      "type": "boolean"
+                    },
+                    "computedClassification": {
+                      "type": "string",
+                      "enum": ["ELIGIBLE", "NOT_ELIGIBLE", "REQUIRES_DECISION"]
+                    },
+                    "effectiveClassification": {
+                      "type": "string",
+                      "enum": ["ELIGIBLE", "NOT_ELIGIBLE", "REQUIRES_DECISION"]
+                    },
+                    "evaluatedRules": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "ruleId": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "indicator": {
+                            "type": "string"
+                          },
+                          "operator": {
+                            "type": "string"
+                          },
+                          "expectedValue": {
+                            "anyOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "boolean"
+                              }
+                            ]
+                          },
+                          "actualValue": {
+                            "nullable": true,
+                            "anyOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "boolean"
+                              }
+                            ]
+                          },
+                          "blocking": {
+                            "type": "boolean"
+                          },
+                          "passed": {
+                            "type": "boolean"
+                          },
+                          "source": {
+                            "type": "string",
+                            "enum": [
+                              "MODEL",
+                              "GLOBAL",
+                              "FALLBACK",
+                              "TRACKING_CLOSURE"
+                            ]
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "ruleId",
+                          "indicator",
+                          "operator",
+                          "expectedValue",
+                          "actualValue",
+                          "blocking",
+                          "passed",
+                          "source"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "manualAdjustmentReason": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "adjustedById": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "adjustedByName": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "adjustedAt": {
+                      "nullable": true,
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "evaluatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "exceptionRequest": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": ["PENDING", "APPROVED", "REJECTED"]
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "requestedById": {
+                          "type": "string"
+                        },
+                        "requestedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "reviewedById": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "reviewedAt": {
+                          "nullable": true,
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "reviewComment": {
+                          "nullable": true,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "status",
+                        "reason",
+                        "requestedById",
+                        "requestedAt",
+                        "reviewedById",
+                        "reviewedAt",
+                        "reviewComment"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "promotion": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "result": {
+                          "type": "string",
+                          "enum": [
+                            "PROMOTED",
+                            "NOT_PROMOTED",
+                            "EXCEPTION_APPROVED"
+                          ]
+                        },
+                        "previousSemester": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "newSemester": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "notes": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "registeredById": {
+                          "type": "string"
+                        },
+                        "approvedById": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "result",
+                        "previousSemester",
+                        "newSemester",
+                        "notes",
+                        "registeredById",
+                        "approvedById",
+                        "createdAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "iesId",
+                    "iesName",
+                    "beneficiaryId",
+                    "beneficiaryName",
+                    "documentNumber",
+                    "beneficiaryStatus",
+                    "programId",
+                    "programName",
+                    "periodId",
+                    "periodCode",
+                    "trackingRecordId",
+                    "trackingStatus",
+                    "currentSemester",
+                    "programDurationSemesters",
+                    "willGraduateIfPromoted",
+                    "finalGrade",
+                    "normalizedGrade",
+                    "academicStatus",
+                    "failedSubjects",
+                    "attendancePct",
+                    "englishPassed",
+                    "selfReportSubmitted",
+                    "computedClassification",
+                    "effectiveClassification",
+                    "evaluatedRules",
+                    "manualAdjustmentReason",
+                    "adjustedById",
+                    "adjustedByName",
+                    "adjustedAt",
+                    "evaluatedAt",
+                    "updatedAt",
+                    "exceptionRequest",
+                    "promotion"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires one of these permissions: promotion:run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Promotion evaluation not found or outside scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Promotion has already been executed for this beneficiary.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Manually adjust a promotion evaluation classification",
+        "tags": ["Promotions"]
+      }
+    },
+    "/api/v1/promotion-exceptions": {
+      "post": {
+        "description": "Submits an administrator review exception request for a beneficiary classified as NOT_ELIGIBLE or REQUIRES_DECISION.",
+        "operationId": "PromotionsController_requestException_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "evaluationId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "required": ["evaluationId", "reason"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Promotion exception request created in PENDING status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "iesId": {
+                      "type": "string"
+                    },
+                    "iesName": {
+                      "type": "string"
+                    },
+                    "evaluationId": {
+                      "type": "string"
+                    },
+                    "beneficiaryId": {
+                      "type": "string"
+                    },
+                    "beneficiaryName": {
+                      "type": "string"
+                    },
+                    "documentNumber": {
+                      "type": "string"
+                    },
+                    "programId": {
+                      "type": "string"
+                    },
+                    "programName": {
+                      "type": "string"
+                    },
+                    "periodId": {
+                      "type": "string"
+                    },
+                    "periodCode": {
+                      "type": "string"
+                    },
+                    "currentSemester": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "programDurationSemesters": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "computedClassification": {
+                      "type": "string",
+                      "enum": ["ELIGIBLE", "NOT_ELIGIBLE", "REQUIRES_DECISION"]
+                    },
+                    "effectiveClassification": {
+                      "type": "string",
+                      "enum": ["ELIGIBLE", "NOT_ELIGIBLE", "REQUIRES_DECISION"]
+                    },
+                    "reason": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["PENDING", "APPROVED", "REJECTED"]
+                    },
+                    "requestedById": {
+                      "type": "string"
+                    },
+                    "requestedByName": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "requestedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "reviewedById": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "reviewedByName": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "reviewedAt": {
+                      "nullable": true,
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "reviewComment": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "iesId",
+                    "iesName",
+                    "evaluationId",
+                    "beneficiaryId",
+                    "beneficiaryName",
+                    "documentNumber",
+                    "programId",
+                    "programName",
+                    "periodId",
+                    "periodCode",
+                    "currentSemester",
+                    "programDurationSemesters",
+                    "computedClassification",
+                    "effectiveClassification",
+                    "reason",
+                    "status",
+                    "requestedById",
+                    "requestedByName",
+                    "requestedAt",
+                    "reviewedById",
+                    "reviewedByName",
+                    "reviewedAt",
+                    "reviewComment",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "description": "URL of the new resource.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires one of these permissions: promotion:run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Promotion evaluation not found or outside scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Beneficiary already ELIGIBLE, already promoted, or an exception request already exists.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Request a promotion exception",
+        "tags": ["Promotions"]
+      },
+      "get": {
+        "description": "Returns paginated promotion exception requests within the caller scope.",
+        "operationId": "PromotionsController_findExceptions_v1",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "iesId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "periodId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "beneficiaryId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["PENDING", "APPROVED", "REJECTED"]
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 150
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated promotion exception requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "iesId": {
+                            "type": "string"
+                          },
+                          "iesName": {
+                            "type": "string"
+                          },
+                          "evaluationId": {
+                            "type": "string"
+                          },
+                          "beneficiaryId": {
+                            "type": "string"
+                          },
+                          "beneficiaryName": {
+                            "type": "string"
+                          },
+                          "documentNumber": {
+                            "type": "string"
+                          },
+                          "programId": {
+                            "type": "string"
+                          },
+                          "programName": {
+                            "type": "string"
+                          },
+                          "periodId": {
+                            "type": "string"
+                          },
+                          "periodCode": {
+                            "type": "string"
+                          },
+                          "currentSemester": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "programDurationSemesters": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "computedClassification": {
+                            "type": "string",
+                            "enum": [
+                              "ELIGIBLE",
+                              "NOT_ELIGIBLE",
+                              "REQUIRES_DECISION"
+                            ]
+                          },
+                          "effectiveClassification": {
+                            "type": "string",
+                            "enum": [
+                              "ELIGIBLE",
+                              "NOT_ELIGIBLE",
+                              "REQUIRES_DECISION"
+                            ]
+                          },
+                          "reason": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": ["PENDING", "APPROVED", "REJECTED"]
+                          },
+                          "requestedById": {
+                            "type": "string"
+                          },
+                          "requestedByName": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "requestedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "reviewedById": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "reviewedByName": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "reviewedAt": {
+                            "nullable": true,
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "reviewComment": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "iesId",
+                          "iesName",
+                          "evaluationId",
+                          "beneficiaryId",
+                          "beneficiaryName",
+                          "documentNumber",
+                          "programId",
+                          "programName",
+                          "periodId",
+                          "periodCode",
+                          "currentSemester",
+                          "programDurationSemesters",
+                          "computedClassification",
+                          "effectiveClassification",
+                          "reason",
+                          "status",
+                          "requestedById",
+                          "requestedByName",
+                          "requestedAt",
+                          "reviewedById",
+                          "reviewedByName",
+                          "reviewedAt",
+                          "reviewComment",
+                          "createdAt",
+                          "updatedAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "page": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        },
+                        "limit": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        },
+                        "total": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "totalPages": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "hasNext": {
+                          "type": "boolean"
+                        },
+                        "hasPrev": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "page",
+                        "limit",
+                        "total",
+                        "totalPages",
+                        "hasNext",
+                        "hasPrev"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["data", "meta"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires one of these permissions: promotion:run, promotion:approve-exception, reports:view.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List promotion exception requests",
+        "tags": ["Promotions"]
+      }
+    },
+    "/api/v1/promotion-exceptions/{id}": {
+      "get": {
+        "description": "Returns details of a single promotion exception request.",
+        "operationId": "PromotionsController_findOneException_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Promotion exception request detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "iesId": {
+                      "type": "string"
+                    },
+                    "iesName": {
+                      "type": "string"
+                    },
+                    "evaluationId": {
+                      "type": "string"
+                    },
+                    "beneficiaryId": {
+                      "type": "string"
+                    },
+                    "beneficiaryName": {
+                      "type": "string"
+                    },
+                    "documentNumber": {
+                      "type": "string"
+                    },
+                    "programId": {
+                      "type": "string"
+                    },
+                    "programName": {
+                      "type": "string"
+                    },
+                    "periodId": {
+                      "type": "string"
+                    },
+                    "periodCode": {
+                      "type": "string"
+                    },
+                    "currentSemester": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "programDurationSemesters": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "computedClassification": {
+                      "type": "string",
+                      "enum": ["ELIGIBLE", "NOT_ELIGIBLE", "REQUIRES_DECISION"]
+                    },
+                    "effectiveClassification": {
+                      "type": "string",
+                      "enum": ["ELIGIBLE", "NOT_ELIGIBLE", "REQUIRES_DECISION"]
+                    },
+                    "reason": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["PENDING", "APPROVED", "REJECTED"]
+                    },
+                    "requestedById": {
+                      "type": "string"
+                    },
+                    "requestedByName": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "requestedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "reviewedById": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "reviewedByName": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "reviewedAt": {
+                      "nullable": true,
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "reviewComment": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "iesId",
+                    "iesName",
+                    "evaluationId",
+                    "beneficiaryId",
+                    "beneficiaryName",
+                    "documentNumber",
+                    "programId",
+                    "programName",
+                    "periodId",
+                    "periodCode",
+                    "currentSemester",
+                    "programDurationSemesters",
+                    "computedClassification",
+                    "effectiveClassification",
+                    "reason",
+                    "status",
+                    "requestedById",
+                    "requestedByName",
+                    "requestedAt",
+                    "reviewedById",
+                    "reviewedByName",
+                    "reviewedAt",
+                    "reviewComment",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires one of these permissions: promotion:run, promotion:approve-exception, reports:view.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Promotion exception not found or outside scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get a promotion exception request",
+        "tags": ["Promotions"]
+      }
+    },
+    "/api/v1/promotion-exceptions/{id}/approve": {
+      "post": {
+        "description": "Approves a PENDING exception request so the beneficiary can be promoted as EXCEPTION_APPROVED.",
+        "operationId": "PromotionsController_approveException_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "comment": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Promotion exception request approved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "iesId": {
+                      "type": "string"
+                    },
+                    "iesName": {
+                      "type": "string"
+                    },
+                    "evaluationId": {
+                      "type": "string"
+                    },
+                    "beneficiaryId": {
+                      "type": "string"
+                    },
+                    "beneficiaryName": {
+                      "type": "string"
+                    },
+                    "documentNumber": {
+                      "type": "string"
+                    },
+                    "programId": {
+                      "type": "string"
+                    },
+                    "programName": {
+                      "type": "string"
+                    },
+                    "periodId": {
+                      "type": "string"
+                    },
+                    "periodCode": {
+                      "type": "string"
+                    },
+                    "currentSemester": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "programDurationSemesters": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "computedClassification": {
+                      "type": "string",
+                      "enum": ["ELIGIBLE", "NOT_ELIGIBLE", "REQUIRES_DECISION"]
+                    },
+                    "effectiveClassification": {
+                      "type": "string",
+                      "enum": ["ELIGIBLE", "NOT_ELIGIBLE", "REQUIRES_DECISION"]
+                    },
+                    "reason": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["PENDING", "APPROVED", "REJECTED"]
+                    },
+                    "requestedById": {
+                      "type": "string"
+                    },
+                    "requestedByName": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "requestedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "reviewedById": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "reviewedByName": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "reviewedAt": {
+                      "nullable": true,
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "reviewComment": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "iesId",
+                    "iesName",
+                    "evaluationId",
+                    "beneficiaryId",
+                    "beneficiaryName",
+                    "documentNumber",
+                    "programId",
+                    "programName",
+                    "periodId",
+                    "periodCode",
+                    "currentSemester",
+                    "programDurationSemesters",
+                    "computedClassification",
+                    "effectiveClassification",
+                    "reason",
+                    "status",
+                    "requestedById",
+                    "requestedByName",
+                    "requestedAt",
+                    "reviewedById",
+                    "reviewedByName",
+                    "reviewedAt",
+                    "reviewComment",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires one of these permissions: promotion:approve-exception.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Promotion exception not found or outside scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Exception is not PENDING or promotion was already executed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Approve a promotion exception request (ADMIN only)",
+        "tags": ["Promotions"]
+      }
+    },
+    "/api/v1/promotion-exceptions/{id}/reject": {
+      "post": {
+        "description": "Rejects a PENDING exception request with a mandatory documented reason.",
+        "operationId": "PromotionsController_rejectException_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "required": ["reason"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Promotion exception request rejected.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "iesId": {
+                      "type": "string"
+                    },
+                    "iesName": {
+                      "type": "string"
+                    },
+                    "evaluationId": {
+                      "type": "string"
+                    },
+                    "beneficiaryId": {
+                      "type": "string"
+                    },
+                    "beneficiaryName": {
+                      "type": "string"
+                    },
+                    "documentNumber": {
+                      "type": "string"
+                    },
+                    "programId": {
+                      "type": "string"
+                    },
+                    "programName": {
+                      "type": "string"
+                    },
+                    "periodId": {
+                      "type": "string"
+                    },
+                    "periodCode": {
+                      "type": "string"
+                    },
+                    "currentSemester": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "programDurationSemesters": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "computedClassification": {
+                      "type": "string",
+                      "enum": ["ELIGIBLE", "NOT_ELIGIBLE", "REQUIRES_DECISION"]
+                    },
+                    "effectiveClassification": {
+                      "type": "string",
+                      "enum": ["ELIGIBLE", "NOT_ELIGIBLE", "REQUIRES_DECISION"]
+                    },
+                    "reason": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["PENDING", "APPROVED", "REJECTED"]
+                    },
+                    "requestedById": {
+                      "type": "string"
+                    },
+                    "requestedByName": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "requestedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "reviewedById": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "reviewedByName": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "reviewedAt": {
+                      "nullable": true,
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "reviewComment": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "iesId",
+                    "iesName",
+                    "evaluationId",
+                    "beneficiaryId",
+                    "beneficiaryName",
+                    "documentNumber",
+                    "programId",
+                    "programName",
+                    "periodId",
+                    "periodCode",
+                    "currentSemester",
+                    "programDurationSemesters",
+                    "computedClassification",
+                    "effectiveClassification",
+                    "reason",
+                    "status",
+                    "requestedById",
+                    "requestedByName",
+                    "requestedAt",
+                    "reviewedById",
+                    "reviewedByName",
+                    "reviewedAt",
+                    "reviewComment",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires one of these permissions: promotion:approve-exception.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Promotion exception not found or outside scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Exception is not PENDING or promotion was already executed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reject a promotion exception request (ADMIN only)",
+        "tags": ["Promotions"]
+      }
+    },
+    "/api/v1/promotions/execute": {
+      "post": {
+        "description": "Applies promotion outcomes, advances beneficiary semesters or graduates final-semester beneficiaries, and creates next-period tracking records when an open writable target period exists.",
+        "operationId": "PromotionsController_executePromotions_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "periodId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "iesId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "targetPeriodId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "beneficiaryIds": {
+                    "minItems": 1,
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    }
+                  },
+                  "decisions": {
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "beneficiaryId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "decision": {
+                          "type": "string",
+                          "enum": ["PROMOTE", "NOT_PROMOTE"]
+                        },
+                        "notes": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 500
+                        }
+                      },
+                      "required": ["beneficiaryId", "decision"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "notes": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "required": ["periodId"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Promotion execution summary.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "periodId": {
+                      "type": "string"
+                    },
+                    "iesId": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "targetPeriodId": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "executedCount": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "promotedCount": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "notPromotedCount": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "exceptionApprovedCount": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "graduatedCount": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "nextTrackingRecordsCreatedCount": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "skippedAlreadyPromotedCount": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "promotions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "iesId": {
+                            "type": "string"
+                          },
+                          "iesName": {
+                            "type": "string"
+                          },
+                          "beneficiaryId": {
+                            "type": "string"
+                          },
+                          "beneficiaryName": {
+                            "type": "string"
+                          },
+                          "documentNumber": {
+                            "type": "string"
+                          },
+                          "beneficiaryStatus": {
+                            "type": "string",
+                            "enum": [
+                              "ACTIVE",
+                              "DEFERRED",
+                              "SUSPENDED",
+                              "BENEFIT_LOST",
+                              "WITHDRAWN",
+                              "GRADUATED",
+                              "CONDONED"
+                            ]
+                          },
+                          "programId": {
+                            "type": "string"
+                          },
+                          "programName": {
+                            "type": "string"
+                          },
+                          "periodId": {
+                            "type": "string"
+                          },
+                          "periodCode": {
+                            "type": "string"
+                          },
+                          "trackingRecordId": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "previousSemester": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "newSemester": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "result": {
+                            "type": "string",
+                            "enum": [
+                              "PROMOTED",
+                              "NOT_PROMOTED",
+                              "EXCEPTION_APPROVED"
+                            ]
+                          },
+                          "graduated": {
+                            "type": "boolean"
+                          },
+                          "evaluatedRules": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "ruleId": {
+                                  "nullable": true,
+                                  "type": "string"
+                                },
+                                "indicator": {
+                                  "type": "string"
+                                },
+                                "operator": {
+                                  "type": "string"
+                                },
+                                "expectedValue": {
+                                  "anyOf": [
+                                    {
+                                      "type": "number"
+                                    },
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "boolean"
+                                    }
+                                  ]
+                                },
+                                "actualValue": {
+                                  "nullable": true,
+                                  "anyOf": [
+                                    {
+                                      "type": "number"
+                                    },
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "boolean"
+                                    }
+                                  ]
+                                },
+                                "blocking": {
+                                  "type": "boolean"
+                                },
+                                "passed": {
+                                  "type": "boolean"
+                                },
+                                "source": {
+                                  "type": "string",
+                                  "enum": [
+                                    "MODEL",
+                                    "GLOBAL",
+                                    "FALLBACK",
+                                    "TRACKING_CLOSURE"
+                                  ]
+                                },
+                                "message": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "ruleId",
+                                "indicator",
+                                "operator",
+                                "expectedValue",
+                                "actualValue",
+                                "blocking",
+                                "passed",
+                                "source"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "notes": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "registeredById": {
+                            "type": "string"
+                          },
+                          "registeredByName": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "approvedById": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "approvedByName": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "iesId",
+                          "iesName",
+                          "beneficiaryId",
+                          "beneficiaryName",
+                          "documentNumber",
+                          "beneficiaryStatus",
+                          "programId",
+                          "programName",
+                          "periodId",
+                          "periodCode",
+                          "trackingRecordId",
+                          "previousSemester",
+                          "newSemester",
+                          "result",
+                          "graduated",
+                          "evaluatedRules",
+                          "notes",
+                          "registeredById",
+                          "registeredByName",
+                          "approvedById",
+                          "approvedByName",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "periodId",
+                    "iesId",
+                    "targetPeriodId",
+                    "executedCount",
+                    "promotedCount",
+                    "notPromotedCount",
+                    "exceptionApprovedCount",
+                    "graduatedCount",
+                    "nextTrackingRecordsCreatedCount",
+                    "skippedAlreadyPromotedCount",
+                    "promotions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires one of these permissions: promotion:run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Academic period, IES, or requested beneficiary not found within scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Period is not closed, beneficiary lacks evaluation, REQUIRES_DECISION has no explicit decision, targetPeriodId is not OPEN, or promotion was already executed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Execute individual or bulk student promotion",
+        "tags": ["Promotions"]
+      }
+    },
+    "/api/v1/promotions": {
+      "get": {
+        "description": "Returns paginated historical student promotion outcomes scoped to the caller.",
+        "operationId": "PromotionsController_findPromotions_v1",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "iesId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "periodId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "programId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "beneficiaryId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "result",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["PROMOTED", "NOT_PROMOTED", "EXCEPTION_APPROVED"]
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 150
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated promotion history.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "iesId": {
+                            "type": "string"
+                          },
+                          "iesName": {
+                            "type": "string"
+                          },
+                          "beneficiaryId": {
+                            "type": "string"
+                          },
+                          "beneficiaryName": {
+                            "type": "string"
+                          },
+                          "documentNumber": {
+                            "type": "string"
+                          },
+                          "beneficiaryStatus": {
+                            "type": "string",
+                            "enum": [
+                              "ACTIVE",
+                              "DEFERRED",
+                              "SUSPENDED",
+                              "BENEFIT_LOST",
+                              "WITHDRAWN",
+                              "GRADUATED",
+                              "CONDONED"
+                            ]
+                          },
+                          "programId": {
+                            "type": "string"
+                          },
+                          "programName": {
+                            "type": "string"
+                          },
+                          "periodId": {
+                            "type": "string"
+                          },
+                          "periodCode": {
+                            "type": "string"
+                          },
+                          "trackingRecordId": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "previousSemester": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "newSemester": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "result": {
+                            "type": "string",
+                            "enum": [
+                              "PROMOTED",
+                              "NOT_PROMOTED",
+                              "EXCEPTION_APPROVED"
+                            ]
+                          },
+                          "graduated": {
+                            "type": "boolean"
+                          },
+                          "evaluatedRules": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "ruleId": {
+                                  "nullable": true,
+                                  "type": "string"
+                                },
+                                "indicator": {
+                                  "type": "string"
+                                },
+                                "operator": {
+                                  "type": "string"
+                                },
+                                "expectedValue": {
+                                  "anyOf": [
+                                    {
+                                      "type": "number"
+                                    },
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "boolean"
+                                    }
+                                  ]
+                                },
+                                "actualValue": {
+                                  "nullable": true,
+                                  "anyOf": [
+                                    {
+                                      "type": "number"
+                                    },
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "boolean"
+                                    }
+                                  ]
+                                },
+                                "blocking": {
+                                  "type": "boolean"
+                                },
+                                "passed": {
+                                  "type": "boolean"
+                                },
+                                "source": {
+                                  "type": "string",
+                                  "enum": [
+                                    "MODEL",
+                                    "GLOBAL",
+                                    "FALLBACK",
+                                    "TRACKING_CLOSURE"
+                                  ]
+                                },
+                                "message": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "ruleId",
+                                "indicator",
+                                "operator",
+                                "expectedValue",
+                                "actualValue",
+                                "blocking",
+                                "passed",
+                                "source"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "notes": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "registeredById": {
+                            "type": "string"
+                          },
+                          "registeredByName": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "approvedById": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "approvedByName": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "iesId",
+                          "iesName",
+                          "beneficiaryId",
+                          "beneficiaryName",
+                          "documentNumber",
+                          "beneficiaryStatus",
+                          "programId",
+                          "programName",
+                          "periodId",
+                          "periodCode",
+                          "trackingRecordId",
+                          "previousSemester",
+                          "newSemester",
+                          "result",
+                          "graduated",
+                          "evaluatedRules",
+                          "notes",
+                          "registeredById",
+                          "registeredByName",
+                          "approvedById",
+                          "approvedByName",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "page": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        },
+                        "limit": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        },
+                        "total": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "totalPages": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "hasNext": {
+                          "type": "boolean"
+                        },
+                        "hasPrev": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "page",
+                        "limit",
+                        "total",
+                        "totalPages",
+                        "hasNext",
+                        "hasPrev"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["data", "meta"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires one of these permissions: promotion:run, promotion:approve-exception, reports:view.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List executed promotions",
+        "tags": ["Promotions"]
+      }
+    },
+    "/api/v1/promotions/{id}": {
+      "get": {
+        "description": "Returns details of a single executed student promotion outcome.",
+        "operationId": "PromotionsController_findOnePromotion_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Executed promotion detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "iesId": {
+                      "type": "string"
+                    },
+                    "iesName": {
+                      "type": "string"
+                    },
+                    "beneficiaryId": {
+                      "type": "string"
+                    },
+                    "beneficiaryName": {
+                      "type": "string"
+                    },
+                    "documentNumber": {
+                      "type": "string"
+                    },
+                    "beneficiaryStatus": {
+                      "type": "string",
+                      "enum": [
+                        "ACTIVE",
+                        "DEFERRED",
+                        "SUSPENDED",
+                        "BENEFIT_LOST",
+                        "WITHDRAWN",
+                        "GRADUATED",
+                        "CONDONED"
+                      ]
+                    },
+                    "programId": {
+                      "type": "string"
+                    },
+                    "programName": {
+                      "type": "string"
+                    },
+                    "periodId": {
+                      "type": "string"
+                    },
+                    "periodCode": {
+                      "type": "string"
+                    },
+                    "trackingRecordId": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "previousSemester": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "newSemester": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "result": {
+                      "type": "string",
+                      "enum": ["PROMOTED", "NOT_PROMOTED", "EXCEPTION_APPROVED"]
+                    },
+                    "graduated": {
+                      "type": "boolean"
+                    },
+                    "evaluatedRules": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "ruleId": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "indicator": {
+                            "type": "string"
+                          },
+                          "operator": {
+                            "type": "string"
+                          },
+                          "expectedValue": {
+                            "anyOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "boolean"
+                              }
+                            ]
+                          },
+                          "actualValue": {
+                            "nullable": true,
+                            "anyOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "boolean"
+                              }
+                            ]
+                          },
+                          "blocking": {
+                            "type": "boolean"
+                          },
+                          "passed": {
+                            "type": "boolean"
+                          },
+                          "source": {
+                            "type": "string",
+                            "enum": [
+                              "MODEL",
+                              "GLOBAL",
+                              "FALLBACK",
+                              "TRACKING_CLOSURE"
+                            ]
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "ruleId",
+                          "indicator",
+                          "operator",
+                          "expectedValue",
+                          "actualValue",
+                          "blocking",
+                          "passed",
+                          "source"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "notes": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "registeredById": {
+                      "type": "string"
+                    },
+                    "registeredByName": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "approvedById": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "approvedByName": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "iesId",
+                    "iesName",
+                    "beneficiaryId",
+                    "beneficiaryName",
+                    "documentNumber",
+                    "beneficiaryStatus",
+                    "programId",
+                    "programName",
+                    "periodId",
+                    "periodCode",
+                    "trackingRecordId",
+                    "previousSemester",
+                    "newSemester",
+                    "result",
+                    "graduated",
+                    "evaluatedRules",
+                    "notes",
+                    "registeredById",
+                    "registeredByName",
+                    "approvedById",
+                    "approvedByName",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires one of these permissions: promotion:run, promotion:approve-exception, reports:view.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Promotion not found or outside scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get an executed promotion record",
+        "tags": ["Promotions"]
       }
     },
     "/api/v1/self-report-questions": {
@@ -25398,6 +29648,10 @@
     {
       "name": "Academic Tracking",
       "description": "Student tracking records, cutoff grades, metrics and consolidated views"
+    },
+    {
+      "name": "Promotions",
+      "description": "Student promotion evaluations, exception approvals and execution"
     },
     {
       "name": "Wellbeing",

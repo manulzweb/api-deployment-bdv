@@ -116,6 +116,12 @@ export abstract class BeneficiaryDao {
     changes: BeneficiaryChanges,
     tx?: Transaction,
   ): Promise<Beneficiary>;
+  /** Updates only `currentSemester` during semester promotion. */
+  abstract updateSemester(
+    id: string,
+    currentSemester: number,
+    tx?: Transaction,
+  ): Promise<Beneficiary>;
   /**
    * Saves the new status and its history row in the same transaction, only
    * if the stored status still equals `change.previousStatus` (for example

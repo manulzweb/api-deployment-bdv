@@ -177,6 +177,19 @@ export class PrismaSelfReportDao extends SelfReportDao {
     return answers;
   }
 
+  async findSubmittedBeneficiaryIdsForPeriod(
+    iesId: string,
+    periodId: string,
+  ): Promise<Set<string>> {
+    const client = await this.tenants.forIes(iesId);
+    const rows = await client.selfReport.findMany({
+      where: { periodId },
+      select: { beneficiaryId: true },
+      distinct: ['beneficiaryId'],
+    });
+    return new Set(rows.map((row) => row.beneficiaryId));
+  }
+
   /** The handle of the caller's tenant transaction, or the IES client. */
   private async tenantClient(
     iesId: string,

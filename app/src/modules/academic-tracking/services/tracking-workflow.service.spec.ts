@@ -43,6 +43,7 @@ describe('TrackingWorkflowService', () => {
   let metrics: TrackingMetricsService;
   let audit: RecordingAuditLogger;
   let recordId: string;
+  let versionRef: GradingModelVersion;
 
   const operator = operatorOf('ies-1');
 
@@ -133,7 +134,7 @@ describe('TrackingWorkflowService', () => {
     const context = new TrackingContextService(
       trackingDao,
       effectiveModels,
-      { findVersion: async () => ({ model, version }) } as never,
+      { findVersion: async () => ({ model, version: versionRef }) } as never,
       { findOne: async () => period } as never,
       { canWriteGrades: async () => true } as never,
       { evaluateAcademicRisk: vi.fn() },
@@ -157,6 +158,7 @@ describe('TrackingWorkflowService', () => {
     );
     workflow = new TrackingWorkflowService(trackingDao, context, audit);
 
+    versionRef = version;
     const created = await records.create(
       { beneficiaryId: 'ben-1', periodId: 'period-1' },
       operator,
@@ -220,5 +222,37 @@ describe('TrackingWorkflowService', () => {
           entry.reason === 'Verify attendance support',
       ),
     ).toBe(true);
+  });
+
+  it('rejects closure when extracurricular English is missing and accepts it once recorded', async () => {
+    versionRef = {
+      ...versionRef,
+      englishMode: EnglishMode.EXTRACURRICULAR,
+      englishPassingGrade: 3.5,
+    };
+    await cutoffs.upsertCutoffGrade(
+      recordId,
+      { componentId: 'c1', grade: 3.5, notGraded: false, submit: true },
+      operator,
+    );
+    await cutoffs.upsertCutoffGrade(
+      recordId,
+      { componentId: 'c2', grade: 4.0, notGraded: false, submit: true },
+      operator,
+    );
+
+    await expect(workflow.requestClosure(recordId, operator)).rejects.toThrow(
+      ConflictException,
+    );
+
+    await metrics.updateMetrics(
+      recordId,
+      { englishRecord: { applies: true, grade: 4.0, languageLevel: 'B1' } },
+      operator,
+    );
+    const requested = await workflow.requestClosure(recordId, operator);
+    expect(requested.record.status).toBe(
+      TrackingRecordStatus.CLOSURE_REQUESTED,
+    );
   });
 });

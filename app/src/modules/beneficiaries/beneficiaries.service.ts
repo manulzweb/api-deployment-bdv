@@ -268,6 +268,98 @@ export class BeneficiariesService {
     });
   }
 
+  /** Advances `currentSemester` inside an existing tenant transaction on promotion. */
+  async advanceSemesterForPromotion(
+    params: {
+      beneficiaryId: string;
+      newSemester: number;
+      reason: string | null;
+      userId: string;
+    },
+    tx: Transaction,
+  ): Promise<Beneficiary> {
+    const stored = await this.beneficiaryDao.findById(params.beneficiaryId, tx);
+    if (!stored) {
+      throw new NotFoundException(
+        `Beneficiary "${params.beneficiaryId}" does not exist.`,
+      );
+    }
+    const updated = await this.beneficiaryDao.updateSemester(
+      params.beneficiaryId,
+      params.newSemester,
+      tx,
+    );
+    await this.audit.record(
+      {
+        userId: params.userId,
+        action: 'UPDATE',
+        entity: AUDIT_ENTITY,
+        entityId: updated.id,
+        studentId: updated.id,
+        iesId: updated.iesId,
+        oldValue: { currentSemester: stored.currentSemester },
+        newValue: { currentSemester: updated.currentSemester },
+        reason: params.reason,
+      },
+      tx,
+    );
+    return updated;
+  }
+
+  /** Transitions an ACTIVE beneficiary to GRADUATED on completing the final semester. */
+  async graduateForPromotion(
+    params: {
+      role: Role;
+      beneficiaryId: string;
+      reason: string;
+      effectiveDate: string;
+      userId: string;
+    },
+    tx: Transaction,
+  ): Promise<Beneficiary> {
+    const stored = await this.beneficiaryDao.findById(params.beneficiaryId, tx);
+    if (!stored) {
+      throw new NotFoundException(
+        `Beneficiary "${params.beneficiaryId}" does not exist.`,
+      );
+    }
+    assertStatusTransition(
+      stored.status,
+      BeneficiaryStatus.GRADUATED,
+      params.role,
+    );
+
+    const updated = await this.saveStatus(
+      params.beneficiaryId,
+      {
+        previousStatus: stored.status,
+        newStatus: BeneficiaryStatus.GRADUATED,
+        reason: params.reason,
+        effectiveDate: params.effectiveDate,
+        changedById: params.userId,
+      },
+      tx,
+    );
+    await this.audit.record(
+      {
+        userId: params.userId,
+        action: 'STATUS_CHANGE',
+        entity: AUDIT_ENTITY,
+        entityId: updated.id,
+        studentId: updated.id,
+        iesId: updated.iesId,
+        oldValue: { status: stored.status },
+        newValue: {
+          status: BeneficiaryStatus.GRADUATED,
+          effectiveDate: params.effectiveDate,
+        },
+        reason: params.reason,
+      },
+      tx,
+    );
+    return updated;
+  }
+
   /** Intersects the client filters with the scope of the shared policy. */
   private restrictToScope(
     filters: BeneficiaryFilter,

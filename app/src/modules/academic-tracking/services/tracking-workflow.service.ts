@@ -20,6 +20,7 @@ import {
 import type { ReturnTrackingRecordDto } from '../dto/return-tracking-record.dto.js';
 import {
   assertReadyForClosure,
+  assertEnglishRecordCompletedForClosure,
   assertObservationsForRiskOrFailure,
   assertTrackingStatusTransition,
 } from '../rules/tracking-validation.rules.js';
@@ -137,6 +138,7 @@ export class TrackingWorkflowService {
     });
     if (cmd.validateCompleteness) {
       assertReadyForClosure(version, bundle.cutoffGrades, bundle.record);
+      assertEnglishRecordCompletedForClosure(version, bundle.englishRecord);
       assertObservationsForRiskOrFailure({
         academicStatus: bundle.record.academicStatus,
         observations: bundle.record.observations,

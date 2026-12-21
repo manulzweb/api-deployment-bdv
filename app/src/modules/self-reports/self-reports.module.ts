@@ -17,6 +17,7 @@ import { SelfReportExportsController } from './self-report-exports.controller.js
 import { SelfReportFormsController } from './self-report-forms.controller.js';
 import { SelfReportQuestionsController } from './self-report-questions.controller.js';
 import { SelfReportsController } from './self-reports.controller.js';
+import { SelfReportCompletionService } from './services/self-report-completion.service.js';
 import { SelfReportContextService } from './services/self-report-context.service.js';
 import { SelfReportExportService } from './services/self-report-export.service.js';
 import { SelfReportFormCatalog } from './services/self-report-form-catalog.service.js';
@@ -47,6 +48,7 @@ import { SelfReportsService } from './services/self-reports.service.js';
     SelfReportsService,
     SelfReportQueryService,
     SelfReportExportService,
+    SelfReportCompletionService,
     { provide: SelfReportQuestionDao, useClass: PrismaSelfReportQuestionDao },
     { provide: SelfReportFormDao, useClass: PrismaSelfReportFormDao },
     { provide: SelfReportDao, useClass: PrismaSelfReportDao },
@@ -55,5 +57,6 @@ import { SelfReportsService } from './services/self-reports.service.js';
       useClass: BeneficiariesServiceLookup,
     },
   ],
+  exports: [SelfReportCompletionService],
 })
 export class SelfReportsModule {}

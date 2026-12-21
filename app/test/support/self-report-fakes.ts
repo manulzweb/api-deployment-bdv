@@ -211,6 +211,19 @@ export class FakeSelfReportDao extends SelfReportDao {
     );
   }
 
+  async findSubmittedBeneficiaryIdsForPeriod(
+    iesId: string,
+    periodId: string,
+  ): Promise<Set<string>> {
+    return new Set(
+      this.reports
+        .filter(
+          (report) => report.iesId === iesId && report.periodId === periodId,
+        )
+        .map((report) => report.beneficiaryId),
+    );
+  }
+
   private toSummary(report: StoredReport): SelfReportSummary {
     return { ...toReport(report), ...this.profileOf(report) };
   }

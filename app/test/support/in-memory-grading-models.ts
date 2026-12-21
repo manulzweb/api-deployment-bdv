@@ -22,6 +22,7 @@ import type {
   GradingModel,
   GradingModelAssignment,
   GradingModelVersion,
+  PromotionRule,
   VersionContent,
   VersionContentInput,
 } from '../../src/modules/grading-models/grading-models.types.js';
@@ -51,6 +52,11 @@ function pageOf<T>(
 export class InMemoryGradingModelDao extends GradingModelDao {
   private readonly models = new InMemoryStore<GradingModel>();
   private readonly versions = new InMemoryStore<GradingModelVersion>();
+  private globalPromotionRules: PromotionRule[] = [];
+
+  seedGlobalPromotionRules(rules: PromotionRule[]): void {
+    this.globalPromotionRules = [...rules];
+  }
 
   async createModel(data: NewGradingModel): Promise<GradingModel> {
     return this.models.insert(data);
@@ -120,6 +126,10 @@ export class InMemoryGradingModelDao extends GradingModelDao {
     change: VersionStatusChange,
   ): Promise<GradingModelVersion> {
     return this.versions.update(id, change);
+  }
+
+  async findGlobalPromotionRules(): Promise<PromotionRule[]> {
+    return [...this.globalPromotionRules];
   }
 }
 

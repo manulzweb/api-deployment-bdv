@@ -143,6 +143,13 @@ export class InMemoryBeneficiaryDao extends BeneficiaryDao {
     return this.save(id, changes);
   }
 
+  async updateSemester(
+    id: string,
+    currentSemester: number,
+  ): Promise<Beneficiary> {
+    return this.save(id, { currentSemester });
+  }
+
   async changeStatus(
     id: string,
     change: BeneficiaryStatusChange,

@@ -1,0 +1,53 @@
+import { Module } from '@nestjs/common';
+import { CommonModule } from '../../common/common.module.js';
+import { RiskModule } from '../risk/risk.module.js';
+import { RiskEngine } from '../risk/services/risk-engine.service.js';
+import { PromotionRiskEvaluator } from '../../common/ports/promotion-risk-evaluator.js';
+import { AcademicPeriodsModule } from '../academic-periods/academic-periods.module.js';
+import { AcademicTrackingModule } from '../academic-tracking/academic-tracking.module.js';
+import { BeneficiariesModule } from '../beneficiaries/beneficiaries.module.js';
+import { SelfReportsModule } from '../self-reports/self-reports.module.js';
+import { PrismaPromotionDao } from './dao/prisma-promotion.dao.js';
+import { PromotionDao } from './dao/promotion.dao.js';
+import { PromotionEventsListener } from './listeners/promotion-events.listener.js';
+import { PromotionsController } from './promotions.controller.js';
+import { PromotionContextService } from './services/promotion-context.service.js';
+import { PromotionEvaluationsService } from './services/promotion-evaluations.service.js';
+import { PromotionExceptionsService } from './services/promotion-exceptions.service.js';
+import { PromotionExecutionService } from './services/promotion-execution.service.js';
+
+/** Student promotion evaluations, exception approvals and semester execution (F6). */
+@Module({
+  imports: [
+    CommonModule,
+    RiskModule,
+    AcademicPeriodsModule,
+    AcademicTrackingModule,
+    BeneficiariesModule,
+    SelfReportsModule,
+  ],
+  controllers: [PromotionsController],
+  providers: [
+    PromotionContextService,
+    PromotionEvaluationsService,
+    PromotionExceptionsService,
+    PromotionExecutionService,
+    PromotionEventsListener,
+    { provide: PromotionDao, useClass: PrismaPromotionDao },
+    {
+      provide: PromotionRiskEvaluator,
+      inject: [RiskEngine],
+      useFactory: (engine: RiskEngine): PromotionRiskEvaluator => ({
+        async evaluatePromotionRisk({ iesId, beneficiaryId, periodId }, tx) {
+          await engine.recalculate({ iesId, beneficiaryId, periodId }, tx);
+        },
+      }),
+    },
+  ],
+  exports: [
+    PromotionEvaluationsService,
+    PromotionExceptionsService,
+    PromotionExecutionService,
+  ],
+})
+export class PromotionsModule {}

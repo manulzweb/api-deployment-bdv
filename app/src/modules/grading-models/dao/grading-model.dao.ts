@@ -5,6 +5,7 @@ import type { Transaction } from '../../../common/ports/transaction-runner.js';
 import type {
   GradingModel,
   GradingModelVersion,
+  PromotionRule,
   VersionContent,
   VersionContentInput,
 } from '../grading-models.types.js';
@@ -80,4 +81,6 @@ export abstract class GradingModelDao {
     change: VersionStatusChange,
     tx?: Transaction,
   ): Promise<GradingModelVersion>;
+  /** Global promotion rules (`versionId` is null), oldest first. */
+  abstract findGlobalPromotionRules(tx?: Transaction): Promise<PromotionRule[]>;
 }

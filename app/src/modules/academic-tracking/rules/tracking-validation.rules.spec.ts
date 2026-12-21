@@ -25,6 +25,7 @@ import {
   assertCutoffCanBeCorrected,
   assertCutoffNotSubmitted,
   assertEditableRecordStatus,
+  assertEnglishRecordCompletedForClosure,
   assertEnglishUpdateAllowed,
   assertMetricsAllowed,
   assertReadyForClosure,
@@ -406,5 +407,58 @@ describe('tracking-validation.rules', () => {
         reason: '',
       }),
     ).toThrow(BadRequestException);
+  });
+
+  it('requires completed extracurricular English before closure unless applies is false', () => {
+    const curricular = makeVersion({ englishMode: EnglishMode.CURRICULAR });
+    expect(() =>
+      assertEnglishRecordCompletedForClosure(curricular, null),
+    ).not.toThrow();
+
+    const extra = makeVersion({
+      englishMode: EnglishMode.EXTRACURRICULAR,
+      englishPassingGrade: 3.5,
+    });
+    expect(() => assertEnglishRecordCompletedForClosure(extra, null)).toThrow(
+      ConflictException,
+    );
+    expect(() =>
+      assertEnglishRecordCompletedForClosure(extra, {
+        id: 'eng-1',
+        trackingRecordId: 'tr-1',
+        applies: true,
+        grade: null,
+        passed: null,
+        languageLevel: null,
+        createdAt: now,
+        updatedAt: now,
+      }),
+    ).toThrow(ConflictException);
+
+    expect(() =>
+      assertEnglishRecordCompletedForClosure(extra, {
+        id: 'eng-1',
+        trackingRecordId: 'tr-1',
+        applies: false,
+        grade: null,
+        passed: null,
+        languageLevel: null,
+        createdAt: now,
+        updatedAt: now,
+      }),
+    ).not.toThrow();
+
+    expect(() =>
+      assertEnglishRecordCompletedForClosure(extra, {
+        id: 'eng-1',
+        trackingRecordId: 'tr-1',
+        applies: true,
+        grade: 4.0,
+        passed: true,
+        languageLevel: 'B1',
+        createdAt: now,
+        updatedAt: now,
+      }),
+    ).not.toThrow();
   });
 });

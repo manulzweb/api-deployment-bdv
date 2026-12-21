@@ -637,4 +637,40 @@ describe('Academic tracking (e2e)', () => {
       })
       .expect(409);
   });
+
+  it('requires extracurricular English before closure unless marked not applicable', async () => {
+    const sheetB = await operatorB
+      .get(`/beneficiaries/${studentBId}/tracking-records/${periodId}`)
+      .expect(200);
+    const recordBId = (sheetB.body as { id: string }).id;
+
+    for (const [componentId, grade, gradedOn] of [
+      [cut1Id, 4.0, '2027-02-15'],
+      [cut2Id, 4.0, '2027-04-10'],
+      [cut3Id, 4.0, '2027-05-20'],
+    ] as const) {
+      await operatorB
+        .post(`/tracking-records/${recordBId}/cutoff-grades`, {
+          componentId,
+          grade,
+          gradedOn,
+          submit: true,
+        })
+        .expect(200);
+    }
+
+    await operatorB
+      .post(`/tracking-records/${recordBId}/request-closure`)
+      .expect(409);
+
+    await operatorB
+      .patch(`/tracking-records/${recordBId}/metrics`, {
+        englishRecord: { applies: false },
+      })
+      .expect(200);
+
+    await operatorB
+      .post(`/tracking-records/${recordBId}/request-closure`)
+      .expect(200);
+  });
 });
