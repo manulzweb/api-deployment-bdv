@@ -1,5 +1,6 @@
 import { Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
+import { Prisma } from '../generated/prisma/client.js';
 import { PrismaClient as TenantPrismaClient } from '../generated/prisma-tenant/client.js';
 import { DatabasePool } from './database-pool.js';
 import { PrismaService } from './prisma.service.js';
@@ -54,8 +55,9 @@ export class TenantPrismaService implements OnModuleDestroy {
       this.schemaByIes.set(iesId, schemaName);
       return cached;
     }
-    // The API stores schema_name; the migration job creates the schema later.
-    if (!(await this.schemaExists(schemaName))) {
+    // The API stores schema_name; the migration job creates the schema later
+    // (ADR-004). Until its first migration finishes, the tables may be missing.
+    if (!(await this.isMigrated(schemaName))) {
       throw new IesSchemaNotFoundError(iesId, 'has no schema yet');
     }
 
@@ -102,12 +104,19 @@ export class TenantPrismaService implements OnModuleDestroy {
     );
   }
 
-  private async schemaExists(schema: string): Promise<boolean> {
-    const rows = await this.prisma.$queryRaw<{ found: boolean }[]>`
+  /** True once the migration job has finished the first migration of the schema. */
+  private async isMigrated(schema: string): Promise<boolean> {
+    // The name already matched TENANT_SCHEMA_NAME, so it is safe as an identifier.
+    const table = `"${schema}"._prisma_migrations`;
+    const [created] = await this.prisma.$queryRaw<{ found: boolean }[]>`
+      SELECT to_regclass(${table}) IS NOT NULL AS found`;
+    if (created?.found !== true) return false;
+
+    const [finished] = await this.prisma.$queryRaw<{ found: boolean }[]>`
       SELECT EXISTS (
-        SELECT 1 FROM information_schema.schemata WHERE schema_name = ${schema}
+        SELECT 1 FROM ${Prisma.raw(table)} WHERE finished_at IS NOT NULL
       ) AS found`;
-    return rows[0]?.found === true;
+    return finished?.found === true;
   }
 
   // No await between the lookup and the insert, so concurrent first calls

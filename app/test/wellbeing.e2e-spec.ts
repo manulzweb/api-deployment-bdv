@@ -200,6 +200,17 @@ describe('Wellbeing indicators (e2e)', () => {
   const register = (session: ApiSession, body: object) =>
     session.post(recordRoute, body);
 
+  it('limits scheduling to administrators and shows the interval to the operator', async () => {
+    const path = `/tracking-records/${recordId}/wellbeing-frequency`;
+    const dto = { months: 2, reason: 'Bi-monthly review' };
+    await operatorA.patch(path, dto).expect(403);
+    await admin.patch(path, { ...dto, months: 0 }).expect(400);
+    await admin.patch(path, dto).expect(200);
+    const result = await operatorA.get(path).expect(200);
+    expect(result.body).toMatchObject({ months: 2, cycle: 1 });
+    await operatorB.get(path).expect(404);
+  });
+
   it('requires authentication on every route (401)', async () => {
     const anonymous = api.anonymous();
     await anonymous.get(recordRoute).expect(401);
@@ -278,6 +289,13 @@ describe('Wellbeing indicators (e2e)', () => {
       value: 'LOW',
       ...change,
     }).expect(400);
+  });
+
+  it('freezes the schedule after an indicator is recorded', async () => {
+    const path = `/tracking-records/${recordId}/wellbeing-frequency`;
+    await admin
+      .patch(path, { months: 3, reason: 'Quarterly review' })
+      .expect(409);
   });
 
   it('refuses free-text reasons and never echoes rejected sensitive text in the error', async () => {

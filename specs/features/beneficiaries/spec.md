@@ -16,7 +16,7 @@
 - Se pueden editar los datos personales. Solo el administrador puede corregir el semestre o cambiar de programa en la misma IES mediante `PATCH /beneficiaries/:id`. Debe incluir un `reason`. El destino debe estar activo y admitir el semestre. Se conserva el historial de fichas previas.
 - Cambio de estado con `status`, `reason` y `effectiveDate`.
 - Estados: `ACTIVE`, `DEFERRED`, `SUSPENDED`, `BENEFIT_LOST`, `WITHDRAWN`, `GRADUATED`, `CONDONED`. Todo beneficiario nuevo empieza en `ACTIVE`.
-- Las transiciones válidas son `ACTIVE` → `DEFERRED`, `SUSPENDED`, `GRADUATED` o `WITHDRAWN`, `DEFERRED` → `ACTIVE`, `SUSPENDED` → `ACTIVE` o `BENEFIT_LOST` y `GRADUATED` → `CONDONED`. La reversión de `BENEFIT_LOST` vuelve al estado de origen `SUSPENDED`. La reactivación exige una decisión aparte. Los estados `WITHDRAWN` y `CONDONED` son finales.
+- Las transiciones válidas son `ACTIVE` → `DEFERRED`, `SUSPENDED`, `GRADUATED` o `WITHDRAWN`, `DEFERRED` → `ACTIVE`, `SUSPENDED` → `ACTIVE` o `BENEFIT_LOST` y la transición de `GRADUATED` a `CONDONED` se reserva al cierre administrativo del plan con acta. La reversión de `BENEFIT_LOST` vuelve al estado de origen `SUSPENDED`. La reactivación exige una decisión aparte. Los estados `WITHDRAWN` y `CONDONED` son finales.
 - Las consultas requieren `students:view`. El registro, la edición y la importación requieren `students:manage`. Para revertir la pérdida se exige `benefit:reverse` (administrador o supervisor). Las demás transiciones requieren `students:manage`.
 - El alcance institucional se aplica sin importar los filtros del cliente.
 - El número de documento es único en todas las IES (`public.beneficiary_index`).

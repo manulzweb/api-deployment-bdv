@@ -13,6 +13,8 @@ import { AuthModule, mountBetterAuth } from '../../src/modules/auth/index.js';
 import { AuditLogger } from '../../src/common/ports/audit-logger.js';
 import { TransactionRunner } from '../../src/common/ports/transaction-runner.js';
 import { IesDao } from '../../src/modules/ies/dao/ies.dao.js';
+import { LocalFileStorage } from '../../src/modules/storage/local-file-storage.js';
+import { MemoryFileStorage } from './recording-ports.js';
 import { AcademicPeriodDao } from '../../src/modules/academic-periods/dao/academic-period.dao.js';
 import { PeriodIesConfigDao } from '../../src/modules/academic-periods/dao/period-ies-config.dao.js';
 import {
@@ -83,7 +85,10 @@ export class TestApi {
       .overrideProvider(TransactionRunner)
       .useClass(InMemoryTransactionRunner)
       .overrideProvider(AuditLogger)
-      .useClass(NoopAuditLogger);
+      .useClass(NoopAuditLogger)
+      // No test writes to disk: the files stay in memory.
+      .overrideProvider(LocalFileStorage)
+      .useValue(new MemoryFileStorage());
     configureTestingModule?.(builder);
     const moduleRef = await builder.compile();
     const app = moduleRef.createNestApplication<NestExpressApplication>({

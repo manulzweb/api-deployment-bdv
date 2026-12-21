@@ -116,6 +116,10 @@ export class InMemoryCondonationPlanDao extends CondonationPlanDao {
     return plan?.iesId === at.iesId ? this.store.detail(plan) : null;
   }
 
+  async isCondoned(): Promise<boolean> {
+    return false;
+  }
+
   async lockBeneficiary(beneficiaryId: string): Promise<void> {
     this.store.lockedBeneficiaries.push(beneficiaryId);
   }

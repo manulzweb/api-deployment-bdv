@@ -1,5 +1,6 @@
 import { CondonationPlanStatus, Role } from '../../../common/enums/index.js';
 import {
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -42,9 +43,9 @@ export const PLAN_AUDIT_ENTITY = 'condonation_plan';
 /** Content fields as the operator sends them, before the system adds intensity. */
 type PlanContentInput = Omit<
   PlanContent,
-  'intensityHours' | 'description' | 'activities'
+  'intensityHours' | 'observations' | 'activities'
 > & {
-  description?: string | null;
+  observations?: string | null;
   activities: Array<{
     catalogItemId: string;
     description?: string | null;
@@ -86,6 +87,11 @@ export class CondonationPlansService {
     return this.transactions.run(iesId, async (tx) => {
       const at = { iesId, tx };
       await this.plans.lockBeneficiary(beneficiaryId, at);
+      if (await this.plans.isCondoned(beneficiaryId, at)) {
+        throw new ConflictException(
+          'Condonation is already closed for this beneficiary.',
+        );
+      }
       const otherPlans = await this.plans.findByBeneficiary(beneficiaryId, at);
       assertNoOverlappingPlan(content, otherPlans);
 
@@ -207,8 +213,7 @@ export class CondonationPlansService {
       periodId: input.periodId,
       modality: input.modality,
       year: input.year,
-      objectives: input.objectives,
-      description: input.description ?? null,
+      observations: input.observations ?? null,
       durationValue: input.durationValue,
       durationUnit: input.durationUnit,
       intensityHours: totalCommittedHours(activities),

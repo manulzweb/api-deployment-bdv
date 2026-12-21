@@ -17,7 +17,6 @@ export const planViewRowSchema = z.object({
   period_id: z.string(),
   modality: z.string(),
   year: z.number().int(),
-  objectives: z.string(),
   description: z.string().nullable(),
   duration_value: z.number(),
   // The view casts USER-DEFINED columns to text.
@@ -40,12 +39,11 @@ export const planViewRowSchema = z.object({
 export type PlanViewRow = z.infer<typeof planViewRowSchema>;
 
 /** Content stored in `condonation_plan_versions.content` since HU-15. */
-export const planSnapshotSchema = z.object({
+const snapshotShape = z.object({
   periodId: z.string(),
   modality: z.string(),
   year: z.number().int(),
-  objectives: z.string(),
-  description: z.string().nullable(),
+  observations: z.string().nullable(),
   durationValue: z.number(),
   durationUnit: z.enum(DurationUnit),
   intensityHours: z.number(),
@@ -59,3 +57,11 @@ export const planSnapshotSchema = z.object({
     }),
   ),
 });
+
+/** Versions stored before the rename keep the text under `description`. */
+export const planSnapshotSchema = z.preprocess((content) => {
+  if (typeof content !== 'object' || content === null) return content;
+  return 'observations' in content || !('description' in content)
+    ? content
+    : { ...content, observations: content.description };
+}, snapshotShape);

@@ -46,7 +46,7 @@ type StoredPlanWithActivities = TenantPrisma.CondonationPlanGetPayload<{
 
 /** Columns of the consolidated view, with numbers and days in plain types. */
 const VIEW_COLUMNS = Prisma.sql`
-  id, ies_id, beneficiary_id, period_id, modality, year, objectives,
+  id, ies_id, beneficiary_id, period_id, modality, year,
   description, duration_value::float8 AS duration_value, duration_unit,
   intensity_hours::float8 AS intensity_hours, start_date::text AS start_date,
   end_date::text AS end_date, status, review_notes, version, rejection_count,
@@ -121,6 +121,17 @@ export class PrismaCondonationPlanDao extends CondonationPlanDao {
     // A function call needs no table name, so it works in any IES schema.
     await tenantClient(at).$executeRaw`
       SELECT pg_advisory_xact_lock(${PLAN_LOCK_NAMESPACE}::int, hashtext(${beneficiaryId}))`;
+  }
+
+  async isCondoned(
+    beneficiaryId: string,
+    at: IesTransaction,
+  ): Promise<boolean> {
+    const beneficiary = await tenantClient(at).beneficiary.findUnique({
+      where: { id: beneficiaryId },
+      select: { status: true },
+    });
+    return beneficiary?.status === 'CONDONED';
   }
 
   async findByBeneficiary(
@@ -265,8 +276,7 @@ function toContentColumns(content: PlanContent) {
     periodId: content.periodId,
     modality: content.modality,
     year: content.year,
-    objectives: content.objectives,
-    description: content.description,
+    observations: content.observations,
     durationValue: content.durationValue,
     durationUnit: content.durationUnit,
     intensityHours: content.intensityHours,
@@ -291,8 +301,7 @@ function toPlan(iesId: string, row: StoredPlan): CondonationPlan {
     periodId: row.periodId,
     modality: row.modality,
     year: row.year,
-    objectives: row.objectives,
-    description: row.description,
+    observations: row.observations,
     durationValue: row.durationValue.toNumber(),
     durationUnit: row.durationUnit as DurationUnit,
     intensityHours: row.intensityHours?.toNumber() ?? null,
@@ -319,8 +328,7 @@ function fromViewRow(row: PlanViewRow): CondonationPlan {
     periodId: row.period_id,
     modality: row.modality,
     year: row.year,
-    objectives: row.objectives,
-    description: row.description,
+    observations: row.description,
     durationValue: row.duration_value,
     durationUnit: row.duration_unit,
     intensityHours: row.intensity_hours,

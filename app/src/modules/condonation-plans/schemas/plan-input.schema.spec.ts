@@ -11,7 +11,6 @@ const validPlan = {
   periodId: 'period-1',
   modality: 'Social service',
   year: 2026,
-  objectives: 'Objectives',
   durationValue: 12,
   durationUnit: 'WEEKS',
   startDate: '2026-08-01',

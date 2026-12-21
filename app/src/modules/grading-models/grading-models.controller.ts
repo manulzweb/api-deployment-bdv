@@ -1,4 +1,8 @@
 import {
+  createVersionSchema,
+  type CreateVersionDto,
+} from './schemas/create-version.schema.js';
+import {
   Body,
   Controller,
   Get,
@@ -157,6 +161,31 @@ export class GradingModelsController {
   ): Promise<VersionResponseDto> {
     return GradingModelMapper.toVersionResponse(
       await this.gradingModels.findVersion(id),
+    );
+  }
+
+  @Post('grading-model-versions')
+  @RequirePermission(Permission.GRADING_MODEL_CONFIGURE)
+  @ApiOperation({
+    summary: 'Copy the latest published grading model into a new draft',
+    description:
+      'Only administrators may start a revision. Existing assignments remain in force until a new version is published and assigned.',
+  })
+  @ApiCreatedResponse({
+    description: 'Independent draft with fresh component and rule identifiers.',
+    standardSchema: versionResponseSchema,
+  })
+  @ApiNotFoundResponse({ description: 'Source version not found.' })
+  @ApiConflictResponse({
+    description:
+      'The source is not the latest published version or a draft already exists.',
+  })
+  async createVersion(
+    @Body({ schema: createVersionSchema }) dto: CreateVersionDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<VersionResponseDto> {
+    return GradingModelMapper.toVersionResponse(
+      await this.gradingModels.revise(dto, user),
     );
   }
 

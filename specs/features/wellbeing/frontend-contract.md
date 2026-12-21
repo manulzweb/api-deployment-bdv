@@ -77,7 +77,7 @@ Quién elige la escala está pendiente de producto (`decisions.md`, D-3): por ah
 }
 ```
 
-Un segundo `POST` del mismo indicador en la misma ficha responde `409`: usar `PATCH`.
+Un segundo `POST` del mismo indicador en la misma ficha y ciclo responde `409`: usar `PATCH`.
 
 ### Corregir
 
@@ -167,6 +167,6 @@ Puede haber indicadores registrados antes de HU-12, con `scale: null` y nombres 
 
 ## Limitaciones actuales
 
-- Un valor por indicador y periodo; la periodicidad (por ejemplo, bimestral) está pendiente (D-2).
+- Cada ficha admite una lectura por indicador y ciclo. Sin configuración hay un solo ciclo. Los ciclos se cuentan por meses calendario desde el mes inicial del periodo en Bogotá. Riesgo usa la lectura del ciclo más reciente de cada indicador. GET /tracking-records/:trackingRecordId/wellbeing-frequency devuelve { months, cycle }. PATCH en la misma ruta requiere permiso IES_CONFIGURE y { months, reason }, con meses enteros de 1 a 12. La primera medición bloquea la configuración. Con frecuencia configurada, fuera del periodo cycle es null y registrar responde 409.
 - Cuatro indicadores; separar en seis aspectos está pendiente (D-1).
 - No hay endpoint de configuración de la escala (D-3).

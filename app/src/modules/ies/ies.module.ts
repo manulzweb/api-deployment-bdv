@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { CommonModule } from '../../common/common.module.js';
+import { StorageModule } from '../storage/storage.module.js';
 import { AssignedGradingModelAvailability } from '../grading-models/grading-model-availability.adapter.js';
 import {
   GradingModelAvailability,
@@ -11,7 +12,7 @@ import { IesDao } from './dao/ies.dao.js';
 import { PrismaIesDao } from './dao/prisma-ies.dao.js';
 
 @Module({
-  imports: [CommonModule],
+  imports: [CommonModule, StorageModule],
   controllers: [IesController],
   providers: [
     IesService,

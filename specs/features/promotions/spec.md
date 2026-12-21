@@ -31,3 +31,11 @@ Fuente: Diseño funcional v1.0 (secciones 4.5, 6 F6, 11, 13, 14.2) y análisis i
 - Aprobar o rechazar excepciones: `promotion:approve-exception` (solo `ADMIN`).
 - Consultar evaluaciones y excepciones: `promotion:run`, `promotion:approve-exception` o `reports:view` (roles institucionales; `STUDENT` recibe lista vacía/`404`).
 - Consultar historial ejecutado (`/promotions`): institucionales dentro de su alcance y `STUDENT` únicamente su propio historial.
+
+## Plan de mejora por no promoción (F6, paso 5)
+
+Cada resultado `NOT_PROMOTED` abre una alerta institucional y una tarea de mejora por estudiante, semestre y periodo en la misma transacción. La tarea se asigna inicialmente a quien ejecutó el proceso y propone revisar requisitos, acordar acciones correctivas y reevaluar el avance. La bitácora de promoción conserva las referencias. El identificador de la promoción une los tres registros en la IES y previene duplicados.
+
+`GET /promotions/:id/improvement-plan` permite consultar el plan bajo el mismo alcance del historial de promociones. Si no existe o está fuera de alcance responde 404. La alerta queda registrada para seguimiento institucional. El envío externo de notificaciones se gestiona por separado.
+
+Si el periodo siguiente se abrió antes de la promoción y la ficha sigue `OPEN`, la promoción le pone el semestre nuevo y lo registra en la bitácora.

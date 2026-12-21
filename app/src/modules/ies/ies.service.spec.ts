@@ -4,11 +4,13 @@ import { Test } from '@nestjs/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   FakeTransactionRunner,
+  MemoryFileStorage,
   RecordingAuditLogger,
 } from '../../../test/support/recording-ports.js';
 import { adminUser, operatorOf } from '../../../test/support/users.js';
 import { ScopeService } from '../auth/index.js';
 import { AuditLogger } from '../../common/ports/audit-logger.js';
+import { IesFolders } from '../../common/ports/file-storage.js';
 import { TransactionRunner } from '../../common/ports/transaction-runner.js';
 import { GradingModelAvailability } from './grading-model-availability.js';
 import { IesService } from './ies.service.js';
@@ -22,6 +24,7 @@ describe('IesService', () => {
   const scope = { assertIesAccess: vi.fn() };
   let transactions: FakeTransactionRunner;
   let audit: RecordingAuditLogger;
+  let storage: MemoryFileStorage;
   let service: IesService;
 
   const createIes = (name: string, taxId: string) =>
@@ -32,6 +35,7 @@ describe('IesService', () => {
     scope.assertIesAccess.mockReset().mockResolvedValue(undefined);
     transactions = new FakeTransactionRunner();
     audit = new RecordingAuditLogger();
+    storage = new MemoryFileStorage();
 
     const moduleRef = await Test.createTestingModule({
       providers: [
@@ -41,6 +45,7 @@ describe('IesService', () => {
         { provide: AuditLogger, useValue: audit },
         { provide: GradingModelAvailability, useValue: gradingModels },
         { provide: ScopeService, useValue: scope },
+        { provide: IesFolders, useValue: storage },
       ],
     }).compile();
     service = moduleRef.get(IesService);
@@ -57,6 +62,30 @@ describe('IesService', () => {
       { action: 'CREATE', userId: adminUser.id, entityId: created.id },
     ]);
     expect(audit.transactions).toEqual([transactions.tx]);
+  });
+
+  it('creates the storage folder of the IES, named after its NIT', async () => {
+    await createIes('Uno', 'sim-900001');
+
+    expect([...storage.folders]).toEqual(['SIM-900001']);
+  });
+
+  it('locks the NIT once the IES stores files', async () => {
+    const ies = await createIes('Uno', '111-A');
+    await storage.write({ folder: '111-A', name: 'a.pdf' }, Buffer.from('x'));
+
+    await expect(
+      service.update(ies.id, { taxId: '222-B' }, adminUser),
+    ).rejects.toThrow(ConflictException);
+    await expect(
+      service.update(ies.id, { taxId: '111-a', name: 'Dos' }, adminUser),
+    ).resolves.toMatchObject({ name: 'Dos' });
+  });
+
+  it('refuses a NIT whose folder already holds files of another IES', async () => {
+    await storage.write({ folder: '333-C', name: 'a.pdf' }, Buffer.from('x'));
+
+    await expect(createIes('Dos', '333-c')).rejects.toThrow(ConflictException);
   });
 
   it('rejects a NIT that is already registered, ignoring case', async () => {

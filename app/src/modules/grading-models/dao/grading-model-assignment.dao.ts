@@ -14,6 +14,11 @@ export interface AssignmentTarget {
 
 /** Versions in force for each IES and program (`ies_grading_models`). */
 export abstract class GradingModelAssignmentDao {
+  abstract realignOpenRecords(
+    assignment: GradingModelAssignment,
+    from: Date,
+    tx: Transaction,
+  ): Promise<{ id: string; previousVersion: string; graded: boolean }[]>;
   abstract create(
     data: NewAssignment,
     tx?: Transaction,

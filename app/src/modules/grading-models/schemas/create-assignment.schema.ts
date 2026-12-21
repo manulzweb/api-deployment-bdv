@@ -10,5 +10,6 @@ export const createAssignmentSchema = z.strictObject({
   fromPeriodId: identifierSchema,
   /** Omit it, or send null, for every program of the IES. */
   programId: identifierSchema.nullable().default(null),
+  gradedRecords: z.enum(['KEEP', 'REQUEST_REVIEW']).optional(),
   reason: reasonSchema.nullable().default(null),
 });

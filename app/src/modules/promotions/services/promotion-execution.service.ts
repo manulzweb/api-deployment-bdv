@@ -268,6 +268,10 @@ export class PromotionExecutionService {
                 previousSemester: promotion.previousSemester,
                 newSemester: promotion.newSemester,
                 result: promotion.result,
+                ...(promotion.result === PromotionResult.NOT_PROMOTED && {
+                  improvementPlanId: promotion.id,
+                  alertId: promotion.id,
+                }),
                 graduated: outcome.graduated,
                 approvedById: promotion.approvedById,
               },

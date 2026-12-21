@@ -263,6 +263,14 @@ export enum PlanReviewDecision {
   REJECT = 'REJECT',
 }
 
+export enum EvidenceFileFormat {
+  PDF = 'PDF',
+  WORD = 'WORD',
+  EXCEL = 'EXCEL',
+  PNG = 'PNG',
+  JPG = 'JPG',
+}
+
 /** Review status of an evidence (functional design F10). */
 export enum EvidenceStatus {
   PENDING = 'PENDING',

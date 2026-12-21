@@ -7,6 +7,7 @@ export type AuditedAction =
   | 'STATUS_CHANGE'
   | 'PROMOTION'
   | 'PERIOD_REOPEN'
+  | 'EVIDENCE_UPLOAD'
   | 'REPORT_EXPORT';
 
 export interface AuditEntry {

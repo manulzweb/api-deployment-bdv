@@ -1,3 +1,5 @@
+import { ClosureDao } from '../src/modules/condonation-plans/dao/closure.dao.js';
+import { ClosureService } from '../src/modules/condonation-plans/services/closure.service.js';
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -83,7 +85,6 @@ const planDto = (overrides: Partial<CreatePlanDto> = {}): CreatePlanDto => ({
   periodId: PERIOD,
   modality: 'Social service',
   year: 2026,
-  objectives: 'Support the community library.',
   durationValue: 12,
   durationUnit: DurationUnit.WEEKS,
   startDate: '2026-08-01',
@@ -141,7 +142,8 @@ describe('Condonation plans on Postgres (integration)', () => {
     await db.query(
       `INSERT INTO public.activity_catalog (id, name, is_other) VALUES
          ('activity-volunteering', 'Voluntariado', false),
-         ('activity-other', 'Otra', true)`,
+         ('activity-other', 'Otra', true)
+       ON CONFLICT DO NOTHING`,
     );
     run(['scripts/migrate-tenants.ts']);
 
@@ -162,6 +164,8 @@ describe('Condonation plans on Postgres (integration)', () => {
         AccessPolicy,
         ScopeService,
         ActivityCatalogService,
+        ClosureDao,
+        ClosureService,
         CondonationPlansService,
         PlanAccessService,
         PlanWorkflowService,
@@ -212,10 +216,11 @@ describe('Condonation plans on Postgres (integration)', () => {
 
   it('lists the catalog with "Other" last', async () => {
     const page = await catalog.findActive({ page: 1, limit: 20 });
-    expect(page.data.map((item) => item.id)).toEqual([
-      'activity-volunteering',
-      'activity-other',
-    ]);
+    const ids = page.data.map((item) => item.id);
+    // The migration loads the program's activities; the fixture adds one.
+    expect(ids).toContain('activity-workshops');
+    expect(ids).toContain('activity-volunteering');
+    expect(ids.at(-1)).toBe('activity-other');
   });
 
   it('runs the F9 flow on the IES schema and keeps the database rules', async () => {
@@ -296,6 +301,16 @@ describe('Condonation plans on Postgres (integration)', () => {
       REJECTED: 1,
     });
 
+    await executions.record(
+      plan.id,
+      {
+        planActivityId: activityId,
+        executedOn: '2026-09-11',
+        hours: 19.75,
+        description: 'Closing session',
+      },
+      operator,
+    );
     await workflow.submitReport(plan.id, operator);
     const evaluated = await workflow.evaluate(
       plan.id,
@@ -312,6 +327,44 @@ describe('Condonation plans on Postgres (integration)', () => {
       [plan.id],
     );
     expect(rows.length).toBeGreaterThanOrEqual(9);
+    const closure = app.get(ClosureService);
+    const dto = {
+      reason: 'Verified completion',
+      requirementsVerified: true,
+    } as const;
+    await expect(closure.close(plan.id, dto, operator)).rejects.toMatchObject({
+      status: 403,
+    });
+    await expect(closure.close(plan.id, dto, admin)).rejects.toMatchObject({
+      status: 409,
+    });
+    await db.query(
+      `UPDATE ${SCHEMA}.evidences SET status='ACCEPTED', reviewed_at=now(), reviewed_by_id=$1 WHERE id='ev-1'`,
+      [admin.id],
+    );
+    await expect(closure.close(plan.id, dto, admin)).rejects.toMatchObject({
+      status: 409,
+    });
+    await db.query(
+      `UPDATE ${SCHEMA}.beneficiaries SET status='GRADUATED' WHERE id=$1`,
+      [beneficiaryId],
+    );
+    const issued = await closure.close(plan.id, dto, admin);
+    expect(issued.status).toBe('CONDONED');
+    expect(await closure.read(plan.id, admin)).toEqual(issued);
+    await expect(closure.close(plan.id, dto, admin)).rejects.toMatchObject({
+      status: 409,
+    });
+    await expect(
+      plans.create(
+        planDto({ startDate: '2031-01-01', endDate: '2031-06-30' }),
+        operator,
+      ),
+    ).rejects.toMatchObject({ status: 409 });
+    await db.query(
+      `UPDATE ${SCHEMA}.beneficiaries SET status='ACTIVE' WHERE id=$1`,
+      [beneficiaryId],
+    );
   });
 
   it('refuses an overlap with an active plan inside the advisory lock', async () => {

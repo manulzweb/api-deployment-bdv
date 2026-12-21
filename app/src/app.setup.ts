@@ -156,6 +156,7 @@ function corsOptions(origins: string[], production: boolean): CorsOptions {
           );
         },
     credentials: true,
+    exposedHeaders: ['Content-Disposition', 'Location'],
     methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: [
       'Content-Type',

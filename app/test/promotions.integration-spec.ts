@@ -1,3 +1,6 @@
+import { TenantTransactionRunner } from '../src/common/ports/tenant-transaction-runner.js';
+import { PromotionDao } from '../src/modules/promotions/dao/promotion.dao.js';
+import { ImprovementService } from '../src/modules/promotions/services/improvement.service.js';
 import { execFileSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -403,6 +406,34 @@ describe('Promotions on Postgres (integration)', () => {
       operator,
     );
     expect(period2Records.data).toHaveLength(2);
+
+    const held = await app.get(TenantTransactionRunner).run(IES_ID, (tx) =>
+      app.get(PromotionDao).createPromotionInIes(
+        IES_ID,
+        {
+          beneficiaryId: BEN_ADVANCE_ID,
+          periodId: period2.id,
+          trackingRecordId: null,
+          previousSemester: 3,
+          newSemester: 3,
+          result: PromotionResult.NOT_PROMOTED,
+          evaluatedRules: [],
+          notes: null,
+          registeredById: operator.id,
+          approvedById: null,
+        },
+        tx,
+      ),
+    );
+    expect(
+      await app.get(ImprovementService).read(held.id, operator),
+    ).toMatchObject({
+      id: held.id,
+      status: 'OPEN',
+      alertId: held.id,
+      semester: 3,
+      assigneeId: operator.id,
+    });
 
     // Duplicate single execution triggers 409 Conflict cleanly.
     await expect(

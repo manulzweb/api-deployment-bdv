@@ -27,6 +27,7 @@ describe('Grading models (e2e)', () => {
   let api: TestApi;
   let admin: ApiSession;
   let templates: Template[];
+  const assignments = new InMemoryGradingModelAssignmentDao();
   const closedPeriods = new InMemoryClosedPeriodDao();
 
   const bodyOf = (key: string, code: string) => {
@@ -66,7 +67,7 @@ describe('Grading models (e2e)', () => {
         .overrideProvider(GradingModelDao)
         .useClass(InMemoryGradingModelDao)
         .overrideProvider(GradingModelAssignmentDao)
-        .useClass(InMemoryGradingModelAssignmentDao)
+        .useValue(assignments)
         .overrideProvider(ClosedPeriodDao)
         .useValue(closedPeriods)
         // Programs are covered by their own tests; no program exists here.
@@ -82,6 +83,45 @@ describe('Grading models (e2e)', () => {
     templates = (response.body as { data: Template[] }).data;
   });
 
+  it('requires a documented decision for open records with grades', async () => {
+    const versionId = await createVersion('M1', 'graded_review');
+    await admin
+      .post(`/grading-model-versions/${versionId}/publish`)
+      .expect(200);
+    const fromPeriodId = await createPeriod('2027-09');
+    assignments.records = [
+      { id: 'existing', previousVersion: 'prior', graded: true },
+    ];
+    try {
+      for (const [taxId, decision, status] of [
+        ['900100831', {}, 409],
+        [
+          '900100832',
+          { gradedRecords: 'KEEP', reason: 'Keep current grades' },
+          201,
+        ],
+        [
+          '900100833',
+          {
+            gradedRecords: 'REQUEST_REVIEW',
+            reason: 'Review before migration',
+          },
+          201,
+        ],
+      ] as const) {
+        const iesId = await createIes(taxId);
+        await admin
+          .post(`/ies/${iesId}/grading-model-assignments`, {
+            versionId,
+            fromPeriodId,
+            ...decision,
+          })
+          .expect(status);
+      }
+    } finally {
+      assignments.records = [];
+    }
+  });
   afterAll(() => api?.close());
 
   it('rejects requests without a token', async () => {
@@ -255,5 +295,27 @@ describe('Grading models (e2e)', () => {
         fromPeriodId,
       })
       .expect(403);
+  });
+
+  it('creates an independent revision once and retains the published source', async () => {
+    const sourceVersionId = await createVersion('M1', 'revision_m1');
+    const body = { sourceVersionId, reason: 'Revise the next term' };
+    const route = '/grading-model-versions';
+    await admin.post(route, body).expect(409);
+    await admin.post(`${route}/${sourceVersionId}/publish`).expect(200);
+    const operator = await api.signInAs(
+      Role.IES_OPERATOR,
+      await createIes('900100299'),
+    );
+    await operator.post(route, body).expect(403);
+    const draft = await admin.post(route, body).expect(201);
+    expect(draft.body).toMatchObject({
+      version: 2,
+      status: 'DRAFT',
+      sourceVersionId,
+    });
+    await admin.post(route, body).expect(409);
+    const original = await admin.get(`${route}/${sourceVersionId}`).expect(200);
+    expect(original.body).toMatchObject({ version: 1, status: 'PUBLISHED' });
   });
 });

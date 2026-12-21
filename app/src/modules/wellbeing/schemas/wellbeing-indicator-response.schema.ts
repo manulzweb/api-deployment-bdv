@@ -9,6 +9,7 @@ export const wellbeingIndicatorResponseSchema = z.strictObject({
   id: z.string(),
   iesId: z.string(),
   trackingRecordId: z.string(),
+  cycle: z.int().positive(),
   beneficiaryId: z.string(),
   periodId: z.string(),
   dimension: z.enum(WellbeingDimension),

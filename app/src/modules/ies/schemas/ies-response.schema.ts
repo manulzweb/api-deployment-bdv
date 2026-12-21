@@ -7,6 +7,8 @@ export const iesStatusSchema = z.enum(IesStatus);
 
 export const iesResponseSchema = createIesSchema.extend({
   id: z.string(),
+  // Read as stored: older records may predate the input rule.
+  taxId: z.string(),
   contactInfo: createIesSchema.shape.contactInfo.unwrap(),
   status: iesStatusSchema,
   delegatesGradingModel: z.boolean(),

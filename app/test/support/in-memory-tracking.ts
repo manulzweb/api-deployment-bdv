@@ -225,6 +225,18 @@ export class InMemoryTrackingRecordDao extends TrackingRecordDao {
     return this.toBundle(record);
   }
 
+  async updateSemester(
+    _iesId: string,
+    id: string,
+    semester: number,
+  ): Promise<TrackingRecordBundle> {
+    const record = this.records.get(id);
+    if (!record) throw new Error(`Record "${id}" missing.`);
+    const updated: TrackingRecord = { ...record, semester };
+    this.records.set(id, updated);
+    return this.toBundle(updated);
+  }
+
   async createManyForPeriod(
     iesId: string,
     records: NewTrackingRecord[],

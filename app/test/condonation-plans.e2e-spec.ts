@@ -11,6 +11,8 @@ import { CondonationPlanDao } from '../src/modules/condonation-plans/dao/condona
 import { PlanVersionDao } from '../src/modules/condonation-plans/dao/plan-version.dao.js';
 import { PeriodDirectory } from '../src/modules/condonation-plans/period-directory.js';
 import { PlanExecutionController } from '../src/modules/condonation-plans/plan-execution.controller.js';
+import { ClosureDao } from '../src/modules/condonation-plans/dao/closure.dao.js';
+import { ClosureService } from '../src/modules/condonation-plans/services/closure.service.js';
 import { PlanWorkflowController } from '../src/modules/condonation-plans/plan-workflow.controller.js';
 import { activityCatalogListResponseSchema } from '../src/modules/condonation-plans/schemas/activity-catalog-response.schema.js';
 import { executionResponseSchema } from '../src/modules/condonation-plans/schemas/execution-response.schema.js';
@@ -61,6 +63,8 @@ const audit = new RecordingAuditLogger();
     PlanExecutionController,
   ],
   providers: [
+    ClosureService,
+    { provide: ClosureDao, useValue: { find: async () => null } },
     ActivityCatalogService,
     CondonationPlansService,
     PlanAccessService,
@@ -90,7 +94,6 @@ const planBody = (overrides: object = {}) => ({
   periodId: 'period-1',
   modality: 'Social service',
   year: 2026,
-  objectives: 'Support the community library.',
   durationValue: 12,
   durationUnit: 'WEEKS',
   startDate: '2026-08-01',
@@ -370,6 +373,20 @@ describe('Condonation plans (e2e)', () => {
       });
 
       await student.get(`/condonation-plans/${plan.id}`).expect(200);
+      const closePath = `/condonation-plans/${plan.id}/close`;
+      const confirmation = {
+        reason: 'Program review',
+        requirementsVerified: true,
+      };
+      await student.post(closePath, confirmation).expect(403);
+      await supervisor.post(closePath, confirmation).expect(403);
+      await admin
+        .post(closePath, { reason: 'Pending verification' })
+        .expect(400);
+      await admin.post(closePath, confirmation).expect(409);
+      await otherOperator
+        .get(`/condonation-plans/${plan.id}/closure`)
+        .expect(404);
       const differentInstitution = await api.signInAs(
         Role.STUDENT,
         'other-institution',

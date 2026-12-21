@@ -8,6 +8,7 @@ import type { Transaction } from '../../../common/ports/transaction-runner.js';
 import type { WellbeingIndicator } from '../wellbeing.types.js';
 
 export interface NewWellbeingIndicator {
+  cycle: number;
   trackingRecordId: string;
   dimension: WellbeingDimension;
   indicator: string;
@@ -41,6 +42,18 @@ export interface WellbeingHistoryFilter {
 
 /** Wellbeing indicators of the tracking records, in the schema of one IES. */
 export abstract class WellbeingIndicatorDao {
+  abstract frequency(
+    iesId: string,
+    id: string,
+    tx?: Transaction,
+  ): Promise<{ months: number | null; startDate: Date; endDate: Date }>;
+  abstract setFrequency(
+    iesId: string,
+    id: string,
+    months: number,
+    tx: Transaction,
+  ): Promise<boolean>;
+
   /**
    * Locks the period and its configuration for the IES with FOR SHARE until
    * the transaction ends and returns whether either is closed. Closing the
@@ -65,6 +78,7 @@ export abstract class WellbeingIndicatorDao {
     trackingRecordId: string,
     indicator: string,
     tx: Transaction,
+    cycle: number,
   ): Promise<WellbeingIndicator | null>;
 
   /** Throws a 409 when the record already has that indicator. */

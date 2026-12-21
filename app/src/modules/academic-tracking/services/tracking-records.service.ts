@@ -4,7 +4,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { AuthUser } from '../../../common/decorators/index.js';
-import { BeneficiaryStatus } from '../../../common/enums/index.js';
+import {
+  BeneficiaryStatus,
+  TrackingRecordStatus,
+} from '../../../common/enums/index.js';
 import { AuditLogger } from '../../../common/ports/audit-logger.js';
 import type { Transaction } from '../../../common/ports/transaction-runner.js';
 import { AuditAction } from '../../../generated/prisma/enums.js';
@@ -92,8 +95,9 @@ export class TrackingRecordsService {
       tx,
     );
     if (existing) {
+      const current = await this.alignSemester(existing, params, tx);
       return {
-        detail: await this.context.enrichDetail(existing),
+        detail: await this.context.enrichDetail(current),
         created: false,
       };
     }
@@ -171,6 +175,46 @@ export class TrackingRecordsService {
       );
     }
     return this.trackingDao.findCutoffHistory(cutoffId);
+  }
+
+  /**
+   * A period that opened before the promotion already holds a record with the
+   * previous semester: an OPEN one takes the new semester.
+   */
+  private async alignSemester(
+    bundle: TrackingRecordBundle,
+    params: { iesId: string; semester: number; userId: string },
+    existingTx?: Transaction,
+  ): Promise<TrackingRecordBundle> {
+    const { record } = bundle;
+    if (record.status !== TrackingRecordStatus.OPEN) return bundle;
+    if (record.semester === params.semester) return bundle;
+
+    const write = async (tx: Transaction) => {
+      const updated = await this.trackingDao.updateSemester(
+        params.iesId,
+        record.id,
+        params.semester,
+        tx,
+      );
+      await this.audit.record(
+        {
+          userId: params.userId,
+          action: AuditAction.UPDATE,
+          entity: TRACKING_RECORD_AUDIT_ENTITY,
+          entityId: record.id,
+          iesId: params.iesId,
+          studentId: record.beneficiaryId,
+          oldValue: { semester: record.semester },
+          newValue: { semester: params.semester },
+        },
+        tx,
+      );
+      return updated;
+    };
+    return existingTx
+      ? write(existingTx)
+      : this.context.runInIes(params.iesId, write);
   }
 
   private async insertTrackingRecord(

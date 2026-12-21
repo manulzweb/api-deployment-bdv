@@ -34,3 +34,5 @@ eslint.config.mjs
 commitlint.config.mjs
 cspell.json
 knip.jsonc
+
+storage/
