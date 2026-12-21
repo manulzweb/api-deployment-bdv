@@ -91,7 +91,8 @@
                 "PROMOTION",
                 "PERIOD_REOPEN",
                 "EVIDENCE_UPLOAD",
-                "REPORT_EXPORT"
+                "REPORT_EXPORT",
+                "EVIDENCE_DOWNLOAD"
               ]
             }
           },
@@ -182,7 +183,8 @@
                               "PROMOTION",
                               "PERIOD_REOPEN",
                               "EVIDENCE_UPLOAD",
-                              "REPORT_EXPORT"
+                              "REPORT_EXPORT",
+                              "EVIDENCE_DOWNLOAD"
                             ]
                           },
                           "entity": {
@@ -18925,7 +18927,8 @@
                               "PROMOTION",
                               "PERIOD_REOPEN",
                               "EVIDENCE_UPLOAD",
-                              "REPORT_EXPORT"
+                              "REPORT_EXPORT",
+                              "EVIDENCE_DOWNLOAD"
                             ]
                           },
                           "changedById": {
@@ -30408,7 +30411,7 @@
     },
     "/api/v1/beneficiaries/{beneficiaryId}/evidences/{evidenceId}/review": {
       "patch": {
-        "description": "Accepts or rejects a PENDING evidence with a comment.",
+        "description": "Accepts or rejects a PENDING evidence. The comment is required to reject and optional to accept.",
         "operationId": "EvidencesController_review_v1",
         "parameters": [
           {
@@ -30449,7 +30452,7 @@
                     "maxLength": 1000
                   }
                 },
-                "required": ["status", "comment"],
+                "required": ["status"],
                 "additionalProperties": false
               }
             }
@@ -30473,6 +30476,14 @@
                       "minLength": 1
                     },
                     "planId": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "interviewId": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "trackingRecordId": {
                       "nullable": true,
                       "type": "string"
                     },
@@ -30543,6 +30554,8 @@
                     "id",
                     "beneficiaryId",
                     "planId",
+                    "interviewId",
+                    "trackingRecordId",
                     "previousEvidenceId",
                     "reviewComment",
                     "reviewedAt",
@@ -30574,7 +30587,7 @@
             }
           },
           "403": {
-            "description": "Requires one of these permissions: ies:configure.",
+            "description": "Requires one of these permissions: plan:approve.",
             "content": {
               "application/json": {
                 "schema": {
@@ -30605,7 +30618,7 @@
     },
     "/api/v1/beneficiaries/{beneficiaryId}/evidences": {
       "post": {
-        "description": "Stores a file of a beneficiary in the folder of its IES. Allowed files: .pdf, .docx, .png, .jpg, .jpeg, at most 10 MiB. The extension, the declared content type and the content itself must agree.",
+        "description": "Stores a file of a beneficiary in the folder of its IES. Allowed files: .pdf, .doc, .docx, .xls, .xlsx, .png, .jpg, .jpeg, at most 10 MiB. The extension, the declared content type and the content itself must agree; Every file is scanned for malware, and PDF or Office files with active content (scripts, macros, embedded objects or files, external references, DDE) or that cannot be inspected are refused. A plan, interview or tracking record must be of the same beneficiary and period. A new version (`previousEvidenceId`) replaces the latest version of the same evidence and keeps the previous ones.",
         "operationId": "EvidencesController_upload_v1",
         "parameters": [
           {
@@ -30627,6 +30640,16 @@
                 "type": "object",
                 "properties": {
                   "planId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "interviewId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "trackingRecordId": {
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 64
@@ -30680,6 +30703,14 @@
                       "nullable": true,
                       "type": "string"
                     },
+                    "interviewId": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "trackingRecordId": {
+                      "nullable": true,
+                      "type": "string"
+                    },
                     "previousEvidenceId": {
                       "nullable": true,
                       "type": "string"
@@ -30747,6 +30778,8 @@
                     "id",
                     "beneficiaryId",
                     "planId",
+                    "interviewId",
+                    "trackingRecordId",
                     "previousEvidenceId",
                     "reviewComment",
                     "reviewedAt",
@@ -30776,7 +30809,7 @@
             }
           },
           "400": {
-            "description": "Missing file, an extension that is not allowed, or a content type or content that does not match the extension.",
+            "description": "Missing file, an extension that is not allowed, a content type or content that does not match the extension, active content, or malware.",
             "content": {
               "application/json": {
                 "schema": {
@@ -30815,6 +30848,16 @@
               }
             }
           },
+          "409": {
+            "description": "The plan does not accept evidences in its status (only DRAFT, REJECTED, APPROVED and IN_PROGRESS do), the beneficiary is CONDONED, or the previous evidence already has a newer version.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "413": {
             "description": "The file exceeds 10 MiB.",
             "content": {
@@ -30824,6 +30867,27 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "8 uploads are already being checked on this server instance, or the account sent more than 60 requests in a minute; nothing was read. Retry after the seconds in Retry-After.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The malware scanner cannot check files right now; nothing was stored."
           }
         },
         "security": [
@@ -30906,6 +30970,14 @@
                             "nullable": true,
                             "type": "string"
                           },
+                          "interviewId": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "trackingRecordId": {
+                            "nullable": true,
+                            "type": "string"
+                          },
                           "previousEvidenceId": {
                             "nullable": true,
                             "type": "string"
@@ -30973,6 +31045,8 @@
                           "id",
                           "beneficiaryId",
                           "planId",
+                          "interviewId",
+                          "trackingRecordId",
                           "previousEvidenceId",
                           "reviewComment",
                           "reviewedAt",
@@ -31125,6 +31199,14 @@
                       "nullable": true,
                       "type": "string"
                     },
+                    "interviewId": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "trackingRecordId": {
+                      "nullable": true,
+                      "type": "string"
+                    },
                     "previousEvidenceId": {
                       "nullable": true,
                       "type": "string"
@@ -31192,6 +31274,8 @@
                     "id",
                     "beneficiaryId",
                     "planId",
+                    "interviewId",
+                    "trackingRecordId",
                     "previousEvidenceId",
                     "reviewComment",
                     "reviewedAt",
@@ -31288,7 +31372,19 @@
                   "format": "binary"
                 }
               },
+              "application/msword": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
               "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/vnd.ms-excel": {
                 "schema": {
                   "type": "string",
                   "format": "binary"
