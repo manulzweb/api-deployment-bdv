@@ -474,8 +474,7 @@ model CondonationPlan {
   periodId       String                @map("period_id")
   modality       String                @db.VarChar(100)
   year           Int
-  /// Removed from the API; the column keeps the text of older plans.
-  objectives     String?
+  /// Free text of the plan; it also holds the objectives of older plans.
   observations   String?               @map("description")
   durationValue  Decimal               @map("duration_value") @db.Decimal(7, 2)
   durationUnit   DurationUnit          @map("duration_unit")
