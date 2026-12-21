@@ -162,8 +162,17 @@ export class PrismaBeneficiaryDao extends BeneficiaryDao {
 
   /** The document index is public; the tenant transaction cannot reach it. */
   async isDocumentNumberRegistered(documentNumber: string): Promise<boolean> {
-    const entry = await this.prisma.beneficiaryIndex.findUnique({
-      where: { documentNumber },
+    const entry = await this.prisma.beneficiaryIndex.findFirst({
+      where: {
+        documentNumber: {
+          in: [
+            documentNumber,
+            /^\d+$/.test(documentNumber)
+              ? documentNumber.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+              : documentNumber,
+          ],
+        },
+      },
       select: { beneficiaryId: true },
     });
     return entry !== null;

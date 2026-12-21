@@ -1780,6 +1780,53 @@
         "tags": ["Beneficiaries"]
       }
     },
+    "/api/v1/beneficiaries/import/template": {
+      "get": {
+        "description": "Download the Spanish beneficiary template with IES tax ID and program name. Legacy English headers and IDs remain supported.",
+        "operationId": "BeneficiaryImportController_downloadTemplate_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "description": "Missing, invalid or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires one of these permissions: students:manage.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Download the beneficiary import template",
+        "tags": ["Beneficiaries"]
+      }
+    },
     "/api/v1/beneficiaries/import/validate": {
       "post": {
         "description": "Checks every row of the workbook with the same template and registration rules as the import, and reports the rows it would reject. Nothing is stored: no beneficiaries, accounts or audit entries. The data can change before the import, so the import checks every row again.",

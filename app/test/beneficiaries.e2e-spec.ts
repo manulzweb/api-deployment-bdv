@@ -1,3 +1,4 @@
+import { ProgramsService } from '../src/modules/programs/programs.service.js';
 import { request as httpRequest } from 'node:http';
 import { Module } from '@nestjs/common';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -68,6 +69,7 @@ const invitation = {
   providers: [
     BeneficiariesService,
     BeneficiaryImportService,
+    { provide: ProgramsService, useValue: {} },
     { provide: BeneficiaryDao, useValue: dao },
     { provide: TenantTransactionRunner, useValue: transactions },
     { provide: IesDirectory, useClass: IesServiceDirectory },
@@ -904,5 +906,17 @@ describe('Beneficiaries (e2e)', () => {
         expect(dao.rows.size).toBe(stored);
       });
     });
+  });
+
+  it('downloads the template only for authorized staff', async () => {
+    const supervisor = await api.signInAs(Role.SUPERVISOR);
+    await supervisor.get('/beneficiaries/import/template').expect(403);
+    const response = await admin
+      .get('/beneficiaries/import/template')
+      .responseType('blob')
+      .expect(200);
+    expect(response.headers['content-disposition']).toContain(
+      'beneficiarios.xlsx',
+    );
   });
 });

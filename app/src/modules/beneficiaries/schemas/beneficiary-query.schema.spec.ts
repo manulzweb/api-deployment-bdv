@@ -10,6 +10,21 @@ describe('BeneficiaryQuerySchema', () => {
     expect(result.limit).toBe(20);
   });
 
+  it('searches active beneficiaries without an implicit sex filter', () => {
+    const query = beneficiaryQuerySchema.parse({
+      search: 'est',
+      status: 'ACTIVE',
+    });
+    expect(query.sex).toBeUndefined();
+  });
+
+  it.each(['MALE', 'FEMALE', 'OTHER', 'NOT_REPORTED'])(
+    'preserves the explicit sex filter %s',
+    (sex) => {
+      expect(beneficiaryQuerySchema.parse({ sex }).sex).toBe(sex);
+    },
+  );
+
   it('should transform pagination values', () => {
     const result = beneficiaryQuerySchema.parse({
       page: '2',
