@@ -1,10 +1,25 @@
 import {
+  BeneficiaryStatus,
   RiskAggregation,
   RiskDimension as D,
   RiskLevel as L,
   RuleOperator as Op,
 } from '../../../common/enums/index.js';
 import type { Indicator, RiskPolicy, RiskRule } from '../risk.types.js';
+
+/** Beneficiary statuses whose risk can be recalculated by hand. */
+export const RISK_TRACKED_STATUSES: readonly BeneficiaryStatus[] = [
+  BeneficiaryStatus.ACTIVE,
+  BeneficiaryStatus.DEFERRED,
+  BeneficiaryStatus.SUSPENDED,
+];
+
+/** Rejected condonation reports of a plan. */
+const REJECTIONS_HIGH = 2;
+const REJECTIONS_MODERATE = 1;
+// Provisional: the functional design sets no band for interviews.
+const INTERVIEWS_MODERATE = 3;
+const INTERVIEWS_LOW = 1;
 
 export const initialPolicy: RiskPolicy = {
   mode: RiskAggregation.WORST,
@@ -37,6 +52,20 @@ function severity(dimension: D, indicator: Indicator): RiskRule[] {
     { dimension, indicator, operator: Op.GTE, value: 2, level: L.MODERATE },
     { dimension, indicator, operator: Op.GTE, value: 1, level: L.LOW },
   ];
+}
+
+function atLeast(
+  dimension: D,
+  indicator: Indicator,
+  bands: [number, Exclude<L, L.NO_DATA>][],
+): RiskRule[] {
+  return bands.map(([value, level]) => ({
+    dimension,
+    indicator,
+    operator: Op.GTE,
+    value,
+    level,
+  }));
 }
 
 /** Provisional bands. A configured indicator replaces its entire fallback band. */
@@ -79,10 +108,25 @@ export const baseline: RiskRule[] = [
     value: 1,
     level: L.MODERATE,
   },
+  {
+    dimension: D.ACADEMIC,
+    indicator: 'not_promoted',
+    operator: Op.EQ,
+    value: 1,
+    level: L.HIGH,
+  },
   ...severity(D.WELLBEING, 'self_report'),
+  ...atLeast(D.WELLBEING, 'interviews', [
+    [INTERVIEWS_MODERATE, L.MODERATE],
+    [INTERVIEWS_LOW, L.LOW],
+  ]),
   ...below(D.WELLBEING, 'wellbeing', [2, 3, 4]),
   ...below(D.LIFE_PROJECT, 'life_project', [2, 3, 4]),
   ...severity(D.CONDONATION, 'plan_status'),
+  ...atLeast(D.CONDONATION, 'rejections', [
+    [REJECTIONS_HIGH, L.HIGH],
+    [REJECTIONS_MODERATE, L.MODERATE],
+  ]),
   ...below(D.CONDONATION, 'hours_pct', [50, 75, 100]),
   {
     dimension: D.CONDONATION,

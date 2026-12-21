@@ -68,6 +68,13 @@ export class InMemoryIesDao extends IesDao {
 }
 
 export class InMemoryAcademicPeriodDao extends AcademicPeriodDao {
+  /** Window names that already have self-reports, by period id. */
+  readonly answeredWindows = new Map<string, string[]>();
+
+  async answeredSelfReportWindows(periodId: string) {
+    return this.answeredWindows.get(periodId) ?? [];
+  }
+
   async hasCalendarTargets() {
     return true;
   }

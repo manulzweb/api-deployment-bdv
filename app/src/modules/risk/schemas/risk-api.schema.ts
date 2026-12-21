@@ -1,8 +1,10 @@
 import { z } from 'zod';
 import {
+  RiskAggregation,
   RiskDimension,
   RiskLevel,
   RiskTrend,
+  RuleOperator,
 } from '../../../common/enums/index.js';
 import {
   identifierSchema,
@@ -41,6 +43,48 @@ export const currentRiskSchema = z.strictObject({
   assessments: z.array(assessmentSchema),
 });
 export const riskHistorySchema = pageResponseSchema(assessmentSchema);
+export const explanationQuery = z.strictObject({ periodId: identifierSchema });
+const level = z.enum(RiskLevel);
+export const explanationSchema = z.strictObject({
+  beneficiaryId: z.string(),
+  periodId: z.string(),
+  calculatedAt: z.iso.datetime(),
+  overall: z.strictObject({
+    level,
+    score: z.number().nullable(),
+    mode: z.enum(RiskAggregation).nullable(),
+    contributions: z.array(
+      z.strictObject({
+        dimension: z.enum(RiskDimension),
+        level,
+        weight: z.number(),
+      }),
+    ),
+    criticalReasons: z.array(z.string()),
+  }),
+  dimensions: z.array(
+    z.strictObject({
+      dimension: z.enum(RiskDimension),
+      level,
+      score: z.number().nullable(),
+      indicators: z.array(
+        z.strictObject({
+          indicator: z.string(),
+          actual: z.number(),
+          level,
+          /** Threshold that set the level; null when none matched. */
+          rule: z
+            .strictObject({
+              operator: z.enum(RuleOperator),
+              value: z.number(),
+              level,
+            })
+            .nullable(),
+        }),
+      ),
+    }),
+  ),
+});
 export const policiesSchema = z.strictObject({
   baseline: z.array(ruleSchema),
   global: riskPolicySchema,

@@ -44,13 +44,13 @@ it('enforces database constraints, triggers, seed idempotency and consolidated v
 
   const pool = new pg.Pool({ connectionString: databaseUrl });
   try {
-    // All 18 consolidated views exist and expose seeded active IES data.
+    // All 19 consolidated views exist and expose seeded active IES data.
     const views = await pool.query<{ table_name: string }>(
       `SELECT table_name FROM information_schema.views
        WHERE table_schema = 'public' AND table_name LIKE 'v_%'
        ORDER BY table_name`,
     );
-    expect(views.rows).toHaveLength(18);
+    expect(views.rows).toHaveLength(19);
     const consolidatedBeneficiaries = await pool.query<{
       document_number: string;
     }>(

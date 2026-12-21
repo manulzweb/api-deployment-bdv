@@ -1,3 +1,4 @@
+import { BeneficiaryStatus } from '../../src/common/enums/index.js';
 import {
   RiskDao,
   type RiskContext,
@@ -69,6 +70,10 @@ export class InMemoryRiskDao extends RiskDao {
       total: rows.length,
     };
   }
+  readonly statuses = new Map<string, BeneficiaryStatus>();
+  async statusOf(beneficiaryId: string) {
+    return this.statuses.get(beneficiaryId) ?? BeneficiaryStatus.ACTIVE;
+  }
   async load({
     iesId,
     beneficiaryId,
@@ -108,6 +113,7 @@ export class InMemoryRiskDao extends RiskDao {
         scale: { min: 0, max: 5 },
         interviews: 0,
         report: null,
+        promotion: null,
         plans: [],
       },
     };
@@ -120,6 +126,9 @@ export class InMemoryRiskDao extends RiskDao {
   }
   async pending() {
     return [];
+  }
+  async fail() {
+    return null;
   }
   async finish() {
     throw new Error('No jobs are scheduled by this fixture.');

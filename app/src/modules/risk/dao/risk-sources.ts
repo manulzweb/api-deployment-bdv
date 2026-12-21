@@ -1,11 +1,14 @@
+import { Logger } from '@nestjs/common';
 import {
   Prisma,
   EvidenceStatus,
+  CutoffGradeStatus,
 } from '../../../generated/prisma-tenant/client.js';
 import type { RiskTarget } from '../risk.types.js';
 import { ruleSchema, riskPolicySchema } from '../schemas/risk-policy.schema.js';
 
 type Client = Prisma.TransactionClient;
+const logger = new Logger('RiskSources');
 const nullableNumber = (value: Prisma.Decimal | null) =>
   value === null ? null : value.toNumber();
 const selectSheet = {
@@ -23,6 +26,11 @@ const selectSheet = {
     distinct: ['indicator' as const],
   },
   subjects: { select: { status: true } },
+  _count: {
+    select: {
+      cutoffGrades: { where: { status: CutoffGradeStatus.SUBMITTED } },
+    },
+  },
 } satisfies Prisma.TrackingRecordSelect;
 
 function toAcademic(
@@ -39,6 +47,7 @@ function toAcademic(
     status: row.academicStatus,
     subjects: row.subjects.map((item) => item.status),
     indicators: row.wellbeingIndicators,
+    cutoffs: row._count.cutoffGrades,
   };
 }
 
@@ -89,15 +98,22 @@ async function readSettings(
     { scope: string; settings: unknown }[]
   >`
  SELECT scope,settings FROM public.risk_policies WHERE ies_id IS NULL OR ies_id=${iesId}`;
-  const rules = await client.$queryRaw<{ versionId: string | null }[]>`
- SELECT version_id AS "versionId", dimension::text, indicator, operator, value::float8,
+  const rules = await client.$queryRaw<
+    { id: string; versionId: string | null }[]
+  >`
+ SELECT id, version_id AS "versionId", dimension::text, indicator, operator, value::float8,
  level::text,weight::float8 FROM public.risk_rules
  WHERE version_id IS NULL OR version_id=${versionId} ORDER BY id`;
   const [scale] = await client.$queryRaw<{ min: number; max: number }[]>`
  SELECT scale_min::float8 AS min,scale_max::float8 AS max FROM public.grading_model_versions WHERE id=${versionId}`;
-  const parsed = rules.flatMap(({ versionId: id, ...row }) => {
+  const parsed = rules.flatMap(({ id, versionId: version, ...row }) => {
     const result = ruleSchema.safeParse(row);
-    return result.success ? [{ id, rule: result.data }] : [];
+    if (result.success) return [{ version, rule: result.data }];
+    // A rule edited outside the API must not stop the calculation.
+    logger.warn(
+      `Risk rule ${id} ignored: ${JSON.stringify(result.error.issues)}`,
+    );
+    return [];
   });
   return {
     scale: scale ?? null,
@@ -107,8 +123,8 @@ async function readSettings(
     localPolicy: riskPolicySchema
       .optional()
       .parse(policies.find((p) => p.scope !== 'global')?.settings),
-    globalRules: parsed.filter((r) => r.id === null).map((r) => r.rule),
-    versionRules: parsed.filter((r) => r.id !== null).map((r) => r.rule),
+    globalRules: parsed.filter((r) => r.version === null).map((r) => r.rule),
+    versionRules: parsed.filter((r) => r.version !== null).map((r) => r.rule),
   };
 }
 
@@ -126,7 +142,13 @@ export async function readSources(client: Client, target: RiskTarget) {
     orderBy: [{ submittedAt: 'desc' }, { id: 'desc' }],
     select: { trend: true },
   });
+  const promotion = await client.promotion.findFirst({
+    where,
+    orderBy: { createdAt: 'desc' },
+    select: { result: true },
+  });
   const sources = {
+    promotion: promotion?.result ?? null,
     academic: toAcademic(sheet),
     scale,
     report: report?.trend ?? null,

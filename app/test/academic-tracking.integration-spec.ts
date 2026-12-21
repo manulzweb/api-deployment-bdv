@@ -5,6 +5,8 @@ import { RiskPolicyModule } from '../src/modules/risk/risk-policy.module.js';
 import { RiskPolicyService } from '../src/modules/risk/services/risk-policy.service.js';
 import { initialPolicy } from '../src/modules/risk/rules/risk-defaults.js';
 import { RiskEngine } from '../src/modules/risk/services/risk-engine.service.js';
+import { RiskOverviewModule } from '../src/modules/risk/risk-overview.module.js';
+import { RiskOverviewService } from '../src/modules/risk/services/risk-overview.service.js';
 import { DashboardModule } from '../src/modules/dashboard/dashboard.module.js';
 import { DashboardService } from '../src/modules/dashboard/dashboard.service.js';
 import { execFileSync } from 'node:child_process';
@@ -25,10 +27,11 @@ import {
   Wait,
   type StartedTestContainer,
 } from 'testcontainers';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   AcademicStatus,
   CutoffGradeStatus,
+  FollowUpStatus,
   RiskDimension,
   TrackingRecordStatus,
 } from '../src/common/enums/index.js';
@@ -191,6 +194,7 @@ describe('Academic tracking on Postgres (integration)', () => {
         AcademicTrackingModule,
         DashboardModule,
         RiskPolicyModule,
+        RiskOverviewModule,
       ],
     }).compile();
 
@@ -310,6 +314,27 @@ describe('Academic tracking on Postgres (integration)', () => {
       newValue: expect.objectContaining({ grade: 4.7 }),
     });
 
+    // Saving a draft changes neither the estimate nor the risk.
+    await app.get(RiskWorker).drain();
+    const riskRows = async () => {
+      const { rows } = await db.query(
+        `SELECT (SELECT count(*) FROM ${IES_SCHEMA}.risk_assessments) AS assessments,
+                (SELECT count(*) FROM ${IES_SCHEMA}.alerts) AS alerts`,
+      );
+      return rows;
+    };
+    const before = await riskRows();
+    const estimate = (await tracking.findOne(recordId, operator)).record
+      .estimatedGrade;
+    const draft = await cutoffs.upsertCutoffGrade(
+      recordId,
+      { componentId: cut2.id, grade: 0.5, notGraded: false, submit: false },
+      operator,
+    );
+    expect(draft.detail.record.estimatedGrade).toBe(estimate);
+    await app.get(RiskWorker).drain();
+    expect(await riskRows()).toEqual(before);
+
     const c2 = await cutoffs.upsertCutoffGrade(
       recordId,
       {
@@ -419,6 +444,59 @@ describe('Academic tracking on Postgres (integration)', () => {
     const high = await dashboard.analytics({ periodId: period.id }, operator);
     expect(high.risk.high).toBe(1);
     expect(high.byInstitution[0].highRisk).toBe(1);
+
+    const overview = app.get(RiskOverviewService);
+    const firstPage = { page: 1, limit: 20 };
+    const students = await overview.students(
+      { ...firstPage, periodId: period.id },
+      operator,
+    );
+    // The deferred student is not listed.
+    expect(students.meta.total).toBe(1);
+    expect(students.data[0]).toMatchObject({
+      beneficiaryId: BEN_ACTIVE_ID,
+      level: 'HIGH',
+      dimensions: { OVERALL: 'HIGH', WELLBEING: 'HIGH' },
+    });
+    const unassessed = await overview.students(
+      { ...firstPage, periodId: 'without-assessments' },
+      operator,
+    );
+    expect(unassessed.data).toMatchObject([
+      { beneficiaryId: BEN_ACTIVE_ID, level: 'NO_DATA', dimensions: {} },
+    ]);
+    const onlyHigh = await overview.students(
+      { ...firstPage, level: students.data[0].level },
+      admin,
+    );
+    expect(onlyHigh.data.map((row) => row.beneficiaryId)).toEqual([
+      BEN_ACTIVE_ID,
+    ]);
+
+    const openAlerts = { ...firstPage, status: FollowUpStatus.OPEN };
+    const [alert] = (await overview.alerts(openAlerts, operator)).data;
+    expect(alert).toMatchObject({
+      beneficiaryId: BEN_ACTIVE_ID,
+      iesId: IES_ID,
+      alertType: 'RISK_ESCALATION',
+    });
+    await overview.close(alert.id, 'Interview held', operator);
+    await expect(
+      overview.close(alert.id, 'Interview held', operator),
+    ).rejects.toThrow(ConflictException);
+    // The risk is still elevated: recalculating must not reopen the alert.
+    await db.query(
+      `UPDATE ${IES_SCHEMA}.wellbeing_indicators SET value='LOW' WHERE id='wellbeing-test'`,
+    );
+    await worker.drain();
+    expect((await overview.alerts(openAlerts, admin)).meta.total).toBe(0);
+    const closedAlerts = await overview.alerts(
+      { ...firstPage, status: FollowUpStatus.CLOSED },
+      admin,
+    );
+    expect(closedAlerts.data[0]).toMatchObject({
+      closingReason: 'Interview held',
+    });
     await db.query(
       `UPDATE ${IES_SCHEMA}.wellbeing_indicators SET value='HIGH' WHERE id='wellbeing-test'`,
     );
@@ -432,7 +510,8 @@ describe('Academic tracking on Postgres (integration)', () => {
     expect(
       (await engine.recalculate(target))?.find((r) => r.dimension === 'OVERALL')
         ?.trend,
-    ).toBe('IMPROVING');
+      // Compared with the previous cutoff, not with the last recalculation.
+    ).toBe('STABLE');
 
     const policies = app.get(RiskPolicyService);
     const policy = {
@@ -491,6 +570,8 @@ describe('Academic tracking on Postgres (integration)', () => {
     );
     expect(rejected.risk.byDimension.CONDONATION.HIGH).toBe(1);
     expect(rejected.risk.high).toBe(1);
+    // It recovered after the closure and climbed again: a new alert.
+    expect((await overview.alerts(openAlerts, admin)).meta.total).toBe(1);
     await workflow.requestClosure(recordId, operator);
     const closed = await workflow.close(recordId, admin);
     expect(closed.record.status).toBe(TrackingRecordStatus.CLOSED);
@@ -681,11 +762,35 @@ describe('Academic tracking on Postgres (integration)', () => {
        ON CONFLICT (period_id, ies_id) DO UPDATE SET closed=true, closed_at=now()`,
       [progPeriod.id, IES_ID],
     );
+    // Leave an alert of the earlier period open, as a closed period would.
+    await db.query(
+      `UPDATE ${IES_SCHEMA}.alerts SET status='OPEN', closed_at=NULL, closing_reason=NULL
+       WHERE closing_reason='Overall risk decreased.'`,
+    );
     await app.get(RiskWorker).drain();
     const final = await app
       .get(DashboardService)
       .analytics({ periodId: progPeriod.id }, operator);
     expect(final.risk.byDimension.LIFE_PROJECT.HIGH).toBe(1);
+    // The alert left open by the closed period gives way to the new one.
+    const { rows: alerts } = await db.query(
+      `SELECT a.status::text, a.closing_reason, r.period_id
+       FROM ${IES_SCHEMA}.alerts a
+       JOIN ${IES_SCHEMA}.risk_assessments r ON r.id = a.risk_assessment_id
+       WHERE a.beneficiary_id = $1 AND a.alert_type = 'RISK_ESCALATION'
+         AND (a.status = 'OPEN' OR a.closing_reason = 'Superseded by a later period.')`,
+      [BEN_ACTIVE_ID],
+    );
+    expect(alerts).toHaveLength(2);
+    expect(alerts).toContainEqual(
+      expect.objectContaining({ status: 'OPEN', period_id: progPeriod.id }),
+    );
+    expect(alerts).toContainEqual(
+      expect.objectContaining({
+        status: 'CLOSED',
+        closing_reason: 'Superseded by a later period.',
+      }),
+    );
     expect(
       await app.get(RiskEngine).recalculate({
         periodId: progPeriod.id,
@@ -693,6 +798,52 @@ describe('Academic tracking on Postgres (integration)', () => {
         beneficiaryId: BEN_ACTIVE_ID,
       }),
     ).toBeNull();
+  });
+
+  it('parks a job after five failed attempts and backs off in between', async () => {
+    const riskDao = app.get(RiskDao);
+    const engine = app.get(RiskEngine);
+    const job = [IES_ID, BEN_DEFERRED_ID, 'period-broken'];
+    const where = 'ies_id=$1 AND beneficiary_id=$2 AND period_id=$3';
+    await db.query('DELETE FROM public.risk_jobs');
+    await db.query(
+      `INSERT INTO public.risk_jobs (ies_id, beneficiary_id, period_id)
+       VALUES ($1, $2, $3)`,
+      job,
+    );
+    const broken = vi
+      .spyOn(engine, 'process')
+      .mockRejectedValue(new Error('broken source'));
+    try {
+      for (let attempt = 1; attempt <= 5; attempt += 1) {
+        await db.query(
+          `UPDATE public.risk_jobs SET available_at=now() WHERE ${where}`,
+          job,
+        );
+        await app.get(RiskWorker).drain();
+        const { rows } = await db.query(
+          `SELECT attempts, failed_at IS NOT NULL AS failed, last_error,
+             round(extract(epoch FROM available_at-now())/60)::int AS minutes
+           FROM public.risk_jobs WHERE ${where}`,
+          job,
+        );
+        expect(rows).toEqual([
+          {
+            attempts: attempt,
+            failed: attempt === 5,
+            last_error: expect.stringContaining('broken source'),
+            minutes: 2 ** (attempt - 1),
+          },
+        ]);
+      }
+      await db.query(
+        `UPDATE public.risk_jobs SET available_at=now() WHERE ${where}`,
+        job,
+      );
+      expect(await riskDao.pending()).toEqual([]);
+    } finally {
+      broken.mockRestore();
+    }
   });
 
   it('serializes concurrent writes on the same tracking record via SELECT ... FOR UPDATE without lost updates', async () => {

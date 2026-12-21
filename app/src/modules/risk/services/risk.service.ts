@@ -10,6 +10,7 @@ import { toPage } from '../../../common/utils/to-page.js';
 import { ScopeService } from '../../auth/index.js';
 import { RiskDao } from '../dao/risk.dao.js';
 import type { RiskHistoryQuery } from '../dto/risk.dto.js';
+import { RISK_TRACKED_STATUSES } from '../rules/risk-defaults.js';
 import { RiskEngine } from './risk-engine.service.js';
 
 @Injectable()
@@ -28,6 +29,21 @@ export class RiskService {
     if (!iesId) throw new NotFoundException();
     await this.scope.assertStudentAccess(user, { id: beneficiaryId, iesId });
     return { beneficiaryId, iesId };
+  }
+
+  /** 409 for a beneficiary who left the program or already finished it. */
+  private async assertTracked(student: {
+    beneficiaryId: string;
+    iesId: string;
+  }) {
+    const status = await this.dao.statusOf(
+      student.beneficiaryId,
+      student.iesId,
+    );
+    if (status && RISK_TRACKED_STATUSES.includes(status)) return;
+    throw new ConflictException(
+      'Risk is not recalculated for this beneficiary status.',
+    );
   }
 
   /** Reads do not create assessments or consume jobs. */
@@ -59,6 +75,7 @@ export class RiskService {
     const student = await this.student(beneficiaryId, user);
     if (!(await this.dao.periodExists(periodId)))
       throw new NotFoundException('Period not found.');
+    await this.assertTracked(student);
     return this.transactions.run(student.iesId, async (tx) => {
       const rows = await this.engine.recalculate({ ...student, periodId }, tx);
       if (!rows?.length)

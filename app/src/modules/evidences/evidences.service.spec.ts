@@ -26,7 +26,7 @@ const form = { periodId: 'period-1', evidenceType: 'Grade certificate' };
 const beneficiaries: BeneficiaryDirectory = {
   findAccessible: async (id) => {
     if (id !== 'b-1') throw new NotFoundException();
-    return { id, iesId: 'ies-1' };
+    return { id, iesId: 'ies-1', documentNumber: '1.094.001' };
   },
 };
 const periods: PeriodDirectory = {
@@ -70,7 +70,7 @@ describe('EvidencesService', () => {
       iesId: 'ies-1',
       fileFormat: EvidenceFileFormat.PDF,
       sizeBytes: PDF.length,
-      filePath: `SIM-900001/${evidence.id}.pdf`,
+      filePath: `SIM-900001/1-094-001/${evidence.id}.pdf`,
       uploadedById: adminUser.id,
     });
     expect(evidence.fileHash).toMatch(/^[0-9a-f]{64}$/);

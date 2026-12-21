@@ -6,5 +6,6 @@
 - [x] Integrar seguimiento académico, recálculo en segundo plano, tablero y alertas de riesgo general.
 - [x] Incluir pruebas unitarias, HTTP y de integración con migraciones.
 - [x] Publicar el contrato de consulta, historial, configuración y recálculo individual. Verificar permisos, aislamiento por IES y bitácora.
-- [ ] Validar con el programa los umbrales, la interpretación de las escalas de bienestar y el criterio para abrir y cerrar alertas antes del uso operativo.
+- [x] Alertar por observaciones críticas (autorreporte en alerta, no promovido), recalcular periodos cerrados al promover y aparcar trabajos que fallan cinco veces.
+- [ ] Validar con el programa los umbrales (incluida la banda de entrevistas), la interpretación de las escalas de bienestar y el criterio para abrir y cerrar alertas antes del uso operativo.
 - [ ] Ejecutar la batería de integración con Docker y verificar la concurrencia en PostgreSQL antes del despliegue.

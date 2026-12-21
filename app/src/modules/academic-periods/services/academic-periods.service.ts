@@ -134,6 +134,8 @@ export class AcademicPeriodsService {
         assertCoherentCalendar(mergeCalendar(current, changes));
       if (changes.gradeCutoffWindows)
         await this.assertCalendarTargets(changes.gradeCutoffWindows, tx);
+      if (changes.selfReportWindows)
+        await this.assertAnsweredWindowsKept(id, changes.selfReportWindows, tx);
       if (changes.code) {
         await this.assertCodeIsAvailable(changes.code, tx, id);
       }
@@ -153,6 +155,28 @@ export class AcademicPeriodsService {
       );
       return updated;
     });
+  }
+
+  /**
+   * A report is unique per window name: renaming or removing an answered
+   * window would let a student answer it again.
+   */
+  private async assertAnsweredWindowsKept(
+    periodId: string,
+    windows: DateWindow[],
+    tx: Transaction,
+  ): Promise<void> {
+    const names = new Set(windows.map(({ name }) => name));
+    const answered = await this.periodDao.answeredSelfReportWindows(
+      periodId,
+      tx,
+    );
+    const missing = answered.filter((name) => !names.has(name));
+    if (missing.length) {
+      throw new ConflictException(
+        `Self-report windows with answers cannot be renamed or removed: ${missing.join(', ')}.`,
+      );
+    }
   }
 
   private async assertCalendarTargets(windows: DateWindow[], tx: Transaction) {

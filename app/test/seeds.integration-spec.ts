@@ -15,8 +15,9 @@ const prismaCli = createRequire(import.meta.url).resolve(
   'prisma/build/index.js',
 );
 
-const SIMULATED = 183;
-const ACTIVE = 112;
+const SIMULATED = 450;
+const ACTIVE = 400;
+const PENDING = 26;
 
 describe('Development seed (integration)', () => {
   let container: StartedTestContainer;
@@ -49,7 +50,9 @@ describe('Development seed (integration)', () => {
         'v_cutoff_grades',
         'v_promotions',
         'v_evidences',
-        'v_tasks',
+        'v_alerts',
+        'v_alert_actions',
+        'v_condonation_plans',
         'v_self_reports',
         'self_report_forms',
       ].map(count),
@@ -120,11 +123,9 @@ describe('Development seed (integration)', () => {
     );
     expect(await count('v_tracking_records')).toBe(SIMULATED * 2 + ACTIVE);
     expect(await count(`v_tracking_records WHERE status = 'CLOSED'`)).toBe(
-      SIMULATED * 2,
+      SIMULATED * 2 + ACTIVE - PENDING,
     );
-    expect(await count('v_cutoff_grades')).toBe(
-      SIMULATED * 6 + 41 * 2 + ACTIVE * 2,
-    );
+    expect(await count('v_cutoff_grades')).toBe(2860 + 1270 - PENDING);
     expect(
       await count(`v_tracking_records
         WHERE academic_status <> 'PASSED' AND observations IS NULL`),
@@ -132,33 +133,40 @@ describe('Development seed (integration)', () => {
     expect(await count(`academic_periods WHERE status = 'CLOSED'`)).toBe(2);
     expect(await count('ies')).toBe(4);
     expect(await count(`ies WHERE tax_id ~ '^[0-9]{9}-[0-9]$'`)).toBe(4);
-    expect(await count(`"user" WHERE status = 'INACTIVE'`)).toBe(71);
+    expect(await count(`"user" WHERE status = 'INACTIVE'`)).toBe(
+      SIMULATED - ACTIVE,
+    );
     expect(await count('ies_grading_models')).toBe(4);
     expect(await count('programs WHERE active')).toBe(12);
     expect(await count('programs WHERE NOT active')).toBe(8);
     expect(await count(`"user" WHERE role = 'IES_OPERATOR'`)).toBe(4);
     expect(await count(`v_beneficiaries WHERE status = 'ACTIVE'`)).toBe(ACTIVE);
     expect(await count('v_evidences')).toBeGreaterThan(0);
-    expect(await count('v_tasks')).toBeGreaterThan(0);
+    expect(await count('v_condonation_plans')).toBe(180);
+    expect(
+      await count(`v_condonation_plans WHERE status = 'IN_PROGRESS'`),
+    ).toBe(114);
+    expect(await count(`v_condonation_plans WHERE status = 'IN_REVIEW'`)).toBe(
+      42,
+    );
+    expect(await count(`v_alerts WHERE status = 'OPEN'`)).toBe(0);
+    expect(await count('v_alert_actions')).toBeGreaterThan(0);
   });
 
   it('gives the open period self-reports with answers and a trend (HU-14)', async () => {
-    // Every closed record has a self-report, in the old JSON format. In the
-    // open period only the records below 95% attendance have one (the demo
-    // choice of the seed), with one row per answer.
+    // Past periods use the old JSON format. The open one has a row per answer
+    // for both windows: 400 in September, 380 in December (20 missing) and 16
+    // of students who are no longer active.
     expect(await count('v_self_reports WHERE answers IS NOT NULL')).toBe(
       SIMULATED * 2,
     );
-    const openWithReport = await count(`v_tracking_records
-      WHERE id LIKE 'sim-track-%' AND period_id = 'sim-period-2026-2'
-        AND (status = 'CLOSED' OR attendance_pct < 95)`);
-    expect(openWithReport).toBeGreaterThan(0);
+    const open = ACTIVE + (ACTIVE - 20) + 16;
     expect(
       await count(`v_self_reports
         WHERE answers IS NULL AND form_id = 'sim-form-2' AND trend IS NOT NULL`),
-    ).toBe(openWithReport);
+    ).toBe(open);
     // 25 closed questions each, plus Q18 for whoever answered YES in Q17.
-    expect(await countAnswers()).toBeGreaterThanOrEqual(openWithReport * 25);
+    expect(await countAnswers()).toBeGreaterThanOrEqual(open * 25);
     expect(
       await count(`self_report_options o JOIN self_report_questions q
         ON q.id = o.question_id WHERE q.scored AND o.score IS NULL`),

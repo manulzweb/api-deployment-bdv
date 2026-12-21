@@ -11,7 +11,7 @@
 - Migraciones:
   - Compartidas: `prisma/migrations/` (`npm run db:migrate`).
   - Por IES: `prisma/tenant/migrations/` (`npm run db:migrate:tenants`, usando `scripts/migrate-tenants.ts`).
-- Vistas consolidadas: `public.v_<table>` (18 vistas creadas por `public.bdv_refresh_consolidated_views()`) para consultas globales de Secretaría (`ADMIN`, `SUPERVISOR`).
+- Vistas consolidadas: `public.v_<table>` (19 vistas creadas por `public.bdv_refresh_consolidated_views()`) para consultas globales de Secretaría (`ADMIN`, `SUPERVISOR`).
 - Conexión: `DATABASE_URL` (ver `prisma.config.ts` y `prisma.tenant.config.ts`).
 - Datos iniciales: `npm run seed` (`SEED_PASSWORD=...`, ver `seeders.md`).
 

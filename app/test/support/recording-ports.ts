@@ -3,6 +3,7 @@ import {
   FileStorage,
   IesFolders,
   StoredFileNotFoundError,
+  storedPath,
   type StoredFileRef,
 } from '../../src/common/ports/file-storage.js';
 import {
@@ -32,18 +33,18 @@ export class MemoryFileStorage extends FileStorage implements IesFolders {
   }
   async write(file: StoredFileRef, content: Buffer) {
     if (this.failWritesWith) throw this.failWritesWith;
-    const key = `${file.folder}/${file.name}`;
+    const key = storedPath(file);
     if (this.files.has(key)) throw new Error('The file already exists.');
     this.folders.add(file.folder);
     this.files.set(key, content);
   }
   async open(file: StoredFileRef) {
-    const content = this.files.get(`${file.folder}/${file.name}`);
+    const content = this.files.get(storedPath(file));
     if (!content) throw new StoredFileNotFoundError(file);
     return Readable.from([content]);
   }
   async remove(file: StoredFileRef) {
-    this.files.delete(`${file.folder}/${file.name}`);
+    this.files.delete(storedPath(file));
   }
 }
 

@@ -52,6 +52,22 @@ describe('LocalFileStorage', () => {
     await expect(storage.hasFiles('SIM-900001')).resolves.toBe(true);
   });
 
+  it('keeps the files of a student in its own folder', async () => {
+    const file = { folder: 'SIM-900001', subfolder: '1094001', name: 'a.pdf' };
+    await storage.write(file, Buffer.from('content'));
+
+    await expect(
+      readFile(join(root, 'SIM-900001', '1094001', 'a.pdf'), 'utf8'),
+    ).resolves.toBe('content');
+    await expect(text(await storage.open(file))).resolves.toBe('content');
+    await expect(storage.hasFiles('SIM-900001')).resolves.toBe(true);
+    await storage.remove(file);
+    await expect(storage.hasFiles('SIM-900001')).resolves.toBe(false);
+    await expect(
+      storage.write({ ...file, subfolder: '..' }, Buffer.from('x')),
+    ).rejects.toThrow('not a valid storage name');
+  });
+
   it('never overwrites an existing file', async () => {
     const file = { folder: 'SIM-900001', name: 'a.pdf' };
     await storage.write(file, Buffer.from('first'));

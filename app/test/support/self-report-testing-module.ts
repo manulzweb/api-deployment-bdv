@@ -5,6 +5,7 @@ import type { AuthUser } from '../../src/common/decorators/index.js';
 import { AccessPolicy } from '../../src/common/guards/access.policy.js';
 import { AuditLogger } from '../../src/common/ports/audit-logger.js';
 import { EventPublisher } from '../../src/common/ports/event-publisher.js';
+import { StudentRiskRefresher } from '../../src/common/ports/student-risk-refresher.js';
 import { TransactionRunner } from '../../src/common/ports/transaction-runner.js';
 import { TenantTransactionRunner } from '../../src/common/ports/tenant-transaction-runner.js';
 import type { Page } from '../../src/common/dto/page.js';
@@ -77,6 +78,7 @@ export async function buildSelfReportServices(
     publicTransactions: new FakeTransactionRunner(),
     audit: new RecordingAuditLogger(),
     events: new RecordingEventPublisher(),
+    risk: { refresh: vi.fn<StudentRiskRefresher['refresh']>() },
   };
   const moduleRef = await Test.createTestingModule({
     providers: [
@@ -103,6 +105,7 @@ export async function buildSelfReportServices(
       { provide: TransactionRunner, useValue: doubles.publicTransactions },
       { provide: AuditLogger, useValue: doubles.audit },
       { provide: EventPublisher, useValue: doubles.events },
+      { provide: StudentRiskRefresher, useValue: doubles.risk },
     ],
   }).compile();
 

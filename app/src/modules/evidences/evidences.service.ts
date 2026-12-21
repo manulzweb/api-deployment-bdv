@@ -12,6 +12,7 @@ import { AuditLogger } from '../../common/ports/audit-logger.js';
 import {
   FileStorage,
   StoredFileNotFoundError,
+  storedPath,
   type StoredFileRef,
 } from '../../common/ports/file-storage.js';
 import { TenantTransactionRunner } from '../../common/ports/tenant-transaction-runner.js';
@@ -77,6 +78,7 @@ export class EvidencesService {
     const id = randomUUID();
     const stored: StoredFileRef = {
       folder: await this.iesFolders.folderOf(owner.iesId),
+      subfolder: studentFolder(owner.documentNumber),
       name: `${id}.${EVIDENCE_EXTENSIONS[format]}`,
     };
     await this.storage.write(stored, file.content);
@@ -208,7 +210,7 @@ export class EvidencesService {
         periodId: dto.periodId,
         evidenceType: dto.evidenceType,
         description: dto.description ?? null,
-        filePath: `${stored.folder}/${stored.name}`,
+        filePath: storedPath(stored),
         fileFormat: format,
         sizeBytes: content.length,
         fileHash: createHash('sha256').update(content).digest('hex'),
@@ -251,7 +253,7 @@ export class EvidencesService {
       await this.storage.remove(stored);
     } catch (error) {
       this.logger.error(
-        `Could not delete ${stored.folder}/${stored.name} after a failed upload.`,
+        `Could not delete the file of a failed upload in ${stored.folder}.`,
         error instanceof Error ? error.stack : String(error),
       );
     }
@@ -268,13 +270,21 @@ function evidenceNotFound(id: string): NotFoundException {
   return new NotFoundException(`Evidence "${id}" does not exist.`);
 }
 
-/** "<folder>/<name>", as the upload stored it. */
+/** Folder of a student: the document number, without unsafe characters. */
+function studentFolder(documentNumber: string): string {
+  return documentNumber.replace(/[^A-Za-z0-9_-]/g, '-');
+}
+
+/** "<folder>[/<student>]/<name>", as the upload stored it. */
 function toStoredFile(filePath: string): StoredFileRef {
-  const [folder, name, ...rest] = filePath.split('/');
-  if (!folder || !name || rest.length > 0) {
+  const parts = filePath.split('/');
+  const [folder, second, third] = parts;
+  if (parts.length > 3 || !folder || !second) {
     throw new Error(`Invalid stored file path "${filePath}".`);
   }
-  return { folder, name };
+  return third
+    ? { folder, subfolder: second, name: third }
+    : { folder, name: second };
 }
 
 /** The audit log keeps the file data, not its content nor its path. */

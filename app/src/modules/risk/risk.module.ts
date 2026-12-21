@@ -6,12 +6,17 @@ import { RiskEngine } from './services/risk-engine.service.js';
 import { RiskWorker } from './services/risk-worker.service.js';
 import { RiskPolicyModule } from './risk-policy.module.js';
 import { RiskController } from './risk.controller.js';
+import { RiskExplanationController } from './controllers/risk-explanation.controller.js';
 import { RiskPolicyController } from './controllers/risk-policy.controller.js';
 import { RiskService } from './services/risk.service.js';
 
 @Module({
   imports: [RiskPolicyModule],
-  controllers: [RiskController, RiskPolicyController],
+  controllers: [
+    RiskController,
+    RiskExplanationController,
+    RiskPolicyController,
+  ],
   providers: [
     RiskService,
     { provide: RiskDao, useClass: PrismaRiskDao },

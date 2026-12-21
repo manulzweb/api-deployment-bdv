@@ -96,8 +96,16 @@ describe('Evidences (e2e)', () => {
     admin = await api.signInAs(Role.ADMIN);
     iesA = await createIes('IES A', '900000001-1');
     const iesB = await createIes('IES B', '900000002-2');
-    FakeBeneficiaryDirectory.owners.set('b-a', { id: 'b-a', iesId: iesA });
-    FakeBeneficiaryDirectory.owners.set('b-b', { id: 'b-b', iesId: iesB });
+    FakeBeneficiaryDirectory.owners.set('b-a', {
+      id: 'b-a',
+      iesId: iesA,
+      documentNumber: '1094001',
+    });
+    FakeBeneficiaryDirectory.owners.set('b-b', {
+      id: 'b-b',
+      iesId: iesB,
+      documentNumber: '1094001',
+    });
     operatorA = await api.signInAs(Role.IES_OPERATOR, iesA);
     operatorB = await api.signInAs(Role.IES_OPERATOR, iesB);
   });

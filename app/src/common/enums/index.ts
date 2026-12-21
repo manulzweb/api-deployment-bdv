@@ -200,6 +200,19 @@ export enum RiskDimension {
   OVERALL = 'OVERALL',
 }
 
+/** Alerts the system raises: the risk engine and the notification sweep. */
+export enum AlertType {
+  RISK_ESCALATION = 'RISK_ESCALATION',
+  CUTOFF_MISSING = 'CUTOFF_MISSING',
+  SELF_REPORT_MISSING = 'SELF_REPORT_MISSING',
+}
+
+/** Lifecycle of alerts and tasks. */
+export enum FollowUpStatus {
+  OPEN = 'OPEN',
+  CLOSED = 'CLOSED',
+}
+
 export enum RiskLevel {
   NO_DATA = 'NO_DATA',
   MINIMAL = 'MINIMAL',
