@@ -8,11 +8,11 @@
 - Listado con búsqueda, filtros (`iesId`, `programId`, `status`, `cohortYear`) y paginación.
 - El programa debe estar activo y el semestre no puede superar su duración.
 - El alta crea la cuenta del estudiante (`STUDENT`, sin contraseña) en la misma transacción y después le envía la invitación para elegirla. El correo no puede estar en uso por otra cuenta: `409`, o fila rechazada con `EMAIL_IN_USE` en la carga masiva. Al editar el nombre o el correo, la cuenta también cambia.
-- Edición parcial de nombre, correo, teléfono, colegio y fecha de ingreso. Programa y semestre no se editan: el diseño funcional (F3, paso 4) los menciona, pero falta la regla de negocio.
+- Se pueden editar los datos personales. Solo el administrador puede corregir el semestre o cambiar de programa en la misma IES mediante `PATCH /beneficiaries/:id`. Debe incluir un `reason`. El destino debe estar activo y admitir el semestre. Se conserva el historial de fichas previas.
 - Cambio de estado con `status`, `reason` y `effectiveDate`.
 - Estados: `ACTIVE`, `DEFERRED`, `SUSPENDED`, `BENEFIT_LOST`, `WITHDRAWN`, `GRADUATED`, `CONDONED`. Todo beneficiario nuevo empieza en `ACTIVE`.
-- Transiciones (diseño funcional, sección 5.1): `ACTIVE` → `DEFERRED`, `SUSPENDED`, `GRADUATED`, `WITHDRAWN`; `DEFERRED` → `ACTIVE`; `SUSPENDED` → `ACTIVE`, `BENEFIT_LOST`; `GRADUATED` → `CONDONED`. `WITHDRAWN` y `CONDONED` son finales. Provisional: `BENEFIT_LOST` es reversible por la Secretaría según el diseño, pero sin estado destino definido no se permite ninguna salida; pedir el mismo estado se rechaza hasta confirmar la política.
-- Listado y ficha requieren `students:view` (administrador, supervisor y operador según alcance). Registro, edición, estado, validación e importación requieren `students:manage`.
+- Las transiciones válidas son `ACTIVE` → `DEFERRED`, `SUSPENDED`, `GRADUATED` o `WITHDRAWN`, `DEFERRED` → `ACTIVE`, `SUSPENDED` → `ACTIVE` o `BENEFIT_LOST` y `GRADUATED` → `CONDONED`. La reversión de `BENEFIT_LOST` vuelve al estado de origen `SUSPENDED`. La reactivación exige una decisión aparte. Los estados `WITHDRAWN` y `CONDONED` son finales.
+- Las consultas requieren `students:view`. El registro, la edición y la importación requieren `students:manage`. Para revertir la pérdida se exige `benefit:reverse` (administrador o supervisor). Las demás transiciones requieren `students:manage`.
 - El alcance institucional se aplica sin importar los filtros del cliente.
 - El número de documento es único en todas las IES (`public.beneficiary_index`).
 - La IES del beneficiario la resuelve la capa de datos desde el índice, nunca la petición.

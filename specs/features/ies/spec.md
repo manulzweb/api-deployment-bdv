@@ -7,6 +7,7 @@
 - Estado inicial: `DRAFT`. Estados: `DRAFT`, `ACTIVE`, `INACTIVE`.
 - Un operador solo ve su IES; un estudiante recibe una lista vacía.
 - El ADMIN edita nombre, NIT, contacto o estado; el `reason` queda en la bitácora.
+- En el alta o en `PATCH /ies/:id`, el administrador puede habilitar o revocar `delegatesGradingModel`. El valor inicial es falso. Una delegación permite asignar versiones publicadas a la propia IES. La edición del catálogo sigue reservada al administrador.
 - Pasar a `ACTIVE` exige un modelo de calificación publicado.
 - Al publicarse el primer modelo de una IES en `DRAFT`, la IES pasa a `ACTIVE` sola; repetir el evento no tiene efecto.
 

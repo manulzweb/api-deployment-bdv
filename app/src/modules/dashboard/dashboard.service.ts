@@ -35,7 +35,11 @@ export class DashboardService {
       throw new NotFoundException();
     if (query.iesId && !scoped.iesId)
       await this.scope.assertIesAccess(user, query.iesId);
-    const iesId = scoped.iesId ?? query.iesId;
+    const iesId =
+      user.scope.type === 'STUDENT'
+        ? user.scope.iesId
+        : (scoped.iesId ?? query.iesId);
+    if (scoped.studentId && !iesId) throw new NotFoundException();
     if (scoped.studentId && query.iesId) throw new NotFoundException();
 
     const beneficiaryFilter = Prisma.sql`WHERE (${iesId ?? null}::text IS NULL OR b.ies_id = ${iesId})

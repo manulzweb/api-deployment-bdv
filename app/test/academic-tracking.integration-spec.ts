@@ -238,6 +238,10 @@ describe('Academic tracking on Postgres (integration)', () => {
     const createdModel = await gradingModels.create(
       {
         ...structuredClone(m1Template.body),
+        components: m1Template.body.components.map((component, index) => ({
+          ...component,
+          required: index !== 2,
+        })),
         code: 'INT_M1_3',
         tracksAttendance: true,
         minAttendancePct: 80,
@@ -319,6 +323,11 @@ describe('Academic tracking on Postgres (integration)', () => {
       operator,
     );
     expect(c2.warnings[0]?.code).toBe('SHARP_GRADE_DROP');
+    expect(c2.detail.record.finalGrade).toBeNull();
+    expect(cut3.required).toBe(false);
+    await expect(workflow.requestClosure(recordId, operator)).rejects.toThrow(
+      ConflictException,
+    );
 
     await metrics.updateMetrics(
       recordId,

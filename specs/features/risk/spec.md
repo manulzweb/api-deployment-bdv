@@ -29,7 +29,7 @@ Los siguientes valores son **provisionales**. Para cada indicador se toma el niv
 
 ## Acceso y trazabilidad
 
-- El administrador y el supervisor consultan los resultados de todas las IES. Cada operador consulta y recalcula dentro de su institución. El estudiante consulta sus propios niveles, puntajes, tendencias y fechas. Para él, `appliedRules` queda en `null` tanto en el detalle como en el historial.
+- Administrador y supervisor consultan todas las IES. Cada operador consulta y recalcula dentro de su IES. El estudiante solo consulta sus propios resultados en la institución de su cuenta. Únicamente el administrador recibe `appliedRules` con las observaciones y umbrales. Para los demás roles el campo queda en `null` en la consulta, el historial y el recálculo.
 - El administrador también puede recalcular individualmente y es el único que puede consultar o modificar las políticas en la API. El recálculo manual y la configuración exigen un motivo. La bitácora registra al usuario autenticado en la misma transacción.
 - La consulta de un beneficiario fuera de alcance responde 404. Las operaciones no permitidas por el rol responden 403. Consultar el historial no dispara un recálculo.
 

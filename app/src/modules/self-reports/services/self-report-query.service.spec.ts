@@ -252,6 +252,9 @@ describe('SelfReportQueryService', () => {
       await expect(
         ctx.queries.findOne('r1', studentUser('b1', null)),
       ).rejects.toThrow(ConflictException);
+      await expect(
+        ctx.queries.findOne('missing', studentUser('b1', null)),
+      ).rejects.toThrow(ConflictException);
     });
   });
 

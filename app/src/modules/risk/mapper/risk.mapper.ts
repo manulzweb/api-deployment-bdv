@@ -1,9 +1,10 @@
 import type { Page } from '../../../common/dto/page.js';
 import type { AuthUser } from '../../../common/decorators/auth-user.js';
+import { Role } from '../../../common/enums/index.js';
 import type { StoredAssessment } from '../risk.types.js';
 import { assessmentSchema } from '../schemas/risk-api.schema.js';
 
-/** The student-facing summary never includes underlying observations. */
+/** Only administrators can see the detailed inputs and policy thresholds. */
 function toResponse(row: StoredAssessment, user: AuthUser) {
   return assessmentSchema.parse({
     id: row.id,
@@ -14,7 +15,7 @@ function toResponse(row: StoredAssessment, user: AuthUser) {
     score: row.score,
     trend: row.trend,
     calculatedAt: row.calculatedAt.toISOString(),
-    appliedRules: user.scope.type === 'STUDENT' ? null : row.appliedRules,
+    appliedRules: user.role === Role.ADMIN ? row.appliedRules : null,
   });
 }
 export const RiskMapper = {

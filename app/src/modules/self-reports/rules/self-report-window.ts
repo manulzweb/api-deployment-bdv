@@ -1,4 +1,5 @@
 import { ConflictException } from '@nestjs/common';
+import { isReportMonth } from '../../academic-periods/rules/period-calendar.js';
 import type {
   AcademicPeriod,
   DateWindow,
@@ -14,7 +15,9 @@ const MAX_WINDOW_NAME_LENGTH = 50;
  * (`endOfDayInputSchema`), so the last day is open until 23:59:59.999 -05:00.
  */
 export function isWindowOpen(window: DateWindow, now: Date): boolean {
-  return window.startDate <= now && now <= window.endDate;
+  return (
+    window.startDate <= now && now <= window.endDate && isReportMonth(window)
+  );
 }
 
 /**

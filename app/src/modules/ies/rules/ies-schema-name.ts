@@ -5,9 +5,9 @@ export function buildIesSchemaName(name: string, randomSuffix: string): string {
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '')
+    .replace(/^_|_$/g, '')
     .slice(0, 31)
-    .replace(/_+$/g, '');
+    .replace(/_$/, '');
   const base = slug.length >= 2 ? slug : 'ies';
   const suffix = randomSuffix
     .toLowerCase()

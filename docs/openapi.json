@@ -1330,7 +1330,7 @@
         "tags": ["Beneficiaries"]
       },
       "patch": {
-        "description": "At least one editable field must be provided.",
+        "description": "Program and semester corrections require an administrator, a reason and a valid program of the same institution.",
         "operationId": "BeneficiariesController_update_v1",
         "parameters": [
           {
@@ -1378,6 +1378,20 @@
                     "type": "string",
                     "format": "date",
                     "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
+                  "currentSemester": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "programId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
                   }
                 },
                 "additionalProperties": false
@@ -1547,7 +1561,7 @@
     },
     "/api/v1/beneficiaries/{id}/status": {
       "patch": {
-        "description": "Applies an allowed status transition and records its history.",
+        "description": "Records a status change. Only administrators and supervisors can reverse benefit loss to SUSPENDED. Supervisors cannot make other changes.",
         "operationId": "BeneficiariesController_updateStatus_v1",
         "parameters": [
           {
@@ -1727,7 +1741,7 @@
             }
           },
           "403": {
-            "description": "Requires one of these permissions: students:manage.",
+            "description": "Requires one of these permissions: students:manage, benefit:reverse.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2145,6 +2159,9 @@
                       }
                     },
                     "additionalProperties": false
+                  },
+                  "delegatesGradingModel": {
+                    "type": "boolean"
                   }
                 },
                 "required": ["name", "taxId"],
@@ -2204,6 +2221,9 @@
                       },
                       "additionalProperties": false
                     },
+                    "delegatesGradingModel": {
+                      "type": "boolean"
+                    },
                     "id": {
                       "type": "string"
                     },
@@ -2226,6 +2246,7 @@
                     "name",
                     "taxId",
                     "contactInfo",
+                    "delegatesGradingModel",
                     "id",
                     "status",
                     "createdAt",
@@ -2395,6 +2416,9 @@
                             },
                             "additionalProperties": false
                           },
+                          "delegatesGradingModel": {
+                            "type": "boolean"
+                          },
                           "id": {
                             "type": "string"
                           },
@@ -2417,6 +2441,7 @@
                           "name",
                           "taxId",
                           "contactInfo",
+                          "delegatesGradingModel",
                           "id",
                           "status",
                           "createdAt",
@@ -2569,6 +2594,9 @@
                       },
                       "additionalProperties": false
                     },
+                    "delegatesGradingModel": {
+                      "type": "boolean"
+                    },
                     "id": {
                       "type": "string"
                     },
@@ -2591,6 +2619,7 @@
                     "name",
                     "taxId",
                     "contactInfo",
+                    "delegatesGradingModel",
                     "id",
                     "status",
                     "createdAt",
@@ -2705,6 +2734,9 @@
                     },
                     "additionalProperties": false
                   },
+                  "delegatesGradingModel": {
+                    "type": "boolean"
+                  },
                   "status": {
                     "type": "string",
                     "enum": ["DRAFT", "ACTIVE", "INACTIVE"]
@@ -2772,6 +2804,9 @@
                       },
                       "additionalProperties": false
                     },
+                    "delegatesGradingModel": {
+                      "type": "boolean"
+                    },
                     "id": {
                       "type": "string"
                     },
@@ -2794,6 +2829,7 @@
                     "name",
                     "taxId",
                     "contactInfo",
+                    "delegatesGradingModel",
                     "id",
                     "status",
                     "createdAt",
@@ -17672,7 +17708,7 @@
     },
     "/api/v1/beneficiaries/{beneficiaryId}/risk-assessments/{periodId}": {
       "get": {
-        "description": "Returns the latest result per dimension. Applied rules are hidden from students.",
+        "description": "Returns the latest result per dimension. Detailed inputs and rules are restricted to administrators.",
         "operationId": "RiskController_current_v1",
         "parameters": [
           {

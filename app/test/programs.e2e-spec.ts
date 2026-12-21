@@ -61,7 +61,11 @@ describe('Programs (e2e)', () => {
   afterAll(() => api?.close());
 
   it('rejects requests without a token', async () => {
-    await api.anonymous().get('/programs').expect(401);
+    const failure = await api.anonymous().get('/programs').expect(401);
+    expect(failure.body).toMatchObject({
+      statusCode: 401,
+      message: expect.anything(),
+    });
     await api.anonymous().get('/program-stats').expect(401);
   });
 
@@ -108,9 +112,13 @@ describe('Programs (e2e)', () => {
   });
 
   it('answers 400 for invalid data and 404 for an unknown IES', async () => {
-    await admin
+    const failure = await admin
       .post('/programs', { iesId: OWN_IES.id, name: 'X', schedule: 'DAY' })
       .expect(400);
+    expect(failure.body).toMatchObject({
+      statusCode: 400,
+      message: expect.anything(),
+    });
     await admin.get('/programs?active=maybe').expect(400);
     await admin
       .post('/programs', {

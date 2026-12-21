@@ -164,7 +164,7 @@ describe('Academic tracking (e2e)', () => {
         components: [
           { name: 'Cut 1', weightPct: 30, required: true },
           { name: 'Cut 2', weightPct: 30, required: true },
-          { name: 'Cut 3', weightPct: 40, required: true },
+          { name: 'Cut 3', weightPct: 40, required: false },
         ],
       })
       .expect(201);
@@ -252,7 +252,11 @@ describe('Academic tracking (e2e)', () => {
   afterAll(() => api?.close());
 
   it('requires authentication and enforces permissions and IES scope isolation', async () => {
-    await api.anonymous().get('/tracking-records').expect(401);
+    const failure = await api.anonymous().get('/tracking-records').expect(401);
+    expect(failure.body).toMatchObject({
+      statusCode: 401,
+      message: expect.anything(),
+    });
 
     const recordRes = await operatorA
       .get(`/beneficiaries/${studentAId}/tracking-records/${periodId}`)
@@ -336,6 +340,9 @@ describe('Academic tracking (e2e)', () => {
     expect(
       (second.body as { warnings: Array<{ code: string }> }).warnings[0]?.code,
     ).toBe('SHARP_GRADE_DROP');
+    await operatorA
+      .post(`/tracking-records/${recordId}/request-closure`)
+      .expect(409);
     expect(
       (
         second.body as {
@@ -481,7 +488,8 @@ describe('Academic tracking (e2e)', () => {
     const first = await operatorA.post(recalculate, body).expect(200);
     const count = riskDao.history.length;
     const second = await admin.post(recalculate, body).expect(200);
-    expect(second.body).toEqual(first.body);
+    const supervised = await supervisor.get(current).expect(200);
+    expect(supervised.body).toEqual(first.body);
     expect(riskDao.history).toHaveLength(count);
     expect(audit.entries.at(-1)).toMatchObject({
       entity: 'risk_assessments',
@@ -489,8 +497,8 @@ describe('Academic tracking (e2e)', () => {
       studentId: studentAId,
       reason: body.reason,
     });
-    const staff = await supervisor.get(current).expect(200);
-    expect(staff.body).toEqual(first.body);
+    const staff = await admin.get(current).expect(200);
+    expect(staff.body).toEqual(second.body);
     expect(staff.body).toMatchObject({
       beneficiaryId: studentAId,
       periodId,
@@ -502,6 +510,14 @@ describe('Academic tracking (e2e)', () => {
       ]),
     });
     const own = await studentSession.get(current).expect(200);
+    expect(own.body).toEqual(first.body);
+    const mismatched = await api.signInAs(Role.STUDENT, iesBId, studentAId);
+    await mismatched.get(current).expect(404);
+    await mismatched.get(history).expect(404);
+    const isolated = await mismatched
+      .get(`/tracking-records?periodId=${periodId}`)
+      .expect(200);
+    expect(isolated.body).toMatchObject({ data: [], meta: { total: 0 } });
     const rows = (own.body as { assessments: { appliedRules: unknown }[] })
       .assessments;
     expect(rows).toHaveLength(5);

@@ -7,6 +7,7 @@ export interface Ies extends BaseEntity {
   taxId: string;
   contactInfo: NonNullable<CreateIesDto['contactInfo']> | null;
   status: IesStatus;
+  delegatesGradingModel?: boolean;
 }
 
 /** Payload of the `grading-model.published` event (HU-BE-03.3). */

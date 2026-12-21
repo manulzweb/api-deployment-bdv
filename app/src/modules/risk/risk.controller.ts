@@ -71,7 +71,7 @@ export class RiskController {
   @ApiOperation({
     summary: 'Read the latest risk levels for a beneficiary and period',
     description:
-      'Returns the latest result per dimension. Applied rules are hidden from students.',
+      'Returns the latest result per dimension. Detailed inputs and rules are restricted to administrators.',
   })
   @ApiOkResponse({
     description: 'Latest available assessments.',
