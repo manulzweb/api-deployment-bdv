@@ -24,12 +24,7 @@ import { StorageModule } from '../src/modules/storage/storage.module.js';
 import { MAX_UPLOAD_FILE_BYTES } from '../src/config/file-storage.js';
 
 import { InMemoryEvidenceDao } from './support/evidence-fakes.js';
-import { MalwareScanner } from '../src/common/ports/malware-scanner.js';
-import {
-  EICAR,
-  FakeMalwareScanner,
-  FakeTenantTransactionRunner,
-} from './support/recording-ports.js';
+import { FakeTenantTransactionRunner } from './support/recording-ports.js';
 import { TestApi, type ApiSession } from './support/test-api.js';
 
 const PERIOD = 'period-2026-1';
@@ -54,8 +49,6 @@ class FakeBeneficiaryDirectory extends BeneficiaryDirectory {
   }
 }
 
-const scanner = new FakeMalwareScanner();
-
 /** The routes of EvidencesModule over in-memory data and files. */
 @Module({
   imports: [IesModule, StorageModule],
@@ -77,7 +70,6 @@ const scanner = new FakeMalwareScanner();
       },
     },
     { provide: IesFolderDirectory, useClass: IesServiceFolderDirectory },
-    { provide: MalwareScanner, useValue: scanner },
   ],
 })
 class InMemoryEvidencesModule {}
@@ -299,32 +291,6 @@ describe('Evidences (e2e)', () => {
   });
 
   describe('malicious files', () => {
-    it('refuses a file with malware and stores nothing', async () => {
-      const infected = Buffer.concat([PDF, Buffer.from(EICAR)]);
-      const before = await operatorA.get('/beneficiaries/b-a/evidences');
-
-      const response = await upload(operatorA, infected).expect(400);
-
-      expect(response.body).toMatchObject({
-        message: 'The file contains malware and was not stored.',
-      });
-      const after = await operatorA.get('/beneficiaries/b-a/evidences');
-      expect(after.body).toMatchObject({
-        meta: {
-          total: (before.body as { meta: { total: number } }).meta.total,
-        },
-      });
-    });
-
-    it('answers 503 and stores nothing while the scanner is down', async () => {
-      scanner.down = true;
-      try {
-        await upload(operatorA, PDF).expect(503);
-      } finally {
-        scanner.down = false;
-      }
-    });
-
     it('refuses a PDF with a script and a Word document with DDE', async () => {
       const script = Buffer.from(
         '%PDF-1.7\n1 0 obj << /OpenAction << /S /JavaScript /JS (app.alert(1)) >> >> endobj\n%%EOF',

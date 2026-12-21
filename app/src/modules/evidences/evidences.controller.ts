@@ -29,7 +29,6 @@ import {
   ApiPayloadTooLargeResponse,
   ApiProduces,
   ApiQuery,
-  ApiServiceUnavailableResponse,
   ApiTooManyRequestsResponse,
   ApiTags,
 } from '@nestjs/swagger';
@@ -160,7 +159,7 @@ export class EvidencesController {
   )
   @ApiOperation({
     summary: 'Upload an evidence file',
-    description: `Stores a file of a beneficiary in the folder of its IES. Allowed files: ${ALLOWED_FILES}, at most ${MAX_UPLOAD_MIB} MiB. The extension, the declared content type and the content itself must agree; Every file is scanned for malware, and PDF or Office files with active content (scripts, macros, embedded objects or files, external references, DDE) or that cannot be inspected are refused. A plan, interview or tracking record must be of the same beneficiary and period. A new version (\`previousEvidenceId\`) replaces the latest version of the same evidence and keeps the previous ones.`,
+    description: `Stores a file of a beneficiary in the folder of its IES. Allowed files: ${ALLOWED_FILES}, at most ${MAX_UPLOAD_MIB} MiB. The extension, the declared content type and the content itself must agree; PDF or Office files with active content (scripts, macros, embedded objects or files, external references, DDE) or that cannot be inspected are refused. A plan, interview or tracking record must be of the same beneficiary and period. A new version (\`previousEvidenceId\`) replaces the latest version of the same evidence and keeps the previous ones.`,
   })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
@@ -185,7 +184,7 @@ export class EvidencesController {
   })
   @ApiBadRequestResponse({
     description:
-      'Missing file, an extension that is not allowed, a content type or content that does not match the extension, active content, or malware.',
+      'Missing file, an extension that is not allowed, a content type or content that does not match the extension, or active content.',
   })
   @ApiConflictResponse({
     description:
@@ -199,10 +198,6 @@ export class EvidencesController {
         schema: { type: 'integer' },
       },
     },
-  })
-  @ApiServiceUnavailableResponse({
-    description:
-      'The malware scanner cannot check files right now; nothing was stored.',
   })
   @ApiPayloadTooLargeResponse({
     description: `The file exceeds ${MAX_UPLOAD_MIB} MiB.`,

@@ -30618,7 +30618,7 @@
     },
     "/api/v1/beneficiaries/{beneficiaryId}/evidences": {
       "post": {
-        "description": "Stores a file of a beneficiary in the folder of its IES. Allowed files: .pdf, .doc, .docx, .png, .jpg, .jpeg, at most 10 MiB. The extension, the declared content type and the content itself must agree; Every file is scanned for malware, and PDF or Office files with active content (scripts, macros, embedded objects or files, external references, DDE) or that cannot be inspected are refused. A plan, interview or tracking record must be of the same beneficiary and period. A new version (`previousEvidenceId`) replaces the latest version of the same evidence and keeps the previous ones.",
+        "description": "Stores a file of a beneficiary in the folder of its IES. Allowed files: .pdf, .doc, .docx, .png, .jpg, .jpeg, at most 10 MiB. The extension, the declared content type and the content itself must agree; PDF or Office files with active content (scripts, macros, embedded objects or files, external references, DDE) or that cannot be inspected are refused. A plan, interview or tracking record must be of the same beneficiary and period. A new version (`previousEvidenceId`) replaces the latest version of the same evidence and keeps the previous ones.",
         "operationId": "EvidencesController_upload_v1",
         "parameters": [
           {
@@ -30809,7 +30809,7 @@
             }
           },
           "400": {
-            "description": "Missing file, an extension that is not allowed, a content type or content that does not match the extension, active content, or malware.",
+            "description": "Missing file, an extension that is not allowed, a content type or content that does not match the extension, or active content.",
             "content": {
               "application/json": {
                 "schema": {
@@ -30885,9 +30885,6 @@
                 }
               }
             }
-          },
-          "503": {
-            "description": "The malware scanner cannot check files right now; nothing was stored."
           }
         },
         "security": [

@@ -19,7 +19,6 @@
 - La revisión de evidencias pasa de `ies:configure` a `plan:approve`: la hace también el supervisor. El comentario solo es obligatorio para rechazar.
 - Una nueva versión solo puede reemplazar la última (`409` si no); antes, reemplazar dos veces la misma versión repetía el número.
 - La bitácora de la carga incluye la versión, la evidencia reemplazada y las asociaciones.
-- Antivirus en la carga de evidencias: ClamAV (servicio `clamav` de Docker Compose, variables `CLAMAV_HOST` y `CLAMAV_PORT`). Un archivo con malware responde `400`; con el antivirus caído, `503` y no se guarda nada. En producción la API no arranca sin `CLAMAV_HOST`.
 - Se rechazan los PDF y Office con contenido activo: scripts, acciones de lanzamiento, archivos incrustados, formularios XFA, objetos OLE, ActiveX, plantillas remotas y campos DDE.
 - Corregido: un `.doc` manipulado podía hacer que el servidor usara cientos de veces el tamaño del archivo en memoria.
 - Límite de 8 cargas de evidencias simultáneas por instancia (`429`).

@@ -4,14 +4,11 @@ import {
   BadRequestException,
   InternalServerErrorException,
   NotFoundException,
-  ServiceUnavailableException,
 } from '@nestjs/common';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { legacyWordFile } from '../../../test/support/compound-file-builder.js';
 import { InMemoryEvidenceDao } from '../../../test/support/evidence-fakes.js';
 import {
-  EICAR,
-  FakeMalwareScanner,
   FakeTenantTransactionRunner,
   MemoryFileStorage,
   RecordingAuditLogger,
@@ -51,7 +48,6 @@ describe('EvidencesService', () => {
   let storage: MemoryFileStorage;
   let audit: RecordingAuditLogger;
   let transactions: FakeTenantTransactionRunner;
-  let scanner: FakeMalwareScanner;
   let service: EvidencesService;
 
   const upload = (
@@ -65,7 +61,6 @@ describe('EvidencesService', () => {
     storage = new MemoryFileStorage();
     audit = new RecordingAuditLogger();
     transactions = new FakeTenantTransactionRunner();
-    scanner = new FakeMalwareScanner();
     service = new EvidencesService(
       dao,
       transactions,
@@ -74,41 +69,7 @@ describe('EvidencesService', () => {
       beneficiaries,
       periods,
       iesFolders,
-      scanner,
     );
-  });
-
-  describe('malware scan', () => {
-    it('scans the file before storing it', async () => {
-      await upload();
-
-      expect(scanner.scanned).toEqual([PDF]);
-    });
-
-    it('refuses an infected file and stores nothing', async () => {
-      const infected = Buffer.concat([PDF, Buffer.from(EICAR)]);
-
-      await expect(upload({ ...pdfFile, content: infected })).rejects.toThrow(
-        BadRequestException,
-      );
-      expect(storage.files.size).toBe(0);
-      expect(dao.rows.size).toBe(0);
-    });
-
-    it('refuses every file while the scanner is down (fails closed)', async () => {
-      scanner.down = true;
-
-      await expect(upload()).rejects.toThrow(ServiceUnavailableException);
-      expect(storage.files.size).toBe(0);
-    });
-
-    it('does not scan a file of the wrong type or out of scope', async () => {
-      await expect(
-        upload({ ...pdfFile, originalName: 'run.exe' }),
-      ).rejects.toThrow(BadRequestException);
-      await expect(upload(pdfFile, 'other')).rejects.toThrow(NotFoundException);
-      expect(scanner.scanned).toEqual([]);
-    });
   });
 
   describe('download', () => {

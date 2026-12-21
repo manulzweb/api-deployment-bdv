@@ -7,7 +7,6 @@ import {
   InternalServerErrorException,
   Logger,
   NotFoundException,
-  ServiceUnavailableException,
 } from '@nestjs/common';
 import type { AuthUser } from '../../common/decorators/index.js';
 import type { Page } from '../../common/dto/page.js';
@@ -18,10 +17,6 @@ import {
   StoredFileNotFoundError,
   type StoredFileRef,
 } from '../../common/ports/file-storage.js';
-import {
-  MalwareScanner,
-  MalwareScannerUnavailableError,
-} from '../../common/ports/malware-scanner.js';
 import { TenantTransactionRunner } from '../../common/ports/tenant-transaction-runner.js';
 import type { Transaction } from '../../common/ports/transaction-runner.js';
 import { toPage } from '../../common/utils/to-page.js';
@@ -65,11 +60,10 @@ export class EvidencesService {
     private readonly beneficiaries: BeneficiaryDirectory,
     private readonly periods: PeriodDirectory,
     private readonly iesFolders: IesFolderDirectory,
-    private readonly scanner: MalwareScanner,
   ) {}
 
   /**
-   * Checks the file (type, content and malware) before anything is written,
+   * Checks the file (type and content) before anything is written,
    * then stores the file and its record. If the record fails, the file is
    * deleted again, so a file never stays without its evidence.
    */
@@ -82,7 +76,6 @@ export class EvidencesService {
     const owner = await this.beneficiaries.findAccessible(beneficiaryId, user);
     const { format, storedExtension } = assertAllowedFile(file);
     await this.periods.assertExists(dto.periodId);
-    await this.assertNoMalware(file.content, beneficiaryId, user);
 
     const id = randomUUID();
     const stored: StoredFileRef = {
@@ -212,35 +205,6 @@ export class EvidencesService {
       mimeType,
       content: Readable.from([content]),
     };
-  }
-
-  /**
-   * Refuses an infected file (400) and, when the scanner cannot answer, any
-   * file (503): nothing is stored without a clean verdict.
-   */
-  private async assertNoMalware(
-    content: Buffer,
-    beneficiaryId: string,
-    user: AuthUser,
-  ): Promise<void> {
-    let verdict;
-    try {
-      verdict = await this.scanner.scan(content);
-    } catch (error) {
-      if (!(error instanceof MalwareScannerUnavailableError)) throw error;
-      this.logger.error(error.message);
-      throw new ServiceUnavailableException(
-        'Files cannot be checked for malware right now; try again later.',
-      );
-    }
-    if (!verdict.clean) {
-      this.logger.warn(
-        `Malware "${verdict.signature}" refused in an upload of user ${user.id} for beneficiary ${beneficiaryId}.`,
-      );
-      throw new BadRequestException(
-        'The file contains malware and was not stored.',
-      );
-    }
   }
 
   /**
