@@ -1,4 +1,8 @@
 # .husky/commit-msg
 
-msg="$(pwd)/$1"
+# In a linked worktree Git passes an absolute path; elsewhere it is relative.
+case "$1" in
+  /* | [A-Za-z]:*) msg="$1" ;;
+  *) msg="$(pwd)/$1" ;;
+esac
 cd app && npx --no-install commitlint --edit "$msg"
