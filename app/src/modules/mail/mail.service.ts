@@ -250,7 +250,9 @@ export class MailService {
     content: LinkEmailContent,
   ): Promise<void> {
     const safeName = escapeHtml(name);
-    const safeUrl = encodeURI(url);
+    // Better Auth already percent-encodes the callbackURL: encoding it again
+    // (%3A -> %253A) breaks the link. Only HTML-escape it for the markup.
+    const safeUrl = escapeHtml(url);
 
     await this.mailerService.sendMail({
       to: email,
@@ -260,7 +262,7 @@ export class MailService {
         '',
         content.reason,
         `To ${content.goal}, open this link (it expires in ${content.validity} and works only once):`,
-        safeUrl,
+        url,
         '',
         content.ignore,
       ].join('\n'),

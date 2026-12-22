@@ -64,6 +64,11 @@ function readEnv(
 
         return {
           transport: {
+            // Reuse the authenticated SMTP session: a new login per email
+            // makes Gmail answer 454 "Too many login attempts".
+            pool: true,
+            maxConnections: 2,
+            maxMessages: 100,
             host,
             port,
             secure,
