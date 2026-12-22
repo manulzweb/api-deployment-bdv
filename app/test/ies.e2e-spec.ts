@@ -72,4 +72,34 @@ describe('IES (e2e)', () => {
     await operator.post('/ies', { name: 'Another', taxId: '9' }).expect(403);
     await operator.patch(`/ies/${own}`, { name: 'Hack' }).expect(403);
   });
+
+  it('lets only an administrator edit the grading model delegation', async () => {
+    const own = await createIes('Delegating', '900555666-3');
+    const operator = await api.signInAs(Role.IES_OPERATOR, own);
+
+    const initial = await operator.get(`/ies/${own}`).expect(200);
+    expect(initial.body).toMatchObject({ delegatesGradingModel: false });
+    await operator
+      .patch(`/ies/${own}`, { delegatesGradingModel: true })
+      .expect(403);
+    await admin
+      .patch(`/ies/${own}`, { delegatesGradingModel: 'yes' })
+      .expect(400);
+
+    const granted = await admin
+      .patch(`/ies/${own}`, { delegatesGradingModel: true })
+      .expect(200);
+    expect(granted.body).toMatchObject({ delegatesGradingModel: true });
+    const seen = await operator.get(`/ies/${own}`).expect(200);
+    expect(seen.body).toMatchObject({ delegatesGradingModel: true });
+
+    const created = await admin
+      .post('/ies', {
+        name: 'Born delegating',
+        taxId: '900555777-4',
+        delegatesGradingModel: true,
+      })
+      .expect(201);
+    expect(created.body).toMatchObject({ delegatesGradingModel: true });
+  });
 });

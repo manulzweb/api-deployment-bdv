@@ -10,5 +10,5 @@
 - [x] IES-T008: Pruebas unitarias y e2e.
 - [x] IES-T012: `IesMapper` y su prueba.
 - [x] IES-T009: Tabla `ies` y DAO Prisma.
-- [ ] IES-T010: Campo `delegatesGradingModel` y su edición.
-- [ ] IES-T011: Conectar `GradingModelAvailability` al módulo de modelos.
+- [x] IES-T010: Campo `delegatesGradingModel` y su edición.
+- [x] IES-T011: Conectar `GradingModelAvailability` al módulo de modelos.

@@ -472,6 +472,54 @@ describe('Grading model services', () => {
       ).resolves.toMatchObject({ iesId: 'ies-2' });
     });
 
+    it('tells the policy whether the IES delegates its grading model', async () => {
+      const version = await createPublished();
+      ies.findOne.mockResolvedValue({
+        id: 'ies-1',
+        status: IesStatus.DRAFT,
+        delegatesGradingModel: true,
+      });
+
+      await assignments.assign(
+        'ies-1',
+        {
+          versionId: version.id,
+          fromPeriodId: '2026-2',
+          programId: null,
+          reason: null,
+        },
+        operatorOf('ies-1'),
+      );
+
+      expect(scope.assertCanConfigureGradingModel).toHaveBeenCalledWith(
+        operatorOf('ies-1'),
+        { id: 'ies-1', delegatesGradingModel: true },
+      );
+      await expect(availability.hasPublishedModel('ies-1')).resolves.toBe(true);
+    });
+
+    it('answers 404 to an operator assigning to another IES, before the policy', async () => {
+      const version = await createPublished();
+      ies.findOne.mockRejectedValue(new NotFoundException());
+
+      await expect(
+        assignments.assign(
+          'ies-2',
+          {
+            versionId: version.id,
+            fromPeriodId: '2026-2',
+            programId: null,
+            reason: null,
+          },
+          operatorOf('ies-1'),
+        ),
+      ).rejects.toThrow(NotFoundException);
+      expect(scope.assertCanConfigureGradingModel).not.toHaveBeenCalled();
+      await expect(availability.hasPublishedModel('ies-2')).resolves.toBe(
+        false,
+      );
+    });
+
     it('checks that the user may configure the model of that IES', async () => {
       const version = await createPublished();
       scope.assertCanConfigureGradingModel.mockRejectedValue(

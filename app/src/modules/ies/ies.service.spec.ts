@@ -159,6 +159,46 @@ describe('IesService', () => {
     expect(cleared).toMatchObject({ name: 'Dos', contactInfo: null });
   });
 
+  it('registers an IES without delegation unless the administrator enables it', async () => {
+    const plain = await createIes('Uno', '1');
+    const delegating = await service.create(
+      { name: 'Dos', taxId: '2', delegatesGradingModel: true },
+      adminUser,
+    );
+
+    expect(plain.delegatesGradingModel ?? false).toBe(false);
+    expect(delegating.delegatesGradingModel).toBe(true);
+  });
+
+  it('grants and revokes the grading model delegation, auditing each change in the transaction', async () => {
+    const ies = await createIes('Uno', '1');
+
+    const granted = await service.update(
+      ies.id,
+      { delegatesGradingModel: true, reason: 'Approved by the Secretariat' },
+      adminUser,
+    );
+    expect(granted).toMatchObject({ delegatesGradingModel: true, name: 'Uno' });
+    expect(audit.entries.at(-1)).toMatchObject({
+      action: 'UPDATE',
+      reason: 'Approved by the Secretariat',
+      newValue: { delegatesGradingModel: true },
+    });
+    expect(audit.transactions.at(-1)).toBe(transactions.tx);
+
+    const revoked = await service.update(
+      ies.id,
+      { delegatesGradingModel: false },
+      adminUser,
+    );
+    expect(revoked.delegatesGradingModel).toBe(false);
+    expect(audit.entries.at(-1)).toMatchObject({
+      oldValue: { delegatesGradingModel: true },
+      newValue: { delegatesGradingModel: false },
+    });
+    expect(audit.transactions.at(-1)).toBe(transactions.tx);
+  });
+
   it('only activates an IES that has a published grading model', async () => {
     const ies = await createIes('Uno', '1');
     const activate = () =>
