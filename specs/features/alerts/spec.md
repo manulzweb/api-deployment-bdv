@@ -11,7 +11,7 @@ La API revisa cada 15 minutos (`DETECTION_SWEEP_MS`) cada IES con esquema y no i
 | `CUTOFF_MISSING`      | Venció la fecha límite efectiva (la prórroga de la IES si es posterior; si no, `gradeDeadline`) y la hoja tiene componentes obligatorios sin corte `SUBMITTED`.                                 |
 | `SELF_REPORT_MISSING` | Cerró una ventana de autorreporte (marzo, junio, septiembre o diciembre, con nombre) y no hay autorreporte. No cuentan las ventanas que terminaron antes de la fecha de ingreso del estudiante. |
 
-- `CUTOFF_MISSING`: estudiantes en `ACTIVE`, `DEFERRED` o `SUSPENDED` (`RISK_TRACKED_STATUSES`). `SELF_REPORT_MISSING`: solo `ACTIVE`, los únicos que pueden enviar autorreporte; si el estudiante deja de estarlo, su alerta abierta se cierra.
+- `CUTOFF_MISSING`: estudiantes en `ACTIVE` o `SUSPENDED` (suspendidos y congelados) (`RISK_TRACKED_STATUSES`). `SELF_REPORT_MISSING`: solo `ACTIVE`, los únicos que pueden enviar autorreporte; si el estudiante deja de estarlo, su alerta abierta se cierra.
 - Hay como máximo una alerta abierta por estudiante, tipo y periodo (índice único parcial). Cada alerta creada deja una fila en `alert_history`.
 - Cuando la causa desaparece, la alerta se cierra con `Resolved by the student record.`; si vuelve a aparecer, se abre otra.
 - Una alerta cerrada por una persona no se reabre por la misma causa. Se abre otra solo si la causa es posterior al cierre (nueva ventana vencida o nueva fecha límite).

@@ -67,6 +67,7 @@ export class InMemoryBeneficiaryDao extends BeneficiaryDao {
       admissionDate: data.admissionDate,
       cohortYear: data.cohortYear,
       status: data.status,
+      statusCause: data.statusCause,
       createdAt: now,
       updatedAt: now,
     };
@@ -156,11 +157,18 @@ export class InMemoryBeneficiaryDao extends BeneficiaryDao {
   ): Promise<Beneficiary> {
     this.beforeChangeStatus?.();
     // Same compare-and-set the real DAO must apply.
-    if (this.rows.get(id)?.status !== change.previousStatus) {
+    const stored = this.rows.get(id);
+    if (
+      stored?.status !== change.previousStatus ||
+      stored.statusCause !== change.previousCause
+    ) {
       throw new StaleBeneficiaryStatusError();
     }
     this.history.push(change);
-    return this.save(id, { status: change.newStatus });
+    return this.save(id, {
+      status: change.newStatus,
+      statusCause: change.newCause,
+    });
   }
 
   private save(id: string, changes: Partial<Beneficiary>): Beneficiary {

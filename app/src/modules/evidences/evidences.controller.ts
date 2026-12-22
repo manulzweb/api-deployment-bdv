@@ -188,7 +188,7 @@ export class EvidencesController {
   })
   @ApiConflictResponse({
     description:
-      'The plan does not accept evidences in its status (only DRAFT, REJECTED, APPROVED and IN_PROGRESS do), the beneficiary is CONDONED, or the previous evidence already has a newer version.',
+      'The plan does not accept evidences in its status (only DRAFT, REJECTED, APPROVED and IN_PROGRESS do), the beneficiary is condoned (cause CONDONATION), or the previous evidence already has a newer version.',
   })
   @ApiTooManyRequestsResponse({
     description: `${EVIDENCE_UPLOADS.capacity} uploads are already being checked on this server instance, or the account sent more than ${FILE_REQUESTS_PER_MINUTE} requests in a minute; nothing was read. Retry after the seconds in Retry-After.`,

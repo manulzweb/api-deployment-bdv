@@ -176,6 +176,7 @@ describe('Beneficiaries (e2e)', () => {
       .patch(`/beneficiaries/${id}/status`)
       .send({
         status: 'SUSPENDED',
+        cause: 'SUSPENSION',
         reason: 'Not a reversal',
         effectiveDate: '2026-12-11',
       })
@@ -437,6 +438,7 @@ describe('Beneficiaries (e2e)', () => {
       .patch(`/beneficiaries/${id}/status`)
       .send({
         status: 'SUSPENDED',
+        cause: 'SUSPENSION',
         reason: 'Review',
         effectiveDate: '2026-12-11',
       })
@@ -533,21 +535,46 @@ describe('Beneficiaries (e2e)', () => {
     const supervisor = await api.signInAs(Role.SUPERVISOR);
     const suspended = {
       status: 'SUSPENDED',
+      cause: 'SUSPENSION',
       reason: 'Review',
       effectiveDate: '2026-12-11',
     };
+    const loss = { ...suspended, status: 'WITHDRAWN', cause: 'BENEFIT_LOSS' };
     await admin.patch(path).send(suspended).expect(200);
-    await admin
-      .patch(path)
-      .send({ ...suspended, status: 'BENEFIT_LOST' })
-      .expect(200);
+    // The loss is a Secretariat decision too (F-BEN-011).
+    await operator.patch(path).send(loss).expect(403);
+    const lost = await admin.patch(path).send(loss).expect(200);
+    expect(lost.body).toMatchObject({
+      status: 'WITHDRAWN',
+      statusCause: 'BENEFIT_LOSS',
+    });
     await operator.patch(path).send(suspended).expect(403);
     const restored = await supervisor.patch(path).send(suspended).expect(200);
-    expect(restored.body).toMatchObject({ status: 'SUSPENDED' });
+    expect(restored.body).toMatchObject({
+      status: 'SUSPENDED',
+      statusCause: 'SUSPENSION',
+    });
     await supervisor
       .patch(path)
-      .send({ ...suspended, status: 'ACTIVE' })
+      .send({ ...suspended, status: 'ACTIVE', cause: undefined })
       .expect(403);
+  });
+
+  it('keeps a voluntary withdrawal final, even for the Secretariat', async () => {
+    const id = await register(admin, '1000000203');
+    const path = `/beneficiaries/${id}/status`;
+    const operator = await api.signInAs(Role.IES_OPERATOR, iesA);
+    const supervisor = await api.signInAs(Role.SUPERVISOR);
+    const withdrawn = {
+      status: 'WITHDRAWN',
+      cause: 'WITHDRAWAL',
+      reason: 'Left the program',
+      effectiveDate: '2026-12-11',
+    };
+    await operator.patch(path).send(withdrawn).expect(200);
+    const reopen = { ...withdrawn, status: 'SUSPENDED', cause: 'SUSPENSION' };
+    await supervisor.patch(path).send(reopen).expect(403);
+    await admin.patch(path).send(reopen).expect(409);
   });
 
   it('should change the status of a stored beneficiary', async () => {
@@ -556,17 +583,20 @@ describe('Beneficiaries (e2e)', () => {
       .patch(`/beneficiaries/${id}/status`)
       .send({
         status: 'SUSPENDED',
+        cause: 'DEFERRAL',
         reason: 'Academic suspension',
         effectiveDate: '2026-12-11',
       })
       .expect(200);
 
-    expect(beneficiaryResponseSchema.parse(response.body).status).toBe(
-      'SUSPENDED',
-    );
+    expect(beneficiaryResponseSchema.parse(response.body)).toMatchObject({
+      status: 'SUSPENDED',
+      statusCause: 'DEFERRAL',
+    });
     expect(dao.history.at(-1)).toMatchObject({
       previousStatus: 'ACTIVE',
       newStatus: 'SUSPENDED',
+      newCause: 'DEFERRAL',
       changedById: audit.entries.at(-1)?.userId,
     });
   });
@@ -589,11 +619,20 @@ describe('Beneficiaries (e2e)', () => {
     await admin
       .patch(`/beneficiaries/${id}/status`)
       .send({
-        status: 'BENEFIT_LOST',
+        status: 'WITHDRAWN',
+        cause: 'BENEFIT_LOSS',
         reason: 'Too late',
         effectiveDate: '2026-12-11',
       })
       .expect(409);
+    await admin
+      .patch(`/beneficiaries/${id}/status`)
+      .send({
+        status: 'WITHDRAWN',
+        reason: 'Missing cause',
+        effectiveDate: '2026-12-11',
+      })
+      .expect(400);
   });
 
   describe('POST /beneficiaries/import', () => {

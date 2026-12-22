@@ -5,7 +5,11 @@ import type { CondonationPlanDetail } from '../condonation-plans.types.js';
 import { todayColombiaCalendarDate } from '../../../common/utils/local-calendar-date.js';
 import { toDateColumn } from './calendar-date.js';
 
-/** A unique, durable status-history entry is the source of the closing record. */
+/**
+ * A unique, durable status-history entry is the source of the closing record.
+ * Closing keeps the beneficiary GRADUATED and changes the cause from
+ * GRADUATION to CONDONATION.
+ */
 @Injectable()
 export class ClosureDao {
   async find(plan: CondonationPlanDetail, at: IesTransaction) {
@@ -14,8 +18,9 @@ export class ClosureDao {
       where: {
         id: plan.id,
         beneficiaryId: plan.beneficiaryId,
-        newStatus: 'CONDONED',
         previousStatus: 'GRADUATED',
+        newStatus: 'GRADUATED',
+        cause: 'CONDONATION',
       },
     });
     if (!row) return null;
@@ -26,7 +31,8 @@ export class ClosureDao {
       approvedById: row.changedById,
       issuedAt: row.createdAt.toISOString(),
       reason: row.reason,
-      status: row.newStatus,
+      status: 'GRADUATED' as const,
+      cause: 'CONDONATION' as const,
     };
   }
   async issue(
@@ -37,8 +43,12 @@ export class ClosureDao {
   ) {
     const client = at.tx as Prisma.TransactionClient;
     const updated = await client.beneficiary.updateMany({
-      where: { id: plan.beneficiaryId, status: 'GRADUATED' },
-      data: { status: 'CONDONED' },
+      where: {
+        id: plan.beneficiaryId,
+        status: 'GRADUATED',
+        statusCause: 'GRADUATION',
+      },
+      data: { statusCause: 'CONDONATION' },
     });
     if (!updated.count) return null;
     await client.beneficiaryStatusHistory.create({
@@ -46,7 +56,8 @@ export class ClosureDao {
         id: plan.id,
         beneficiaryId: plan.beneficiaryId,
         previousStatus: 'GRADUATED',
-        newStatus: 'CONDONED',
+        newStatus: 'GRADUATED',
+        cause: 'CONDONATION',
         changedById: userId,
         reason,
         effectiveDate: toDateColumn(todayColombiaCalendarDate()),

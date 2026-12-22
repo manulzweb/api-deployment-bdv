@@ -36,7 +36,7 @@ Sesión válida.
 
 - Operador que filtra por otra IES, o alcance de estudiante: página vacía sin consultar ([`beneficiaries.service.ts:369-371`](../../../app/src/modules/beneficiaries/beneficiaries.service.ts#L369)).
 - Usuario global con `iesId` inexistente: página vacía, no 404.
-- `status=WITHDRAWN` o `BENEFIT_LOST` devuelve **ambos**; `GRADUATED` o `CONDONED` devuelve **ambos** ([`prisma-beneficiary.dao.ts:333-339`](../../../app/src/modules/beneficiaries/dao/prisma-beneficiary.dao.ts#L333)).
+- `status` filtra por el estado con todas sus causas: `WITHDRAWN` incluye retirados y pérdidas del beneficio, y `GRADUATED` incluye egresados y condonados. La respuesta distingue la causa en `statusCause`.
 - `inactiveOnly=true` excluye `ACTIVE`; `direction` sin `sortBy` no tiene efecto ([`prisma-beneficiary.dao.ts:305-315`](../../../app/src/modules/beneficiaries/dao/prisma-beneficiary.dao.ts#L305)).
 
 ## Flujos de excepción

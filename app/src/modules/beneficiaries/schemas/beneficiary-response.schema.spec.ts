@@ -15,6 +15,7 @@ describe('BeneficiaryResponseSchema', () => {
     admissionDate: '2026-08-01',
     cohortYear: 2026,
     status: 'ACTIVE',
+    statusCause: null,
     createdAt: '2026-12-10T15:00:00.000Z',
     updatedAt: '2026-12-10T15:00:00.000Z',
   };
@@ -71,17 +72,15 @@ describe('BeneficiaryResponseSchema', () => {
   });
 
   it.each([
-    'ACTIVE',
-    'DEFERRED',
-    'SUSPENDED',
-    'BENEFIT_LOST',
-    'WITHDRAWN',
-    'GRADUATED',
-    'CONDONED',
-  ])('should accept the status %s', (status) => {
+    ['ACTIVE', null],
+    ['SUSPENDED', 'DEFERRAL'],
+    ['WITHDRAWN', 'BENEFIT_LOSS'],
+    ['GRADUATED', 'CONDONATION'],
+  ])('should accept the status %s with cause %s', (status, statusCause) => {
     const result = beneficiaryResponseSchema.safeParse({
       ...validResponse,
       status,
+      statusCause,
     });
 
     expect(result.success).toBe(true);

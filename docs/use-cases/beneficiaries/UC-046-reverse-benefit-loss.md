@@ -5,7 +5,7 @@
 - **ID:** UC-046
 - **Actores:** ADMIN, SUPERVISOR
 - **Permisos:** `benefit:reverse` (ADMIN también tiene `students:manage`)
-- **Precondiciones:** Estado `BENEFIT_LOST`.
+- **Precondiciones:** Estado `WITHDRAWN` con causa `BENEFIT_LOSS`.
 - **Endpoints:** `PATCH /api/v1/beneficiaries/{id}/status`
 - **Funcionalidad:** [Estados](../../features/beneficiaries/status-lifecycle.md)
 
@@ -13,9 +13,15 @@
 
 ### Feliz
 
-- **Given** un beneficiario `BENEFIT_LOST`
-- **When** lo pasa a `SUSPENDED`
+- **Given** un beneficiario `WITHDRAWN` con causa `BENEFIT_LOSS`
+- **When** lo pasa a `SUSPENDED` con causa `SUSPENSION`
 - **Then** 200 sin reactivarlo
+
+### Retiro voluntario
+
+- **Given** un beneficiario `WITHDRAWN` con causa `WITHDRAWAL`
+- **When** el ADMIN intenta pasarlo a `SUSPENDED`
+- **Then** 409: solo la pérdida del beneficio se revierte
 
 ### Operador
 

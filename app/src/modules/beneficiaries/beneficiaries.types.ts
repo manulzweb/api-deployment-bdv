@@ -1,5 +1,8 @@
 import type { BaseEntity } from '../../common/entities/base.entity.js';
-import type { BeneficiaryStatus } from '../../common/enums/index.js';
+import type {
+  BeneficiaryStatus,
+  BeneficiaryStatusCause,
+} from '../../common/enums/index.js';
 import type { BeneficiarySex } from '../../generated/prisma-tenant/client.js';
 import type { ImportRejectionDto } from './dto/beneficiary-import-response.dto.js';
 
@@ -28,12 +31,19 @@ export interface Beneficiary extends BaseEntity {
   admissionDate: CalendarDate;
   cohortYear: number;
   status: BeneficiaryStatus;
+  /** What led to the status; `null` while ACTIVE. */
+  statusCause: BeneficiaryStatusCause | null;
 }
 
-/** One row of the status history, written together with the new status. */
+/**
+ * One row of the status history, written together with the new status. The
+ * previous cause is part of the compare-and-set; the row keeps the new one.
+ */
 export interface BeneficiaryStatusChange {
   previousStatus: BeneficiaryStatus;
+  previousCause: BeneficiaryStatusCause | null;
   newStatus: BeneficiaryStatus;
+  newCause: BeneficiaryStatusCause | null;
   reason: string;
   effectiveDate: CalendarDate;
   changedById: string;

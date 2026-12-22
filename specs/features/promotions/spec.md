@@ -21,7 +21,7 @@ Fuente: Diseño funcional v1.0 (secciones 4.5, 6 F6, 11, 13, 14.2) y análisis i
 - **Ejecución individual y masiva (`POST /promotions/execute`):**
   - Bloquea con `409` evaluaciones en `REQUIRES_DECISION` sin decisión explícita ni excepción aprobada, así como re-ejecuciones sobre un beneficiario ya promovido en el periodo cuando se solicita explícitamente.
   - Si el beneficiario `ACTIVE` es promovido (`PROMOTED` o `EXCEPTION_APPROVED`) y `currentSemester < programDurationSemesters`, avanza a `currentSemester + 1` vía `BeneficiariesService.advanceSemesterForPromotion`.
-  - Si `currentSemester >= programDurationSemesters`, conserva `newSemester = previousSemester` y transiciona el beneficiario a `GRADUATED` vía `BeneficiariesService.graduateForPromotion` con fecha calendario de Colombia (`todayColombiaCalendarDate`).
+  - Si `currentSemester >= programDurationSemesters`, conserva `newSemester = previousSemester` y transiciona el beneficiario a `GRADUATED` con causa `GRADUATION` vía `BeneficiariesService.graduateForPromotion` con fecha calendario de Colombia (`todayColombiaCalendarDate`).
   - Genera de inmediato la ficha del siguiente periodo (`TrackingRecordsService.createForPromotion`) únicamente cuando el beneficiario permanece `ACTIVE` (no graduado) y existe un periodo siguiente `OPEN` escribible para la IES (explícito con `targetPeriodId` o detectado automáticamente); en otro caso `TrackingEventsListener` la crea al abrir el siguiente periodo.
   - Recalcula el riesgo en la misma transacción con `PromotionRiskEvaluator` y registra auditoría en `audit_logs` con `AuditAction.PROMOTION`.
 

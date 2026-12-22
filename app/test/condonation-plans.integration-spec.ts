@@ -203,6 +203,7 @@ describe('Condonation plans on Postgres (integration)', () => {
         admissionDate: '2026-02-01',
         cohortYear: 2026,
         status: BeneficiaryStatus.ACTIVE,
+        statusCause: null,
         changedById: operator.id,
       })
     ).id;
@@ -416,11 +417,18 @@ describe('Condonation plans on Postgres (integration)', () => {
       status: 409,
     });
     await db.query(
-      `UPDATE ${SCHEMA}.beneficiaries SET status='GRADUATED' WHERE id=$1`,
+      `UPDATE ${SCHEMA}.beneficiaries SET status='GRADUATED', status_cause='GRADUATION' WHERE id=$1`,
       [beneficiaryId],
     );
     const issued = await closure.close(plan.id, dto, admin);
-    expect(issued.status).toBe('CONDONED');
+    expect(issued).toMatchObject({ status: 'GRADUATED', cause: 'CONDONATION' });
+    const { rows: condoned } = await db.query(
+      `SELECT status, status_cause FROM ${SCHEMA}.beneficiaries WHERE id=$1`,
+      [beneficiaryId],
+    );
+    expect(condoned).toEqual([
+      { status: 'GRADUATED', status_cause: 'CONDONATION' },
+    ]);
     expect(await closure.read(plan.id, admin)).toEqual(issued);
     await expect(closure.close(plan.id, dto, admin)).rejects.toMatchObject({
       status: 409,

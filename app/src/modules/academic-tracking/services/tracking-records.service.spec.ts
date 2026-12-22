@@ -125,7 +125,7 @@ describe('TrackingRecordsService', () => {
       iesId: 'ies-1',
       programId: 'prog-1',
       currentSemester: 2,
-      status: BeneficiaryStatus.DEFERRED,
+      status: BeneficiaryStatus.SUSPENDED,
       fullName: 'Pedro Lopez',
       documentNumber: '654321',
       programName: 'Systems',

@@ -12,7 +12,10 @@ import {
   Wait,
 } from 'testcontainers';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { BeneficiaryStatus } from '../src/common/enums/index.js';
+import {
+  BeneficiaryStatus,
+  BeneficiaryStatusCause,
+} from '../src/common/enums/index.js';
 import { AccessPolicy } from '../src/common/guards/access.policy.js';
 import { AuditLogger } from '../src/common/ports/audit-logger.js';
 import { TenantTransactionRunner } from '../src/common/ports/tenant-transaction-runner.js';
@@ -100,6 +103,7 @@ function registrationData(
 const newBeneficiary = (...args: Parameters<typeof registrationData>) => ({
   ...registrationData(...args),
   status: BeneficiaryStatus.ACTIVE,
+  statusCause: null,
   changedById: CHANGED_BY,
 });
 
@@ -258,7 +262,9 @@ describe('PrismaBeneficiaryDao (integration)', () => {
     );
     const change = {
       previousStatus: BeneficiaryStatus.ACTIVE,
+      previousCause: null,
       newStatus: BeneficiaryStatus.SUSPENDED,
+      newCause: BeneficiaryStatusCause.SUSPENSION,
       reason: 'Academic suspension',
       effectiveDate: '2026-12-11',
       changedById: CHANGED_BY,
@@ -304,6 +310,10 @@ describe('PrismaBeneficiaryDao (integration)', () => {
       BeneficiaryStatus.ACTIVE,
       BeneficiaryStatus.SUSPENDED,
     ]);
+    expect(history.map(({ cause }) => cause)).toEqual([
+      null,
+      BeneficiaryStatusCause.SUSPENSION,
+    ]);
   });
 
   it('lists both schemas through the consolidated view', async () => {
@@ -340,7 +350,7 @@ describe('PrismaBeneficiaryDao (integration)', () => {
     expect(underscore.data[0]?.documentNumber).toBe('5100000008');
   });
 
-  it('applies every list filter and the status groups of the frontend contract', async () => {
+  it('applies every list filter; one status covers each of its causes', async () => {
     const program = 'program-beneficiaries-filters';
     await db.query(
       `INSERT INTO public.programs
@@ -349,20 +359,21 @@ describe('PrismaBeneficiaryDao (integration)', () => {
       [program, IES_B],
     );
     const statuses = [
-      BeneficiaryStatus.WITHDRAWN,
-      BeneficiaryStatus.BENEFIT_LOST,
-      BeneficiaryStatus.GRADUATED,
-      BeneficiaryStatus.CONDONED,
-      BeneficiaryStatus.SUSPENDED,
-    ];
+      [BeneficiaryStatus.WITHDRAWN, BeneficiaryStatusCause.WITHDRAWAL],
+      [BeneficiaryStatus.WITHDRAWN, BeneficiaryStatusCause.BENEFIT_LOSS],
+      [BeneficiaryStatus.GRADUATED, BeneficiaryStatusCause.GRADUATION],
+      [BeneficiaryStatus.GRADUATED, BeneficiaryStatusCause.CONDONATION],
+      [BeneficiaryStatus.SUSPENDED, BeneficiaryStatusCause.SUSPENSION],
+    ] as const;
     const ids: string[] = [];
-    for (const [index, status] of statuses.entries()) {
+    for (const [index, [status, statusCause]] of statuses.entries()) {
       const created = await dao.create({
         ...newBeneficiary(`54000000${index}`, IES_B, program),
         fullName: 'Same Name',
         sex: index % 2 === 0 ? 'FEMALE' : 'MALE',
         cohortYear: 2024,
         status,
+        statusCause,
       });
       ids.push(created.id);
     }
@@ -373,21 +384,24 @@ describe('PrismaBeneficiaryDao (integration)', () => {
           { page: 1, limit: 100 },
         )
       ).data.map(({ status }) => status);
+    const causesOf = async (status: BeneficiaryStatus) =>
+      (
+        await dao.findAll(
+          { programId: program, status },
+          { page: 1, limit: 100 },
+        )
+      ).data
+        .map(({ statusCause }) => String(statusCause))
+        .sort((a, b) => a.localeCompare(b));
 
-    await expect(
-      listed({ status: BeneficiaryStatus.WITHDRAWN }),
-    ).resolves.toEqual(
-      expect.arrayContaining([
-        BeneficiaryStatus.WITHDRAWN,
-        BeneficiaryStatus.BENEFIT_LOST,
-      ]),
-    );
-    expect(
-      await listed({ status: BeneficiaryStatus.BENEFIT_LOST }),
-    ).toHaveLength(2);
-    expect(
-      (await listed({ status: BeneficiaryStatus.GRADUATED })).sort(),
-    ).toEqual([BeneficiaryStatus.CONDONED, BeneficiaryStatus.GRADUATED]);
+    await expect(causesOf(BeneficiaryStatus.WITHDRAWN)).resolves.toEqual([
+      BeneficiaryStatusCause.BENEFIT_LOSS,
+      BeneficiaryStatusCause.WITHDRAWAL,
+    ]);
+    await expect(causesOf(BeneficiaryStatus.GRADUATED)).resolves.toEqual([
+      BeneficiaryStatusCause.CONDONATION,
+      BeneficiaryStatusCause.GRADUATION,
+    ]);
     expect(await listed({ status: BeneficiaryStatus.SUSPENDED })).toEqual([
       BeneficiaryStatus.SUSPENDED,
     ]);
@@ -460,7 +474,8 @@ describe('PrismaBeneficiaryDao (integration)', () => {
       await service.updateStatus(
         created.id,
         {
-          status: BeneficiaryStatus.DEFERRED,
+          status: BeneficiaryStatus.SUSPENDED,
+          cause: BeneficiaryStatusCause.DEFERRAL,
           reason: 'Medical leave',
           effectiveDate: '2026-03-01',
         },

@@ -10,7 +10,11 @@ import {
 } from '@nestjs/common';
 import type { AuthUser } from '../../common/decorators/index.js';
 import type { Page } from '../../common/dto/page.js';
-import { BeneficiaryStatus, Role } from '../../common/enums/index.js';
+import {
+  BeneficiaryStatus,
+  BeneficiaryStatusCause,
+  Role,
+} from '../../common/enums/index.js';
 import { AuditLogger } from '../../common/ports/audit-logger.js';
 import { TenantTransactionRunner } from '../../common/ports/tenant-transaction-runner.js';
 import { AccountInvitation } from '../users/account-invitation.js';
@@ -46,7 +50,11 @@ import {
   ProgramDirectory,
   type ProgramReference,
 } from './program-directory.js';
-import { isAllowedStatusTransition } from './rules/status-transitions.js';
+import {
+  isAllowedStatusTransition,
+  isBenefitLossReversal,
+  type StatusState,
+} from './rules/status-transitions.js';
 import {
   StudentAccountDao,
   StudentEmailUniqueViolationError,
@@ -60,6 +68,15 @@ const INVITATIONS_AT_ONCE = 2;
 
 /** Initial status of every new beneficiary (functional design, section 5.1). */
 const INITIAL_STATUS = BeneficiaryStatus.ACTIVE;
+
+/** Where the promotion takes a student who completed the final semester. */
+const GRADUATION: StatusState = {
+  status: BeneficiaryStatus.GRADUATED,
+  cause: BeneficiaryStatusCause.GRADUATION,
+};
+
+/** The Secretariat roles that may reverse a benefit loss (UC-046). */
+const LOSS_REVERSAL_ROLES: readonly Role[] = [Role.ADMIN, Role.SUPERVISOR];
 
 /**
  * Registration and management of beneficiaries (HU-06). Every operation is
@@ -235,21 +252,25 @@ export class BeneficiariesService {
   /** Applies a status transition of section 5.1 and keeps its history. */
   async updateStatus(
     id: string,
-    { status, reason, effectiveDate }: UpdateBeneficiaryStatusDto,
+    { status, cause, reason, effectiveDate }: UpdateBeneficiaryStatusDto,
     user: AuthUser,
   ): Promise<Beneficiary> {
+    const target: StatusState = { status, cause: cause ?? null };
     const current = await this.getAccessible(id, user);
-    assertStatusTransition(current.status, status, user.role);
+    assertStatusTransition(statusStateOf(current), target, user.role);
 
     return this.runInIes(current.iesId, async (tx) => {
       const stored = await this.getAccessible(id, user, tx);
-      assertStatusTransition(stored.status, status, user.role);
+      const from = statusStateOf(stored);
+      assertStatusTransition(from, target, user.role);
 
       const updated = await this.saveStatus(
         id,
         {
-          previousStatus: stored.status,
-          newStatus: status,
+          previousStatus: from.status,
+          previousCause: from.cause,
+          newStatus: target.status,
+          newCause: target.cause,
           reason,
           effectiveDate,
           changedById: user.id,
@@ -264,8 +285,8 @@ export class BeneficiariesService {
           entityId: id,
           studentId: id,
           iesId: current.iesId,
-          oldValue: { status: stored.status },
-          newValue: { status, effectiveDate },
+          oldValue: { status: from.status, cause: from.cause },
+          newValue: { status, cause: target.cause, effectiveDate },
           reason,
         },
         tx,
@@ -329,17 +350,18 @@ export class BeneficiariesService {
         `Beneficiary "${params.beneficiaryId}" does not exist.`,
       );
     }
-    assertStatusTransition(
-      stored.status,
-      BeneficiaryStatus.GRADUATED,
-      params.role,
-    );
+    const from = statusStateOf(stored);
+    assertStatusTransition(from, GRADUATION, params.role, {
+      viaPromotion: true,
+    });
 
     const updated = await this.saveStatus(
       params.beneficiaryId,
       {
-        previousStatus: stored.status,
-        newStatus: BeneficiaryStatus.GRADUATED,
+        previousStatus: from.status,
+        previousCause: from.cause,
+        newStatus: GRADUATION.status,
+        newCause: GRADUATION.cause,
         reason: params.reason,
         effectiveDate: params.effectiveDate,
         changedById: params.userId,
@@ -354,9 +376,10 @@ export class BeneficiariesService {
         entityId: updated.id,
         studentId: updated.id,
         iesId: updated.iesId,
-        oldValue: { status: stored.status },
+        oldValue: { status: from.status, cause: from.cause },
         newValue: {
-          status: BeneficiaryStatus.GRADUATED,
+          status: GRADUATION.status,
+          cause: GRADUATION.cause,
           effectiveDate: params.effectiveDate,
         },
         reason: params.reason,
@@ -575,6 +598,7 @@ export class BeneficiariesService {
         {
           ...dto,
           status: INITIAL_STATUS,
+          statusCause: null,
           changedById: userId,
         },
         tx,
@@ -605,26 +629,51 @@ function auditedRegistration(beneficiary: Beneficiary): object {
   };
 }
 
+function statusStateOf(beneficiary: Beneficiary): StatusState {
+  return { status: beneficiary.status, cause: beneficiary.statusCause };
+}
+
+function describeStatus({ status, cause }: StatusState): string {
+  return cause ? `${status} (${cause})` : status;
+}
+
 function assertStatusTransition(
-  from: BeneficiaryStatus,
-  to: BeneficiaryStatus,
+  from: StatusState,
+  to: StatusState,
   role: Role,
+  { viaPromotion = false }: { viaPromotion?: boolean } = {},
 ): void {
-  const reversal =
-    from === BeneficiaryStatus.BENEFIT_LOST &&
-    to === BeneficiaryStatus.SUSPENDED;
-  if (
-    (role === Role.SUPERVISOR && !reversal) ||
-    (reversal && role !== Role.ADMIN && role !== Role.SUPERVISOR)
-  )
+  if (!mayRequestStatusChange(from, to, role, viaPromotion))
     throw new ForbiddenException(
       'This role cannot perform the requested status change.',
     );
   if (!isAllowedStatusTransition(from, to)) {
     throw new ConflictException(
-      `A beneficiary cannot change from ${from} to ${to}.`,
+      `A beneficiary cannot change from ${describeStatus(from)} to ${describeStatus(to)}.`,
     );
   }
+}
+
+/**
+ * Supervisors only reverse a benefit loss, and only the Secretariat (ADMIN
+ * or SUPERVISOR) may reverse it. A benefit loss and a graduation outside the
+ * promotion are Secretariat decisions too: an IES operator cannot make them
+ * (F-BEN-011).
+ */
+function mayRequestStatusChange(
+  from: StatusState,
+  to: StatusState,
+  role: Role,
+  viaPromotion: boolean,
+): boolean {
+  if (isBenefitLossReversal(from, to))
+    return LOSS_REVERSAL_ROLES.includes(role);
+  if (role === Role.SUPERVISOR) return false;
+  if (role === Role.ADMIN || viaPromotion) return true;
+  return (
+    to.cause !== BeneficiaryStatusCause.BENEFIT_LOSS &&
+    to.status !== BeneficiaryStatus.GRADUATED
+  );
 }
 
 /** The fields the update touched, as they are in `beneficiary`. */

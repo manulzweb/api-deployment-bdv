@@ -10,7 +10,6 @@ import type { Indicator, RiskPolicy, RiskRule } from '../risk.types.js';
 /** Beneficiary statuses whose risk is followed, by the queue and by hand. */
 export const RISK_TRACKED_STATUSES: readonly BeneficiaryStatus[] = [
   BeneficiaryStatus.ACTIVE,
-  BeneficiaryStatus.DEFERRED,
   BeneficiaryStatus.SUSPENDED,
 ];
 

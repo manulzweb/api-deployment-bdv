@@ -42,14 +42,24 @@ enum RiskLevel {
 
 // ---------- Beneficiaries ----------
 
+/// ACTIVE plus the three statuses of the program. What led to a non-active
+/// status is a BeneficiaryStatusCause (a CHECK keeps them consistent).
 enum BeneficiaryStatus {
   ACTIVE
-  DEFERRED
   SUSPENDED
-  BENEFIT_LOST
   WITHDRAWN
   GRADUATED
-  CONDONED
+}
+
+/// SUSPENDED: SUSPENSION or DEFERRAL. WITHDRAWN: WITHDRAWAL or BENEFIT_LOSS.
+/// GRADUATED: GRADUATION or CONDONATION. ACTIVE has none.
+enum BeneficiaryStatusCause {
+  SUSPENSION
+  DEFERRAL
+  WITHDRAWAL
+  BENEFIT_LOSS
+  GRADUATION
+  CONDONATION
 }
 
 enum BeneficiarySex {
@@ -61,20 +71,21 @@ enum BeneficiarySex {
 
 /// Scholarship holder. The STUDENT user points here through user.studentId.
 model Beneficiary {
-  id              String            @id @default(uuid())
-  fullName        String            @map("full_name") @db.VarChar(150)
-  documentNumber  String            @unique @map("document_number") @db.VarChar(30)
-  email           String            @db.VarChar(254)
-  phone           String            @db.VarChar(16)
-  sex             BeneficiarySex    @default(NOT_REPORTED)
-  originSchool    String            @map("origin_school") @db.VarChar(200)
-  programId       String            @map("program_id")
-  currentSemester Int               @map("current_semester")
-  admissionDate   DateTime          @map("admission_date") @db.Date
-  cohortYear      Int               @map("cohort_year")
-  status          BeneficiaryStatus @default(ACTIVE)
-  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id              String                  @id @default(uuid())
+  fullName        String                  @map("full_name") @db.VarChar(150)
+  documentNumber  String                  @unique @map("document_number") @db.VarChar(30)
+  email           String                  @db.VarChar(254)
+  phone           String                  @db.VarChar(16)
+  sex             BeneficiarySex          @default(NOT_REPORTED)
+  originSchool    String                  @map("origin_school") @db.VarChar(200)
+  programId       String                  @map("program_id")
+  currentSemester Int                     @map("current_semester")
+  admissionDate   DateTime                @map("admission_date") @db.Date
+  cohortYear      Int                     @map("cohort_year")
+  status          BeneficiaryStatus       @default(ACTIVE)
+  statusCause     BeneficiaryStatusCause? @map("status_cause")
+  createdAt       DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   statusHistory        BeneficiaryStatusHistory[]
   promotions           Promotion[]
@@ -88,7 +99,7 @@ model Beneficiary {
   riskAssessments      RiskAssessment[]
   alerts               Alert[]
   tasks                Task[]
-  selfReportReminders SelfReportReminder[]
+  selfReportReminders  SelfReportReminder[]
 
   @@index([status])
   @@index([programId])
@@ -99,14 +110,16 @@ model Beneficiary {
 
 /// Every status change of a beneficiary, with its reason.
 model BeneficiaryStatusHistory {
-  id             String             @id @default(uuid())
-  beneficiaryId  String             @map("beneficiary_id")
-  previousStatus BeneficiaryStatus? @map("previous_status")
-  newStatus      BeneficiaryStatus  @map("new_status")
+  id             String                  @id @default(uuid())
+  beneficiaryId  String                  @map("beneficiary_id")
+  previousStatus BeneficiaryStatus?      @map("previous_status")
+  newStatus      BeneficiaryStatus       @map("new_status")
+  /// Cause of the new status; the closure of condonation writes GRADUATED -> GRADUATED with CONDONATION.
+  cause          BeneficiaryStatusCause?
   reason         String
-  effectiveDate  DateTime           @map("effective_date") @db.Date
-  changedById    String             @map("changed_by_id")
-  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  effectiveDate  DateTime                @map("effective_date") @db.Date
+  changedById    String                  @map("changed_by_id")
+  createdAt      DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
 
   beneficiary Beneficiary @relation(fields: [beneficiaryId], references: [id], onDelete: Restrict)
 

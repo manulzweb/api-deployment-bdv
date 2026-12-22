@@ -1,5 +1,8 @@
 import { z } from 'zod';
-import { BeneficiaryStatus } from '../../../common/enums/index.js';
+import {
+  BeneficiaryStatus,
+  BeneficiaryStatusCause,
+} from '../../../common/enums/index.js';
 import { dateToCalendarDate } from './calendar-date.js';
 
 /** DATE columns arrive as a Date at UTC midnight; the entity keeps a string. */
@@ -28,6 +31,7 @@ export const beneficiaryRowSchema = z.object({
   cohort_year: z.number().int(),
   // The view casts USER-DEFINED columns to text.
   status: z.enum(BeneficiaryStatus),
+  status_cause: z.enum(BeneficiaryStatusCause).nullable(),
   created_at: z.date(),
   updated_at: z.date(),
 });

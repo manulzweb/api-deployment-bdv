@@ -8,5 +8,5 @@
 - [x] CP-T006: Alcance por IES y por estudiante con `ScopeService`.
 - [x] CP-T007: Bitácora de creación, edición, cambios de estado y ejecuciones.
 - [x] CP-T008: Pruebas unitarias, e2e y de integración con Testcontainers.
-- [ ] CP-T009: Reapertura con motivo, acta de cierre y paso a `CONDONED` (sin ruta definida).
+- [ ] CP-T009: Reapertura con motivo, acta de cierre y paso a la causa `CONDONATION` (sin ruta definida).
 - [ ] CP-T010: Carga del catálogo en producción.

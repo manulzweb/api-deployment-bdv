@@ -801,14 +801,18 @@
                     },
                     "status": {
                       "type": "string",
+                      "enum": ["ACTIVE", "SUSPENDED", "WITHDRAWN", "GRADUATED"]
+                    },
+                    "statusCause": {
+                      "nullable": true,
+                      "type": "string",
                       "enum": [
-                        "ACTIVE",
-                        "DEFERRED",
-                        "SUSPENDED",
-                        "BENEFIT_LOST",
-                        "WITHDRAWN",
-                        "GRADUATED",
-                        "CONDONED"
+                        "SUSPENSION",
+                        "DEFERRAL",
+                        "WITHDRAWAL",
+                        "BENEFIT_LOSS",
+                        "GRADUATION",
+                        "CONDONATION"
                       ]
                     },
                     "createdAt": {
@@ -836,6 +840,7 @@
                     "cohortYear",
                     "id",
                     "status",
+                    "statusCause",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -975,15 +980,7 @@
             "required": false,
             "in": "query",
             "schema": {
-              "enum": [
-                "ACTIVE",
-                "DEFERRED",
-                "SUSPENDED",
-                "BENEFIT_LOST",
-                "WITHDRAWN",
-                "GRADUATED",
-                "CONDONED"
-              ],
+              "enum": ["ACTIVE", "SUSPENDED", "WITHDRAWN", "GRADUATED"],
               "type": "string"
             }
           },
@@ -1103,12 +1100,21 @@
                             "type": "string",
                             "enum": [
                               "ACTIVE",
-                              "DEFERRED",
                               "SUSPENDED",
-                              "BENEFIT_LOST",
                               "WITHDRAWN",
-                              "GRADUATED",
-                              "CONDONED"
+                              "GRADUATED"
+                            ]
+                          },
+                          "statusCause": {
+                            "nullable": true,
+                            "type": "string",
+                            "enum": [
+                              "SUSPENSION",
+                              "DEFERRAL",
+                              "WITHDRAWAL",
+                              "BENEFIT_LOSS",
+                              "GRADUATION",
+                              "CONDONATION"
                             ]
                           },
                           "createdAt": {
@@ -1136,6 +1142,7 @@
                           "cohortYear",
                           "id",
                           "status",
+                          "statusCause",
                           "createdAt",
                           "updatedAt"
                         ],
@@ -1321,14 +1328,18 @@
                     },
                     "status": {
                       "type": "string",
+                      "enum": ["ACTIVE", "SUSPENDED", "WITHDRAWN", "GRADUATED"]
+                    },
+                    "statusCause": {
+                      "nullable": true,
+                      "type": "string",
                       "enum": [
-                        "ACTIVE",
-                        "DEFERRED",
-                        "SUSPENDED",
-                        "BENEFIT_LOST",
-                        "WITHDRAWN",
-                        "GRADUATED",
-                        "CONDONED"
+                        "SUSPENSION",
+                        "DEFERRAL",
+                        "WITHDRAWAL",
+                        "BENEFIT_LOSS",
+                        "GRADUATION",
+                        "CONDONATION"
                       ]
                     },
                     "createdAt": {
@@ -1356,6 +1367,7 @@
                     "cohortYear",
                     "id",
                     "status",
+                    "statusCause",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -1550,14 +1562,18 @@
                     },
                     "status": {
                       "type": "string",
+                      "enum": ["ACTIVE", "SUSPENDED", "WITHDRAWN", "GRADUATED"]
+                    },
+                    "statusCause": {
+                      "nullable": true,
+                      "type": "string",
                       "enum": [
-                        "ACTIVE",
-                        "DEFERRED",
-                        "SUSPENDED",
-                        "BENEFIT_LOST",
-                        "WITHDRAWN",
-                        "GRADUATED",
-                        "CONDONED"
+                        "SUSPENSION",
+                        "DEFERRAL",
+                        "WITHDRAWAL",
+                        "BENEFIT_LOSS",
+                        "GRADUATION",
+                        "CONDONATION"
                       ]
                     },
                     "createdAt": {
@@ -1585,6 +1601,7 @@
                     "cohortYear",
                     "id",
                     "status",
+                    "statusCause",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -1645,7 +1662,7 @@
     },
     "/api/v1/beneficiaries/{id}/status": {
       "patch": {
-        "description": "Records a status change. Only administrators and supervisors can reverse benefit loss to SUSPENDED. Supervisors cannot make other changes.",
+        "description": "Records a status change with its cause (every status but ACTIVE requires one). Only administrators record a benefit loss (WITHDRAWN with BENEFIT_LOSS) or a graduation outside the promotion; only administrators and supervisors reverse a benefit loss to SUSPENDED (SUSPENSION), and supervisors cannot make other changes. A voluntary withdrawal (WITHDRAWAL) and GRADUATED are final; CONDONATION is set only by closing the condonation plan.",
         "operationId": "BeneficiariesController_updateStatus_v1",
         "parameters": [
           {
@@ -1667,14 +1684,17 @@
                 "properties": {
                   "status": {
                     "type": "string",
+                    "enum": ["ACTIVE", "SUSPENDED", "WITHDRAWN", "GRADUATED"]
+                  },
+                  "cause": {
+                    "type": "string",
                     "enum": [
-                      "ACTIVE",
-                      "DEFERRED",
-                      "SUSPENDED",
-                      "BENEFIT_LOST",
-                      "WITHDRAWN",
-                      "GRADUATED",
-                      "CONDONED"
+                      "SUSPENSION",
+                      "DEFERRAL",
+                      "WITHDRAWAL",
+                      "BENEFIT_LOSS",
+                      "GRADUATION",
+                      "CONDONATION"
                     ]
                   },
                   "reason": {
@@ -1761,14 +1781,18 @@
                     },
                     "status": {
                       "type": "string",
+                      "enum": ["ACTIVE", "SUSPENDED", "WITHDRAWN", "GRADUATED"]
+                    },
+                    "statusCause": {
+                      "nullable": true,
+                      "type": "string",
                       "enum": [
-                        "ACTIVE",
-                        "DEFERRED",
-                        "SUSPENDED",
-                        "BENEFIT_LOST",
-                        "WITHDRAWN",
-                        "GRADUATED",
-                        "CONDONED"
+                        "SUSPENSION",
+                        "DEFERRAL",
+                        "WITHDRAWAL",
+                        "BENEFIT_LOSS",
+                        "GRADUATION",
+                        "CONDONATION"
                       ]
                     },
                     "createdAt": {
@@ -1796,6 +1820,7 @@
                     "cohortYear",
                     "id",
                     "status",
+                    "statusCause",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -6770,7 +6795,11 @@
                     },
                     "status": {
                       "type": "string",
-                      "enum": ["CONDONED"]
+                      "enum": ["GRADUATED"]
+                    },
+                    "cause": {
+                      "type": "string",
+                      "enum": ["CONDONATION"]
                     }
                   },
                   "required": [
@@ -6780,7 +6809,8 @@
                     "approvedById",
                     "issuedAt",
                     "reason",
-                    "status"
+                    "status",
+                    "cause"
                   ],
                   "additionalProperties": false
                 }
@@ -6883,7 +6913,11 @@
                     },
                     "status": {
                       "type": "string",
-                      "enum": ["CONDONED"]
+                      "enum": ["GRADUATED"]
+                    },
+                    "cause": {
+                      "type": "string",
+                      "enum": ["CONDONATION"]
                     }
                   },
                   "required": [
@@ -6893,7 +6927,8 @@
                     "approvedById",
                     "issuedAt",
                     "reason",
-                    "status"
+                    "status",
+                    "cause"
                   ],
                   "additionalProperties": false
                 }
@@ -23117,12 +23152,9 @@
                             "type": "string",
                             "enum": [
                               "ACTIVE",
-                              "DEFERRED",
                               "SUSPENDED",
-                              "BENEFIT_LOST",
                               "WITHDRAWN",
-                              "GRADUATED",
-                              "CONDONED"
+                              "GRADUATED"
                             ]
                           },
                           "programId": {
@@ -23669,12 +23701,9 @@
                             "type": "string",
                             "enum": [
                               "ACTIVE",
-                              "DEFERRED",
                               "SUSPENDED",
-                              "BENEFIT_LOST",
                               "WITHDRAWN",
-                              "GRADUATED",
-                              "CONDONED"
+                              "GRADUATED"
                             ]
                           },
                           "programId": {
@@ -24138,15 +24167,7 @@
                     },
                     "beneficiaryStatus": {
                       "type": "string",
-                      "enum": [
-                        "ACTIVE",
-                        "DEFERRED",
-                        "SUSPENDED",
-                        "BENEFIT_LOST",
-                        "WITHDRAWN",
-                        "GRADUATED",
-                        "CONDONED"
-                      ]
+                      "enum": ["ACTIVE", "SUSPENDED", "WITHDRAWN", "GRADUATED"]
                     },
                     "programId": {
                       "type": "string"
@@ -24589,15 +24610,7 @@
                     },
                     "beneficiaryStatus": {
                       "type": "string",
-                      "enum": [
-                        "ACTIVE",
-                        "DEFERRED",
-                        "SUSPENDED",
-                        "BENEFIT_LOST",
-                        "WITHDRAWN",
-                        "GRADUATED",
-                        "CONDONED"
-                      ]
+                      "enum": ["ACTIVE", "SUSPENDED", "WITHDRAWN", "GRADUATED"]
                     },
                     "programId": {
                       "type": "string"
@@ -26363,12 +26376,9 @@
                             "type": "string",
                             "enum": [
                               "ACTIVE",
-                              "DEFERRED",
                               "SUSPENDED",
-                              "BENEFIT_LOST",
                               "WITHDRAWN",
-                              "GRADUATED",
-                              "CONDONED"
+                              "GRADUATED"
                             ]
                           },
                           "programId": {
@@ -26736,12 +26746,9 @@
                             "type": "string",
                             "enum": [
                               "ACTIVE",
-                              "DEFERRED",
                               "SUSPENDED",
-                              "BENEFIT_LOST",
                               "WITHDRAWN",
-                              "GRADUATED",
-                              "CONDONED"
+                              "GRADUATED"
                             ]
                           },
                           "programId": {
@@ -27156,15 +27163,7 @@
                     },
                     "beneficiaryStatus": {
                       "type": "string",
-                      "enum": [
-                        "ACTIVE",
-                        "DEFERRED",
-                        "SUSPENDED",
-                        "BENEFIT_LOST",
-                        "WITHDRAWN",
-                        "GRADUATED",
-                        "CONDONED"
-                      ]
+                      "enum": ["ACTIVE", "SUSPENDED", "WITHDRAWN", "GRADUATED"]
                     },
                     "programId": {
                       "type": "string"
@@ -31282,7 +31281,7 @@
             }
           },
           "409": {
-            "description": "The plan does not accept evidences in its status (only DRAFT, REJECTED, APPROVED and IN_PROGRESS do), the beneficiary is CONDONED, or the previous evidence already has a newer version.",
+            "description": "The plan does not accept evidences in its status (only DRAFT, REJECTED, APPROVED and IN_PROGRESS do), the beneficiary is condoned (cause CONDONATION), or the previous evidence already has a newer version.",
             "content": {
               "application/json": {
                 "schema": {

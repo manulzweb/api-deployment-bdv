@@ -71,7 +71,7 @@ export class ClosureService {
           iesId: at.iesId,
           userId: user.id,
           reason: dto.reason,
-          oldValue: { status: 'GRADUATED' },
+          oldValue: { status: 'GRADUATED', cause: 'GRADUATION' },
           newValue: {
             ...record,
             requirementsVerified: dto.requirementsVerified,

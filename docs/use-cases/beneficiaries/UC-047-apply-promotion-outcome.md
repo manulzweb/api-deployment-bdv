@@ -21,7 +21,7 @@
 
 - **Given** un beneficiario `ACTIVE` en el último semestre
 - **When** se ejecuta
-- **Then** pasa a `GRADUATED`
+- **Then** pasa a `GRADUATED` con causa `GRADUATION`, aunque ejecute la promoción un IES_OPERATOR
 
 ### No activo
 

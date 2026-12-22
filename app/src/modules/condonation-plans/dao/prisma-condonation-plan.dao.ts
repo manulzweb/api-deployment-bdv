@@ -129,9 +129,9 @@ export class PrismaCondonationPlanDao extends CondonationPlanDao {
   ): Promise<boolean> {
     const beneficiary = await tenantClient(at).beneficiary.findUnique({
       where: { id: beneficiaryId },
-      select: { status: true },
+      select: { statusCause: true },
     });
-    return beneficiary?.status === 'CONDONED';
+    return beneficiary?.statusCause === 'CONDONATION';
   }
 
   async findByBeneficiary(

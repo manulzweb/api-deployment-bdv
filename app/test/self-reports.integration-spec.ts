@@ -272,9 +272,10 @@ async function seedDatabase(): Promise<void> {
     await db.query(
       `INSERT INTO ${schema}.beneficiaries
          (id, full_name, document_number, email, phone, origin_school, program_id,
-          current_semester, admission_date, cohort_year, status, updated_at)
+          current_semester, admission_date, cohort_year, status, status_cause, updated_at)
        VALUES ($1, 'Synthetic Student', $2, $3, '3000000000', 'Synthetic School',
-               $4, 1, '2027-01-20', 2027, $5, now())`,
+               $4, 1, '2027-01-20', 2027, $5,
+               CASE WHEN $5 = 'SUSPENDED' THEN 'SUSPENSION' END, now())`,
       [id, document, `${id}@example.com`, programId, status],
     );
   }

@@ -11,7 +11,7 @@
 
 ## Objetivo
 
-Certificar el cumplimiento y pasar al beneficiario de GRADUATED a CONDONED; consultar la constancia.
+Certificar el cumplimiento y cambiar la causa del beneficiario `GRADUATED` de `GRADUATION` a `CONDONATION` (el estado no cambia); consultar la constancia.
 
 ## Actores
 
@@ -19,7 +19,7 @@ ADMIN emite; los roles con `reports:view` consultan dentro de su alcance.
 
 ## Precondiciones
 
-Plan COMPLETED con horas cumplidas, evidencia aceptada y sin pendientes; todos los demás planes COMPLETED; beneficiario GRADUATED.
+Plan COMPLETED con horas cumplidas, evidencia aceptada y sin pendientes; todos los demás planes COMPLETED; beneficiario GRADUATED con causa GRADUATION.
 
 ## Disparador
 
@@ -31,7 +31,7 @@ La Secretaría cierra la condonación.
 2. El guard exige `plan:approve`; el servicio exige además rol ADMIN.
 3. Acceso al plan, lock por beneficiario y relectura.
 4. `assertClosureReady` y comprobación de los demás planes.
-5. `updateMany` del beneficiario `GRADUATED -> CONDONED` y fila en `beneficiary_status_history` con `id` = id del plan.
+5. `updateMany` del beneficiario `GRADUATED`/`GRADUATION` → causa `CONDONATION` y fila en `beneficiary_status_history` (`GRADUATED` → `GRADUATED`, causa `CONDONATION`) con `id` = id del plan.
 6. Auditoría `STATUS_CHANGE` de `beneficiary` en la misma transacción.
 7. 200 con la constancia. La lectura reconstruye la constancia desde ese historial.
 
@@ -51,7 +51,7 @@ No hay documento generado (PDF): la constancia es un JSON derivado del historial
 | 409    | `The committed hours have not been fulfilled.`                   | Horas insuficientes                                      | [`closure.service.ts:25`](../../../app/src/modules/condonation-plans/services/closure.service.ts#L25)         |
 | 409    | `An accepted evidence file and no pending reviews are required.` | Evidencias                                               | [`closure.service.ts:28`](../../../app/src/modules/condonation-plans/services/closure.service.ts#L28)         |
 | 409    | `Other plans remain incomplete.`                                 | Algún plan no COMPLETED                                  | [`closure.service.ts:59`](../../../app/src/modules/condonation-plans/services/closure.service.ts#L59)         |
-| 409    | `The beneficiary must be a graduate awaiting condonation.`       | Beneficiario no GRADUATED (o ya CONDONED)                | [`closure.service.ts:62`](../../../app/src/modules/condonation-plans/services/closure.service.ts#L62)         |
+| 409    | `The beneficiary must be a graduate awaiting condonation.`       | Beneficiario no GRADUATED (o ya con causa CONDONATION)   | [`closure.service.ts:62`](../../../app/src/modules/condonation-plans/services/closure.service.ts#L62)         |
 | 401    | (guard de autenticación; puede incluir `errorCode`)              | Sin JWT válido o sin sesión/usuario vigente              | transversal                                                                                                   |
 | 403    | (guard de autorización)                                          | El rol no tiene ningún permiso exigido (deny-by-default) | [`require-permission.decorator.ts`](../../../app/src/common/decorators/require-permission.decorator.ts)       |
 | 403    | `Invalid or missing CSRF token` (`code: INVALID_CSRF_TOKEN`)     | POST/PATCH sin token CSRF válido, también con Bearer     | [`csrf.ts`](../../../app/src/config/csrf.ts#L93)                                                              |
@@ -62,7 +62,7 @@ No hay filtro de excepciones propio: el cuerpo es el de NestJS, `{statusCode, me
 
 ## Postcondiciones
 
-Beneficiario CONDONED (estado terminal), historial y auditoría.
+Beneficiario GRADUATED con causa CONDONATION (terminal), historial y auditoría.
 
 ## Contrato de API
 
@@ -74,14 +74,14 @@ Prefijo `/api/v1`. Headers: `Authorization: Bearer <jwt>`. Las peticiones que no
 - Path params: `id`: string 1-100 sin espacios en los extremos.
 - Query: no tiene (no aplica).
 - Body: estricto: `reason` 1-500; `requirementsVerified` literal `true`.
-- Response: `{planId,beneficiaryId,periodId,approvedById,issuedAt,reason,status:"CONDONED"}`
+- Response: `{planId,beneficiaryId,periodId,approvedById,issuedAt,reason,status:"GRADUATED",cause:"CONDONATION"}`
 - Códigos: 200, 400, 401, 403, 404, 409, 429.
 
 ```http
 POST /api/v1/condonation-plans/<uuid>/close
 {"reason":"Requisitos verificados","requirementsVerified":true}
 
-200 {"planId":"<uuid>","beneficiaryId":"ben-ficticio-1","periodId":"per-2026-2","approvedById":"<uuid>","issuedAt":"2026-12-01T15:00:00.000Z","reason":"Requisitos verificados","status":"CONDONED"}
+200 {"planId":"<uuid>","beneficiaryId":"ben-ficticio-1","periodId":"per-2026-2","approvedById":"<uuid>","issuedAt":"2026-12-01T15:00:00.000Z","reason":"Requisitos verificados","status":"GRADUATED","cause":"CONDONATION"}
 ```
 
 ### GET /api/v1/condonation-plans/{id}/closure
@@ -96,7 +96,7 @@ POST /api/v1/condonation-plans/<uuid>/close
 ```http
 GET /api/v1/condonation-plans/<uuid>/closure
 
-200 {"planId":"<uuid>","status":"CONDONED"}  (abreviado)
+200 {"planId":"<uuid>","status":"GRADUATED","cause":"CONDONATION"}  (abreviado)
 ```
 
 ## Reglas de negocio
@@ -104,7 +104,7 @@ GET /api/v1/condonation-plans/<uuid>/closure
 - **BR-CON-18** Solo ADMIN emite el cierre de condonación. [`closure.service.ts:48`](../../../app/src/modules/condonation-plans/services/closure.service.ts#L48)
 - **BR-CON-19** El cierre exige plan COMPLETED, horas cumplidas, al menos una evidencia ACCEPTED y ninguna PENDING. [`closure.service.ts:20`](../../../app/src/modules/condonation-plans/services/closure.service.ts#L20)
 - **BR-CON-20** El cierre exige que todos los planes del beneficiario estén COMPLETED. [`closure.service.ts:57`](../../../app/src/modules/condonation-plans/services/closure.service.ts#L57)
-- **BR-CON-21** El cierre solo pasa de GRADUATED a CONDONED y deja historial con id igual al del plan. [`closure.dao.ts:39`](../../../app/src/modules/condonation-plans/dao/closure.dao.ts#L39)
+- **BR-CON-21** El cierre solo pasa la causa de GRADUATION a CONDONATION (el estado sigue GRADUATED) y deja historial con id igual al del plan. [`closure.dao.ts:39`](../../../app/src/modules/condonation-plans/dao/closure.dao.ts#L39)
 
 ## Componentes involucrados
 
@@ -145,7 +145,7 @@ sequenceDiagram
   A->>S: POST close
   S->>D: lock y relectura del plan
   S->>D: verificar requisitos y demas planes
-  S->>D: GRADUATED a CONDONED, historial, auditoria
+  S->>D: causa GRADUATION a CONDONATION, historial, auditoria
   S-->>A: 200 constancia
 ```
 
@@ -159,17 +159,17 @@ flowchart TD
   C -- no --> Y["409"]
   C -- sí --> D{"Todos los planes COMPLETED"}
   D -- no --> Y
-  D -- sí --> E{"Beneficiario GRADUATED"}
+  D -- sí --> E{"Beneficiario GRADUATED por GRADUATION"}
   E -- no --> Y
-  E -- sí --> F["CONDONED y constancia"]
+  E -- sí --> F["Causa CONDONATION y constancia"]
 ```
 
 ### Estados del beneficiario
 
 ```mermaid
 stateDiagram-v2
-  GRADUATED --> CONDONED: cierre
-  CONDONED --> [*]
+  GRADUATION --> CONDONATION: cierre (estado GRADUATED)
+  CONDONATION --> [*]
 ```
 
 ## Pruebas

@@ -32,7 +32,7 @@ Periodo cerrado; cada candidato evaluado; los `REQUIRES_DECISION` con decisión,
 4. Periodo destino por IES: el explícito (distinto, `OPEN` y escribible) o el primer `OPEN` escribible con inicio ≥ el evaluado (entre los primeros 20 abiertos); puede no haber ninguno.
 5. Una transacción por IES; por candidato: omitir o rechazar si ya promovido; bloquear evaluación; leer excepción; resolver resultado; insertar `promotions`.
 6. `NOT_PROMOTED`: alerta y tarea de [plan de mejora](improvement-plan.md) con el `id` de la promoción.
-7. Graduación → `GRADUATED` con fecha de Colombia; avance → `currentSemester + 1`.
+7. Graduación → `GRADUATED` con causa `GRADUATION` y fecha de Colombia; avance → `currentSemester + 1`.
 8. No graduado con destino: crear (o alinear el semestre de) el seguimiento; sin modelo asignado se omite en destino implícito y falla en explícito.
 9. Recalcular el riesgo del periodo cerrado y auditar `PROMOTION`.
 10. 200 con contadores y promociones creadas.

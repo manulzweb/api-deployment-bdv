@@ -11,5 +11,7 @@ export const closureSchema = z.strictObject({
   approvedById: z.string(),
   issuedAt: z.iso.datetime(),
   reason: z.string(),
-  status: z.literal('CONDONED'),
+  /** Closing keeps the status and records the cause CONDONATION. */
+  status: z.literal('GRADUATED'),
+  cause: z.literal('CONDONATION'),
 });

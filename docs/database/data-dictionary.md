@@ -577,7 +577,8 @@ Restricciones CHECK:
 | -------------------------- | ------------------------------------------------------------------------------------------------------ |
 | `RiskDimension`            | ACADEMIC, WELLBEING, LIFE_PROJECT, CONDONATION, OVERALL                                                |
 | `RiskLevel`                | NO_DATA, MINIMAL, LOW, MODERATE, HIGH                                                                  |
-| `BeneficiaryStatus`        | ACTIVE, DEFERRED, SUSPENDED, BENEFIT_LOST, WITHDRAWN, GRADUATED, CONDONED                              |
+| `BeneficiaryStatus`        | ACTIVE, SUSPENDED, WITHDRAWN, GRADUATED (desde `20261221220000_merge_beneficiary_statuses`)            |
+| `BeneficiaryStatusCause`   | SUSPENSION, DEFERRAL, WITHDRAWAL, BENEFIT_LOSS, GRADUATION, CONDONATION                                |
 | `PromotionResult`          | PROMOTED, NOT_PROMOTED, EXCEPTION_APPROVED                                                             |
 | `AcademicStatus`           | PASSED, FAILED, AT_RISK                                                                                |
 | `TrackingRecordStatus`     | OPEN, CLOSURE_REQUESTED, CORRECTION_PENDING, CLOSED                                                    |
@@ -602,22 +603,23 @@ Restricciones CHECK:
 
 Becarios de la IES. Creada en `20261212190000_init`.
 
-| Columna            | Tipo SQL               | Nulo | Default             | Claves                           | Descripción                                                      |
-| ------------------ | ---------------------- | ---- | ------------------- | -------------------------------- | ---------------------------------------------------------------- |
-| `id`               | TEXT                   | no   | —                   | PK                               | Identificador (UUID en texto, generado por la aplicación/Prisma) |
-| `full_name`        | VARCHAR(150)           | no   | —                   | —                                | Nombre completo                                                  |
-| `document_number`  | VARCHAR(30)            | no   | —                   | UK                               | Documento                                                        |
-| `email`            | VARCHAR(254)           | no   | —                   | —                                | Correo                                                           |
-| `phone`            | VARCHAR(16)            | no   | —                   | —                                | Teléfono                                                         |
-| `origin_school`    | VARCHAR(200)           | no   | —                   | —                                | Colegio de origen                                                |
-| `program_id`       | TEXT                   | no   | —                   | FK public.programs.id (RESTRICT) | Programa (public.programs)                                       |
-| `current_semester` | INTEGER                | no   | —                   | —                                | Semestre actual                                                  |
-| `admission_date`   | DATE                   | no   | —                   | —                                | Fecha de ingreso                                                 |
-| `cohort_year`      | INTEGER                | no   | —                   | —                                | Año de cohorte                                                   |
-| `status`           | enum BeneficiaryStatus | no   | `'ACTIVE'`          | —                                | Estado del beneficio                                             |
-| `created_at`       | TIMESTAMPTZ(3)         | no   | `CURRENT_TIMESTAMP` | —                                | Fecha de creación                                                |
-| `updated_at`       | TIMESTAMPTZ(3)         | no   | —                   | —                                | Fecha de última modificación                                     |
-| `sex`              | enum BeneficiarySex    | no   | `'NOT_REPORTED'`    | —                                | Sexo declarado                                                   |
+| Columna            | Tipo SQL                    | Nulo | Default             | Claves                           | Descripción                                                      |
+| ------------------ | --------------------------- | ---- | ------------------- | -------------------------------- | ---------------------------------------------------------------- |
+| `id`               | TEXT                        | no   | —                   | PK                               | Identificador (UUID en texto, generado por la aplicación/Prisma) |
+| `full_name`        | VARCHAR(150)                | no   | —                   | —                                | Nombre completo                                                  |
+| `document_number`  | VARCHAR(30)                 | no   | —                   | UK                               | Documento                                                        |
+| `email`            | VARCHAR(254)                | no   | —                   | —                                | Correo                                                           |
+| `phone`            | VARCHAR(16)                 | no   | —                   | —                                | Teléfono                                                         |
+| `origin_school`    | VARCHAR(200)                | no   | —                   | —                                | Colegio de origen                                                |
+| `program_id`       | TEXT                        | no   | —                   | FK public.programs.id (RESTRICT) | Programa (public.programs)                                       |
+| `current_semester` | INTEGER                     | no   | —                   | —                                | Semestre actual                                                  |
+| `admission_date`   | DATE                        | no   | —                   | —                                | Fecha de ingreso                                                 |
+| `cohort_year`      | INTEGER                     | no   | —                   | —                                | Año de cohorte                                                   |
+| `status`           | enum BeneficiaryStatus      | no   | `'ACTIVE'`          | —                                | Estado del beneficio                                             |
+| `created_at`       | TIMESTAMPTZ(3)              | no   | `CURRENT_TIMESTAMP` | —                                | Fecha de creación                                                |
+| `updated_at`       | TIMESTAMPTZ(3)              | no   | —                   | —                                | Fecha de última modificación                                     |
+| `sex`              | enum BeneficiarySex         | no   | `'NOT_REPORTED'`    | —                                | Sexo declarado                                                   |
+| `status_cause`     | enum BeneficiaryStatusCause | sí   | —                   | —                                | Causa del estado; `NULL` solo en `ACTIVE`                        |
 
 Índices: `beneficiaries_document_number_key` UNIQUE `(document_number)`; `beneficiaries_status_idx` `(status)`; `beneficiaries_program_id_idx` `(program_id)`; `beneficiaries_cohort_year_idx` `(cohort_year)`; `beneficiaries_email_idx` `(email)`.
 
@@ -626,23 +628,27 @@ Restricciones CHECK:
 - `beneficiaries_semester_check`: `"current_semester" >= 1`
 - `beneficiaries_cohort_year_check`: `"cohort_year" BETWEEN 1900 AND 9999`
 - `beneficiaries_phone_check`: `"phone" ~ '^\+?[0-9]{7,15}$'`
+- `beneficiaries_status_cause_check`: cada estado solo admite sus causas (`SUSPENDED`: SUSPENSION o DEFERRAL; `WITHDRAWN`: WITHDRAWAL o BENEFIT_LOSS; `GRADUATED`: GRADUATION o CONDONATION) y `ACTIVE` ninguna
 
 ### `beneficiary_status_history`
 
 Historial de estados (solo inserción por convención). Creada en `20261212190000_init`.
 
-| Columna           | Tipo SQL               | Nulo | Default             | Claves                         | Descripción                                                      |
-| ----------------- | ---------------------- | ---- | ------------------- | ------------------------------ | ---------------------------------------------------------------- |
-| `id`              | TEXT                   | no   | —                   | PK                             | Identificador (UUID en texto, generado por la aplicación/Prisma) |
-| `beneficiary_id`  | TEXT                   | no   | —                   | FK beneficiaries.id (RESTRICT) | Beneficiario                                                     |
-| `previous_status` | enum BeneficiaryStatus | sí   | —                   | —                              | Estado anterior                                                  |
-| `new_status`      | enum BeneficiaryStatus | no   | —                   | —                              | Estado nuevo                                                     |
-| `reason`          | TEXT                   | no   | —                   | —                              | Motivo                                                           |
-| `effective_date`  | DATE                   | no   | —                   | —                              | Fecha efectiva                                                   |
-| `changed_by_id`   | TEXT                   | no   | —                   | FK public.user.id (RESTRICT)   | Autor                                                            |
-| `created_at`      | TIMESTAMPTZ(3)         | no   | `CURRENT_TIMESTAMP` | —                              | Fecha de creación                                                |
+| Columna           | Tipo SQL                    | Nulo | Default             | Claves                         | Descripción                                                                                                                   |
+| ----------------- | --------------------------- | ---- | ------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| `id`              | TEXT                        | no   | —                   | PK                             | Identificador (UUID en texto, generado por la aplicación/Prisma)                                                              |
+| `beneficiary_id`  | TEXT                        | no   | —                   | FK beneficiaries.id (RESTRICT) | Beneficiario                                                                                                                  |
+| `previous_status` | enum BeneficiaryStatus      | sí   | —                   | —                              | Estado anterior                                                                                                               |
+| `new_status`      | enum BeneficiaryStatus      | no   | —                   | —                              | Estado nuevo                                                                                                                  |
+| `cause`           | enum BeneficiaryStatusCause | sí   | —                   | —                              | Causa del estado nuevo; `NULL` solo en `ACTIVE`. El cierre de condonación escribe `GRADUATED` → `GRADUATED` con `CONDONATION` |
+| `reason`          | TEXT                        | no   | —                   | —                              | Motivo                                                                                                                        |
+| `effective_date`  | DATE                        | no   | —                   | —                              | Fecha efectiva                                                                                                                |
+| `changed_by_id`   | TEXT                        | no   | —                   | FK public.user.id (RESTRICT)   | Autor                                                                                                                         |
+| `created_at`      | TIMESTAMPTZ(3)              | no   | `CURRENT_TIMESTAMP` | —                              | Fecha de creación                                                                                                             |
 
 Índices: `beneficiary_status_history_beneficiary_id_created_at_idx` `(beneficiary_id, created_at)`.
+
+Restricciones CHECK: `beneficiary_status_history_cause_check`, la misma relación entre `new_status` y `cause` que en `beneficiaries`.
 
 ### `promotions`
 

@@ -127,18 +127,37 @@ export enum PeriodStatus {
 }
 
 /**
- * Provisional statuses of a beneficiary (HU-06); transitions are pending.
- * Only the Zod schema reads the members for now.
- * @public
+ * Statuses of a beneficiary (HU-06): ACTIVE plus the three the program
+ * distinguishes. What led to a non-active status is a
+ * {@link BeneficiaryStatusCause}.
  */
 export enum BeneficiaryStatus {
   ACTIVE = 'ACTIVE',
-  DEFERRED = 'DEFERRED',
+  /** Suspended or frozen (deferred). */
   SUSPENDED = 'SUSPENDED',
-  BENEFIT_LOST = 'BENEFIT_LOST',
+  /** Withdrawn or lost the benefit. */
   WITHDRAWN = 'WITHDRAWN',
+  /** Graduated, condoned or not. */
   GRADUATED = 'GRADUATED',
-  CONDONED = 'CONDONED',
+}
+
+/**
+ * Why a beneficiary is in a non-active status. Each cause belongs to one
+ * status (see `CAUSES_BY_STATUS` in the beneficiaries rules); ACTIVE has none.
+ */
+export enum BeneficiaryStatusCause {
+  /** SUSPENDED: suspension decided by the program. */
+  SUSPENSION = 'SUSPENSION',
+  /** SUSPENDED: the student froze (deferred) the studies. */
+  DEFERRAL = 'DEFERRAL',
+  /** WITHDRAWN: the student left the program. */
+  WITHDRAWAL = 'WITHDRAWAL',
+  /** WITHDRAWN: the student lost the benefit; the Secretariat may reverse it. */
+  BENEFIT_LOSS = 'BENEFIT_LOSS',
+  /** GRADUATED: completed the final semester. */
+  GRADUATION = 'GRADUATION',
+  /** GRADUATED: the condonation plan was closed with its record. */
+  CONDONATION = 'CONDONATION',
 }
 
 /** How a grading model reports grades (HU-03): by cutoffs or with a single grade. */

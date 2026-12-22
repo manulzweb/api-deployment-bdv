@@ -14,14 +14,26 @@
 ### Feliz
 
 - **Given** un beneficiario `ACTIVE`
-- **When** lo pasa a `SUSPENDED` con motivo y fecha
-- **Then** 200, historial y auditoría
+- **When** lo pasa a `SUSPENDED` con causa (`SUSPENSION` o `DEFERRAL`), motivo y fecha
+- **Then** 200, historial (con la causa) y auditoría
+
+### Sin causa
+
+- **Given** un beneficiario `ACTIVE`
+- **When** lo pasa a `WITHDRAWN` sin `cause`, o con una causa de otro estado
+- **Then** 400
 
 ### Transición prohibida
 
 - **Given** un beneficiario `ACTIVE`
-- **When** lo pasa a `BENEFIT_LOST`
+- **When** lo pasa a `WITHDRAWN` con causa `BENEFIT_LOSS` (la pérdida solo sigue a una suspensión)
 - **Then** 409
+
+### Operador sin la vía de la Secretaría
+
+- **Given** un IES_OPERATOR
+- **When** registra una pérdida del beneficio (`BENEFIT_LOSS`) o un egreso (`GRADUATED`)
+- **Then** 403; el egreso del operador solo ocurre por la promoción (UC-047)
 
 ### Supervisor
 

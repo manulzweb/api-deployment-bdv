@@ -1,8 +1,16 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { AuthorizationModule } from '@nestjs/authorization';
 import { Test } from '@nestjs/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { BeneficiaryStatus } from '../../common/enums/index.js';
+import {
+  BeneficiaryStatus,
+  BeneficiaryStatusCause,
+  Role,
+} from '../../common/enums/index.js';
 import { AccessPolicy } from '../../common/guards/access.policy.js';
 import { AuditLogger } from '../../common/ports/audit-logger.js';
 import { TenantTransactionRunner } from '../../common/ports/tenant-transaction-runner.js';
@@ -11,7 +19,11 @@ import {
   FakeTenantTransactionRunner,
   RecordingAuditLogger,
 } from '../../../test/support/recording-ports.js';
-import { adminUser, operatorOf } from '../../../test/support/users.js';
+import {
+  adminUser,
+  operatorOf,
+  supervisorUser,
+} from '../../../test/support/users.js';
 import {
   FakeIesDirectory,
   FakeProgramDirectory,
@@ -628,6 +640,7 @@ describe('BeneficiariesService', () => {
   describe('updateStatus', () => {
     const suspend = {
       status: BeneficiaryStatus.SUSPENDED,
+      cause: BeneficiaryStatusCause.SUSPENSION,
       reason: 'Academic suspension',
       effectiveDate: '2026-12-11',
     };
@@ -637,11 +650,16 @@ describe('BeneficiariesService', () => {
 
       const updated = await service.updateStatus(stored.id, suspend, adminUser);
 
-      expect(updated.status).toBe(BeneficiaryStatus.SUSPENDED);
+      expect(updated).toMatchObject({
+        status: BeneficiaryStatus.SUSPENDED,
+        statusCause: BeneficiaryStatusCause.SUSPENSION,
+      });
       expect(dao.history).toEqual([
         {
           previousStatus: BeneficiaryStatus.ACTIVE,
+          previousCause: null,
           newStatus: BeneficiaryStatus.SUSPENDED,
+          newCause: BeneficiaryStatusCause.SUSPENSION,
           reason: 'Academic suspension',
           effectiveDate: '2026-12-11',
           changedById: adminUser.id,
@@ -652,9 +670,10 @@ describe('BeneficiariesService', () => {
           action: 'STATUS_CHANGE',
           entityId: stored.id,
           iesId: 'ies-a',
-          oldValue: { status: BeneficiaryStatus.ACTIVE },
+          oldValue: { status: BeneficiaryStatus.ACTIVE, cause: null },
           newValue: {
             status: BeneficiaryStatus.SUSPENDED,
+            cause: BeneficiaryStatusCause.SUSPENSION,
             effectiveDate: '2026-12-11',
           },
           reason: 'Academic suspension',
@@ -663,18 +682,40 @@ describe('BeneficiariesService', () => {
     });
 
     it.each([
-      [BeneficiaryStatus.WITHDRAWN, BeneficiaryStatus.ACTIVE],
-      [BeneficiaryStatus.ACTIVE, BeneficiaryStatus.ACTIVE],
-      [BeneficiaryStatus.ACTIVE, BeneficiaryStatus.CONDONED],
+      [
+        BeneficiaryStatus.WITHDRAWN,
+        BeneficiaryStatusCause.WITHDRAWAL,
+        BeneficiaryStatus.ACTIVE,
+        undefined,
+      ],
+      [BeneficiaryStatus.ACTIVE, null, BeneficiaryStatus.ACTIVE, undefined],
+      [
+        BeneficiaryStatus.ACTIVE,
+        null,
+        BeneficiaryStatus.GRADUATED,
+        BeneficiaryStatusCause.CONDONATION,
+      ],
+      [
+        BeneficiaryStatus.ACTIVE,
+        null,
+        BeneficiaryStatus.WITHDRAWN,
+        BeneficiaryStatusCause.BENEFIT_LOSS,
+      ],
+      [
+        BeneficiaryStatus.WITHDRAWN,
+        BeneficiaryStatusCause.WITHDRAWAL,
+        BeneficiaryStatus.SUSPENDED,
+        BeneficiaryStatusCause.SUSPENSION,
+      ],
     ])(
-      'answers 409 for %s → %s without writing',
-      async (current, requested) => {
-        const stored = store({ status: current });
+      'answers 409 for %s (%s) → %s (%s) without writing',
+      async (current, currentCause, requested, requestedCause) => {
+        const stored = store({ status: current, statusCause: currentCause });
 
         await expect(
           service.updateStatus(
             stored.id,
-            { ...suspend, status: requested },
+            { ...suspend, status: requested, cause: requestedCause },
             adminUser,
           ),
         ).rejects.toThrow(ConflictException);
@@ -689,6 +730,7 @@ describe('BeneficiariesService', () => {
         dao.rows.set(stored.id, {
           ...stored,
           status: BeneficiaryStatus.WITHDRAWN,
+          statusCause: BeneficiaryStatusCause.WITHDRAWAL,
         });
       };
 
@@ -699,12 +741,179 @@ describe('BeneficiariesService', () => {
       expect(audit.entries).toEqual([]);
     });
 
+    it('answers 409 when only the cause changed meanwhile', async () => {
+      const stored = store({
+        status: BeneficiaryStatus.WITHDRAWN,
+        statusCause: BeneficiaryStatusCause.BENEFIT_LOSS,
+      });
+      dao.beforeChangeStatus = () => {
+        dao.rows.set(stored.id, {
+          ...stored,
+          statusCause: BeneficiaryStatusCause.WITHDRAWAL,
+        });
+      };
+
+      await expect(
+        service.updateStatus(stored.id, suspend, adminUser),
+      ).rejects.toThrow('The beneficiary status changed meanwhile');
+      expect(dao.history).toEqual([]);
+    });
+
     it('answers 404 before checking the transition outside the scope', async () => {
       const stored = store({ iesId: 'ies-b' });
 
       await expect(
         service.updateStatus(stored.id, suspend, operatorOf('ies-a')),
       ).rejects.toThrow(NotFoundException);
+      expect(dao.history).toEqual([]);
+    });
+
+    describe('roles', () => {
+      const lossOf = () =>
+        store({
+          status: BeneficiaryStatus.WITHDRAWN,
+          statusCause: BeneficiaryStatusCause.BENEFIT_LOSS,
+        });
+      const suspended = () =>
+        store({
+          status: BeneficiaryStatus.SUSPENDED,
+          statusCause: BeneficiaryStatusCause.SUSPENSION,
+        });
+
+      it.each([
+        ['an administrator', adminUser],
+        ['a supervisor', supervisorUser],
+      ])('lets %s reverse a benefit loss', async (_who, user) => {
+        const stored = lossOf();
+
+        await expect(
+          service.updateStatus(stored.id, suspend, user),
+        ).resolves.toMatchObject({
+          status: BeneficiaryStatus.SUSPENDED,
+          statusCause: BeneficiaryStatusCause.SUSPENSION,
+        });
+      });
+
+      it('forbids an IES operator to reverse a benefit loss', async () => {
+        const stored = lossOf();
+
+        await expect(
+          service.updateStatus(stored.id, suspend, operatorOf('ies-a')),
+        ).rejects.toThrow(ForbiddenException);
+        expect(dao.history).toEqual([]);
+      });
+
+      it('forbids a supervisor any change but the reversal', async () => {
+        const stored = store();
+
+        await expect(
+          service.updateStatus(stored.id, suspend, supervisorUser),
+        ).rejects.toThrow(ForbiddenException);
+      });
+
+      it.each([
+        [
+          'a benefit loss',
+          suspended,
+          BeneficiaryStatus.WITHDRAWN,
+          BeneficiaryStatusCause.BENEFIT_LOSS,
+        ],
+        [
+          'a graduation',
+          () => store(),
+          BeneficiaryStatus.GRADUATED,
+          BeneficiaryStatusCause.GRADUATION,
+        ],
+      ])('forbids an IES operator %s', async (_what, stored, status, cause) => {
+        const { id } = stored();
+
+        await expect(
+          service.updateStatus(
+            id,
+            { ...suspend, status, cause },
+            operatorOf('ies-a'),
+          ),
+        ).rejects.toThrow(ForbiddenException);
+        expect(dao.history).toEqual([]);
+      });
+
+      it.each([
+        [
+          'records a benefit loss',
+          suspended,
+          BeneficiaryStatus.WITHDRAWN,
+          BeneficiaryStatusCause.BENEFIT_LOSS,
+        ],
+        [
+          'graduates',
+          () => store(),
+          BeneficiaryStatus.GRADUATED,
+          BeneficiaryStatusCause.GRADUATION,
+        ],
+      ])('an administrator %s', async (_what, stored, status, cause) => {
+        const { id } = stored();
+
+        await expect(
+          service.updateStatus(id, { ...suspend, status, cause }, adminUser),
+        ).resolves.toMatchObject({ status, statusCause: cause });
+      });
+
+      it.each([
+        [BeneficiaryStatus.SUSPENDED, BeneficiaryStatusCause.DEFERRAL],
+        [BeneficiaryStatus.WITHDRAWN, BeneficiaryStatusCause.WITHDRAWAL],
+      ])(
+        'lets an IES operator move an active student to %s (%s)',
+        async (status, cause) => {
+          const stored = store();
+
+          await expect(
+            service.updateStatus(
+              stored.id,
+              { ...suspend, status, cause },
+              operatorOf('ies-a'),
+            ),
+          ).resolves.toMatchObject({ status, statusCause: cause });
+        },
+      );
+    });
+  });
+
+  describe('graduateForPromotion', () => {
+    const graduate = (role: Role) =>
+      service.graduateForPromotion(
+        {
+          role,
+          beneficiaryId: 'beneficiary-1',
+          reason: 'Promotion (PROMOTED) for period 2026-2.',
+          effectiveDate: '2026-12-11',
+          userId: 'user-1',
+        },
+        transactions.tx,
+      );
+
+    it('lets the promotion of an IES operator graduate an active student', async () => {
+      store();
+
+      await expect(graduate(Role.IES_OPERATOR)).resolves.toMatchObject({
+        status: BeneficiaryStatus.GRADUATED,
+        statusCause: BeneficiaryStatusCause.GRADUATION,
+      });
+      expect(dao.history).toEqual([
+        expect.objectContaining({
+          previousStatus: BeneficiaryStatus.ACTIVE,
+          newStatus: BeneficiaryStatus.GRADUATED,
+          newCause: BeneficiaryStatusCause.GRADUATION,
+        }),
+      ]);
+    });
+
+    it('answers 409 for a student who is not active', async () => {
+      store({
+        status: BeneficiaryStatus.SUSPENDED,
+        statusCause: BeneficiaryStatusCause.DEFERRAL,
+      });
+
+      await expect(graduate(Role.ADMIN)).rejects.toThrow(ConflictException);
       expect(dao.history).toEqual([]);
     });
   });

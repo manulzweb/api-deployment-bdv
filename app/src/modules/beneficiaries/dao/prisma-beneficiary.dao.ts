@@ -2,7 +2,10 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import type { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
-import { BeneficiaryStatus } from '../../../common/enums/index.js';
+import {
+  BeneficiaryStatus,
+  BeneficiaryStatusCause,
+} from '../../../common/enums/index.js';
 import type { Transaction } from '../../../common/ports/transaction-runner.js';
 import { PrismaService } from '../../../database/prisma.service.js';
 import {
@@ -11,7 +14,10 @@ import {
 } from '../../../database/tenant-prisma.service.js';
 import { Prisma } from '../../../generated/prisma/client.js';
 import { Prisma as TenantPrisma } from '../../../generated/prisma-tenant/client.js';
-import type { BeneficiaryStatus as TenantBeneficiaryStatus } from '../../../generated/prisma-tenant/client.js';
+import type {
+  BeneficiaryStatus as TenantBeneficiaryStatus,
+  BeneficiaryStatusCause as TenantBeneficiaryStatusCause,
+} from '../../../generated/prisma-tenant/client.js';
 import type {
   Beneficiary,
   BeneficiaryStatusChange,
@@ -66,6 +72,7 @@ interface StoredBeneficiary {
   admissionDate: Date | string;
   cohortYear: number;
   status: string;
+  statusCause: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -95,6 +102,7 @@ export class PrismaBeneficiaryDao extends BeneficiaryDao {
           beneficiaryId: created.id,
           previousStatus: null,
           newStatus: tenantStatus(created.status),
+          cause: tenantCause(created.statusCause),
           reason: INITIAL_HISTORY_REASON,
           effectiveDate: calendarDateToUtcDate(fields.admissionDate),
           changedById,
@@ -240,8 +248,16 @@ export class PrismaBeneficiaryDao extends BeneficiaryDao {
     return this.onBeneficiary(id, tx, async (client, iesId) => {
       // The compare-and-set is the guard: a stale status writes nothing.
       const { count } = await client.beneficiary.updateMany({
-        where: { id, status: tenantStatus(change.previousStatus) },
-        data: { status: tenantStatus(change.newStatus), updatedAt: new Date() },
+        where: {
+          id,
+          status: tenantStatus(change.previousStatus),
+          statusCause: tenantCause(change.previousCause),
+        },
+        data: {
+          status: tenantStatus(change.newStatus),
+          statusCause: tenantCause(change.newCause),
+          updatedAt: new Date(),
+        },
       });
       if (count === 0) throw new StaleBeneficiaryStatusError();
 
@@ -250,6 +266,7 @@ export class PrismaBeneficiaryDao extends BeneficiaryDao {
           beneficiaryId: id,
           previousStatus: tenantStatus(change.previousStatus),
           newStatus: tenantStatus(change.newStatus),
+          cause: tenantCause(change.newCause),
           reason: change.reason,
           effectiveDate: calendarDateToUtcDate(change.effectiveDate),
           changedById: change.changedById,
@@ -279,6 +296,7 @@ export class PrismaBeneficiaryDao extends BeneficiaryDao {
           admissionDate: calendarDateToUtcDate(fields.admissionDate),
           cohortYear: fields.cohortYear,
           status: tenantStatus(fields.status),
+          statusCause: tenantCause(fields.statusCause),
         },
       });
     } catch (error) {
@@ -339,13 +357,7 @@ function toWhere({
     conditions.push(Prisma.sql`program_id = ${programId}`);
   if (inactiveOnly)
     conditions.push(Prisma.sql`status <> ${BeneficiaryStatus.ACTIVE}`);
-  if (status === 'WITHDRAWN' || status === 'BENEFIT_LOST') {
-    conditions.push(Prisma.sql`status IN ('WITHDRAWN', 'BENEFIT_LOST')`);
-  } else if (status === 'GRADUATED' || status === 'CONDONED') {
-    conditions.push(Prisma.sql`status IN ('GRADUATED', 'CONDONED')`);
-  } else if (status !== undefined) {
-    conditions.push(Prisma.sql`status = ${status}`);
-  }
+  if (status !== undefined) conditions.push(Prisma.sql`status = ${status}`);
   if (cohortYear !== undefined)
     conditions.push(Prisma.sql`cohort_year = ${cohortYear}`);
   if (sex !== undefined) conditions.push(Prisma.sql`sex = ${sex}`);
@@ -383,6 +395,12 @@ function tenantStatus(status: string): TenantBeneficiaryStatus {
   return status as TenantBeneficiaryStatus;
 }
 
+function tenantCause(
+  cause: string | null,
+): TenantBeneficiaryStatusCause | null {
+  return cause as TenantBeneficiaryStatusCause | null;
+}
+
 /**
  * Only the two indexes that hold the document number mean a duplicate
  * document: the one of the tenant table and the primary key of
@@ -414,6 +432,7 @@ function toBeneficiary(iesId: string, row: StoredBeneficiary): Beneficiary {
         : row.admissionDate,
     cohortYear: row.cohortYear,
     status: row.status as BeneficiaryStatus,
+    statusCause: row.statusCause as BeneficiaryStatusCause | null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -433,6 +452,7 @@ function fromViewRow(row: BeneficiaryRow): Beneficiary {
     admissionDate: row.admission_date,
     cohortYear: row.cohort_year,
     status: row.status,
+    statusCause: row.status_cause,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   });

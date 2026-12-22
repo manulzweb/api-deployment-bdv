@@ -69,9 +69,9 @@ export class PrismaEvidenceDao extends EvidenceDao {
     if (fields.planId) {
       const beneficiary = await client.beneficiary.findUnique({
         where: { id: fields.beneficiaryId },
-        select: { status: true },
+        select: { statusCause: true },
       });
-      if (beneficiary?.status === 'CONDONED')
+      if (beneficiary?.statusCause === 'CONDONATION')
         throw new ConflictException(
           'The beneficiary has completed condonation.',
         );

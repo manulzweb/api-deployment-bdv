@@ -41,27 +41,24 @@ async function setup(status: BeneficiaryStatus) {
 }
 
 describe('RiskService.recalculate', () => {
-  it.each([
-    BeneficiaryStatus.ACTIVE,
-    BeneficiaryStatus.DEFERRED,
-    BeneficiaryStatus.SUSPENDED,
-  ])('recalculates a %s beneficiary', async (status) => {
-    const { service, recalculate } = await setup(status);
-    await expect(
-      service.recalculate('student', 'period', 'Review', adminUser),
-    ).resolves.toHaveLength(1);
-    expect(recalculate).toHaveBeenCalledOnce();
-  });
-  it.each([
-    BeneficiaryStatus.BENEFIT_LOST,
-    BeneficiaryStatus.WITHDRAWN,
-    BeneficiaryStatus.GRADUATED,
-    BeneficiaryStatus.CONDONED,
-  ])('rejects a %s beneficiary with 409', async (status) => {
-    const { service, recalculate } = await setup(status);
-    await expect(
-      service.recalculate('student', 'period', 'Review', adminUser),
-    ).rejects.toThrow(ConflictException);
-    expect(recalculate).not.toHaveBeenCalled();
-  });
+  it.each([BeneficiaryStatus.ACTIVE, BeneficiaryStatus.SUSPENDED])(
+    'recalculates a %s beneficiary',
+    async (status) => {
+      const { service, recalculate } = await setup(status);
+      await expect(
+        service.recalculate('student', 'period', 'Review', adminUser),
+      ).resolves.toHaveLength(1);
+      expect(recalculate).toHaveBeenCalledOnce();
+    },
+  );
+  it.each([BeneficiaryStatus.WITHDRAWN, BeneficiaryStatus.GRADUATED])(
+    'rejects a %s beneficiary with 409',
+    async (status) => {
+      const { service, recalculate } = await setup(status);
+      await expect(
+        service.recalculate('student', 'period', 'Review', adminUser),
+      ).rejects.toThrow(ConflictException);
+      expect(recalculate).not.toHaveBeenCalled();
+    },
+  );
 });

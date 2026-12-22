@@ -114,7 +114,7 @@ BEGIN
 
     -- The trigger fills public.beneficiary_index.
     INSERT INTO beneficiaries (id, full_name, document_number, email, phone, origin_school,
-      program_id, current_semester, admission_date, cohort_year, status, sex, updated_at)
+      program_id, current_semester, admission_date, cohort_year, status, status_cause, sex, updated_at)
     SELECT 'sim-ben-' || v_tag || '-' || n,
            (ARRAY['Isabella','Samuel','Mariana','Andrés','Luciana','Nicolás','Sofía','José David',
                   'Daniela','Sebastián','Gabriela','Juan Pablo','Valeria','Mateo','Salomé','Emilio','Sara'])[1+k%17]
@@ -126,8 +126,10 @@ BEGIN
            (ARRAY['IED La Normal','IED Las Flores','IED El Prado','IED San Gabriel','IED Nueva Esperanza'])[1+k%5],
            p.id, 3 + 2*(k%3),
            make_date(2025-k%3,7,15), 2025-k%3,
-           (CASE WHEN n > v_ies.active THEN (ARRAY['DEFERRED','SUSPENDED','BENEFIT_LOST','WITHDRAWN'])[1+n%4]
+           (CASE WHEN n > v_ies.active THEN (ARRAY['SUSPENDED','SUSPENDED','WITHDRAWN','WITHDRAWN'])[1+n%4]
                  ELSE 'ACTIVE' END)::"BeneficiaryStatus",
+           (CASE WHEN n > v_ies.active THEN (ARRAY['DEFERRAL','SUSPENSION','BENEFIT_LOSS','WITHDRAWAL'])[1+n%4]
+                 END)::"BeneficiaryStatusCause",
            (ARRAY['FEMALE','MALE'])[1+k%2]::"BeneficiarySex", now()
     FROM generate_series(1, v_ies.students) AS n
     CROSS JOIN LATERAL (SELECT v_ies.base+n AS k) student
@@ -356,9 +358,9 @@ BEGIN
     FROM beneficiaries WHERE id LIKE 'sim-ben-%'
     ON CONFLICT DO NOTHING;
 
-    INSERT INTO beneficiary_status_history (id, beneficiary_id, previous_status, new_status, reason,
+    INSERT INTO beneficiary_status_history (id, beneficiary_id, previous_status, new_status, cause, reason,
       effective_date, changed_by_id)
-    SELECT id || '-status-2', id, 'ACTIVE', status, 'Scholarship committee decision', '2026-08-01', v_operator
+    SELECT id || '-status-2', id, 'ACTIVE', status, status_cause, 'Scholarship committee decision', '2026-08-01', v_operator
     FROM beneficiaries WHERE id LIKE 'sim-ben-%' AND status <> 'ACTIVE'
     ON CONFLICT DO NOTHING;
 

@@ -29,6 +29,7 @@ export const BeneficiaryMapper = {
       admissionDate: beneficiary.admissionDate,
       cohortYear: beneficiary.cohortYear,
       status: beneficiary.status,
+      statusCause: beneficiary.statusCause,
       createdAt: beneficiary.createdAt.toISOString(),
       updatedAt: beneficiary.updatedAt.toISOString(),
     };

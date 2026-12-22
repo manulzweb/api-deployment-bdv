@@ -1,67 +1,158 @@
 import { describe, expect, it } from 'vitest';
-import { BeneficiaryStatus } from '../../../common/enums/index.js';
-import { isAllowedStatusTransition } from './status-transitions.js';
+import {
+  BeneficiaryStatus,
+  BeneficiaryStatusCause,
+} from '../../../common/enums/index.js';
+import {
+  isAllowedStatusTransition,
+  isBenefitLossReversal,
+  isCauseOf,
+  type StatusState,
+} from './status-transitions.js';
 
 const {
-  ACTIVE,
-  DEFERRED,
-  SUSPENDED,
-  BENEFIT_LOST,
-  WITHDRAWN,
-  GRADUATED,
-  CONDONED,
+  ACTIVE: A,
+  SUSPENDED: S,
+  WITHDRAWN: W,
+  GRADUATED: G,
 } = BeneficiaryStatus;
+const {
+  SUSPENSION,
+  DEFERRAL,
+  WITHDRAWAL,
+  BENEFIT_LOSS,
+  GRADUATION,
+  CONDONATION,
+} = BeneficiaryStatusCause;
 
-const ALL = Object.values(BeneficiaryStatus);
+const state = (
+  status: BeneficiaryStatus,
+  cause: BeneficiaryStatusCause | null = null,
+): StatusState => ({ status, cause });
 
-const ALLOWED: Array<[BeneficiaryStatus, BeneficiaryStatus]> = [
-  [ACTIVE, DEFERRED],
+const ACTIVE = state(A);
+const SUSPENDED = state(S, SUSPENSION);
+const FROZEN = state(S, DEFERRAL);
+const WITHDRAWN = state(W, WITHDRAWAL);
+const LOST = state(W, BENEFIT_LOSS);
+const GRADUATED = state(G, GRADUATION);
+const FORGIVEN = state(G, CONDONATION);
+
+/** Every valid state: each status with each of its causes. */
+const ALL = [ACTIVE, SUSPENDED, FROZEN, WITHDRAWN, LOST, GRADUATED, FORGIVEN];
+
+const ALLOWED: Array<[StatusState, StatusState]> = [
   [ACTIVE, SUSPENDED],
-  [ACTIVE, GRADUATED],
+  [ACTIVE, FROZEN],
   [ACTIVE, WITHDRAWN],
-  [DEFERRED, ACTIVE],
+  [ACTIVE, GRADUATED],
   [SUSPENDED, ACTIVE],
-  [SUSPENDED, BENEFIT_LOST],
-  [BENEFIT_LOST, SUSPENDED],
+  [SUSPENDED, WITHDRAWN],
+  [SUSPENDED, LOST],
+  [FROZEN, ACTIVE],
+  [FROZEN, WITHDRAWN],
+  [LOST, SUSPENDED],
 ];
 
-const isListed = (from: BeneficiaryStatus, to: BeneficiaryStatus) =>
+const label = ({ status, cause }: StatusState) =>
+  cause ? `${status}(${cause})` : status;
+
+const isListed = (from: StatusState, to: StatusState) =>
   ALLOWED.some(([a, b]) => a === from && b === to);
 
 const FORBIDDEN = ALL.flatMap((from) =>
   ALL.filter((to) => !isListed(from, to)).map(
-    (to): [BeneficiaryStatus, BeneficiaryStatus] => [from, to],
+    (to): [StatusState, StatusState] => [from, to],
   ),
 );
 
+describe('isCauseOf', () => {
+  it.each([
+    [A, null],
+    [S, SUSPENSION],
+    [S, DEFERRAL],
+    [W, WITHDRAWAL],
+    [W, BENEFIT_LOSS],
+    [G, GRADUATION],
+    [G, CONDONATION],
+  ])('accepts %s with cause %s', (status, cause) => {
+    expect(isCauseOf(status, cause)).toBe(true);
+  });
+
+  it.each([
+    [A, SUSPENSION],
+    [S, null],
+    [S, BENEFIT_LOSS],
+    [W, null],
+    [W, DEFERRAL],
+    [G, null],
+    [G, WITHDRAWAL],
+  ])('rejects %s with cause %s', (status, cause) => {
+    expect(isCauseOf(status, cause)).toBe(false);
+  });
+});
+
 describe('isAllowedStatusTransition', () => {
-  it.each(ALLOWED)('allows %s → %s', (from, to) => {
-    expect(isAllowedStatusTransition(from, to)).toBe(true);
+  it('covers the 49 combinations of the seven states', () => {
+    expect(ALLOWED.length + FORBIDDEN.length).toBe(49);
   });
 
-  it.each(FORBIDDEN)('rejects %s → %s', (from, to) => {
-    expect(isAllowedStatusTransition(from, to)).toBe(false);
+  it.each(ALLOWED.map(([from, to]) => [label(from), label(to), from, to]))(
+    'allows %s → %s',
+    (_from, _to, from, to) => {
+      expect(isAllowedStatusTransition(from, to)).toBe(true);
+    },
+  );
+
+  it.each(FORBIDDEN.map(([from, to]) => [label(from), label(to), from, to]))(
+    'rejects %s → %s',
+    (_from, _to, from, to) => {
+      expect(isAllowedStatusTransition(from, to)).toBe(false);
+    },
+  );
+
+  it('rejects a target whose cause does not match its status', () => {
+    expect(isAllowedStatusTransition(ACTIVE, state(S))).toBe(false);
+    expect(isAllowedStatusTransition(ACTIVE, state(W, DEFERRAL))).toBe(false);
   });
 
-  it.each(ALL)('rejects keeping %s as a change (provisional)', (status) => {
-    expect(isAllowedStatusTransition(status, status)).toBe(false);
+  it.each([WITHDRAWN, GRADUATED, FORGIVEN])(
+    'treats $status($cause) as final',
+    (from) => {
+      expect(ALL.some((to) => isAllowedStatusTransition(from, to))).toBe(false);
+    },
+  );
+
+  it('only restores the suspension preceding the loss', () => {
+    expect(ALL.filter((to) => isAllowedStatusTransition(LOST, to))).toEqual([
+      SUSPENDED,
+    ]);
   });
 
-  it.each([WITHDRAWN, CONDONED])('treats %s as final', (status) => {
-    expect(ALL.some((to) => isAllowedStatusTransition(status, to))).toBe(false);
+  it('never reaches CONDONATION by a status change', () => {
+    expect(ALL.some((from) => isAllowedStatusTransition(from, FORGIVEN))).toBe(
+      false,
+    );
   });
 
-  it('only restores the state preceding the loss', () => {
-    expect(
-      ALL.filter((to) => isAllowedStatusTransition(BENEFIT_LOST, to)),
-    ).toEqual([SUSPENDED]);
-  });
-
-  it('reactivates only a deferred or suspended beneficiary', () => {
+  it('reactivates only a suspended or deferred beneficiary', () => {
     const reactivated = ALL.filter((from) =>
       isAllowedStatusTransition(from, ACTIVE),
     );
 
-    expect(reactivated).toEqual([DEFERRED, SUSPENDED]);
+    expect(reactivated).toEqual([SUSPENDED, FROZEN]);
+  });
+});
+
+describe('isBenefitLossReversal', () => {
+  it('recognizes only WITHDRAWN(BENEFIT_LOSS) → SUSPENDED(SUSPENSION)', () => {
+    const reversals = ALL.flatMap((from) =>
+      ALL.filter((to) => isBenefitLossReversal(from, to)).map((to) => [
+        from,
+        to,
+      ]),
+    );
+
+    expect(reversals).toEqual([[LOST, SUSPENDED]]);
   });
 });

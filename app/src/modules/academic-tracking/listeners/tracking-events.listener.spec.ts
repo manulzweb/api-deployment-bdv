@@ -49,7 +49,7 @@ describe('TrackingEventsListener', () => {
       iesId: 'ies-1',
       programId: 'prog-1',
       currentSemester: 3,
-      status: BeneficiaryStatus.DEFERRED,
+      status: BeneficiaryStatus.SUSPENDED,
       fullName: 'Deferred Student',
       documentNumber: '1003',
       programName: 'Engineering',

@@ -51,7 +51,7 @@ Fuente: diseño funcional, flujo F9 y sección 11. Las evidencias documentales (
 
 ## Acta de cierre (F9, paso 9)
 
-- `POST /condonation-plans/:id/close` requiere administrador, `reason` y confirmación explícita `requirementsVerified: true` de los requisitos institucionales. El cierre cambia al egresado de `GRADUATED` a `CONDONED`, guarda el acta en el historial de estados y registra la bitácora en la misma transacción. Un segundo intento devuelve 409.
+- `POST /condonation-plans/:id/close` requiere administrador, `reason` y confirmación explícita `requirementsVerified: true` de los requisitos institucionales. El cierre mantiene al egresado en `GRADUATED` y cambia su causa de `GRADUATION` a `CONDONATION`, guarda el acta en el historial de estados (fila `GRADUATED` → `GRADUATED` con causa `CONDONATION`) y registra la bitácora en la misma transacción. Un segundo intento devuelve 409.
 - Criterio provisional de cierre sujeto a validación del programa. Todos los planes del beneficiario en esa IES deben estar cumplidos. El plan de cierre requiere todas las horas, al menos una evidencia aceptada y ninguna pendiente. Una evidencia rechazada anterior no anula una corrección aceptada.
 - `GET /condonation-plans/:id/closure` devuelve el acta estructurada con estudiante, periodo, plan, responsable, motivo y fecha de expedición. Aplica el alcance de la consulta del plan. Sin acta responde 404.
 

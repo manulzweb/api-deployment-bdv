@@ -5,6 +5,7 @@ import { updateBeneficiaryStatusSchema } from './update-beneficiary-status.schem
 describe('UpdateBeneficiaryStatusSchema', () => {
   const validData = {
     status: 'SUSPENDED',
+    cause: 'SUSPENSION',
     reason: 'Academic suspension',
     effectiveDate: '2026-12-11',
   };
@@ -13,6 +14,42 @@ describe('UpdateBeneficiaryStatusSchema', () => {
     expect(updateBeneficiaryStatusSchema.safeParse(validData).success).toBe(
       true,
     );
+  });
+
+  it('should accept ACTIVE without a cause', () => {
+    expect(
+      updateBeneficiaryStatusSchema.safeParse({
+        ...validData,
+        status: 'ACTIVE',
+        cause: undefined,
+      }).success,
+    ).toBe(true);
+  });
+
+  it.each([
+    ['SUSPENDED', undefined],
+    ['WITHDRAWN', undefined],
+    ['GRADUATED', undefined],
+    ['ACTIVE', 'SUSPENSION'],
+    ['SUSPENDED', 'BENEFIT_LOSS'],
+    ['WITHDRAWN', 'DEFERRAL'],
+    ['GRADUATED', 'WITHDRAWAL'],
+  ])('should reject %s with the cause %s', (status, cause) => {
+    const result = updateBeneficiaryStatusSchema.safeParse({
+      ...validData,
+      status,
+      cause,
+    });
+
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual(['cause']);
+  });
+
+  it('should reject an unknown cause', () => {
+    expect(
+      updateBeneficiaryStatusSchema.safeParse({ ...validData, cause: 'OTHER' })
+        .success,
+    ).toBe(false);
   });
 
   it('should reject an unknown status', () => {

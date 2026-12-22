@@ -34,7 +34,7 @@ Creación:
 3. Se resuelve la IES del beneficiario en `public.beneficiary_index` (404 si no está).
 4. `ScopeService.assertStudentAccess` (404 fuera de alcance).
 5. `buildContent`: fechas, periodo existente, catálogo, intensidad = suma de horas.
-6. Transacción en el esquema de la IES: `pg_advisory_xact_lock(15, hashtext(beneficiaryId))`, rechazo si CONDONED, rechazo si solapa con plan activo.
+6. Transacción en el esquema de la IES: `pg_advisory_xact_lock(15, hashtext(beneficiaryId))`, rechazo si está condonado (causa `CONDONATION`), rechazo si solapa con plan activo.
 7. Inserta plan (DRAFT) y actividades; audita `CREATE` en la misma transacción.
 8. 201 con `Location` y el detalle.
 
@@ -61,7 +61,7 @@ Corrección: `PATCH` exige DRAFT o REJECTED (en REJECTED solo IES_OPERATOR), com
 | 404    | `Beneficiary "<id>" does not exist.`                                                  | Beneficiario desconocido                                 | [`condonation-plans.service.ts:80`](../../../app/src/modules/condonation-plans/services/condonation-plans.service.ts#L80)   |
 | 404    | `Academic period "<id>" does not exist.` (servicio de periodos)                       | Periodo desconocido                                      | [`condonation-plans.service.ts:199`](../../../app/src/modules/condonation-plans/services/condonation-plans.service.ts#L199) |
 | 404    | `Condonation plan "<id>" does not exist.`                                             | Plan inexistente o fuera de alcance                      | [`plan-access.service.ts:72`](../../../app/src/modules/condonation-plans/services/plan-access.service.ts#L72)               |
-| 409    | `Condonation is already closed for this beneficiary.`                                 | Crear para un CONDONED                                   | [`condonation-plans.service.ts:91`](../../../app/src/modules/condonation-plans/services/condonation-plans.service.ts#L91)   |
+| 409    | `Condonation is already closed for this beneficiary.`                                 | Crear para un condonado                                  | [`condonation-plans.service.ts:91`](../../../app/src/modules/condonation-plans/services/condonation-plans.service.ts#L91)   |
 | 409    | `The dates overlap with the active condonation plan "<id>" (<inicio> to <fin>).`      | Solapamiento al crear                                    | [`plan-content.rules.ts:91`](../../../app/src/modules/condonation-plans/rules/plan-content.rules.ts#L91)                    |
 | 409    | `A condonation plan in <status> cannot be edited; only DRAFT and REJECTED plans can.` | PATCH bloqueado                                          | [`plan-status.rules.ts:77`](../../../app/src/modules/condonation-plans/rules/plan-status.rules.ts#L77)                      |
 | 401    | (guard de autenticación; puede incluir `errorCode`)                                   | Sin JWT válido o sin sesión/usuario vigente              | transversal                                                                                                                 |
@@ -163,7 +163,7 @@ GET /api/v1/condonation-plans/<uuid>/versions
 - **BR-CON-03** La fecha final debe ser estrictamente posterior a la inicial. [`plan-content.rules.ts:34`](../../../app/src/modules/condonation-plans/rules/plan-content.rules.ts#L34)
 - **BR-CON-04** La intensidad total es la suma (en centésimas) de las horas comprometidas y nunca la envía el cliente. [`plan-content.rules.ts:18`](../../../app/src/modules/condonation-plans/rules/plan-content.rules.ts#L18)
 - **BR-CON-05** No puede haber solapamiento de fechas (extremos incluidos) con otro plan activo (IN_REVIEW, APPROVED, IN_PROGRESS, REPORT_SUBMITTED) del beneficiario. [`plan-content.rules.ts:80`](../../../app/src/modules/condonation-plans/rules/plan-content.rules.ts#L80)
-- **BR-CON-06** Un beneficiario CONDONED no puede recibir planes nuevos. [`condonation-plans.service.ts:90`](../../../app/src/modules/condonation-plans/services/condonation-plans.service.ts#L90)
+- **BR-CON-06** Un beneficiario condonado (causa `CONDONATION`) no puede recibir planes nuevos. [`condonation-plans.service.ts:90`](../../../app/src/modules/condonation-plans/services/condonation-plans.service.ts#L90)
 - **BR-CON-07** Solo se editan planes DRAFT o REJECTED. [`plan-status.rules.ts:75`](../../../app/src/modules/condonation-plans/rules/plan-status.rules.ts#L75)
 - **BR-CON-08** Un plan REJECTED solo lo corrige el rol IES_OPERATOR. [`condonation-plans.service.ts:143`](../../../app/src/modules/condonation-plans/services/condonation-plans.service.ts#L143)
 - **BR-CON-09** El alcance limita listas y accesos: estudiante a sus planes, operador a su IES; fuera de alcance es 404 o lista vacía. [`condonation-plans.service.ts:227`](../../../app/src/modules/condonation-plans/services/condonation-plans.service.ts#L227)
@@ -179,7 +179,7 @@ JWT + sesión; permisos por ruta; alcance por `ScopeService` leyendo la IES y el
 Riesgos:
 
 - **F-CON-04** (security, potencial, alta): PATCH del plan comprueba el estado sin bloqueo ni compare-and-set y luego actualiza sin condición de estado; una corrección concurrente con submit/review puede modificar un plan ya enviado o aprobado y divergir de la versión congelada (carrera no reproducida). Evidencia: [`condonation-plans.service.ts:142`](../../../app/src/modules/condonation-plans/services/condonation-plans.service.ts#L142), [`prisma-condonation-plan.dao.ts:174`](../../../app/src/modules/condonation-plans/dao/prisma-condonation-plan.dao.ts#L174). Recomendación: Actualizar con where status in (DRAFT, REJECTED) o bloquear la fila (FOR UPDATE); hacer lo mismo en submit antes de fotografiar.
-- **F-CON-11** (technical, confirmado, baja): La subida sin planId se acepta para beneficiarios CONDONED (el OpenAPI declara 409) y ni planes ni evidencias miran otros estados del beneficiario (retirado, pérdida del beneficio). Evidencia: [`prisma-evidence.dao.ts:69`](../../../app/src/modules/evidences/dao/prisma-evidence.dao.ts#L69), [`condonation-plans.service.ts:90`](../../../app/src/modules/condonation-plans/services/condonation-plans.service.ts#L90). Recomendación: Comprobar el estado del beneficiario en todas las rutas de escritura.
+- **F-CON-11** (technical, confirmado, baja): La subida sin planId se acepta para beneficiarios condonados (el OpenAPI declara 409) y ni planes ni evidencias miran otros estados del beneficiario (retirado, pérdida del beneficio). Evidencia: [`prisma-evidence.dao.ts:69`](../../../app/src/modules/evidences/dao/prisma-evidence.dao.ts#L69), [`condonation-plans.service.ts:90`](../../../app/src/modules/condonation-plans/services/condonation-plans.service.ts#L90). Recomendación: Comprobar el estado del beneficiario en todas las rutas de escritura.
 - **F-CON-16** (technical, confirmado, baja): PATCH no permite borrar observations, revalida las actividades existentes contra el catálogo (una desactivada bloquea toda corrección) y year/periodId no se contrastan con las fechas. Evidencia: [`condonation-plans.service.ts:150`](../../../app/src/modules/condonation-plans/services/condonation-plans.service.ts#L150), [`create-plan.schema.ts:35`](../../../app/src/modules/condonation-plans/schemas/create-plan.schema.ts#L35). Recomendación: Aceptar null y validar solo actividades nuevas.
 
 ## Persistencia
@@ -213,7 +213,7 @@ sequenceDiagram
   S->>D: IES del beneficiario
   S->>S: alcance, fechas, periodo, catalogo
   S->>D: BEGIN y lock asesor
-  S->>D: CONDONED y solapamiento
+  S->>D: condonado y solapamiento
   S->>D: insert plan, actividades y auditoria
   D-->>S: COMMIT
   A-->>C: 201 con Location

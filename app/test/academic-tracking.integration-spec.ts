@@ -73,7 +73,7 @@ const IES_ID = 'ies-tracking-int';
 const IES_SCHEMA = 'ies_tracking_int';
 const PROGRAM_ID = 'prog-tracking-int';
 const BEN_ACTIVE_ID = 'ben-tracking-active';
-const BEN_DEFERRED_ID = 'ben-tracking-deferred';
+const BEN_FROZEN_ID = 'ben-tracking-deferred';
 
 describe('Academic tracking on Postgres (integration)', () => {
   let container: StartedTestContainer;
@@ -142,11 +142,11 @@ describe('Academic tracking on Postgres (integration)', () => {
 
     await db.query(
       `INSERT INTO ${IES_SCHEMA}.beneficiaries
-         (id, full_name, document_number, email, phone, origin_school, program_id, current_semester, admission_date, cohort_year, status, updated_at)
+         (id, full_name, document_number, email, phone, origin_school, program_id, current_semester, admission_date, cohort_year, status, status_cause, updated_at)
        VALUES
-         ($1, 'Active Student', 'INT-DOC-1', 'active@example.com', '3001112233', 'School A', $3, 2, '2026-02-01', 2026, 'ACTIVE', now()),
-         ($2, 'Deferred Student', 'INT-DOC-2', 'deferred@example.com', '3001112244', 'School B', $3, 2, '2026-02-01', 2026, 'DEFERRED', now())`,
-      [BEN_ACTIVE_ID, BEN_DEFERRED_ID, PROGRAM_ID],
+         ($1, 'Active Student', 'INT-DOC-1', 'active@example.com', '3001112233', 'School A', $3, 2, '2026-02-01', 2026, 'ACTIVE', NULL, now()),
+         ($2, 'Deferred Student', 'INT-DOC-2', 'deferred@example.com', '3001112244', 'School B', $3, 2, '2026-02-01', 2026, 'SUSPENDED', 'DEFERRAL', now())`,
+      [BEN_ACTIVE_ID, BEN_FROZEN_ID, PROGRAM_ID],
     );
 
     const authConfig: AuthConfig = {
@@ -803,7 +803,7 @@ describe('Academic tracking on Postgres (integration)', () => {
   it('parks a job after five failed attempts and backs off in between', async () => {
     const riskDao = app.get(RiskDao);
     const engine = app.get(RiskEngine);
-    const job = [IES_ID, BEN_DEFERRED_ID, 'period-broken'];
+    const job = [IES_ID, BEN_FROZEN_ID, 'period-broken'];
     const where = 'ies_id=$1 AND beneficiary_id=$2 AND period_id=$3';
     await db.query('DELETE FROM public.risk_jobs');
     await db.query(

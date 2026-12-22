@@ -294,7 +294,11 @@ describe('Alerts of missing records (integration)', () => {
 
   it('asks only ACTIVE students for self-reports and closes the alert of one who stops being active', async () => {
     const setStatus = (status: string) =>
-      db.query(`UPDATE ${SCHEMA_A}.beneficiaries SET status = $1`, [status]);
+      db.query(
+        `UPDATE ${SCHEMA_A}.beneficiaries SET status = $1,
+           status_cause = CASE WHEN $1 = 'SUSPENDED' THEN 'SUSPENSION' END`,
+        [status],
+      );
     const open = async (type: string) =>
       (await alerts(type)).filter((alert) => alert.status === 'OPEN');
     const now = new Date('2027-07-03T12:00:00Z');

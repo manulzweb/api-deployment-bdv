@@ -8,7 +8,7 @@ Plan de actividades del becario, evidencias y certificación final.
 
 - Catálogo de actividades, planes versionados con semáforo, envío, revisión, ejecución, informe y evaluación.
 - Evidencias (PDF, Word, PNG, JPG) con revisión y descarga auditada; almacenamiento en disco local.
-- Cierre del plan y paso del becario a `CONDONED`.
+- Cierre del plan; el becario sigue `GRADUATED` con causa `CONDONATION`.
 
 ## Límites conocidos
 

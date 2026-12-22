@@ -14,7 +14,7 @@
 
 - Given un graduado con todo cumplido
 - When el ADMIN cierra
-- Then queda CONDONED y recibe la constancia
+- Then sigue `GRADUATED`, su causa pasa a `CONDONATION` y recibe la constancia
 
 **Supervisor**
 

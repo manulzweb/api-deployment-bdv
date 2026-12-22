@@ -44,7 +44,7 @@ Cada sentencia del pool compartido está limitada a 15 s.
 
 ## Compare-and-set e idempotencia
 
-- Planes: `updateMany where { id, status: from }`. Evidencias: revisión solo si `status = 'PENDING'`. Certificación de condonación: solo si el beneficiario está `GRADUATED`.
+- Planes: `updateMany where { id, status: from }`. Evidencias: revisión solo si `status = 'PENDING'`. Certificación de condonación: solo si el beneficiario está `GRADUATED` con causa `GRADUATION` (`updateMany where { id, status, statusCause }`). Cambio de estado del beneficiario: compara estado y causa.
 - Exportaciones: `lease_id` en cada actualización del worker.
 - Cola de riesgo: `revision` distingue un trabajo reencolado del procesado.
 - Unicidad como guardián: P2002 pasa a 409 con [`conflictOnDuplicate`](../../app/src/database/unique-conflict.ts) o errores de dominio. `ON CONFLICT DO NOTHING` en la creación de exportaciones.

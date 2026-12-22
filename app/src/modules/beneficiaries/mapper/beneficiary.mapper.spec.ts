@@ -30,6 +30,7 @@ describe('BeneficiaryMapper', () => {
       admissionDate: '2026-08-01',
       cohortYear: 2026,
       status: BeneficiaryStatus.ACTIVE,
+      statusCause: null,
       createdAt: '2026-08-01T15:30:00.000Z',
       updatedAt: '2026-08-02T10:00:00.000Z',
     });

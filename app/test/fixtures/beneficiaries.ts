@@ -35,6 +35,7 @@ export const buildBeneficiary = (
   ...buildCreateBeneficiaryDto(),
   id: 'beneficiary-1',
   status: BeneficiaryStatus.ACTIVE,
+  statusCause: null,
   createdAt: new Date('2026-08-01T15:30:00.000Z'),
   updatedAt: new Date('2026-08-02T10:00:00.000Z'),
   ...overrides,

@@ -219,7 +219,7 @@ export class BeneficiariesController {
   @ApiOperation({
     summary: 'Update beneficiary status',
     description:
-      'Records a status change. Only administrators and supervisors can reverse benefit loss to SUSPENDED. Supervisors cannot make other changes.',
+      'Records a status change with its cause (every status but ACTIVE requires one). Only administrators record a benefit loss (WITHDRAWN with BENEFIT_LOSS) or a graduation outside the promotion; only administrators and supervisors reverse a benefit loss to SUSPENDED (SUSPENSION), and supervisors cannot make other changes. A voluntary withdrawal (WITHDRAWAL) and GRADUATED are final; CONDONATION is set only by closing the condonation plan.',
   })
   @ApiParam({
     name: 'id',
