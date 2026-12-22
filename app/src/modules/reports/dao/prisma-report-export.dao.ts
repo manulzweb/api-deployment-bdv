@@ -14,8 +14,7 @@ import type { ReportExportQueryDto } from '../dto/report-export-query.dto.js';
 import type {
   ReportExport,
   ReportExportLease,
-  ReportExportWithFile,
-  ReportFile,
+  ReportExportForDownload,
   ReportFilters,
   ReportOwner,
   ReportRequester,
@@ -74,24 +73,40 @@ export class PrismaReportExportDao extends ReportExportDao {
     return found ?? null;
   }
 
-  async findOwnedWithFile(
+  async findOwnedForDownload(
     id: string,
     owner: ReportOwner,
-  ): Promise<ReportExportWithFile | null> {
+  ): Promise<ReportExportForDownload | null> {
     const [found] = await this.db.$queryRaw<
-      (ReportExport & { bytes: Uint8Array | null })[]
+      (ReportExport & { downloadable: boolean })[]
     >`
-      SELECT ${FIELDS},CASE WHEN finished_at>now()-${FILE_TTL} THEN file_data END AS bytes
+      SELECT ${FIELDS},(status='READY' AND finished_at>now()-${FILE_TTL}) AS downloadable
       FROM public.report_exports WHERE id=${id} AND ${ownedBy(owner)}`;
     if (!found) return null;
-    const { bytes, ...reportExport } = found;
-    return { export: reportExport, bytes };
+    const { downloadable, ...reportExport } = found;
+    return { export: reportExport, downloadable };
   }
 
-  async expireOldFiles(): Promise<void> {
+  async expireOldFiles(): Promise<string[]> {
+    const expired = await this.db.$queryRaw<{ id: string }[]>`
+      UPDATE public.report_exports SET status='EXPIRED'
+      WHERE status='READY' AND finished_at<=now()-${FILE_TTL}
+      RETURNING id`;
+    return expired.map(({ id }) => id);
+  }
+
+  async markDelivered(id: string): Promise<void> {
     await this.db.$executeRaw`
-      UPDATE public.report_exports SET status='EXPIRED',file_data=NULL
-      WHERE status='READY' AND finished_at<=now()-${FILE_TTL}`;
+      UPDATE public.report_exports SET status='DELIVERED'
+      WHERE id=${id} AND status='READY'`;
+  }
+
+  async findReadyIds(ids: string[]): Promise<Set<string>> {
+    if (ids.length === 0) return new Set();
+    const ready = await this.db.$queryRaw<{ id: string }[]>`
+      SELECT id FROM public.report_exports
+      WHERE status='READY' AND id=ANY(${ids}::text[])`;
+    return new Set(ready.map(({ id }) => id));
   }
 
   async claimNext(): Promise<ReportExportLease | null> {
@@ -153,12 +168,12 @@ export class PrismaReportExportDao extends ReportExportDao {
 
   async markReady(
     lease: ReportExportLease,
-    file: ReportFile,
+    rowCount: number,
     tx: Transaction,
   ): Promise<boolean> {
     const changed = await transactionClient(this.db, tx).$executeRaw`
       UPDATE public.report_exports
-      SET status='READY',finished_at=now(),row_count=${file.rowCount},file_data=${file.bytes}
+      SET status='READY',finished_at=now(),row_count=${rowCount}
       WHERE id=${lease.id} AND lease_id=${lease.leaseId} AND status='RUNNING'`;
     return changed === 1;
   }

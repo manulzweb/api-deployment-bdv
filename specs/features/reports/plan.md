@@ -1,6 +1,6 @@
 # Plan de reportes y exportaciones (BDV-020)
 
-> **Estado a 22/12/2026.** Lo construido difiere del plan en tres puntos: la cola es PostgreSQL (`ReportExportWorker`) y no BullMQ; el libro Excel es el motor propio y no `exceljs`; y el archivo se guarda en `report_exports.file_data` (con tope de `REPORT_MAX_ROWS` filas) y no en un volumen. Los tres cambios quedan como deuda técnica (`docs/audit/technical-debt.md`, F-RPT-01 y F-RPT-02). Lo demás del plan sigue vigente; el avance está en `tasks.md`.
+> **Estado a 22/12/2026.** Lo construido difiere del plan en tres puntos: la cola es PostgreSQL (`ReportExportWorker`) y no BullMQ; el libro Excel es el motor propio y no `exceljs`; y el libro se arma en memoria con tope de `REPORT_MAX_ROWS` filas antes de escribirlo al volumen `report_data` (`REPORT_STORAGE_DIR`; ya no se guarda en la base de datos). La cola y el Excel en streaming quedan como deuda técnica (`docs/audit/technical-debt.md`, F-RPT-01 y F-RPT-02). Lo demás del plan sigue vigente; el avance está en `tasks.md`.
 
 ## Componentes
 
@@ -17,7 +17,7 @@
   - `ReportDataDao` (abstracto) y `PrismaReportDataDao`: lectura por cursor de las vistas `public.v_*` y nombres para el encabezado.
 - Puertos:
   - `ReportJobQueue` (abstracto) con `BullMqReportJobQueue`; en las pruebas unitarias y e2e, una cola que ejecuta en el mismo proceso.
-  - `ReportFileStorage` (abstracto) con `LocalReportFileStorage` (disco en `REPORT_EXPORTS_DIR`).
+  - `ReportFileStorage` (abstracto) con `LocalReportFileStorage` (disco en `REPORT_STORAGE_DIR`).
   - `ReportExportNotifier` (abstracto) con una implementación sobre `MailService`.
   - Existentes: `AuditLogger`, `TransactionRunner`, `ScopeService`.
 - Mappers: `ReportExportMapper` (entidad → DTO) y `ReportFiltersMapper` (filtros → texto del encabezado).
@@ -98,7 +98,7 @@ GET /report-exports/:id/file
 | Constante o variable                         | Valor propuesto                             |
 | -------------------------------------------- | ------------------------------------------- |
 | `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` | Ya en `docker-compose.yml` y `.env.example` |
-| `REPORT_EXPORTS_DIR`                         | Variable; volumen de Docker                 |
+| `REPORT_STORAGE_DIR`                         | Variable; volumen `report_data` de Docker   |
 | `REPORT_EXPORT_TTL_HOURS`                    | 72                                          |
 | `REPORT_EXPORT_MAX_ACTIVE_PER_USER`          | 3                                           |
 | `REPORT_WORKER_CONCURRENCY`                  | 2                                           |
@@ -106,7 +106,7 @@ GET /report-exports/:id/file
 | `REPORT_READ_BATCH_SIZE`                     | 1 000                                       |
 | `EXCEL_MAX_ROWS`                             | 1 048 576 (límite de una hoja)              |
 
-Además: un volumen en `docker-compose.yml` para `REPORT_EXPORTS_DIR` y la variable en `.env.example`.
+Además: el volumen `report_data` en `docker-compose.yml` y la variable `REPORT_STORAGE_DIR` en `.env.example` (hecho). El archivo se borra al entregarse (`DELIVERED`) o a las 24 h (`EXPIRED`).
 
 ## Pruebas
 

@@ -1,6 +1,10 @@
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { buffer } from 'node:stream/consumers';
 import { ConfigService } from '@nestjs/config';
 import { GenericContainer, Wait } from 'testcontainers';
 import { expect, it } from 'vitest';
@@ -17,6 +21,8 @@ import {
 import { PrismaReportDataDao } from '../src/modules/reports/dao/prisma-report-data.dao.js';
 import { PrismaReportExportDao } from '../src/modules/reports/dao/prisma-report-export.dao.js';
 import { REPORT_COLUMNS } from '../src/modules/reports/mapper/report-columns.js';
+import { REPORT_STORAGE_DIR_ENV } from '../src/config/report-exports.js';
+import { LocalReportFileStorage } from '../src/modules/storage/local-report-file-storage.js';
 import { adminUser } from './support/users.js';
 import { ReportExportQueryService } from '../src/modules/reports/services/report-export-query.service.js';
 import { PrismaTransactionRunner } from '../src/database/prisma-transaction-runner.js';
@@ -55,12 +61,17 @@ it('exports all filtered rows with real migrations, owner isolation and audit', 
   run('prisma/seed.ts');
   const pool = new DatabasePool(new ConfigService({ DATABASE_URL: url }));
   const db = new PrismaService(pool);
+  const reportRoot = await mkdtemp(join(tmpdir(), 'bdv-report-it-'));
+  const files = new LocalReportFileStorage(
+    new ConfigService({ [REPORT_STORAGE_DIR_ENV]: reportRoot }),
+  );
   try {
     const exports = new PrismaReportExportDao(db);
     const runner = new ReportExportRunner(
       exports,
       new PrismaReportDataDao(db),
       new PrismaAuditLogger(db),
+      files,
     );
     const admin = await db.user.findFirstOrThrow({ where: { role: 'ADMIN' } });
     const owner = { id: admin.id, role: Role.ADMIN, iesId: null };
@@ -73,15 +84,18 @@ it('exports all filtered rows with real migrations, owner isolation and audit', 
       const lease = required(await exports.claimNext(), 'lease');
       expect(lease.id).toBe(created.id);
       await runner.run(lease);
-      expect(await exports.findOwnedWithFile(created.id, stranger)).toBeNull();
+      expect(
+        await exports.findOwnedForDownload(created.id, stranger),
+      ).toBeNull();
       const found = required(
-        await exports.findOwnedWithFile(created.id, owner),
+        await exports.findOwnedForDownload(created.id, owner),
         'ready export',
       );
       expect(found.export.status).toBe(ReportExportStatus.READY);
-      const sheet = strFromU8(
-        unzipSync(required(found.bytes, 'file'))['xl/worksheets/sheet1.xml'],
-      );
+      expect(found.downloadable).toBe(true);
+      // The workbook is on the volume, not in the database.
+      const bytes = new Uint8Array(await buffer(await files.open(created.id)));
+      const sheet = strFromU8(unzipSync(bytes)['xl/worksheets/sheet1.xml']);
       // Title, generation, filters and column names, then the rows.
       expect(sheet.match(/<row r=/g)).toHaveLength(
         Number(found.export.rowCount) + 4,
@@ -103,13 +117,31 @@ it('exports all filtered rows with real migrations, owner isolation and audit', 
       exports,
       new PrismaTransactionRunner(db),
       new PrismaAuditLogger(db),
+      files,
     );
-    await queries.download(ready.id, { ...adminUser, id: owner.id });
+    const adminOwner = { ...adminUser, id: owner.id };
+    const served = await queries.download(ready.id, adminOwner);
     expect(
       await db.auditLog.count({
         where: { entityId: ready.id, action: 'REPORT_DOWNLOAD' },
       }),
     ).toBe(1);
+
+    // Delivered: the file is deleted, the export is marked and a second
+    // download is refused.
+    expect((await buffer(served.stream)).subarray(0, 2).toString()).toBe('PK');
+    await queries.delivered(ready.id);
+    expect(await readdir(reportRoot)).not.toContain(`${ready.id}.xlsx`);
+    expect(
+      required(await exports.findOwned(ready.id, owner), 'export').status,
+    ).toBe(ReportExportStatus.DELIVERED);
+    await expect(queries.download(ready.id, adminOwner)).rejects.toThrow(
+      'Report already downloaded.',
+    );
+    // The file is no longer a column of the table.
+    expect(
+      await db.$queryRaw`SELECT 1 FROM information_schema.columns WHERE table_name='report_exports' AND column_name='file_data'`,
+    ).toHaveLength(0);
 
     // DATE columns keep their day whatever the time zone of the session.
     const data = new PrismaReportDataDao(db);
@@ -181,6 +213,7 @@ it('exports all filtered rows with real migrations, owner isolation and audit', 
     const second = required(await exports.claimNext(), 'second attempt');
     expect(second).toMatchObject({ id: first.id, attempts: 2 });
   } finally {
+    await rm(reportRoot, { recursive: true, force: true });
     await db.$disconnect();
     await pool.end();
   }

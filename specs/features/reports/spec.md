@@ -1,6 +1,6 @@
 # Especificación de reportes y exportaciones (BDV-020, PBI 2057)
 
-Estado: en especificación (18/12/2026). Sin código todavía. Responsables: backend, Daniel; frontend, Leonardo. El administrador, el supervisor y el operador de la IES (los roles con `export`) piden un reporte con filtros; el sistema lo genera **siempre en segundo plano** con formato institucional, avisa por correo con un enlace y el usuario lo descarga desde la plataforma. Cada exportación queda en la bitácora (decisión 36). Los componentes están en `plan.md`; los pendientes, en `tasks.md`.
+Estado a 22/12/2026: implementado con una cola propia en PostgreSQL; el uso de **BullMQ y Redis** para la cola queda como **deuda técnica** (ver F-RPT-01 en `docs/audit/technical-debt.md`). Responsables: backend, Daniel; frontend, Leonardo. El administrador, el supervisor y el operador de la IES (los roles con `export`) piden un reporte con filtros; el sistema lo genera **siempre en segundo plano** con formato institucional, avisa por correo con un enlace y el usuario lo descarga desde la plataforma. Cada exportación queda en la bitácora (decisión 36). Los componentes están en `plan.md`; los pendientes, en `tasks.md`.
 
 ## Historia de usuario
 
@@ -59,7 +59,7 @@ La tarea 4 (selector de reporte y filtros, descarga en Excel y PDF en reportes e
 | POST   | `/api/v1/report-exports`          | `export` | Global o su IES | `201` + `Location`   | 400, 404, 409   |
 | GET    | `/api/v1/report-exports`          | `export` | Las del usuario | `200` `{data, meta}` | 400             |
 | GET    | `/api/v1/report-exports/:id`      | `export` | Las del usuario | `200`                | 404             |
-| GET    | `/api/v1/report-exports/:id/file` | `export` | Las del usuario | `200` XLSX           | 404, 409        |
+| GET    | `/api/v1/report-exports/:id/file` | `export` | Las del usuario | `200` XLSX           | 404, 409, 410   |
 
 Todas responden también `401` sin sesión y `403` sin permiso (los documentan `openapi-errors.ts` y `@RequirePermission`).
 
@@ -107,26 +107,28 @@ Todas responden también `401` sin sesión y `403` sin permiso (los documentan `
 ### Descargar
 
 - `GET /report-exports/:id/file`: el XLSX (`Content-Type` de XLSX y `Content-Disposition: attachment`), con nombre `<reporte>-<aaaa-mm-dd>.xlsx` en fecha de Colombia.
-- `404`: no existe o es de otra persona. `409`: todavía no está `COMPLETED`, falló o ya caducó (`EXPIRED`).
+- `404`: no existe o es de otra persona. `409`: todavía no está lista, falló o ya caducó (`EXPIRED`). `410`: ya se descargó (`DELIVERED`); el archivo se borra al entregarlo, así que se descarga una sola vez.
 
 ### Ciclo de vida
 
 ```text
-PENDING ──worker lo toma──▶ RUNNING ──▶ COMPLETED ──caduca──▶ EXPIRED
+PENDING ──worker lo toma──▶ RUNNING ──▶ READY ──descarga──▶ DELIVERED
+                                              └──caduca──▶ EXPIRED
                                │
                                └──▶ FAILED (tras agotar los reintentos)
 ```
 
 ## Segundo plano
 
-- Cola `report-exports` en **BullMQ** sobre el Redis que ya define `docker-compose.yml` (`REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`). El trabajo solo lleva el id de la exportación; los filtros y el usuario se leen de la base.
-- El worker corre en el proceso de la API, con concurrencia `REPORT_WORKER_CONCURRENCY`; se puede separar después sin cambiar el contrato.
+- **Deuda técnica (no implementado):** cola `report-exports` en **BullMQ** sobre el Redis que ya define `docker-compose.yml` (`REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`). El trabajo solo lleva el id de la exportación; los filtros y el usuario se leen de la base.
+- **Vigente hoy:** `ReportExportWorker`, un worker propio que sondea PostgreSQL cada 5 s y reclama las exportaciones con arrendamiento. **Deuda técnica:** concurrencia configurable con `REPORT_WORKER_CONCURRENCY`; se puede separar después sin cambiar el contrato.
 - Reintentos: `REPORT_JOB_ATTEMPTS` con espera exponencial. Al agotarlos, `FAILED`, y el archivo parcial se borra.
 - **Antes de generar**, el worker vuelve a leer al usuario de la base: si ya no está `ACTIVE`, perdió el permiso `export` o cambió su IES, la exportación pasa a `FAILED` sin generar nada.
-- **Archivo:** se escribe en streaming a un archivo temporal y se mueve a su ruta final al terminar, detrás de un puerto `ReportFileStorage` (en el MVP, disco local en `REPORT_EXPORTS_DIR`, con un volumen de Docker).
-- **Caducidad:** el archivo vive `REPORT_EXPORT_TTL_HOURS` (propuesto: 72 h). Un trabajo repetitivo borra los archivos vencidos y marca la exportación `EXPIRED`.
+- **Archivo (vigente):** el libro se escribe en una carpeta privada del servidor (`REPORT_STORAGE_DIR`, por defecto `report-files`; volumen `report_data` en Docker), detrás del puerto `ReportFileStorage` (`LocalReportFileStorage`). Se escribe a un archivo temporal y se renombra al terminar; el nombre es el id de la exportación (nunca datos personales) y no se sirve estáticamente. Los datos de los estudiantes no quedan en PostgreSQL ni en sus respaldos. Si la escritura falla no queda `READY`; si falla el cambio de estado, se borra el archivo. Con varias réplicas el volumen debe ser compartido; si no, el archivo solo está en la réplica que lo generó.
+- **Entrega:** la descarga hace stream desde disco y, cuando la respuesta termina (evento `finish`), borra el archivo y marca la exportación `DELIVERED`. Si la conexión se corta antes, el archivo se conserva hasta la caducidad. Una segunda descarga responde `410`.
+- **Caducidad:** el archivo vive 24 h (`REPORT_FILE_TTL_HOURS`). El worker borra del disco los vencidos, marca `EXPIRED` y, al arrancar y cada hora, barre los archivos huérfanos (sin exportación `READY`, con más de 20 minutos). Un error de borrado se registra sin datos personales y no detiene al worker.
 - **Aviso:** al terminar, un correo a quien la pidió con un enlace a la plataforma (`FRONTEND_URL` + la ruta que defina el frontend), nunca el archivo adjunto ni un enlace público. Si falla, otro correo avisa que no se pudo generar. Un error al enviar el correo se registra con `Logger` y no cambia el estado de la exportación.
-- **Exportaciones a medias:** si la API se reinicia, BullMQ recupera los trabajos detenidos y los vuelve a ejecutar.
+- **Exportaciones a medias:** hoy, si la API se reinicia, otro worker retoma la exportación cuando vence el arrendamiento de 15 min. Con BullMQ (deuda técnica) se recuperarían los trabajos detenidos y los vuelve a ejecutar.
 
 ## Formato institucional (§9.5)
 
@@ -222,4 +224,4 @@ El idioma del archivo (títulos, columnas y filtros en español) es la decisión
 - ~~P-6~~ (resuelta el 21/12/2026): el consolidado no lleva dictamen; solo exporta los datos del §9.4, y un estudiante sin autorreporte en el periodo muestra «No diligenció». La regla oficial se pedirá a producto.
 - P-7: si CA-2 («cualquier reporte exportado») obliga a pasar al formato institucional las exportaciones de seguimiento (HU-08) y autorreportes (HU-14) dentro de esta historia.
 - P-8 (decidida en parte el 21/12/2026): el enlace del correo lleva a una pantalla del frontend (`FRONTEND_URL` + ruta con el id de la exportación), que descarga con la sesión del usuario. Falta acordar la ruta exacta con Leonardo.
-- P-9: dónde se guardan los archivos en producción (volumen persistente del contenedor de la API).
+- P-9 (decidida el 22/12/2026): los archivos se guardan en un volumen privado de la API y se borran al entregarlos.

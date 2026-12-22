@@ -48,7 +48,8 @@ RUN npm ci --omit=dev --ignore-scripts \
     /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/yarn \
     /usr/local/bin/yarnpkg /usr/local/bin/corepack
 COPY --from=build /app/dist ./dist
-RUN mkdir -p /app/storage && chown node:node /app/storage
+RUN mkdir -p /app/storage /app/report-files \
+  && chown node:node /app/storage /app/report-files
 USER node
 EXPOSE 3000
 CMD ["node", "dist/main"]

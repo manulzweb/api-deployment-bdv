@@ -1,9 +1,11 @@
 import { z } from 'zod';
+import type { AuthUser } from '../../../common/decorators/auth-user.js';
 import {
   RiskAggregation,
   RiskDimension,
   RiskLevel,
 } from '../../../common/enums/index.js';
+import { canViewWellbeingDetail } from '../../../common/guards/wellbeing-access.js';
 import { matches } from '../rules/calculate-risk.js';
 import type { StoredAssessment } from '../risk.types.js';
 import { explanationSchema } from '../schemas/risk-api.schema.js';
@@ -49,9 +51,20 @@ function toIndicators({ appliedRules }: StoredAssessment) {
     });
 }
 
+/** Dimensions whose indicator values are restricted data (decision D-4). */
+const RESTRICTED_DIMENSIONS: readonly RiskDimension[] = [
+  RiskDimension.WELLBEING,
+  RiskDimension.LIFE_PROJECT,
+];
+
 export const RiskExplanationMapper = {
-  /** `rows` are the latest assessments of one period, with the overall one. */
-  toResponse(rows: StoredAssessment[]) {
+  /**
+   * `rows` are the latest assessments of one period, with the overall one.
+   * The supervisor gets the level and score of every dimension, but no
+   * indicators of the restricted ones.
+   */
+  toResponse(rows: StoredAssessment[], user: Pick<AuthUser, 'role'>) {
+    const detailed = canViewWellbeingDetail(user);
     const overall = rows.find((row) => row.dimension === RiskDimension.OVERALL);
     const { mode, contributions, critical } = overallRules.parse(
       overall?.appliedRules ?? {},
@@ -62,7 +75,9 @@ export const RiskExplanationMapper = {
         dimension: row.dimension,
         level: row.level,
         score: row.score,
-        indicators: toIndicators(row),
+        ...((detailed || !RESTRICTED_DIMENSIONS.includes(row.dimension)) && {
+          indicators: toIndicators(row),
+        }),
       }))
       .sort((a, b) => a.dimension.localeCompare(b.dimension));
     return explanationSchema.parse({

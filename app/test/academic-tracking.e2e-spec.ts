@@ -517,7 +517,45 @@ describe('Academic tracking (e2e)', () => {
       periodId,
       overall: { criticalReasons: [] },
     });
-    await supervisor.get(explanation).expect(200);
+    type Explained = {
+      dimensions: {
+        dimension: string;
+        level: string;
+        indicators?: unknown[];
+      }[];
+    };
+    const restricted = ['WELLBEING', 'LIFE_PROJECT'];
+    const dimensionsOf = (body: unknown) =>
+      (body as Explained).dimensions.map((row) => row);
+    const admins = await admin.get(explanation).expect(200);
+    for (const body of [admins.body, explained.body]) {
+      const rows = dimensionsOf(body);
+      expect(rows.map((row) => row.dimension)).toEqual(
+        expect.arrayContaining(restricted),
+      );
+      expect(rows.every((row) => Array.isArray(row.indicators))).toBe(true);
+    }
+    const supervisedExplained = await supervisor.get(explanation).expect(200);
+    const supervisedRows = dimensionsOf(supervisedExplained.body);
+    expect(supervisedExplained.body).toMatchObject({
+      periodId,
+      overall: { level: expect.any(String) },
+    });
+    expect(supervisedRows.map((row) => row.dimension)).toEqual(
+      expect.arrayContaining(restricted),
+    );
+    for (const row of supervisedRows) {
+      expect(row.level).toEqual(expect.any(String));
+      expect('score' in row).toBe(true);
+      expect('indicators' in row).toBe(!restricted.includes(row.dimension));
+    }
+    const supervisedTracking = await supervisor
+      .get(`/beneficiaries/${studentAId}/tracking-records/${periodId}`)
+      .expect(200);
+    expect(supervisedTracking.body).toMatchObject({
+      observations: null,
+      recommendations: null,
+    });
     await operatorB.get(explanation).expect(404);
     await studentSession.get(explanation).expect(403);
     const mismatched = await api.signInAs(Role.STUDENT, iesBId, studentAId);

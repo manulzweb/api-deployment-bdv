@@ -674,7 +674,6 @@ model ReportExport {
   startedAt  DateTime? @map("started_at") @db.Timestamptz(6)
   finishedAt DateTime? @map("finished_at") @db.Timestamptz(6)
   rowCount   Int?      @map("row_count")
-  fileData   Bytes?    @map("file_data")
   leaseId    String?   @map("lease_id")
 
   attempts    Int      @default(0)

@@ -32,8 +32,27 @@ export const REPORT_RETRY_BASE_DELAY_MS = 60_000;
 export const REPORT_FRONTEND_PATH = '/reports/exports';
 
 /**
- * Most rows one export may hold. The workbook is kept compressed in memory
- * and stored in PostgreSQL, so a bigger report must be narrowed with
+ * Most rows one export may hold. The workbook is built compressed in memory
+ * before it is written to disk, so a bigger report must be narrowed with
  * filters (F-045).
  */
 export const REPORT_MAX_ROWS = 100_000;
+
+/** Environment variable with the folder that holds the report files. */
+export const REPORT_STORAGE_DIR_ENV = 'REPORT_STORAGE_DIR';
+
+/**
+ * Folder when the variable is missing, relative to the working folder.
+ * docker-compose.yml mounts a volume at /app/report-files, which is this
+ * folder inside the container.
+ */
+export const DEFAULT_REPORT_STORAGE_DIR = 'report-files';
+
+/**
+ * A file this young may still be written by a running export, so the sweep
+ * of orphan files leaves it alone.
+ */
+export const REPORT_ORPHAN_GRACE_MINUTES = REPORT_LEASE_MINUTES + 5;
+
+/** Time between two sweeps of the orphan files. */
+export const REPORT_ORPHAN_SWEEP_INTERVAL_MS = 60 * 60 * 1_000;

@@ -19,6 +19,8 @@ services:
   api:
     volumes:
       - evidence_data:/app/storage
+      # Report files: private, deleted as soon as they are downloaded.
+      - report_data:${REPORT_STORAGE_DIR:-/app/report-files}
     build:
       context: ./app
       dockerfile: Dockerfile
@@ -92,6 +94,7 @@ services:
       TRUSTED_ORIGINS: ${TRUSTED_ORIGINS:-${FRONTEND_URL:?}}
       CORS_ORIGINS: ${CORS_ORIGINS:-${FRONTEND_URL:?}}
       NODE_ENV: ${NODE_ENV:-development}
+      REPORT_STORAGE_DIR: ${REPORT_STORAGE_DIR:-/app/report-files}
       PORT: ${APP_INTERNAL_PORT:?}
       NODE_OPTIONS: --max-old-space-size=${NODE_HEAP_MB:-1024}
       POSTGRES_HOST: db
@@ -218,6 +221,7 @@ services:
 
 volumes:
   evidence_data:
+  report_data:
   redisdata:
   pgdata:
 

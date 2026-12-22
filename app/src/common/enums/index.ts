@@ -406,6 +406,8 @@ export enum ReportExportStatus {
   READY = 'READY',
   FAILED = 'FAILED',
   EXPIRED = 'EXPIRED',
+  /** Downloaded: the file was deleted right after it was served. */
+  DELIVERED = 'DELIVERED',
 }
 
 /** How a column of an institutional workbook writes its values. */

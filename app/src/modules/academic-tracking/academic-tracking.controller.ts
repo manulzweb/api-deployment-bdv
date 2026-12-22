@@ -93,6 +93,7 @@ export class AcademicTrackingController {
   ): Promise<ConsolidatedTrackingListResponseDto> {
     return TrackingRecordMapper.toConsolidatedPageResponse(
       await this.consolidated.findAll(query, user),
+      user,
     );
   }
 
@@ -148,6 +149,7 @@ export class AcademicTrackingController {
   ): Promise<TrackingRecordDetailResponseDto> {
     return TrackingRecordMapper.toDetailResponse(
       await this.records.findOne(id, user),
+      user,
     );
   }
 
@@ -179,6 +181,7 @@ export class AcademicTrackingController {
   ): Promise<TrackingRecordDetailResponseDto> {
     return TrackingRecordMapper.toDetailResponse(
       await this.records.findForPeriod(beneficiaryId, periodId, user),
+      user,
     );
   }
 

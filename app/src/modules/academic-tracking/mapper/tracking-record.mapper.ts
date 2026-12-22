@@ -1,4 +1,6 @@
+import type { AuthUser } from '../../../common/decorators/auth-user.js';
 import type { Page } from '../../../common/dto/page.js';
+import { canViewWellbeingDetail } from '../../../common/guards/wellbeing-access.js';
 import {
   ACADEMIC_STATUS_IN_PROGRESS,
   type ConsolidatedTrackingItem,
@@ -16,7 +18,12 @@ import type {
   TrackingRecordDetailResponseDto,
 } from '../dto/tracking-record-response.dto.js';
 
-function toBaseResponse(record: TrackingRecord) {
+/** Free-text notes about the student are restricted data (decision D-4). */
+function toBaseResponse(
+  record: TrackingRecord,
+  viewer?: Pick<AuthUser, 'role'>,
+) {
+  const detailed = !viewer || canViewWellbeingDetail(viewer);
   return {
     id: record.id,
     iesId: record.iesId,
@@ -32,8 +39,8 @@ function toBaseResponse(record: TrackingRecord) {
     attendancePct: record.attendancePct,
     failedSubjects: record.failedSubjects,
     merits: record.merits,
-    observations: record.observations,
-    recommendations: record.recommendations,
+    observations: detailed ? record.observations : null,
+    recommendations: detailed ? record.recommendations : null,
     returnComment: record.returnComment,
     status: record.status,
     closedAt: record.closedAt?.toISOString() ?? null,
@@ -80,10 +87,11 @@ function toEnglishResponse(english: EnglishRecord) {
 export const TrackingRecordMapper = {
   toDetailResponse(
     detail: TrackingRecordDetail,
+    viewer?: Pick<AuthUser, 'role'>,
   ): TrackingRecordDetailResponseDto {
     const { record, model, version, cutoffGrades, englishRecord } = detail;
     return {
-      ...toBaseResponse(record),
+      ...toBaseResponse(record, viewer),
       gradingModel: {
         modelId: model.id,
         code: model.code,
@@ -127,13 +135,13 @@ export const TrackingRecordMapper = {
     };
   },
 
-  toConsolidatedPageResponse({
-    data,
-    meta,
-  }: Page<ConsolidatedTrackingItem>): ConsolidatedTrackingListResponseDto {
+  toConsolidatedPageResponse(
+    { data, meta }: Page<ConsolidatedTrackingItem>,
+    viewer?: Pick<AuthUser, 'role'>,
+  ): ConsolidatedTrackingListResponseDto {
     return {
       data: data.map((item) => ({
-        ...toBaseResponse(item.record),
+        ...toBaseResponse(item.record, viewer),
         beneficiaryName: item.beneficiaryName,
         documentNumber: item.documentNumber,
         periodCode: item.periodCode,

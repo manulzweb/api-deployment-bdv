@@ -1,6 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { REPORT_MAX_ROWS } from '../../../config/report-exports.js';
 import { AuditLogger } from '../../../common/ports/audit-logger.js';
+import { ReportFileStorage } from '../../../common/ports/report-file-storage.js';
+import { describeError } from '../../../common/utils/error-details.js';
 import { ReportDataDao } from '../dao/report-data.dao.js';
 import { ReportExportDao } from '../dao/report-export.dao.js';
 import { reportWorkbook } from '../mapper/report-workbook.js';
@@ -34,15 +36,20 @@ export class ReportLeaseLostError extends Error {
 
 /**
  * Generates one export: checks the requester again, writes every row in the
- * workbook, stores the file and records the export in the audit log, all in
- * one read transaction (CA-1, CA-4 and CA-5 of BDV-020).
+ * workbook, writes the file to the private storage, marks the export READY
+ * and records it in the audit log, all in one read transaction (CA-1, CA-4 and
+ * CA-5 of BDV-020). The file goes first and is deleted if the status or the
+ * audit entry cannot be saved, so a READY export always has its file.
  */
 @Injectable()
 export class ReportExportRunner {
+  private readonly logger = new Logger(ReportExportRunner.name);
+
   constructor(
     private readonly exports: ReportExportDao,
     private readonly data: ReportDataDao,
     private readonly audit: AuditLogger,
+    private readonly files: ReportFileStorage,
   ) {}
 
   /** Returns the requester, to tell them the file is ready. */
@@ -67,24 +74,41 @@ export class ReportExportRunner {
       });
       const { rowCount: count, bytes } = book.finish();
 
-      const stored = await this.exports.markReady(
-        lease,
-        { rowCount: count, bytes },
-        tx,
-      );
-      if (!stored) throw new ReportLeaseLostError();
-      await this.audit.record(
-        {
-          userId: lease.ownerId,
-          action: 'REPORT_EXPORT',
-          entity: REPORT_EXPORT_AUDIT_ENTITY,
-          entityId: lease.id,
-          iesId: lease.filters.iesId,
-          newValue: { filters: lease.filters, count },
-        },
-        tx,
-      );
+      await this.files.write(lease.id, bytes);
+      try {
+        const stored = await this.exports.markReady(lease, count, tx);
+        if (!stored) throw new ReportLeaseLostError();
+        await this.audit.record(
+          {
+            userId: lease.ownerId,
+            action: 'REPORT_EXPORT',
+            entity: REPORT_EXPORT_AUDIT_ENTITY,
+            entityId: lease.id,
+            iesId: lease.filters.iesId,
+            newValue: { filters: lease.filters, count },
+          },
+          tx,
+        );
+      } catch (error) {
+        // With the lease lost, the file is the one of the worker that holds it.
+        if (!(error instanceof ReportLeaseLostError)) {
+          await this.discard(lease.id);
+        }
+        throw error;
+      }
       return requester;
     });
+  }
+
+  /** Deletes the file of an export that did not become READY. */
+  private async discard(exportId: string): Promise<void> {
+    try {
+      await this.files.remove(exportId);
+    } catch (error) {
+      // The sweep of orphan files deletes it later.
+      this.logger.warn(
+        `Report ${exportId} orphan file not deleted: ${describeError(error)}`,
+      );
+    }
   }
 }

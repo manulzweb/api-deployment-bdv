@@ -62,7 +62,7 @@ Columnas comunes: Nombre, Documento, IES, Programa, Convocatoria, Sexo, Periodo 
 
 ## Postcondiciones
 
-`READY` con `file_data`, `row_count` y `finished_at`; tras 24 h, `EXPIRED` sin contenido.
+`READY` con `row_count` y `finished_at`, y el archivo en el volumen `REPORT_STORAGE_DIR` (nombre: id de la exportación). Al terminar la descarga, `DELIVERED` y el archivo se borra; tras 24 h, `EXPIRED` y el archivo se borra.
 
 ## Contrato de API
 
@@ -89,7 +89,7 @@ Revalidación de acceso al generar. Inyección de fórmulas: todo texto se escri
 
 ## Persistencia
 
-`public.report_exports` (lease, intentos, `bytea`), vistas `public.v_*`, catálogos públicos, `public.audit_logs`. `markReady`, `markFailed` y `retryLater` exigen `lease_id`. Arrendamiento de 15 min, superior al límite de transacción de 10 min.
+`public.report_exports` (lease, intentos), vistas `public.v_*`, catálogos públicos, `public.audit_logs`. `markReady`, `markFailed` y `retryLater` exigen `lease_id`. Arrendamiento de 15 min, superior al límite de transacción de 10 min.
 
 ## Diagramas
 

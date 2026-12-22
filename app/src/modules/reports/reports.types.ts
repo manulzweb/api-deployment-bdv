@@ -51,16 +51,11 @@ export interface ReportRequester {
   iesId: string | null;
 }
 
-/** A finished workbook, ready to be stored. */
-export interface ReportFile {
-  rowCount: number;
-  bytes: Uint8Array;
-}
-
-/** An export with its file, while the file can still be downloaded. */
-export interface ReportExportWithFile {
+/** An export and whether its file can still be downloaded. */
+export interface ReportExportForDownload {
   export: ReportExport;
-  bytes: Uint8Array | null;
+  /** READY and inside the download time: the file should be on disk. */
+  downloadable: boolean;
 }
 
 /** Cutoff grades shown in the GRADES report, by position in the model. */

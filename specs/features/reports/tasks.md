@@ -2,7 +2,7 @@
 
 Leyenda: [x] hecha y verificada; [~] parcial o provisional; [ ] pendiente o bloqueada; [-] diferida.
 
-Conciliada con el código el 22/12/2026. La implementación usa una cola en PostgreSQL (`report_exports`) y el libro Excel propio; `bullmq` y `exceljs` son deuda técnica (`docs/audit/technical-debt.md`, F-RPT-01 y F-RPT-02). Los archivos se guardan en la tabla, no en un volumen.
+Conciliada con el código el 22/12/2026. La implementación usa una cola en PostgreSQL (`report_exports`) y el libro Excel propio; `bullmq` y `exceljs` son deuda técnica (`docs/audit/technical-debt.md`, F-RPT-01 y F-RPT-02). Los archivos se guardan en un volumen privado (`REPORT_STORAGE_DIR`) y se borran al entregarlos.
 
 ## Definición
 
@@ -27,16 +27,16 @@ Conciliada con el código el 22/12/2026. La implementación usa una cola en Post
 - [x] RPT-T016: `ReportExportRequestService` y `ReportExportQueryService` con sus pruebas unitarias.
 - [x] RPT-T017: `ReportsController` (`/report-exports`) y `ReportsModule` registrado en `AppModule` (`report-exports.e2e-spec.ts`).
 - [~] RPT-T018: Worker propio sobre PostgreSQL (`ReportExportWorker` y `ReportExportRunner`): revalidación, estados, bitácora, reintentos con espera creciente y tope de filas. Sin BullMQ ni Redis (RPT-T003).
-- [~] RPT-T019: Caducidad hecha: `expireOldFiles` borra el archivo a las 24 h y marca `EXPIRED`; la descarga se audita (`REPORT_DOWNLOAD`). El archivo vive en `report_exports.file_data`, no en un volumen: `ReportFileStorage` queda diferido con la deuda F-RPT-02.
+- [x] RPT-T019: `ReportFileStorage` (puerto) y `LocalReportFileStorage` en el volumen `report_data`; el archivo se borra al terminar la descarga (`DELIVERED`) o a las 24 h (`EXPIRED`), con barrido de huérfanos. La descarga se audita (`REPORT_DOWNLOAD`). Migración `20261222130000_report_files_volume`.
 - [x] RPT-T020: `MailService.sendReportReadyEmail` y `sendReportFailedEmail` desde el worker (`report-export-worker.service.spec.ts`); un fallo del correo no falla la exportación.
 - [x] RPT-T021: Los cuatro reportes del MVP (Cumplimiento, Notas, Riesgo y Planes de condonación) están implementados; los reportes no leen el estado del beneficiario.
-- [~] RPT-T022: Constantes en `config/report-exports.ts` (incluye `REPORT_MAX_ROWS`); no hay variables de entorno ni volumen porque el archivo se guarda en PostgreSQL. Las variables `REDIS_*` ya existen para otros usos.
+- [x] RPT-T022: Constantes en `config/report-exports.ts` (incluye `REPORT_MAX_ROWS`), variable `REPORT_STORAGE_DIR` (validada en `env.schema.ts`, en `.env.example` y en `docker-compose.yml`) y volumen `report_data`. Las variables `REDIS_*` ya existen para otros usos.
 
 ## Verificación y cierre
 
 - [x] RPT-T030: Unitarias: servicios, worker, runner, reglas, mapper, libro Excel y correos; tope de filas y auditoría de la descarga.
 - [x] RPT-T031: `test/report-exports.e2e-spec.ts`: 401, 403, 400, 201, 409, alcance de la IES, 404 ajeno, descarga y auditoría.
-- [~] RPT-T032: `test/reports.integration-spec.ts` (PostgreSQL con Testcontainers, incluye `REPORT_DOWNLOAD`) escrita; no ejecutada el 22/12/2026 por falta de Docker. Sin Redis ni volumen: no se usan.
+- [~] RPT-T032: `test/reports.integration-spec.ts` (PostgreSQL con Testcontainers, incluye `REPORT_DOWNLOAD`) escrita; no ejecutada el 22/12/2026 por falta de Docker. Sin Redis: no se usa; el archivo se escribe en una carpeta temporal.
 - [ ] RPT-T033: OpenAPI regenerado y `openapi:lint`.
 - [ ] RPT-T034: Changelog, `requirements.md` e `implementation-plan.md` actualizados.
 - [ ] RPT-T035: Contrato final comunicado al frontend (Leonardo).

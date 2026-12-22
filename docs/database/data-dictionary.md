@@ -544,7 +544,7 @@ PK compuesta: `(ies_id, beneficiary_id, period_id)`.
 
 ### `report_exports`
 
-Exportaciones asíncronas de reportes. Creada en `20261221090000_report_exports`.
+Exportaciones asíncronas de reportes. Creada en `20261221090000_report_exports`. El archivo no está en la base: vive en el volumen `report_data` (migración `20261222130000_report_files_volume` elimina `file_data`).
 
 | Columna        | Tipo SQL    | Nulo | Default     | Claves                             | Descripción                                                      |
 | -------------- | ----------- | ---- | ----------- | ---------------------------------- | ---------------------------------------------------------------- |
@@ -557,7 +557,6 @@ Exportaciones asíncronas de reportes. Creada en `20261221090000_report_exports`
 | `started_at`   | TIMESTAMPTZ | sí   | —           | —                                  | Inicio de ejecución                                              |
 | `finished_at`  | TIMESTAMPTZ | sí   | —           | —                                  | Fin                                                              |
 | `row_count`    | INTEGER     | sí   | —           | —                                  | Filas                                                            |
-| `file_data`    | BYTEA       | sí   | —           | —                                  | Archivo generado (bytea)                                         |
 | `lease_id`     | TEXT        | sí   | —           | —                                  | Arriendo del worker                                              |
 | `attempts`     | INTEGER     | no   | `0`         | —                                  | Veces tomado                                                     |
 | `available_at` | TIMESTAMPTZ | no   | `now()`     | —                                  | Reintentable desde                                               |
@@ -566,7 +565,7 @@ Exportaciones asíncronas de reportes. Creada en `20261221090000_report_exports`
 
 Restricciones CHECK:
 
-- `report_exports_status_check`: `status IN ('PENDING','RUNNING','READY','FAILED','EXPIRED')`
+- `report_exports_status_check`: `status IN ('PENDING','RUNNING','READY','FAILED','EXPIRED','DELIVERED')`
 - `report_exports_attempts_check`: `attempts >= 0`
 
 ## Esquemas de IES (`ies_*`)

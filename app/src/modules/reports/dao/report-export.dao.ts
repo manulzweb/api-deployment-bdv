@@ -3,14 +3,13 @@ import type { ReportExportQueryDto } from '../dto/report-export-query.dto.js';
 import type {
   ReportExport,
   ReportExportLease,
-  ReportExportWithFile,
-  ReportFile,
+  ReportExportForDownload,
   ReportFilters,
   ReportOwner,
   ReportRequester,
 } from '../reports.types.js';
 
-/** Storage of the requested exports and their files (public.report_exports). */
+/** Storage of the requested exports (public.report_exports); the files live in ReportFileStorage. */
 export abstract class ReportExportDao {
   /** Saves a PENDING export. Null when the owner already has one pending or running. */
   abstract create(
@@ -30,14 +29,23 @@ export abstract class ReportExportDao {
     owner: ReportOwner,
   ): Promise<ReportExport | null>;
 
-  /** One export of the owner with its file, if the file is still kept. */
-  abstract findOwnedWithFile(
+  /** One export of the owner and whether its file can still be downloaded. */
+  abstract findOwnedForDownload(
     id: string,
     owner: ReportOwner,
-  ): Promise<ReportExportWithFile | null>;
+  ): Promise<ReportExportForDownload | null>;
 
-  /** Deletes the files whose download time is over and marks them EXPIRED. */
-  abstract expireOldFiles(): Promise<void>;
+  /**
+   * Marks EXPIRED the exports whose download time is over and returns their
+   * ids, so their files are deleted.
+   */
+  abstract expireOldFiles(): Promise<string[]>;
+
+  /** Marks DELIVERED a READY export whose file was served. */
+  abstract markDelivered(id: string): Promise<void>;
+
+  /** Of these ids, the ones of exports still READY (their file is wanted). */
+  abstract findReadyIds(ids: string[]): Promise<Set<string>>;
 
   /**
    * Takes the oldest pending export whose wait is over, or one whose lease
@@ -63,10 +71,10 @@ export abstract class ReportExportDao {
     tx?: Transaction,
   ): Promise<ReportRequester | null>;
 
-  /** Stores the file and marks the export READY. False if the lease was lost. */
+  /** Marks the export READY with its row count. False if the lease was lost. */
   abstract markReady(
     lease: ReportExportLease,
-    file: ReportFile,
+    rowCount: number,
     tx: Transaction,
   ): Promise<boolean>;
 }

@@ -67,21 +67,24 @@ export const explanationSchema = z.strictObject({
       dimension: z.enum(RiskDimension),
       level,
       score: z.number().nullable(),
-      indicators: z.array(
-        z.strictObject({
-          indicator: z.string(),
-          actual: z.number(),
-          level,
-          /** Threshold that set the level; null when none matched. */
-          rule: z
-            .strictObject({
-              operator: z.enum(RuleOperator),
-              value: z.number(),
-              level,
-            })
-            .nullable(),
-        }),
-      ),
+      /** Omitted for wellbeing and life project when the user is a supervisor. */
+      indicators: z
+        .array(
+          z.strictObject({
+            indicator: z.string(),
+            actual: z.number(),
+            level,
+            /** Threshold that set the level; null when none matched. */
+            rule: z
+              .strictObject({
+                operator: z.enum(RuleOperator),
+                value: z.number(),
+                level,
+              })
+              .nullable(),
+          }),
+        )
+        .optional(),
     }),
   ),
 });

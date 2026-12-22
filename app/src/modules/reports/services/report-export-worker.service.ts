@@ -5,10 +5,13 @@ import {
   type OnModuleDestroy,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { ReportFileStorage } from '../../../common/ports/report-file-storage.js';
 import { describeError } from '../../../common/utils/error-details.js';
 import { UserStatus } from '../../../common/enums/index.js';
 import {
   REPORT_FRONTEND_PATH,
+  REPORT_ORPHAN_GRACE_MINUTES,
+  REPORT_ORPHAN_SWEEP_INTERVAL_MS,
   REPORT_POLL_INTERVAL_MS,
 } from '../../../config/report-exports.js';
 import { MailService } from '../../mail/mail.service.js';
@@ -36,12 +39,14 @@ export class ReportExportWorker
   private readonly logger = new Logger(ReportExportWorker.name);
   private timer?: NodeJS.Timeout;
   private running?: Promise<void>;
+  private lastSweep = 0;
 
   constructor(
     private readonly exports: ReportExportDao,
     private readonly runner: ReportExportRunner,
     private readonly mail: MailService,
     private readonly config: ConfigService,
+    private readonly files: ReportFileStorage,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -66,11 +71,12 @@ export class ReportExportWorker
   }
 
   /**
-   * Deletes the expired files, fails the exports abandoned by crashes and
-   * generates the next pending export.
+   * Deletes the expired files and the orphan ones, fails the exports
+   * abandoned by crashes and generates the next pending export.
    */
   async drain(): Promise<void> {
-    await this.exports.expireOldFiles();
+    await this.deleteFiles(await this.exports.expireOldFiles());
+    await this.sweepOrphans();
     for (const abandoned of await this.exports.failAbandoned()) {
       this.logger.error(`Report ${abandoned.id} failed: worker stopped`);
       await this.notifyFailure(abandoned);
@@ -78,6 +84,42 @@ export class ReportExportWorker
     const lease = await this.exports.claimNext();
     if (!lease) return;
     await this.generate(lease);
+  }
+
+  /** A file that cannot be deleted is logged, never fatal: the sweep retries. */
+  private async deleteFiles(ids: string[]): Promise<void> {
+    for (const id of ids) {
+      try {
+        await this.files.remove(id);
+      } catch (error) {
+        this.logger.warn(
+          `Report ${id} file not deleted: ${describeError(error)}`,
+        );
+      }
+    }
+  }
+
+  /**
+   * Deletes the files no READY export claims (a crash after writing, a
+   * delivery whose delete failed). A recent file may belong to an export
+   * being generated, so it is left alone. Runs at the start and then hourly.
+   */
+  private async sweepOrphans(): Promise<void> {
+    const now = Date.now();
+    if (now - this.lastSweep < REPORT_ORPHAN_SWEEP_INTERVAL_MS) return;
+    this.lastSweep = now;
+    try {
+      const cutoff = now - REPORT_ORPHAN_GRACE_MINUTES * 60_000;
+      const old = (await this.files.list())
+        .filter(({ modifiedAt }) => modifiedAt.getTime() < cutoff)
+        .map(({ exportId }) => exportId);
+      const wanted = await this.exports.findReadyIds(old);
+      await this.deleteFiles(old.filter((id) => !wanted.has(id)));
+    } catch (error) {
+      this.logger.warn(
+        `Orphan report files not swept: ${describeError(error)}`,
+      );
+    }
   }
 
   private async generate(lease: ReportExportLease): Promise<void> {

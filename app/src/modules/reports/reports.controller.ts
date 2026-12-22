@@ -7,6 +7,7 @@ import {
   Body,
   Param,
   Query,
+  Res,
   StreamableFile,
 } from '@nestjs/common';
 import {
@@ -18,9 +19,11 @@ import {
   ApiParam,
   ApiProduces,
   ApiConflictResponse,
+  ApiGoneResponse,
   ApiNotFoundResponse,
   ApiBadRequestResponse,
 } from '@nestjs/swagger';
+import type { Response } from 'express';
 import {
   RequirePermission,
   CurrentUser,
@@ -117,17 +120,22 @@ export class ReportsController {
   @ApiOperation({
     summary: `Download your completed report within ${REPORT_FILE_TTL_HOURS} hours`,
     description:
-      'The XLSX file of a ready export of the signed-in user. A pending, failed or expired export responds 409.',
+      'The XLSX file of a ready export of the signed-in user. The file is deleted from the server as soon as the response finishes, so it can be downloaded once: an interrupted download can be repeated until the file expires. A pending, failed or expired export responds 409; one already downloaded responds 410.',
   })
   @ApiProduces(XLSX_CONTENT_TYPE)
   @ApiOkResponse({ schema: { type: 'string', format: 'binary' } })
   @ApiConflictResponse({ description: 'Pending, expired or failed report.' })
+  @ApiGoneResponse({ description: 'The report was already downloaded.' })
   async file(
     @Param('id', { schema: identifierSchema }) id: string,
     @CurrentUser() user: AuthUser,
+    @Res({ passthrough: true }) response: Response,
   ): Promise<StreamableFile> {
     const download = await this.queries.download(id, user);
-    return new StreamableFile(download.bytes, {
+    // 'finish' fires only when the whole response was handed over; a cut
+    // connection ends with 'close' alone and keeps the file.
+    response.once('finish', () => void this.queries.delivered(id));
+    return new StreamableFile(download.stream, {
       type: XLSX_CONTENT_TYPE,
       disposition: `attachment; filename="${ReportExportMapper.fileName(download.export)}"`,
     });

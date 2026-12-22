@@ -52,6 +52,7 @@ export class RiskExplanationController {
   ) {
     return RiskExplanationMapper.toResponse(
       await this.risk.current(id, periodId, user),
+      user,
     );
   }
 }

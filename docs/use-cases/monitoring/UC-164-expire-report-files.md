@@ -13,7 +13,7 @@
 
 - **Given** terminada hace 24 h o más
 - **When** corre el worker
-- **Then** `EXPIRED` y `file_data` nulo
+- **Then** `EXPIRED` y el archivo borrado del volumen
 
 ## Endpoints
 

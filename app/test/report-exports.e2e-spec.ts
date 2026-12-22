@@ -1,15 +1,24 @@
+import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Module } from '@nestjs/common';
 import { MODULE_METADATA } from '@nestjs/common/constants.js';
+import { ConfigService } from '@nestjs/config';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { CommonModule } from '../src/common/common.module.js';
-import { ReportType, Role } from '../src/common/enums/index.js';
+import { ReportType, Role, UserStatus } from '../src/common/enums/index.js';
 import { AuditLogger } from '../src/common/ports/audit-logger.js';
+import { ReportFileStorage } from '../src/common/ports/report-file-storage.js';
+import { REPORT_STORAGE_DIR_ENV } from '../src/config/report-exports.js';
+import { REPORT_COLUMNS } from '../src/modules/reports/mapper/report-columns.js';
+import { LocalReportFileStorage } from '../src/modules/storage/local-report-file-storage.js';
 import { XLSX_CONTENT_TYPE } from '../src/common/utils/xlsx-writer.js';
 import { ReportDataDao } from '../src/modules/reports/dao/report-data.dao.js';
 import { ReportExportDao } from '../src/modules/reports/dao/report-export.dao.js';
 import { ReportsController } from '../src/modules/reports/reports.controller.js';
 import { ReportsModule } from '../src/modules/reports/reports.module.js';
+import { ReportExportRunner } from '../src/modules/reports/services/report-export-runner.service.js';
 import { ReportExportQueryService } from '../src/modules/reports/services/report-export-query.service.js';
 import { ReportExportRequestService } from '../src/modules/reports/services/report-export-request.service.js';
 import {
@@ -22,11 +31,22 @@ import { TestApi } from './support/test-api.js';
 const exportsDao = new InMemoryReportExportDao();
 const dataDao = new InMemoryReportDataDao();
 const audit = new RecordingAuditLogger();
+const reportRoot = mkdtempSync(join(tmpdir(), 'bdv-report-e2e-'));
+const reportFiles = new LocalReportFileStorage(
+  new ConfigService({ [REPORT_STORAGE_DIR_ENV]: reportRoot }),
+);
+const runner = new ReportExportRunner(
+  exportsDao,
+  dataDao,
+  new RecordingAuditLogger(),
+  reportFiles,
+);
 
 /**
  * The real controller and services of ReportsModule over in-memory DAOs:
  * e2e proves the HTTP contract, test/reports.integration-spec.ts the
- * persistence. The worker is not started here.
+ * persistence. The worker is not started here: the test runs the generator itself, over a
+ * temporary folder, to follow the file until it is deleted.
  */
 @Module({
   imports: [CommonModule],
@@ -34,6 +54,7 @@ const audit = new RecordingAuditLogger();
   providers: [
     ReportExportRequestService,
     ReportExportQueryService,
+    { provide: ReportFileStorage, useValue: reportFiles },
     { provide: ReportExportDao, useValue: exportsDao },
     { provide: ReportDataDao, useValue: dataDao },
   ],
@@ -61,7 +82,10 @@ describe('Report exports (e2e)', () => {
     );
   });
 
-  afterAll(() => api?.close());
+  afterAll(async () => {
+    await api?.close();
+    rmSync(reportRoot, { recursive: true, force: true });
+  });
 
   it('answers 401 without a token', async () => {
     const anonymous = api.anonymous();
@@ -140,7 +164,7 @@ describe('Report exports (e2e)', () => {
       .post('/report-exports', { reportType: ReportType.CONDONATION_PLANS })
       .expect(201);
     const { id } = created.body as { id: string };
-    exportsDao.completeWith(id, new Uint8Array([80, 75, 3, 4]));
+    await generate(id);
 
     await stranger.get(`/report-exports/${id}`).expect(404);
     await stranger.get(`/report-exports/${id}/file`).expect(404);
@@ -158,5 +182,74 @@ describe('Report exports (e2e)', () => {
         entityId: id,
       }),
     ]);
+    // Served, so deleted: nothing of the report stays on the volume.
+    await waitUntil(() => readdirSync(reportRoot).length === 0);
+  });
+
+  it('writes the file to the volume, serves it once, deletes it and answers 410 afterwards', async () => {
+    const owner = await api.signInAs(Role.SUPERVISOR);
+    const stranger = await api.signInAs(Role.SUPERVISOR);
+    const created = await owner
+      .post('/report-exports', { reportType: ReportType.CONDONATION_PLANS })
+      .expect(201);
+    const { id } = created.body as { id: string };
+    await generate(id);
+    const path = join(reportRoot, `${id}.xlsx`);
+    expect(existsSync(path)).toBe(true);
+    expect(readdirSync(reportRoot)).toEqual([`${id}.xlsx`]);
+
+    const file = await owner
+      .get(`/report-exports/${id}/file`)
+      .buffer(true)
+      .parse((response, done) => {
+        const chunks: Buffer[] = [];
+        response.on('data', (chunk: Buffer) => chunks.push(chunk));
+        response.on('end', () => done(null, Buffer.concat(chunks)));
+      })
+      .expect(200);
+    expect((file.body as Buffer).subarray(0, 2).toString()).toBe('PK');
+
+    await waitUntil(() => !existsSync(path));
+    expect(
+      (await owner.get(`/report-exports/${id}`).expect(200)).body as {
+        status: string;
+        fileUrl: string | null;
+      },
+    ).toMatchObject({ status: 'DELIVERED', fileUrl: null });
+    const second = await owner.get(`/report-exports/${id}/file`).expect(410);
+    expect(JSON.stringify(second.body)).toContain('already downloaded');
+    await stranger.get(`/report-exports/${id}/file`).expect(404);
   });
 });
+
+/** Runs the generation of an export as the worker would. */
+async function generate(id: string): Promise<void> {
+  // Exports queued by earlier tests are taken first; they are never finished.
+  let lease = await exportsDao.claimNext();
+  while (lease && lease.id !== id) lease = await exportsDao.claimNext();
+  if (!lease) throw new Error(`Export ${id} is not pending.`);
+  dataDao.rows = [
+    [
+      'Ana',
+      ...Array<null>(REPORT_COLUMNS[lease.filters.reportType].length - 1).fill(
+        null,
+      ),
+    ],
+  ];
+  exportsDao.requesters.set(lease.ownerId, {
+    name: 'Owner',
+    email: 'owner@example.com',
+    role: lease.ownerRole,
+    status: UserStatus.ACTIVE,
+    iesId: null,
+  });
+  await runner.run(lease);
+}
+
+/** The delete runs when the response finishes, a moment after the client got it. */
+async function waitUntil(done: () => boolean): Promise<void> {
+  for (let tries = 0; tries < 50 && !done(); tries++) {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  expect(done()).toBe(true);
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RiskDimension, RiskLevel } from '../../../common/enums/index.js';
+import { RiskDimension, RiskLevel, Role } from '../../../common/enums/index.js';
 import { calculateRisk } from '../rules/calculate-risk.js';
 import { initialPolicy } from '../rules/risk-defaults.js';
 import { RiskExplanationMapper } from './risk-explanation.mapper.js';
@@ -23,7 +23,9 @@ const rows = calculateRisk(
 
 describe('RiskExplanationMapper', () => {
   it('explains each indicator, the contributions and the critical reasons', () => {
-    const explanation = RiskExplanationMapper.toResponse(rows);
+    const explanation = RiskExplanationMapper.toResponse(rows, {
+      role: Role.ADMIN,
+    });
 
     expect(explanation.overall).toEqual({
       level: RiskLevel.HIGH,
@@ -60,5 +62,41 @@ describe('RiskExplanationMapper', () => {
         rule: { operator: '=', value: 1, level: RiskLevel.HIGH },
       },
     ]);
+  });
+
+  it('keeps the indicators of every dimension for the admin and the operator', () => {
+    for (const role of [Role.ADMIN, Role.IES_OPERATOR]) {
+      const { dimensions } = RiskExplanationMapper.toResponse(rows, { role });
+      expect(dimensions.map((row) => row.dimension)).toEqual([
+        RiskDimension.ACADEMIC,
+        RiskDimension.CONDONATION,
+        RiskDimension.LIFE_PROJECT,
+        RiskDimension.WELLBEING,
+      ]);
+      expect(dimensions.every((row) => Array.isArray(row.indicators))).toBe(
+        true,
+      );
+    }
+  });
+
+  it('gives the supervisor levels and scores but no wellbeing or life project indicators', () => {
+    const full = RiskExplanationMapper.toResponse(rows, { role: Role.ADMIN });
+    const { dimensions, overall } = RiskExplanationMapper.toResponse(rows, {
+      role: Role.SUPERVISOR,
+    });
+
+    expect(overall).toEqual(full.overall);
+    expect(dimensions).toHaveLength(4);
+    for (const row of dimensions) {
+      const original = full.dimensions.find(
+        ({ dimension }) => dimension === row.dimension,
+      );
+      expect(row.level).toBe(original?.level);
+      expect(row.score).toBe(original?.score);
+      const restricted =
+        row.dimension === RiskDimension.WELLBEING ||
+        row.dimension === RiskDimension.LIFE_PROJECT;
+      expect('indicators' in row).toBe(!restricted);
+    }
   });
 });

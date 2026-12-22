@@ -22983,12 +22983,7 @@
                             }
                           }
                         },
-                        "required": [
-                          "dimension",
-                          "level",
-                          "score",
-                          "indicators"
-                        ],
+                        "required": ["dimension", "level", "score"],
                         "additionalProperties": false
                       }
                     }
@@ -34363,7 +34358,8 @@
                         "RUNNING",
                         "READY",
                         "FAILED",
-                        "EXPIRED"
+                        "EXPIRED",
+                        "DELIVERED"
                       ]
                     },
                     "filters": {
@@ -34544,7 +34540,14 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": ["PENDING", "RUNNING", "READY", "FAILED", "EXPIRED"]
+              "enum": [
+                "PENDING",
+                "RUNNING",
+                "READY",
+                "FAILED",
+                "EXPIRED",
+                "DELIVERED"
+              ]
             }
           }
         ],
@@ -34573,7 +34576,8 @@
                               "RUNNING",
                               "READY",
                               "FAILED",
-                              "EXPIRED"
+                              "EXPIRED",
+                              "DELIVERED"
                             ]
                           },
                           "filters": {
@@ -34791,7 +34795,8 @@
                         "RUNNING",
                         "READY",
                         "FAILED",
-                        "EXPIRED"
+                        "EXPIRED",
+                        "DELIVERED"
                       ]
                     },
                     "filters": {
@@ -34925,7 +34930,7 @@
     },
     "/api/v1/report-exports/{id}/file": {
       "get": {
-        "description": "The XLSX file of a ready export of the signed-in user. A pending, failed or expired export responds 409.",
+        "description": "The XLSX file of a ready export of the signed-in user. The file is deleted from the server as soon as the response finishes, so it can be downloaded once: an interrupted download can be repeated until the file expires. A pending, failed or expired export responds 409; one already downloaded responds 410.",
         "operationId": "ReportsController_file_v1",
         "parameters": [
           {
@@ -34993,6 +34998,16 @@
           },
           "409": {
             "description": "Pending, expired or failed report.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The report was already downloaded.",
             "content": {
               "application/json": {
                 "schema": {

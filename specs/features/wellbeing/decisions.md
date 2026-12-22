@@ -18,7 +18,7 @@ Cada ficha admite una lectura por indicador y ciclo. Sin configuración hay un s
 
 ### D-4. Quién ve las observaciones
 
-El §12 pide acceso restringido a los datos de bienestar. **Provisional:** ven bienestar el `IES_OPERATOR` (su IES) y el `ADMIN` («Revisión», §11). El `SUPERVISOR` no los ve, aunque revisa riesgo; tampoco el `STUDENT`. Si el supervisor debe ver valores sin observaciones, hace falta una respuesta sin `notes` o un permiso aparte.
+El §12 pide acceso restringido a los datos de bienestar. **Confirmada con el diseño funcional:** ven bienestar el `IES_OPERATOR` (su IES) y el `ADMIN` («Revisión», §11). El `SUPERVISOR` no los ve, aunque revisa riesgo; tampoco el `STUDENT`. El supervisor sí ve el nivel y el puntaje de riesgo por dimensión (incluidos bienestar y proyecto de vida) y las alertas, pero no los valores de los indicadores ni las observaciones: `risk-explanations` omite `indicators` en esas dos dimensiones y el seguimiento devuelve `observations` y `recommendations` en `null`. La regla vive en `common/guards/wellbeing-access.ts`.
 
 ### D-5. Observación obligatoria
 

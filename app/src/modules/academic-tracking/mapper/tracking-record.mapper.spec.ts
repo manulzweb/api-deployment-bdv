@@ -8,6 +8,7 @@ import {
   GradingModelVersionStatus,
   MissingCutoffPolicy,
   Periodicity,
+  Role,
   TrackingRecordStatus,
 } from '../../../common/enums/index.js';
 import { TrackingRecordMapper } from './tracking-record.mapper.js';
@@ -146,5 +147,64 @@ describe('TrackingRecordMapper', () => {
     });
     expect(page.data[0]?.beneficiaryName).toBe('Student A');
     expect(page.meta.total).toBe(1);
+  });
+
+  it('hides the free-text notes from the supervisor only', () => {
+    const base = {
+      record: {
+        id: 'tr-1',
+        iesId: 'ies-1',
+        beneficiaryId: 'ben-1',
+        periodId: 'per-1',
+        programId: 'prog-1',
+        semester: 2,
+        versionId: 'ver-1',
+        estimatedGrade: null,
+        finalGrade: null,
+        normalizedGrade: null,
+        academicStatus: AcademicStatus.PASSED,
+        attendancePct: null,
+        failedSubjects: null,
+        merits: null,
+        observations: 'Needs follow-up',
+        recommendations: 'Refer to counseling',
+        returnComment: null,
+        status: TrackingRecordStatus.OPEN,
+        closedAt: null,
+        createdAt: now,
+        updatedAt: now,
+      },
+      beneficiaryName: 'Student A',
+      documentNumber: '123',
+      periodCode: '2026-2',
+      programName: 'Systems',
+      components: [],
+      cutoffGrades: [],
+      englishRecord: null,
+    };
+    const meta = {
+      page: 1,
+      limit: 20,
+      total: 1,
+      totalPages: 1,
+      hasNext: false,
+      hasPrev: false,
+    };
+    const pageFor = (role: Role) =>
+      TrackingRecordMapper.toConsolidatedPageResponse(
+        { data: [base], meta },
+        { role },
+      ).data[0];
+
+    expect(pageFor(Role.SUPERVISOR)).toMatchObject({
+      observations: null,
+      recommendations: null,
+    });
+    for (const role of [Role.ADMIN, Role.IES_OPERATOR, Role.STUDENT]) {
+      expect(pageFor(role)).toMatchObject({
+        observations: 'Needs follow-up',
+        recommendations: 'Refer to counseling',
+      });
+    }
   });
 });

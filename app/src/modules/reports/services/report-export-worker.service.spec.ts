@@ -8,6 +8,7 @@ import {
 import {
   InMemoryReportDataDao,
   InMemoryReportExportDao,
+  InMemoryReportFileStorage,
   RecordingAuditLogger,
   requesterOf,
 } from '../../../../test/support/report-export-fakes.js';
@@ -23,6 +24,7 @@ const OWNER = { id: 'user-1', role: Role.ADMIN, iesId: null };
 describe('ReportExportWorker', () => {
   let exports: InMemoryReportExportDao;
   let data: InMemoryReportDataDao;
+  let files: InMemoryReportFileStorage;
   let sendReportReadyEmail: ReturnType<typeof vi.fn>;
   let sendReportFailedEmail: ReturnType<typeof vi.fn>;
   let worker: ReportExportWorker;
@@ -31,10 +33,12 @@ describe('ReportExportWorker', () => {
     exports = new InMemoryReportExportDao();
     exports.requesters.set(OWNER.id, requesterOf(Role.ADMIN));
     data = new InMemoryReportDataDao();
+    files = new InMemoryReportFileStorage();
     const runner = new ReportExportRunner(
       exports,
       data,
       new RecordingAuditLogger(),
+      files,
     );
     sendReportReadyEmail = vi.fn().mockResolvedValue(undefined);
     sendReportFailedEmail = vi.fn().mockResolvedValue(undefined);
@@ -45,7 +49,7 @@ describe('ReportExportWorker', () => {
     const config = {
       get: (_key: string, fallback: string) => fallback,
     } as unknown as ConfigService;
-    worker = new ReportExportWorker(exports, runner, mail, config);
+    worker = new ReportExportWorker(exports, runner, mail, config, files);
   });
 
   async function queue() {
@@ -61,6 +65,48 @@ describe('ReportExportWorker', () => {
 
     expect(exports.expireCalls).toBe(1);
     expect(sendReportReadyEmail).not.toHaveBeenCalled();
+  });
+
+  it('deletes from disk the files of the exports that expired', async () => {
+    const created = await queue();
+    await worker.drain();
+    expect(files.files.has(created.id)).toBe(true);
+    exports.expiring = [created.id];
+
+    await worker.drain();
+
+    expect(files.files.has(created.id)).toBe(false);
+    expect(exports.rows.get(created.id)?.status).toBe('EXPIRED');
+  });
+
+  it('keeps working when an expired file cannot be deleted', async () => {
+    files.failRemove = true;
+    exports.expiring = ['export-9'];
+    const created = await queue();
+
+    await expect(worker.drain()).resolves.toBeUndefined();
+    expect(exports.rows.get(created.id)?.status).toBe('READY');
+  });
+
+  it('sweeps the old files no READY export claims and keeps the rest', async () => {
+    const created = await queue();
+    await worker.drain();
+    // The first drain already swept; the next sweep is two hours later.
+    const later = Date.now() + 2 * 60 * 60_000;
+    const content = new Uint8Array([1]);
+    files.files.set('orphan-old', { content, modifiedAt: new Date(0) });
+    files.files.set('orphan-new', { content, modifiedAt: new Date(later) });
+    files.files.set(created.id, { content, modifiedAt: new Date(0) });
+    vi.useFakeTimers({ now: later, toFake: ['Date'] });
+    try {
+      await worker.drain();
+    } finally {
+      vi.useRealTimers();
+    }
+
+    expect([...files.files.keys()].sort()).toEqual(
+      [created.id, 'orphan-new'].sort(),
+    );
   });
 
   it('generates the next export and emails a link to its screen in the frontend', async () => {

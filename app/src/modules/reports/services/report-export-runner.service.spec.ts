@@ -3,6 +3,7 @@ import { ReportType, Role } from '../../../common/enums/index.js';
 import {
   InMemoryReportDataDao,
   InMemoryReportExportDao,
+  InMemoryReportFileStorage,
   RecordingAuditLogger,
   requesterOf,
 } from '../../../../test/support/report-export-fakes.js';
@@ -23,13 +24,15 @@ describe('ReportExportRunner', () => {
   let exports: InMemoryReportExportDao;
   let data: InMemoryReportDataDao;
   let audit: RecordingAuditLogger;
+  let files: InMemoryReportFileStorage;
   let runner: ReportExportRunner;
 
   beforeEach(() => {
     exports = new InMemoryReportExportDao();
     data = new InMemoryReportDataDao();
     audit = new RecordingAuditLogger();
-    runner = new ReportExportRunner(exports, data, audit);
+    files = new InMemoryReportFileStorage();
+    runner = new ReportExportRunner(exports, data, audit, files);
     exports.requesters.set(OWNER.id, requesterOf(Role.IES_OPERATOR, 'ies-a'));
   });
 
@@ -56,7 +59,7 @@ describe('ReportExportRunner', () => {
     expect(requester.email).toBe('ana@example.com');
     expect(stored?.status).toBe('READY');
     expect(stored?.rowCount).toBe(2);
-    expect(stored?.bytes?.length).toBeGreaterThan(0);
+    expect(files.files.get(lease.id)?.content.length).toBeGreaterThan(0);
     expect(audit.entries).toEqual([
       expect.objectContaining({
         userId: OWNER.id,
@@ -91,7 +94,7 @@ describe('ReportExportRunner', () => {
     const lease = await claimed();
 
     await expect(runner.run(lease)).rejects.toThrow(ReportTooLargeError);
-    expect(exports.rows.get(lease.id)?.bytes).toBeNull();
+    expect(files.files.size).toBe(0);
     expect(audit.entries).toHaveLength(0);
   });
 
@@ -102,6 +105,42 @@ describe('ReportExportRunner', () => {
       runner.run({ ...lease, leaseId: 'someone-else' }),
     ).rejects.toThrow(ReportLeaseLostError);
     expect(audit.entries).toHaveLength(0);
+  });
+
+  it('does not mark READY when the file cannot be written', async () => {
+    files.failWrite = true;
+    const lease = await claimed();
+
+    await expect(runner.run(lease)).rejects.toThrow('Disk full');
+    expect(exports.rows.get(lease.id)?.status).toBe('RUNNING');
+    expect(audit.entries).toHaveLength(0);
+  });
+
+  it('deletes the file when the export cannot be saved as READY', async () => {
+    audit.record = () => Promise.reject(new Error('Audit unavailable'));
+    const lease = await claimed();
+
+    await expect(runner.run(lease)).rejects.toThrow('Audit unavailable');
+    expect(files.files.size).toBe(0);
+  });
+
+  it('keeps the file of the other worker when the lease was lost', async () => {
+    const lease = await claimed();
+    await files.write(lease.id, new Uint8Array([1]));
+
+    await expect(
+      runner.run({ ...lease, leaseId: 'someone-else' }),
+    ).rejects.toThrow(ReportLeaseLostError);
+    expect(files.files.has(lease.id)).toBe(true);
+  });
+
+  it('names the file after the export, never after the data', async () => {
+    data.rows = [['Ana', ...Array<null>(COLUMNS - 1).fill(null)]];
+    const lease = await claimed();
+
+    await runner.run(lease);
+
+    expect([...files.files.keys()]).toEqual([lease.id]);
   });
 
   it('reads the data and writes the result in one snapshot', async () => {

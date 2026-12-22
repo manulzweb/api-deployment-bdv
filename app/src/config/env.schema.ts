@@ -34,6 +34,7 @@ const envSchema = z
     RATE_LIMIT_USER_PER_MINUTE: positive,
     BETTER_AUTH_URL: z.url().optional(),
     FRONTEND_URL: z.url().optional(),
+    REPORT_STORAGE_DIR: z.string().min(1).optional(),
     REDIS_CACHE_URL: z.url().optional(),
     REDIS_SECURITY_URL: z.url().optional(),
   })

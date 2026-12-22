@@ -12,7 +12,7 @@ Leyenda: [x] hecha y verificada; [~] parcial o provisional; [ ] pendiente o bloq
 - [x] WB-T008: Corrección con valor anterior real en la bitácora y motivo opcional.
 - [x] WB-T009: Consulta por ficha, por indicador e historial con filtros y paginación.
 - [x] WB-T010: Permisos `wellbeing:view` y `wellbeing:record` en la matriz de roles.
-- [~] WB-T011: Acceso del supervisor a valores u observaciones (provisional: sin acceso; D-4).
+- [x] WB-T011: Acceso del supervisor a valores u observaciones (D-4 aplicada: sin valores ni observaciones; ve nivel, puntaje por dimensión y alertas en `risk-explanations` y no recibe `observations` ni `recommendations` del seguimiento).
 - [x] WB-T012: Bitácora sin observaciones, en la misma transacción.
 - [~] WB-T013: Evento `wellbeing.indicator.changed` tras el commit (hecho); sin consumidor ni entrega garantizada.
 - [ ] WB-T014: Integración real con el motor de riesgo (bloqueada por BDV-010).

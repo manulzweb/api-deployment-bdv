@@ -90,7 +90,6 @@ erDiagram
         timestamptz started_at
         timestamptz finished_at
         integer row_count
-        bytea file_data
         text lease_id
         integer attempts
         timestamptz available_at

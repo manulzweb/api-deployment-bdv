@@ -7,6 +7,12 @@ import type {
   AuditEntry,
   AuditLogger,
 } from '../../src/common/ports/audit-logger.js';
+import { Readable } from 'node:stream';
+import {
+  ReportFileNotFoundError,
+  ReportFileStorage,
+  type StoredReportFile,
+} from '../../src/common/ports/report-file-storage.js';
 import type { Transaction } from '../../src/common/ports/transaction-runner.js';
 import { ReportDataDao } from '../../src/modules/reports/dao/report-data.dao.js';
 import { ReportExportDao } from '../../src/modules/reports/dao/report-export.dao.js';
@@ -14,8 +20,7 @@ import type { ReportExportQueryDto } from '../../src/modules/reports/dto/report-
 import type {
   ReportExport,
   ReportExportLease,
-  ReportExportWithFile,
-  ReportFile,
+  ReportExportForDownload,
   ReportFilterNames,
   ReportFilters,
   ReportOwner,
@@ -26,7 +31,6 @@ interface StoredExport extends ReportExport {
   owner: ReportOwner;
   leaseId: string | null;
   attempts: number;
-  bytes: Uint8Array | null;
 }
 
 const ACTIVE = new Set([
@@ -43,6 +47,8 @@ export class InMemoryReportExportDao extends ReportExportDao {
   /** What `failAbandoned` returns on its next call. */
   abandoned: ReportExportLease[] = [];
   expireCalls = 0;
+  /** What `expireOldFiles` returns on its next call. */
+  expiring: string[] = [];
   private nextId = 1;
 
   async create(owner: ReportOwner, filters: ReportFilters) {
@@ -60,7 +66,6 @@ export class InMemoryReportExportDao extends ReportExportDao {
       owner,
       leaseId: null,
       attempts: 0,
-      bytes: null,
     };
     this.rows.set(row.id, row);
     return toExport(row);
@@ -80,17 +85,42 @@ export class InMemoryReportExportDao extends ReportExportDao {
     return row && owns(row, owner) ? toExport(row) : null;
   }
 
-  async findOwnedWithFile(
+  async findOwnedForDownload(
     id: string,
     owner: ReportOwner,
-  ): Promise<ReportExportWithFile | null> {
+  ): Promise<ReportExportForDownload | null> {
     const row = this.rows.get(id);
     if (!row || !owns(row, owner)) return null;
-    return { export: toExport(row), bytes: row.bytes };
+    return {
+      export: toExport(row),
+      downloadable: row.status === ReportExportStatus.READY,
+    };
   }
 
   async expireOldFiles() {
     this.expireCalls++;
+    const expired = this.expiring;
+    this.expiring = [];
+    for (const id of expired) {
+      const row = this.rows.get(id);
+      if (row) row.status = ReportExportStatus.EXPIRED;
+    }
+    return expired;
+  }
+
+  async markDelivered(id: string) {
+    const row = this.rows.get(id);
+    if (row?.status === ReportExportStatus.READY) {
+      row.status = ReportExportStatus.DELIVERED;
+    }
+  }
+
+  async findReadyIds(ids: string[]) {
+    return new Set(
+      ids.filter(
+        (id) => this.rows.get(id)?.status === ReportExportStatus.READY,
+      ),
+    );
   }
 
   async claimNext(): Promise<ReportExportLease | null> {
@@ -135,23 +165,52 @@ export class InMemoryReportExportDao extends ReportExportDao {
     return this.requesters.get(userId) ?? null;
   }
 
-  async markReady(lease: ReportExportLease, file: ReportFile) {
+  async markReady(lease: ReportExportLease, rowCount: number) {
     const row = this.rows.get(lease.id);
     if (row?.leaseId !== lease.leaseId) return false;
     if (row.status !== ReportExportStatus.RUNNING) return false;
     row.status = ReportExportStatus.READY;
-    row.rowCount = file.rowCount;
-    row.bytes = file.bytes;
+    row.rowCount = rowCount;
     row.finishedAt = new Date('2026-12-18T15:05:00.000Z');
     return true;
   }
 
-  /** Stores a ready file for an export, as a finished worker would. */
-  completeWith(id: string, bytes: Uint8Array) {
+  /** Marks an export READY, as a finished worker would. */
+  completeWith(id: string) {
     const row = this.rows.get(id);
     if (!row) throw new Error(`Unknown export ${id}.`);
     row.status = ReportExportStatus.READY;
-    row.bytes = bytes;
+    row.finishedAt = new Date('2026-12-18T15:05:00.000Z');
+  }
+}
+
+/** Report files kept in memory; `failRemove` makes a delete fail. */
+export class InMemoryReportFileStorage extends ReportFileStorage {
+  readonly files = new Map<string, { content: Uint8Array; modifiedAt: Date }>();
+  failRemove = false;
+  failWrite = false;
+
+  async write(exportId: string, content: Uint8Array) {
+    if (this.failWrite) throw new Error('Disk full');
+    this.files.set(exportId, { content, modifiedAt: new Date() });
+  }
+
+  async open(exportId: string) {
+    const file = this.files.get(exportId);
+    if (!file) throw new ReportFileNotFoundError(exportId);
+    return Readable.from([Buffer.from(file.content)]);
+  }
+
+  async remove(exportId: string) {
+    if (this.failRemove) throw new Error('Read-only volume');
+    this.files.delete(exportId);
+  }
+
+  async list(): Promise<StoredReportFile[]> {
+    return [...this.files].map(([exportId, { modifiedAt }]) => ({
+      exportId,
+      modifiedAt,
+    }));
   }
 }
 
