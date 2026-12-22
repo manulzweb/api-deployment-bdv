@@ -30,3 +30,10 @@ export const REPORT_RETRY_BASE_DELAY_MS = 60_000;
  * emails link to it. Provisional until the frontend confirms the route.
  */
 export const REPORT_FRONTEND_PATH = '/reports/exports';
+
+/**
+ * Most rows one export may hold. The workbook is kept compressed in memory
+ * and stored in PostgreSQL, so a bigger report must be narrowed with
+ * filters (F-045).
+ */
+export const REPORT_MAX_ROWS = 100_000;

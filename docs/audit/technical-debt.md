@@ -199,3 +199,28 @@ Los hallazgos de seguridad están en [security-findings.md](../security/security
 | F-INS-16  | info      | confirmado | El JSDoc de lockForClosure quedó encima de answeredSelfReportWindows                                                                                                                                                                                               | app/src/modules/academic-periods/dao/academic-period.dao.ts:46                                                                                                                       | Mover el comentario                                                     |
 | F-MON-017 | info      | confirmado | openapi.json declara solo 200 y 401 en GET /api/v1/dashboard/analytics; el código responde también 400 y 404                                                                                                                                                       | docs/openapi.json:1; app/src/modules/dashboard/dashboard.service.ts:35                                                                                                               | Documentar las respuestas en el controlador                             |
 | F-PLT-022 | info      | confirmado | specs/api.md lista 501 pero ningún código lanza NotImplementedException                                                                                                                                                                                            | specs/api.md                                                                                                                                                                         | Retirar el código del documento                                         |
+
+## Deuda grande: cola y Excel propios de reportes (BDV-020)
+
+Decisión del 22/12/2026: no se adoptan `bullmq` ni `exceljs` en esta entrega. Los reportes funcionan con código propio y esta deuda queda registrada para retomarla.
+
+| ID       | Severidad | Certeza    | Lo que se mantiene                                                                                                                                                                                               | Lo que sustituirían                                                                                                         |
+| -------- | --------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| F-RPT-01 | alta      | confirmado | Cola en PostgreSQL (`report_exports`) con arrendamiento de 15 min, sondeo cada 5 s y `FOR UPDATE SKIP LOCKED` (`prisma-report-export.dao.ts`, `report-export-worker.service.ts`).                                | `bullmq` sobre Redis: reintentos, esperas, concurrencia, trabajos detenidos y paneles de la cola ya resueltos y probados.   |
+| F-RPT-02 | alta      | confirmado | Libro Excel propio (`common/utils/institutional-workbook.ts` y `zip-writer.ts`): el paquete comprimido se arma en memoria y se guarda como `bytea` en PostgreSQL, con tope de 100 000 filas (`REPORT_MAX_ROWS`). | `exceljs` con `stream.xlsx.WorkbookWriter`: escritura en streaming a disco, sin tope práctico de filas y formato mantenido. |
+
+Riesgos de mantener el código propio:
+
+- **Reintentos:** la espera exponencial (`retry-policy.ts`), el límite de intentos y el arrendamiento los mantiene este repositorio. Un error en `claimNext`, `retryLater` o `failAbandoned` deja exportaciones atascadas o repetidas. No hay prioridades ni limitación por tasa.
+- **Concurrencia:** el sondeo toma una exportación por réplica y por ciclo de 5 s; no hay concurrencia configurable ni control de memoria entre trabajos. Varias exportaciones grandes a la vez comparten el heap de la API (el worker corre dentro del proceso web).
+- **XLSX en streaming:** el libro no se escribe a disco: se comprime en memoria y se guarda completo en `report_exports.file_data`. El tope de filas acota el consumo pero obliga a filtrar los reportes grandes (F-045), y los archivos inflan la base hasta que caducan (24 h). El generador cubre solo lo que usan los reportes (tipos, estilos, autofiltro, pie, varias hojas); cualquier formato nuevo (gráficos, fórmulas, imágenes) es trabajo propio.
+- **Observabilidad:** no hay panel de la cola; el estado se lee de la tabla.
+
+Criterio para retomarla (basta uno):
+
+- Un reporte legítimo supera 100 000 filas o el heap de la API se ve afectado por exportaciones.
+- Se necesita concurrencia, prioridades o más de una réplica generando a la vez con garantías.
+- Aparece un formato de Excel que el generador propio no cubre (gráficos, validaciones, varias tablas).
+- Un incidente de exportaciones atascadas o duplicadas atribuible a la cola propia.
+
+Al retomarla: crear el worker como proceso aparte, mover los archivos a disco o almacenamiento de objetos (RPT-T019) y conservar `ReportExportRunner` y las reglas de acceso, que no dependen de la librería.

@@ -34,6 +34,7 @@ No hay migraciones de reversión. El SQL que Prisma no genera (CHECK, triggers, 
 | `20261220120000_risk_engine`                     | `risk_policies`, `risk_jobs`, triggers de cierre                               |
 | `20261221090000_report_exports`                  | Exportaciones                                                                  |
 | `20261221120000_report_export_retries`           | Reintentos                                                                     |
+| `20261222120000_report_download_audit`           | Valor de enum `REPORT_DOWNLOAD`                                                |
 | `20261221160000_activity_catalog`                | Catálogo de actividades (datos)                                                |
 | `20261221180000_risk_job_retries`                | Reintentos de riesgo; actualiza reglas simuladas si existen                    |
 | `20261221190000_alert_action_views`              | Vista 19 (`v_alert_actions`)                                                   |

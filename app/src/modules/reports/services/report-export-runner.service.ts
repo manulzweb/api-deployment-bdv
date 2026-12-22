@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { REPORT_MAX_ROWS } from '../../../config/report-exports.js';
 import { AuditLogger } from '../../../common/ports/audit-logger.js';
 import { ReportDataDao } from '../dao/report-data.dao.js';
 import { ReportExportDao } from '../dao/report-export.dao.js';
@@ -14,6 +15,13 @@ import { canStillReceiveExport } from '../rules/requester-access.js';
 export class ReportAccessChangedError extends Error {
   constructor() {
     super('Report access changed.');
+  }
+}
+
+/** The report holds more rows than one export may; narrowing it is the fix. */
+export class ReportTooLargeError extends Error {
+  constructor() {
+    super(`Report exceeds ${REPORT_MAX_ROWS} rows.`);
   }
 }
 
@@ -51,7 +59,10 @@ export class ReportExportRunner {
         requester: requester.name,
         generatedAt: new Date(),
       });
+      let added = 0;
       await this.data.readRows(lease.filters, tx, (rows) => {
+        added += rows.length;
+        if (added > REPORT_MAX_ROWS) throw new ReportTooLargeError();
         for (const row of rows) book.add(row);
       });
       const { rowCount: count, bytes } = book.finish();

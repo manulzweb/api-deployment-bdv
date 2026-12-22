@@ -38,7 +38,7 @@ Hay tres vías de escritura:
 2. **`AuditLogger`** (`PrismaAuditLogger`), dentro de la transacción del cambio; lo usan los demás dominios ([logger](../../../app/src/database/prisma-audit-logger.ts#L16)).
 3. **`AuditService.record`** directo (restablecimiento de contraseña y programas).
 
-Acciones: `CREATE`, `UPDATE`, `STATUS_CHANGE`, `PROMOTION`, `PERIOD_REOPEN`, `EVIDENCE_UPLOAD`, `EVIDENCE_DOWNLOAD`, `REPORT_EXPORT` ([puerto](../../../app/src/common/ports/audit-logger.ts#L4)).
+Acciones: `CREATE`, `UPDATE`, `STATUS_CHANGE`, `PROMOTION`, `PERIOD_REOPEN`, `EVIDENCE_UPLOAD`, `EVIDENCE_DOWNLOAD`, `REPORT_EXPORT`, `REPORT_DOWNLOAD` ([puerto](../../../app/src/common/ports/audit-logger.ts#L4)).
 
 ## Flujos alternativos
 

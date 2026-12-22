@@ -6,12 +6,14 @@ import {
   RecordingAuditLogger,
   requesterOf,
 } from '../../../../test/support/report-export-fakes.js';
+import { REPORT_MAX_ROWS } from '../../../config/report-exports.js';
 import { REPORT_COLUMNS } from '../mapper/report-columns.js';
 import type { ReportExportLease } from '../reports.types.js';
 import {
   ReportAccessChangedError,
   ReportExportRunner,
   ReportLeaseLostError,
+  ReportTooLargeError,
 } from './report-export-runner.service.js';
 
 const OWNER = { id: 'user-1', role: Role.IES_OPERATOR, iesId: 'ies-a' };
@@ -80,6 +82,16 @@ describe('ReportExportRunner', () => {
     const lease = await claimed();
 
     await expect(runner.run(lease)).rejects.toThrow(ReportAccessChangedError);
+    expect(audit.entries).toHaveLength(0);
+  });
+
+  it('refuses a report with more rows than the limit, storing and auditing nothing', async () => {
+    const row = ['Ana', ...Array<null>(COLUMNS - 1).fill(null)];
+    data.rows = Array.from({ length: REPORT_MAX_ROWS + 1 }, () => row);
+    const lease = await claimed();
+
+    await expect(runner.run(lease)).rejects.toThrow(ReportTooLargeError);
+    expect(exports.rows.get(lease.id)?.bytes).toBeNull();
     expect(audit.entries).toHaveLength(0);
   });
 

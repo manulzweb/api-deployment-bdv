@@ -9,7 +9,8 @@ export type AuditedAction =
   | 'PERIOD_REOPEN'
   | 'EVIDENCE_UPLOAD'
   | 'EVIDENCE_DOWNLOAD'
-  | 'REPORT_EXPORT';
+  | 'REPORT_EXPORT'
+  | 'REPORT_DOWNLOAD';
 
 export interface AuditEntry {
   userId: string | null;

@@ -1,0 +1,9 @@
+# feature/reports-complete
+
+- Reportes y exportaciones (BDV-020): se reconcilia `specs/features/reports/tasks.md` con el código real y se cierran las brechas de seguridad de los reportes. `bullmq` y `exceljs` quedan como deuda técnica grande (`docs/audit/technical-debt.md`, F-RPT-01 y F-RPT-02); no se añaden dependencias.
+- Tope de filas por exportación (`REPORT_MAX_ROWS`, 100 000, F-045): el archivo se arma comprimido en memoria y se guarda en PostgreSQL. Una exportación mayor falla en el acto, sin reintentos, sin guardar archivo ni registrar la exportación, y avisa al solicitante por correo para que acote los filtros.
+- Descarga auditada y cerrada ante fallos (F-030): `GET /report-exports/:id/file` registra `REPORT_DOWNLOAD` (usuario, exportación, IES, tipo de reporte y SHA-256 del archivo) antes de entregar el archivo; si la bitácora no se puede escribir, no se entrega. Sin contenido del reporte ni número de documento. No registra IP: el servicio no recibe la petición.
+- Migración `20261222120000_report_download_audit`: valor `REPORT_DOWNLOAD` en el enum `AuditAction`.
+- Cambio de contrato: ninguno en rutas, cuerpos ni códigos de la API. Una exportación que supera el tope termina en `FAILED` (antes se generaba sin límite).
+- Pruebas: unitarias del tope, de la auditoría de la descarga y del aviso por fallo; e2e nuevo `test/report-exports.e2e-spec.ts` (401, 403, 400, 201, 409, alcance de la IES, 404 ajeno, descarga y auditoría); la prueba de integración de reportes comprueba `REPORT_DOWNLOAD` con las migraciones reales (requiere Docker).
+- Sin cambios: los reportes no leen el estado del beneficiario, por lo que no quedan referencias a `DEFERRED`, `BENEFIT_LOST` ni `CONDONED`; el nombre del archivo es `<reporte>-<fecha>.xlsx`, sin número de documento; la bitácora y los registros solo llevan el id de la exportación.

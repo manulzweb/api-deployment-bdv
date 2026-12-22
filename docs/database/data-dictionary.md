@@ -10,23 +10,23 @@ Totales: esquema `public` 26 tablas y 235 columnas; cada esquema `ies_*` 25 tabl
 
 ### Enumeraciones
 
-| Tipo                        | Valores                                                                                                                 |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `AuditAction`               | CREATE, UPDATE, SOFT_DELETE, STATUS_CHANGE, PROMOTION, PERIOD_REOPEN, EVIDENCE_UPLOAD, REPORT_EXPORT, EVIDENCE_DOWNLOAD |
-| `IesStatus`                 | DRAFT, ACTIVE, INACTIVE                                                                                                 |
-| `PeriodStatus`              | SCHEDULED, OPEN, CLOSED                                                                                                 |
-| `ProgramSchedule`           | DAY, NIGHT, MIXED, VIRTUAL                                                                                              |
-| `GradingModelType`          | SINGLE_GRADE, CUTOFFS                                                                                                   |
-| `SingleGradeMode`           | DIRECT, AVERAGE                                                                                                         |
-| `AverageType`               | SIMPLE, WEIGHTED                                                                                                        |
-| `CutoffGradeType`           | WEIGHTED, CUMULATIVE, PROGRESS                                                                                          |
-| `MissingCutoffPolicy`       | EXCLUDE, ZERO                                                                                                           |
-| `Periodicity`               | SEMIANNUAL, QUARTERLY, FOUR_MONTH, ANNUAL                                                                               |
-| `EnglishMode`               | NOT_APPLICABLE, CURRICULAR, EXTRACURRICULAR                                                                             |
-| `GradingModelVersionStatus` | DRAFT, PUBLISHED, ARCHIVED                                                                                              |
-| `RiskDimension`             | ACADEMIC, WELLBEING, LIFE_PROJECT, CONDONATION, OVERALL                                                                 |
-| `RiskLevel`                 | NO_DATA, MINIMAL, LOW, MODERATE, HIGH                                                                                   |
-| `SelfReportResponseType`    | FREQUENCY, INTENSITY, BINARY, OPEN_TEXT                                                                                 |
+| Tipo                        | Valores                                                                                                                                  |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `AuditAction`               | CREATE, UPDATE, SOFT_DELETE, STATUS_CHANGE, PROMOTION, PERIOD_REOPEN, EVIDENCE_UPLOAD, REPORT_EXPORT, EVIDENCE_DOWNLOAD, REPORT_DOWNLOAD |
+| `IesStatus`                 | DRAFT, ACTIVE, INACTIVE                                                                                                                  |
+| `PeriodStatus`              | SCHEDULED, OPEN, CLOSED                                                                                                                  |
+| `ProgramSchedule`           | DAY, NIGHT, MIXED, VIRTUAL                                                                                                               |
+| `GradingModelType`          | SINGLE_GRADE, CUTOFFS                                                                                                                    |
+| `SingleGradeMode`           | DIRECT, AVERAGE                                                                                                                          |
+| `AverageType`               | SIMPLE, WEIGHTED                                                                                                                         |
+| `CutoffGradeType`           | WEIGHTED, CUMULATIVE, PROGRESS                                                                                                           |
+| `MissingCutoffPolicy`       | EXCLUDE, ZERO                                                                                                                            |
+| `Periodicity`               | SEMIANNUAL, QUARTERLY, FOUR_MONTH, ANNUAL                                                                                                |
+| `EnglishMode`               | NOT_APPLICABLE, CURRICULAR, EXTRACURRICULAR                                                                                              |
+| `GradingModelVersionStatus` | DRAFT, PUBLISHED, ARCHIVED                                                                                                               |
+| `RiskDimension`             | ACADEMIC, WELLBEING, LIFE_PROJECT, CONDONATION, OVERALL                                                                                  |
+| `RiskLevel`                 | NO_DATA, MINIMAL, LOW, MODERATE, HIGH                                                                                                    |
+| `SelfReportResponseType`    | FREQUENCY, INTENSITY, BINARY, OPEN_TEXT                                                                                                  |
 
 ### `user`
 

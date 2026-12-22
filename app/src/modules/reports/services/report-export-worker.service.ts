@@ -19,6 +19,7 @@ import {
   ReportAccessChangedError,
   ReportExportRunner,
   ReportLeaseLostError,
+  ReportTooLargeError,
 } from './report-export-runner.service.js';
 
 const DEFAULT_FRONTEND_URL = 'http://localhost:5173';
@@ -110,7 +111,11 @@ export class ReportExportWorker
       return;
     }
     const lostAccess = error instanceof ReportAccessChangedError;
-    const decision = nextAttempt(lease.attempts, lostAccess);
+    // Neither losing access nor a report too large passes by trying again.
+    const decision = nextAttempt(
+      lease.attempts,
+      lostAccess || error instanceof ReportTooLargeError,
+    );
     if (decision.retry) {
       await this.exports.retryLater(lease, decision.delayMs);
       this.logger.warn(

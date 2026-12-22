@@ -25,6 +25,8 @@ enum AuditAction {
   REPORT_EXPORT
   /// Download of an evidence file: who read which personal document.
   EVIDENCE_DOWNLOAD
+  /// Download of a report export: who read the personal data of which export.
+  REPORT_DOWNLOAD
 }
 
 // Audit log. Insert and read only: the migration adds a trigger that

@@ -12,7 +12,10 @@ import {
   requesterOf,
 } from '../../../../test/support/report-export-fakes.js';
 import type { MailService } from '../../mail/mail.service.js';
-import { ReportExportRunner } from './report-export-runner.service.js';
+import {
+  ReportExportRunner,
+  ReportTooLargeError,
+} from './report-export-runner.service.js';
 import { ReportExportWorker } from './report-export-worker.service.js';
 
 const OWNER = { id: 'user-1', role: Role.ADMIN, iesId: null };
@@ -114,6 +117,17 @@ describe('ReportExportWorker', () => {
       'Ana Pérez',
       `http://localhost:5173/reports/exports/${created.id}`,
     );
+  });
+
+  it('fails at once and tells the requester when the report is too large', async () => {
+    data.readRows = () => Promise.reject(new ReportTooLargeError());
+    const created = await queue();
+
+    await worker.drain();
+
+    expect(exports.rows.get(created.id)?.status).toBe('FAILED');
+    expect(exports.retried).toEqual([]);
+    expect(sendReportFailedEmail).toHaveBeenCalledOnce();
   });
 
   it('tells the requester of an export abandoned by crashed workers', async () => {

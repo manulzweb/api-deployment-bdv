@@ -17,6 +17,9 @@ import {
 import { PrismaReportDataDao } from '../src/modules/reports/dao/prisma-report-data.dao.js';
 import { PrismaReportExportDao } from '../src/modules/reports/dao/prisma-report-export.dao.js';
 import { REPORT_COLUMNS } from '../src/modules/reports/mapper/report-columns.js';
+import { adminUser } from './support/users.js';
+import { ReportExportQueryService } from '../src/modules/reports/services/report-export-query.service.js';
+import { PrismaTransactionRunner } from '../src/database/prisma-transaction-runner.js';
 import { ReportExportRunner } from '../src/modules/reports/services/report-export-runner.service.js';
 
 /** Fails the test when a value the flow needs is missing. */
@@ -90,6 +93,23 @@ it('exports all filtered rows with real migrations, owner isolation and audit', 
         1,
       );
     }
+
+    // Every download of a ready file leaves an entry with the hash of the file.
+    const ready = required(
+      (await exports.list(owner, { page: 1, limit: 1 })).data[0],
+      'ready export',
+    );
+    const queries = new ReportExportQueryService(
+      exports,
+      new PrismaTransactionRunner(db),
+      new PrismaAuditLogger(db),
+    );
+    await queries.download(ready.id, { ...adminUser, id: owner.id });
+    expect(
+      await db.auditLog.count({
+        where: { entityId: ready.id, action: 'REPORT_DOWNLOAD' },
+      }),
+    ).toBe(1);
 
     // DATE columns keep their day whatever the time zone of the session.
     const data = new PrismaReportDataDao(db);

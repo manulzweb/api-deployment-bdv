@@ -1,5 +1,7 @@
 # Plan de reportes y exportaciones (BDV-020)
 
+> **Estado a 22/12/2026.** Lo construido difiere del plan en tres puntos: la cola es PostgreSQL (`ReportExportWorker`) y no BullMQ; el libro Excel es el motor propio y no `exceljs`; y el archivo se guarda en `report_exports.file_data` (con tope de `REPORT_MAX_ROWS` filas) y no en un volumen. Los tres cambios quedan como deuda técnica (`docs/audit/technical-debt.md`, F-RPT-01 y F-RPT-02). Lo demás del plan sigue vigente; el avance está en `tasks.md`.
+
 ## Componentes
 
 - Controlador: `ReportExportsController`, solo HTTP (permiso, Swagger, `Location`, cabeceras de descarga y `StreamableFile`).

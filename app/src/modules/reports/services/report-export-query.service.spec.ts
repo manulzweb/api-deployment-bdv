@@ -1,7 +1,12 @@
+import { createHash } from 'node:crypto';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ReportType } from '../../../common/enums/index.js';
-import { InMemoryReportExportDao } from '../../../../test/support/report-export-fakes.js';
+import {
+  InMemoryReportExportDao,
+  RecordingAuditLogger,
+} from '../../../../test/support/report-export-fakes.js';
+import { FakeTransactionRunner } from '../../../../test/support/recording-ports.js';
 import {
   adminUser,
   operatorOf,
@@ -14,11 +19,17 @@ const PAGE = { page: 1, limit: 20 };
 
 describe('ReportExportQueryService', () => {
   let exports: InMemoryReportExportDao;
+  let audit: RecordingAuditLogger;
   let service: ReportExportQueryService;
 
   beforeEach(() => {
     exports = new InMemoryReportExportDao();
-    service = new ReportExportQueryService(exports);
+    audit = new RecordingAuditLogger();
+    service = new ReportExportQueryService(
+      exports,
+      new FakeTransactionRunner(),
+      audit,
+    );
   });
 
   async function exportOf(user: typeof adminUser, iesId?: string) {
@@ -73,5 +84,46 @@ describe('ReportExportQueryService', () => {
 
     expect(download.bytes).toEqual(new Uint8Array([1, 2, 3]));
     expect(download.export.id).toBe(created.id);
+  });
+
+  it('records every download with the hash of the file and no content', async () => {
+    const created = await exportOf(adminUser);
+    exports.completeWith(created.id, new Uint8Array([1, 2, 3]));
+
+    await service.download(created.id, adminUser);
+
+    expect(audit.entries).toEqual([
+      expect.objectContaining({
+        userId: adminUser.id,
+        action: 'REPORT_DOWNLOAD',
+        entity: 'report_export',
+        entityId: created.id,
+        newValue: {
+          reportType: ReportType.GRADES,
+          fileHash: createHash('sha256')
+            .update(new Uint8Array([1, 2, 3]))
+            .digest('hex'),
+        },
+      }),
+    ]);
+  });
+
+  it('does not serve the file when the audit entry cannot be saved', async () => {
+    const created = await exportOf(adminUser);
+    exports.completeWith(created.id, new Uint8Array([1, 2, 3]));
+    audit.record = () => Promise.reject(new Error('Audit unavailable'));
+
+    await expect(service.download(created.id, adminUser)).rejects.toThrow(
+      'Audit unavailable',
+    );
+  });
+
+  it('records nothing for a download that is refused', async () => {
+    const other = await exportOf(supervisorUser);
+
+    await expect(service.download(other.id, adminUser)).rejects.toThrow(
+      NotFoundException,
+    );
+    expect(audit.entries).toHaveLength(0);
   });
 });
