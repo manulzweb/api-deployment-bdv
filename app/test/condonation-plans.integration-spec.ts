@@ -439,6 +439,75 @@ describe('Condonation plans on Postgres (integration)', () => {
         operator,
       ),
     ).rejects.toMatchObject({ status: 409 });
+
+    // Reopening: reason, role and the open record are required.
+    const supervisor = { ...admin, role: Role.SUPERVISOR };
+    await expect(
+      closure.reopen(plan.id, { reason: 'Mistake' }, operator),
+    ).rejects.toMatchObject({ status: 403 });
+    const reopened = await closure.reopen(
+      plan.id,
+      { reason: 'Closed by mistake' },
+      supervisor,
+    );
+    expect(reopened).toMatchObject({
+      status: 'GRADUATED',
+      cause: 'GRADUATION',
+    });
+    const { rows: reopenedRows } = await db.query(
+      `SELECT status, status_cause FROM ${SCHEMA}.beneficiaries WHERE id=$1`,
+      [beneficiaryId],
+    );
+    expect(reopenedRows).toEqual([
+      { status: 'GRADUATED', status_cause: 'GRADUATION' },
+    ]);
+    await expect(closure.read(plan.id, admin)).rejects.toMatchObject({
+      status: 404,
+    });
+    await expect(
+      closure.reopen(plan.id, { reason: 'Again' }, admin),
+    ).rejects.toMatchObject({ status: 409 });
+    const { rows: audited } = await db.query(
+      `SELECT reason FROM public.audit_logs WHERE entity_id = $1 AND reason = 'Closed by mistake'`,
+      [beneficiaryId],
+    );
+    expect(audited).toHaveLength(1);
+
+    // An annulled plan stops blocking the closure.
+    const stray = await plans.create(
+      planDto({ startDate: '2032-01-01', endDate: '2032-06-30' }),
+      operator,
+    );
+    await expect(closure.close(plan.id, dto, admin)).rejects.toMatchObject({
+      status: 409,
+    });
+    await expect(
+      workflow.annul(stray.id, { reason: 'Moved' }, operator),
+    ).rejects.toMatchObject({ status: 403 });
+    expect(
+      await workflow.annul(stray.id, { reason: 'Duplicated plan' }, admin),
+    ).toMatchObject({ status: Status.ANNULLED, trafficLight: null });
+    await expect(
+      workflow.annul(stray.id, { reason: 'Again' }, admin),
+    ).rejects.toMatchObject({ status: 409 });
+
+    // Two concurrent closings or reopenings: exactly one wins.
+    const closings = await Promise.allSettled([
+      closure.close(plan.id, dto, admin),
+      closure.close(plan.id, dto, admin),
+    ]);
+    expect(closings.map((attempt) => attempt.status).sort()).toEqual([
+      'fulfilled',
+      'rejected',
+    ]);
+    const reopenings = await Promise.allSettled([
+      closure.reopen(plan.id, { reason: 'Race' }, admin),
+      closure.reopen(plan.id, { reason: 'Race' }, admin),
+    ]);
+    expect(reopenings.map((attempt) => attempt.status).sort()).toEqual([
+      'fulfilled',
+      'rejected',
+    ]);
     await db.query(
       `UPDATE ${SCHEMA}.beneficiaries SET status='ACTIVE' WHERE id=$1`,
       [beneficiaryId],

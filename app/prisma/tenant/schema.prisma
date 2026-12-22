@@ -98,6 +98,7 @@ model Beneficiary {
   evidences            Evidence[]
   riskAssessments      RiskAssessment[]
   alerts               Alert[]
+  condonationClosures  CondonationClosure[]
   tasks                Task[]
   selfReportReminders  SelfReportReminder[]
 
@@ -465,6 +466,7 @@ enum CondonationPlanStatus {
   COMPLETED
   PARTIAL
   NOT_COMPLETED
+  ANNULLED
 }
 
 enum DurationUnit {
@@ -516,6 +518,31 @@ model CondonationPlan {
   @@index([status])
   @@index([createdById])
   @@map("condonation_plans")
+}
+
+/// Closing record of the condonation: who closed it, why and the hours and
+/// evidences it was based on. Reopening stamps the same row; a new closure
+/// writes a new one. A partial unique index (see its migration) allows one open
+/// closure per beneficiary.
+model CondonationClosure {
+  id                String    @id @default(uuid())
+  planId            String    @map("plan_id")
+  beneficiaryId     String    @map("beneficiary_id")
+  closedById        String    @map("closed_by_id")
+  reason            String
+  completedHours    Decimal   @map("completed_hours") @db.Decimal(7, 2)
+  committedHours    Decimal   @map("committed_hours") @db.Decimal(7, 2)
+  acceptedEvidences Int       @map("accepted_evidences")
+  closedAt          DateTime  @default(now()) @map("closed_at") @db.Timestamptz(3)
+  reopenedAt        DateTime? @map("reopened_at") @db.Timestamptz(3)
+  reopenedById      String?   @map("reopened_by_id")
+  reopenReason      String?   @map("reopen_reason")
+
+  beneficiary Beneficiary @relation(fields: [beneficiaryId], references: [id], onDelete: Restrict)
+
+  @@index([planId])
+  @@index([beneficiaryId])
+  @@map("condonation_closures")
 }
 
 /// Snapshot of the plan and its activities each time it is submitted.

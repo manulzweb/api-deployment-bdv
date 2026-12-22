@@ -154,7 +154,8 @@
                 "PERIOD_REOPEN",
                 "EVIDENCE_UPLOAD",
                 "REPORT_EXPORT",
-                "EVIDENCE_DOWNLOAD"
+                "EVIDENCE_DOWNLOAD",
+                "REPORT_DOWNLOAD"
               ]
             }
           },
@@ -246,7 +247,8 @@
                               "PERIOD_REOPEN",
                               "EVIDENCE_UPLOAD",
                               "REPORT_EXPORT",
-                              "EVIDENCE_DOWNLOAD"
+                              "EVIDENCE_DOWNLOAD",
+                              "REPORT_DOWNLOAD"
                             ]
                           },
                           "entity": {
@@ -5237,7 +5239,8 @@
                         "REPORT_SUBMITTED",
                         "COMPLETED",
                         "PARTIAL",
-                        "NOT_COMPLETED"
+                        "NOT_COMPLETED",
+                        "ANNULLED"
                       ]
                     },
                     "isLocked": {
@@ -5535,7 +5538,8 @@
                 "REPORT_SUBMITTED",
                 "COMPLETED",
                 "PARTIAL",
-                "NOT_COMPLETED"
+                "NOT_COMPLETED",
+                "ANNULLED"
               ]
             }
           },
@@ -5625,7 +5629,8 @@
                               "REPORT_SUBMITTED",
                               "COMPLETED",
                               "PARTIAL",
-                              "NOT_COMPLETED"
+                              "NOT_COMPLETED",
+                              "ANNULLED"
                             ]
                           },
                           "isLocked": {
@@ -5876,7 +5881,8 @@
                         "REPORT_SUBMITTED",
                         "COMPLETED",
                         "PARTIAL",
-                        "NOT_COMPLETED"
+                        "NOT_COMPLETED",
+                        "ANNULLED"
                       ]
                     },
                     "isLocked": {
@@ -6241,7 +6247,8 @@
                         "REPORT_SUBMITTED",
                         "COMPLETED",
                         "PARTIAL",
-                        "NOT_COMPLETED"
+                        "NOT_COMPLETED",
+                        "ANNULLED"
                       ]
                     },
                     "isLocked": {
@@ -6532,7 +6539,8 @@
                               "REPORT_SUBMITTED",
                               "COMPLETED",
                               "PARTIAL",
-                              "NOT_COMPLETED"
+                              "NOT_COMPLETED",
+                              "ANNULLED"
                             ]
                           },
                           "comment": {
@@ -6793,6 +6801,17 @@
                     "reason": {
                       "type": "string"
                     },
+                    "completedHours": {
+                      "type": "number"
+                    },
+                    "committedHours": {
+                      "type": "number"
+                    },
+                    "acceptedEvidences": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
                     "status": {
                       "type": "string",
                       "enum": ["GRADUATED"]
@@ -6809,6 +6828,9 @@
                     "approvedById",
                     "issuedAt",
                     "reason",
+                    "completedHours",
+                    "committedHours",
+                    "acceptedEvidences",
                     "status",
                     "cause"
                   ],
@@ -6867,6 +6889,475 @@
         "tags": ["Condonation plans"]
       }
     },
+    "/api/v1/condonation-plans/{id}/reopen": {
+      "post": {
+        "description": "Administrators and supervisors only. Requires a reason; the graduate cause returns from CONDONATION to GRADUATION and the reopening is audited. 409 when the plan has no open closing record.",
+        "operationId": "PlanWorkflowController_reopen_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "required": ["reason"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The reopened closure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "planId": {
+                      "type": "string"
+                    },
+                    "beneficiaryId": {
+                      "type": "string"
+                    },
+                    "reopenedById": {
+                      "type": "string"
+                    },
+                    "reopenedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "reason": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["GRADUATED"]
+                    },
+                    "cause": {
+                      "type": "string",
+                      "enum": ["GRADUATION"]
+                    }
+                  },
+                  "required": [
+                    "planId",
+                    "beneficiaryId",
+                    "reopenedById",
+                    "reopenedAt",
+                    "reason",
+                    "status",
+                    "cause"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A reopening without a reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires one of these permissions: plan:approve.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The plan does not exist or is outside the user scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The plan status does not allow this step, or it changed meanwhile.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reopen the closing record of a condonation plan",
+        "tags": ["Condonation plans"]
+      }
+    },
+    "/api/v1/condonation-plans/{id}/annul": {
+      "post": {
+        "description": "Administrators and supervisors only. Any plan that is not COMPLETED becomes ANNULLED with a reason, so it no longer blocks the closure.",
+        "operationId": "PlanWorkflowController_annul_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "required": ["reason"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The annulled plan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "iesId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "beneficiaryId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "periodId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "modality": {
+                      "type": "string"
+                    },
+                    "year": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "observations": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "durationValue": {
+                      "type": "number",
+                      "minimum": 0,
+                      "exclusiveMinimum": true
+                    },
+                    "durationUnit": {
+                      "type": "string",
+                      "enum": ["HOURS", "DAYS", "WEEKS", "MONTHS"]
+                    },
+                    "intensityHours": {
+                      "nullable": true,
+                      "type": "number"
+                    },
+                    "startDate": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    "endDate": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "DRAFT",
+                        "IN_REVIEW",
+                        "REJECTED",
+                        "APPROVED",
+                        "IN_PROGRESS",
+                        "REPORT_SUBMITTED",
+                        "COMPLETED",
+                        "PARTIAL",
+                        "NOT_COMPLETED",
+                        "ANNULLED"
+                      ]
+                    },
+                    "isLocked": {
+                      "type": "boolean"
+                    },
+                    "reviewNotes": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    "rejectionCount": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "trafficLight": {
+                      "nullable": true,
+                      "type": "string",
+                      "enum": ["GREEN", "YELLOW", "RED"]
+                    },
+                    "createdById": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "approvedById": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "approvedAt": {
+                      "nullable": true,
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "activities": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "catalogItemId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "description": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "committedHours": {
+                            "type": "number",
+                            "minimum": 0,
+                            "exclusiveMinimum": true
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "catalogItemId",
+                          "description",
+                          "committedHours"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "progress": {
+                      "type": "object",
+                      "properties": {
+                        "completedHours": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "totalIntensityHours": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "completionPercentage": {
+                          "type": "number",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "completedHours",
+                        "totalIntensityHours",
+                        "completionPercentage"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "evidenceCounts": {
+                      "type": "object",
+                      "properties": {
+                        "PENDING": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "ACCEPTED": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "REJECTED": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": ["PENDING", "ACCEPTED", "REJECTED"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "iesId",
+                    "beneficiaryId",
+                    "periodId",
+                    "modality",
+                    "year",
+                    "observations",
+                    "durationValue",
+                    "durationUnit",
+                    "intensityHours",
+                    "startDate",
+                    "endDate",
+                    "status",
+                    "isLocked",
+                    "reviewNotes",
+                    "version",
+                    "rejectionCount",
+                    "trafficLight",
+                    "createdById",
+                    "approvedById",
+                    "approvedAt",
+                    "createdAt",
+                    "updatedAt",
+                    "activities",
+                    "progress",
+                    "evidenceCounts"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "An annulment without a reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires one of these permissions: plan:approve.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The plan does not exist or is outside the user scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The plan status does not allow this step, or it changed meanwhile.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Annul a condonation plan",
+        "tags": ["Condonation plans"]
+      }
+    },
     "/api/v1/condonation-plans/{id}/closure": {
       "get": {
         "description": "Only the plan that closed the condonation has a record.",
@@ -6911,6 +7402,17 @@
                     "reason": {
                       "type": "string"
                     },
+                    "completedHours": {
+                      "type": "number"
+                    },
+                    "committedHours": {
+                      "type": "number"
+                    },
+                    "acceptedEvidences": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
                     "status": {
                       "type": "string",
                       "enum": ["GRADUATED"]
@@ -6927,6 +7429,9 @@
                     "approvedById",
                     "issuedAt",
                     "reason",
+                    "completedHours",
+                    "committedHours",
+                    "acceptedEvidences",
                     "status",
                     "cause"
                   ],
@@ -7071,7 +7576,8 @@
                         "REPORT_SUBMITTED",
                         "COMPLETED",
                         "PARTIAL",
-                        "NOT_COMPLETED"
+                        "NOT_COMPLETED",
+                        "ANNULLED"
                       ]
                     },
                     "isLocked": {
@@ -7390,7 +7896,8 @@
                         "REPORT_SUBMITTED",
                         "COMPLETED",
                         "PARTIAL",
-                        "NOT_COMPLETED"
+                        "NOT_COMPLETED",
+                        "ANNULLED"
                       ]
                     },
                     "isLocked": {
@@ -7696,7 +8203,8 @@
                         "REPORT_SUBMITTED",
                         "COMPLETED",
                         "PARTIAL",
-                        "NOT_COMPLETED"
+                        "NOT_COMPLETED",
+                        "ANNULLED"
                       ]
                     },
                     "isLocked": {
@@ -8015,7 +8523,8 @@
                         "REPORT_SUBMITTED",
                         "COMPLETED",
                         "PARTIAL",
-                        "NOT_COMPLETED"
+                        "NOT_COMPLETED",
+                        "ANNULLED"
                       ]
                     },
                     "isLocked": {
@@ -19122,7 +19631,8 @@
                               "PERIOD_REOPEN",
                               "EVIDENCE_UPLOAD",
                               "REPORT_EXPORT",
-                              "EVIDENCE_DOWNLOAD"
+                              "EVIDENCE_DOWNLOAD",
+                              "REPORT_DOWNLOAD"
                             ]
                           },
                           "changedById": {

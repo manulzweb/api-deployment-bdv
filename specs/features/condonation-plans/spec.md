@@ -51,14 +51,15 @@ Fuente: diseño funcional, flujo F9 y sección 11. Las evidencias documentales (
 
 ## Acta de cierre (F9, paso 9)
 
-- `POST /condonation-plans/:id/close` requiere administrador, `reason` y confirmación explícita `requirementsVerified: true` de los requisitos institucionales. El cierre mantiene al egresado en `GRADUATED` y cambia su causa de `GRADUATION` a `CONDONATION`, guarda el acta en el historial de estados (fila `GRADUATED` → `GRADUATED` con causa `CONDONATION`) y registra la bitácora en la misma transacción. Un segundo intento devuelve 409.
-- Criterio provisional de cierre sujeto a validación del programa. Todos los planes del beneficiario en esa IES deben estar cumplidos. El plan de cierre requiere todas las horas, al menos una evidencia aceptada y ninguna pendiente. Una evidencia rechazada anterior no anula una corrección aceptada.
-- `GET /condonation-plans/:id/closure` devuelve el acta estructurada con estudiante, periodo, plan, responsable, motivo y fecha de expedición. Aplica el alcance de la consulta del plan. Sin acta responde 404.
+- `POST /condonation-plans/:id/close` requiere administrador, `reason` y confirmación explícita `requirementsVerified: true` de los requisitos institucionales. El cierre mantiene al egresado en `GRADUATED` y cambia su causa de `GRADUATION` a `CONDONATION`, guarda el acta en `condonation_closures` (quién cerró, cuándo, motivo, horas ejecutadas y comprometidas y evidencias aceptadas), añade la fila `GRADUATED` → `GRADUATED` con causa `CONDONATION` al historial de estados y registra la bitácora en la misma transacción. El cambio de causa es comparar-y-fijar bajo el bloqueo por beneficiario: un segundo intento o uno concurrente devuelve 409.
+- Criterio provisional de cierre sujeto a validación del programa. Todos los planes del beneficiario en esa IES deben estar cumplidos o anulados. El plan de cierre requiere todas las horas, al menos una evidencia aceptada y ninguna pendiente. Una evidencia rechazada anterior no anula una corrección aceptada.
+- `GET /condonation-plans/:id/closure` devuelve el acta estructurada con estudiante, periodo, plan, responsable, motivo y fecha de expedición. Aplica el alcance de la consulta del plan. Solo devuelve el acta abierta; sin ella (nunca cerrado o reabierto) responde 404.
+- `POST /condonation-plans/:id/reopen` requiere `ADMIN` o `SUPERVISOR` y `reason`. Sella el acta (quién, cuándo y por qué reabre), devuelve la causa del egresado de `CONDONATION` a `GRADUATION` (el estado sigue en `GRADUATED`), escribe el historial y la bitácora en la misma transacción. Sin acta abierta, o si otra petición ya reabrió: 409. Se puede volver a cerrar después, con un acta nueva.
+- `POST /condonation-plans/:id/annul` requiere `ADMIN` o `SUPERVISOR` y `reason`. Cualquier plan que no esté `COMPLETED` ni `ANNULLED` pasa a `ANNULLED` (estado final, sin semáforo, con el motivo en `reviewNotes`), deja de contar como plan activo para el solapamiento y no bloquea el cierre. Auditado; 409 si el plan es `COMPLETED`, ya está anulado o cambió mientras tanto.
 
 ## Pendiente o fuera de alcance
 
 - Evidencias (HU-16): carga, descarga, hash, versiones y revisión. Este módulo solo las cuenta.
-- Reapertura de un plan cerrado con motivo auditado.
 - «Solicitar ajustes» (F9 paso 4) se trata como un rechazo.
 - La ruta del catálogo cuelga de `/condonation-plans` por decisión del equipo, aunque `AGENTS.md` §5 pide un recurso propio para los nombres fijos.
 - En producción el catálogo necesita una carga de datos propia: el seed solo corre en desarrollo y pruebas.

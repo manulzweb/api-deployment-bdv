@@ -24,6 +24,10 @@ describe('plan status rules (F9)', () => {
     [Status.REPORT_SUBMITTED, Status.COMPLETED],
     [Status.REPORT_SUBMITTED, Status.PARTIAL],
     [Status.REPORT_SUBMITTED, Status.NOT_COMPLETED],
+    [Status.DRAFT, Status.ANNULLED],
+    [Status.IN_PROGRESS, Status.ANNULLED],
+    [Status.PARTIAL, Status.ANNULLED],
+    [Status.NOT_COMPLETED, Status.ANNULLED],
   ])('allows %s -> %s', (from, to) => {
     expect(isAllowedPlanTransition(from, to)).toBe(true);
   });
@@ -36,6 +40,8 @@ describe('plan status rules (F9)', () => {
     [Status.IN_PROGRESS, Status.COMPLETED],
     [Status.COMPLETED, Status.IN_PROGRESS],
     [Status.NOT_COMPLETED, Status.DRAFT],
+    [Status.COMPLETED, Status.ANNULLED],
+    [Status.ANNULLED, Status.DRAFT],
   ])('refuses %s -> %s with a 409', (from, to) => {
     expect(isAllowedPlanTransition(from, to)).toBe(false);
     expect(() => assertPlanTransition(from, to)).toThrow(ConflictException);

@@ -44,6 +44,7 @@ export const PLAN_STATUS_LABELS: Readonly<
   [CondonationPlanStatus.COMPLETED]: 'Cumplido',
   [CondonationPlanStatus.PARTIAL]: 'Cumplido parcialmente',
   [CondonationPlanStatus.NOT_COMPLETED]: 'No cumplido',
+  [CondonationPlanStatus.ANNULLED]: 'Anulado',
 };
 
 export const RISK_LEVEL_LABELS: Readonly<Record<RiskLevel, string>> = {

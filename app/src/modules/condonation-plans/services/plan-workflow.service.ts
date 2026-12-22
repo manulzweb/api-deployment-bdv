@@ -1,8 +1,13 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+} from '@nestjs/common';
 import type { AuthUser } from '../../../common/decorators/index.js';
 import {
   CondonationPlanStatus as Status,
   PlanReviewDecision,
+  Role,
 } from '../../../common/enums/index.js';
 import { AuditLogger } from '../../../common/ports/audit-logger.js';
 import type { CondonationPlanDetail } from '../condonation-plans.types.js';
@@ -12,6 +17,7 @@ import {
   type PlanStatusChange,
 } from '../dao/condonation-plan.dao.js';
 import { PlanVersionDao } from '../dao/plan-version.dao.js';
+import type { AnnulPlanDto } from '../dto/closure.dto.js';
 import type { EvaluatePlanDto } from '../dto/evaluate-plan.dto.js';
 import type { ReviewPlanDto } from '../dto/review-plan.dto.js';
 import {
@@ -132,6 +138,37 @@ export class PlanWorkflowService {
             reviewNotes: observations ?? null,
           },
           reason: observations,
+        },
+        user,
+        at,
+      ),
+    );
+  }
+
+  /**
+   * Any plan that did not complete to ANNULLED, with a reason. An annulled
+   * plan stops blocking the closure of the beneficiary and keeps no semaphore.
+   */
+  annul(
+    id: string,
+    { reason }: AnnulPlanDto,
+    user: AuthUser,
+  ): Promise<CondonationPlanDetail> {
+    if (user.role !== Role.ADMIN && user.role !== Role.SUPERVISOR)
+      throw new ForbiddenException(
+        'Only administrators and supervisors can annul a plan.',
+      );
+    return this.access.withPlan(id, user, (plan, at) =>
+      this.transition(
+        {
+          plan,
+          change: {
+            from: plan.status,
+            to: Status.ANNULLED,
+            trafficLight: null,
+            reviewNotes: reason,
+          },
+          reason,
         },
         user,
         at,

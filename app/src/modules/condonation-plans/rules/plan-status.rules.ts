@@ -11,22 +11,25 @@ export type EvaluationResult =
 /**
  * Transitions of functional design F9, in order. Phase 1 is the proposal
  * (DRAFT to APPROVED, with REJECTED reopening it); phase 2 is the execution
- * and its report. The three results are final.
+ * and its report. The three results are final, except that the Secretariat
+ * may annul a plan that did not complete, so it stops blocking the closure.
  */
 const TRANSITIONS: Record<Status, readonly Status[]> = {
-  [Status.DRAFT]: [Status.IN_REVIEW],
-  [Status.IN_REVIEW]: [Status.APPROVED, Status.REJECTED],
-  [Status.REJECTED]: [Status.IN_REVIEW],
-  [Status.APPROVED]: [Status.IN_PROGRESS],
-  [Status.IN_PROGRESS]: [Status.REPORT_SUBMITTED],
+  [Status.DRAFT]: [Status.IN_REVIEW, Status.ANNULLED],
+  [Status.IN_REVIEW]: [Status.APPROVED, Status.REJECTED, Status.ANNULLED],
+  [Status.REJECTED]: [Status.IN_REVIEW, Status.ANNULLED],
+  [Status.APPROVED]: [Status.IN_PROGRESS, Status.ANNULLED],
+  [Status.IN_PROGRESS]: [Status.REPORT_SUBMITTED, Status.ANNULLED],
   [Status.REPORT_SUBMITTED]: [
     Status.COMPLETED,
     Status.PARTIAL,
     Status.NOT_COMPLETED,
+    Status.ANNULLED,
   ],
   [Status.COMPLETED]: [],
-  [Status.PARTIAL]: [],
-  [Status.NOT_COMPLETED]: [],
+  [Status.PARTIAL]: [Status.ANNULLED],
+  [Status.NOT_COMPLETED]: [Status.ANNULLED],
+  [Status.ANNULLED]: [],
 };
 
 /** The operator may change the general data only in these statuses. */

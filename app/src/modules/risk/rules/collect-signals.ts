@@ -56,6 +56,7 @@ const planSeverity: Record<CondonationPlanStatus, number> = {
   COMPLETED: 0,
   PARTIAL: 2,
   NOT_COMPLETED: 3,
+  ANNULLED: 0,
 };
 /** Observations that open an alert whatever the overall level is. */
 export function criticalReasons(signals: Signals): string[] {

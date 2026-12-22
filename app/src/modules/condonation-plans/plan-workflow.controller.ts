@@ -24,8 +24,20 @@ import {
 import { Permission } from '../../common/enums/index.js';
 import { identifierSchema } from '../../common/schemas/text.schema.js';
 import { ClosureService } from './services/closure.service.js';
-import { closePlanSchema, closureSchema } from './schemas/closure.schema.js';
-import type { ClosureDto, ClosePlanDto } from './dto/closure.dto.js';
+import {
+  annulPlanSchema,
+  closePlanSchema,
+  closureSchema,
+  reopenedClosureSchema,
+  reopenPlanSchema,
+} from './schemas/closure.schema.js';
+import type {
+  AnnulPlanDto,
+  ClosureDto,
+  ClosePlanDto,
+  ReopenedClosureDto,
+  ReopenPlanDto,
+} from './dto/closure.dto.js';
 import type { EvaluatePlanDto } from './dto/evaluate-plan.dto.js';
 import type { PlanDetailResponseDto } from './dto/plan-response.dto.js';
 import type { ReviewPlanDto } from './dto/review-plan.dto.js';
@@ -70,6 +82,52 @@ export class PlanWorkflowController {
   ): Promise<ClosureDto> {
     return closureSchema.parse(await this.closure.close(id, dto, user));
   }
+  @Post(':id/reopen')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(Permission.PLAN_APPROVE)
+  @ApiOperation({
+    summary: 'Reopen the closing record of a condonation plan',
+    description:
+      'Administrators and supervisors only. Requires a reason; the graduate cause returns from CONDONATION to GRADUATION and the reopening is audited. 409 when the plan has no open closing record.',
+  })
+  @ApiOkResponse({
+    description: 'The reopened closure',
+    standardSchema: reopenedClosureSchema,
+  })
+  @ApiBadRequestResponse({ description: 'A reopening without a reason.' })
+  async reopen(
+    @Param('id', { schema: identifierSchema }) id: string,
+    @Body({ schema: reopenPlanSchema }) dto: ReopenPlanDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<ReopenedClosureDto> {
+    return reopenedClosureSchema.parse(
+      await this.closure.reopen(id, dto, user),
+    );
+  }
+
+  @Post(':id/annul')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(Permission.PLAN_APPROVE)
+  @ApiOperation({
+    summary: 'Annul a condonation plan',
+    description:
+      'Administrators and supervisors only. Any plan that is not COMPLETED becomes ANNULLED with a reason, so it no longer blocks the closure.',
+  })
+  @ApiOkResponse({
+    description: 'The annulled plan.',
+    standardSchema: planDetailResponseSchema,
+  })
+  @ApiBadRequestResponse({ description: 'An annulment without a reason.' })
+  async annul(
+    @Param('id', { schema: identifierSchema }) id: string,
+    @Body({ schema: annulPlanSchema }) dto: AnnulPlanDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<PlanDetailResponseDto> {
+    return CondonationPlanMapper.toDetail(
+      await this.workflow.annul(id, dto, user),
+    );
+  }
+
   @Get(':id/closure')
   @RequirePermission(Permission.REPORTS_VIEW)
   @ApiOperation({

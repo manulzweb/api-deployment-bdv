@@ -272,6 +272,8 @@ export enum CondonationPlanStatus {
   COMPLETED = 'COMPLETED',
   PARTIAL = 'PARTIAL',
   NOT_COMPLETED = 'NOT_COMPLETED',
+  /** Withdrawn by the Secretariat with a reason; it no longer counts. */
+  ANNULLED = 'ANNULLED',
 }
 
 /** Unit of the duration of a condonation plan. */

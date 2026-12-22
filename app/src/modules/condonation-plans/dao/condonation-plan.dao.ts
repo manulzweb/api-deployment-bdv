@@ -46,7 +46,7 @@ export interface PlanStatusChange {
   reviewNotes?: string | null;
   version?: number;
   rejectionCount?: number;
-  trafficLight?: TrafficLight;
+  trafficLight?: TrafficLight | null;
   approvedById?: string;
   approvedAt?: Date;
 }

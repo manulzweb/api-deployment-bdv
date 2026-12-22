@@ -10,7 +10,7 @@ import {
   CondonationPlanStatus as Status,
 } from '../../../common/enums/index.js';
 import { AuditLogger } from '../../../common/ports/audit-logger.js';
-import type { ClosePlanDto } from '../dto/closure.dto.js';
+import type { ClosePlanDto, ReopenPlanDto } from '../dto/closure.dto.js';
 import { CondonationPlanDao } from '../dao/condonation-plan.dao.js';
 import { ClosureDao } from '../dao/closure.dao.js';
 import { PlanAccessService } from './plan-access.service.js';
@@ -55,9 +55,25 @@ export class ClosureService {
       if (!plan) throw new NotFoundException();
       assertClosureReady(plan);
       const others = await this.plans.findByBeneficiary(plan.beneficiaryId, at);
-      if (others.some((item) => item.status !== Status.COMPLETED))
+      // An annulled plan no longer blocks the closure.
+      if (
+        others.some(
+          (item) =>
+            item.status !== Status.COMPLETED && item.status !== Status.ANNULLED,
+        )
+      )
         throw new ConflictException('Other plans remain incomplete.');
-      const record = await this.records.issue(plan, dto.reason, user.id, at);
+      const record = await this.records.issue(
+        plan,
+        dto.reason,
+        user.id,
+        {
+          completedHours: plan.completedHours,
+          committedHours: planContentOf(plan).intensityHours,
+          acceptedEvidences: plan.evidenceCounts.ACCEPTED,
+        },
+        at,
+      );
       if (!record)
         throw new ConflictException(
           'The beneficiary must be a graduate awaiting condonation.',
@@ -80,6 +96,36 @@ export class ClosureService {
         at.tx,
       );
       return record;
+    });
+  }
+  /** Undoes the closure of the plan: the cause returns to GRADUATION. */
+  async reopen(id: string, dto: ReopenPlanDto, user: AuthUser) {
+    if (user.role !== Role.ADMIN && user.role !== Role.SUPERVISOR)
+      throw new ForbiddenException(
+        'Only administrators and supervisors can reopen a closure.',
+      );
+    return this.access.withPlan(id, user, async (original, at) => {
+      await this.plans.lockBeneficiary(original.beneficiaryId, at);
+      const plan = await this.plans.findById(id, at);
+      if (!plan) throw new NotFoundException();
+      const reopened = await this.records.reopen(plan, dto.reason, user.id, at);
+      if (!reopened)
+        throw new ConflictException('The plan has no open closing record.');
+      await this.audit.record(
+        {
+          action: 'STATUS_CHANGE',
+          entity: 'beneficiary',
+          entityId: plan.beneficiaryId,
+          studentId: plan.beneficiaryId,
+          iesId: at.iesId,
+          userId: user.id,
+          reason: dto.reason,
+          oldValue: { status: 'GRADUATED', cause: 'CONDONATION' },
+          newValue: { ...reopened },
+        },
+        at.tx,
+      );
+      return reopened;
     });
   }
 }
