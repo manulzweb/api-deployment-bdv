@@ -31,7 +31,6 @@ Sincroniza `app/src` y reconstruye si cambia `package-lock.json`. Para borrar lo
 npm ci                     # postinstall genera los clientes de Prisma
 npm run db:migrate         # esquema public
 npm run db:migrate:tenants # esquemas de IES
-npm run seed               # opcional; NODE_ENV=development y SEED_PASSWORD
 npm run start:dev
 ```
 

@@ -58,7 +58,7 @@ it('exports all filtered rows with real migrations, owner isolation and audit', 
     'migrate',
     'deploy',
   );
-  run('prisma/seed.ts');
+  run('test/support/database-fixture.ts');
   const pool = new DatabasePool(new ConfigService({ DATABASE_URL: url }));
   const db = new PrismaService(pool);
   const reportRoot = await mkdtemp(join(tmpdir(), 'bdv-report-it-'));
@@ -66,6 +66,36 @@ it('exports all filtered rows with real migrations, owner isolation and audit', 
     new ConfigService({ [REPORT_STORAGE_DIR_ENV]: reportRoot }),
   );
   try {
+    // Extend the isolated test database beyond one page of grades.
+    await db.$executeRaw`
+      INSERT INTO ies_demo_active.beneficiaries
+        (id, full_name, document_number, email, phone, origin_school, program_id,
+         current_semester, admission_date, cohort_year, updated_at)
+      SELECT 'report-' || n, 'Student ' || n, (1100000000+n)::text,
+             'report' || n || '@example.com', phone, origin_school, program_id,
+             current_semester, admission_date, cohort_year, now()
+      FROM ies_demo_active.beneficiaries CROSS JOIN generate_series(1, 20) n
+      WHERE document_number='1000000001'`;
+    await db.$executeRaw`
+      INSERT INTO ies_demo_active.tracking_records
+        (id, beneficiary_id, period_id, program_id, semester, version_id,
+         estimated_grade, final_grade, normalized_grade, updated_at)
+      SELECT b.id, b.id, a.from_period_id, b.program_id, 1, a.version_id, 4, 4, 80, now()
+      FROM ies_demo_active.beneficiaries b CROSS JOIN public.ies_grading_models a`;
+    await db.$executeRaw`
+      INSERT INTO ies_demo_active.cutoff_grades
+        (id, tracking_record_id, component_id, grade, graded_on, status, submitted_at, updated_at)
+      SELECT t.id || '-' || c.position, t.id, c.id, 4, '2026-09-01', 'SUBMITTED', now(), now()
+      FROM ies_demo_active.tracking_records t
+      JOIN public.grading_model_components c ON c.version_id=t.version_id`;
+    await db.$executeRaw`
+      INSERT INTO ies_demo_active.condonation_plans
+        (id, beneficiary_id, period_id, modality, year, duration_value, duration_unit,
+         start_date, end_date, created_by_id, updated_at)
+      SELECT t.id, t.beneficiary_id, t.period_id, 'Service', 2026, 40, 'HOURS',
+             '2026-08-01', '2026-12-20', u.id, now()
+      FROM ies_demo_active.tracking_records t CROSS JOIN public."user" u
+      WHERE u.email='operator.active@example.com'`;
     const exports = new PrismaReportExportDao(db);
     const runner = new ReportExportRunner(
       exports,

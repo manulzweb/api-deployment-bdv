@@ -1,5 +1,8 @@
 # Datos de demostración de La Beca de tu Vida
 
+> Referencia histórica. Consulta la [demo vigente](demo-2026.md). Las cuentas y los datos de este recorrido ya no se crean al arrancar.
+
+
 La [API local](http://localhost:3000/health) quedó conectada a la base `bdv_demo_20261217`. La base anterior se conservó. La demo incluye 183 becarios, 20 programas, cuatro modelos de calificación y un operador por universidad.
 
 ## Recorrido para el 17 de diciembre de 2026

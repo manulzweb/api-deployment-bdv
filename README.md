@@ -1282,7 +1282,7 @@ El orden exacto, los estados y quién puede cada paso: [funcionalidades de condo
 | `app/src/common/`   | Piezas transversales (guards, interceptores, puertos, esquemas, enums); no importa de `modules/` |
 | `app/src/config/`   | Seguridad y configuración: CSRF, límites, Swagger, errores de OpenAPI                            |
 | `app/src/database/` | Clientes Prisma (público y por IES), transacciones y traducción de errores de base               |
-| `app/prisma/`       | Esquemas, migraciones (público y por IES) y semillas                                             |
+| `app/prisma/`       | Esquemas y migraciones (público y por IES)                                                       |
 | `app/test/`         | Pruebas E2E y de integración, con sus dobles                                                     |
 | `app/scripts/`      | Migración de esquemas de IES y comprobación de estructura                                        |
 | `.github/`          | CI, plantillas y políticas                                                                       |
@@ -1329,18 +1329,12 @@ docker compose up -d db
 npm ci
 npm run db:migrate
 npm run db:migrate:tenants
-npm run seed        # opcional, solo development o test
 npm run start:dev
 ```
 
-**Datos de demostración.** Con `NODE_ENV` `development` o `test` se carga una [demo](specs/seeders.md). Todas las cuentas usan la variable `SEED_PASSWORD`.
+El arranque aplica las migraciones sin crear cuentas ni datos de demostración.
 
-| Rol            | Cuentas de prueba                                       |
-| -------------- | ------------------------------------------------------- |
-| `ADMIN`        | `admin@example.com`                                     |
-| `SUPERVISOR`   | `supervisor@example.com`                                |
-| `IES_OPERATOR` | `operator.{uninorte,unisimon,unilibre,cuc}@example.com` |
-| `STUDENT`      | `beca.uninorte.1@example.com`                           |
+La [guía de demostración](docs/guides/demo-2026.md) explica los accesos y el recorrido. Para cargar ambos escenarios consulta [la configuración del generador](specs/seeders.md).
 
 | Recurso                    | Dirección local                  |
 | -------------------------- | -------------------------------- |

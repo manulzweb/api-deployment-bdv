@@ -85,16 +85,9 @@ flowchart TD
 - [`watch-tenants.ts`](../../app/scripts/watch-tenants.ts) repite el job cada `TENANT_WATCH_INTERVAL_SECONDS` (10 s) en el servicio `tenant-migrator` de compose.
 - La etapa `migrate` del [`Dockerfile`](../../app/Dockerfile#L23) ejecuta `migrate deploy` y luego el job. En compose de desarrollo, el contenedor `api` también migra al arrancar.
 
-## Semillas
+## Datos de prueba
 
-| Archivo                                                                          | Contenido                                                                                                    | Protección                                                                               |
-| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
-| [`prisma/seed.ts`](../../app/prisma/seed.ts)                                     | Orquesta: `01-public.sql`, usuarios ADMIN y SUPERVISOR, job de inquilinos, `02-tenant.sql`                   | Exige `NODE_ENV` development o test y `SEED_PASSWORD` de 8+ caracteres (`<placeholder>`) |
-| [`seeds/01-public.sql`](../../app/prisma/seeds/01-public.sql)                    | 4 IES de demostración, programas, periodos, modelos, reglas, formularios, puntajes de demostración, catálogo | Ninguna propia                                                                           |
-| [`seeds/02-tenant.sql`](../../app/prisma/seeds/02-tenant.sql)                    | 450 beneficiarios sintéticos y sus datos; usuarios de estudiantes y operadores                               | Solo actúa sobre las IES `bdv-*`; sin guarda de entorno                                  |
-| [`test/support/database-fixture.ts`](../../app/test/support/database-fixture.ts) | Datos mínimos de pruebas                                                                                     | Solo `NODE_ENV=test`                                                                     |
-
-Los inserts usan `ON CONFLICT` o `NOT EXISTS` para poder repetirse. `02-tenant.sql` copia el hash de contraseña del administrador a las cuentas simuladas y borra de `risk_jobs` los trabajos de los periodos pasados. Los datos de catálogo necesarios en producción (banco de preguntas y actividades) van en migraciones.
+El arranque aplica las migraciones sin cargar datos de demostración. Las pruebas de integración crean sus propios datos en PostgreSQL temporal con [la configuración de pruebas](../../app/test/support/database-fixture.ts), limitada a `NODE_ENV=test`.
 
 ## Pruebas existentes
 
@@ -103,4 +96,3 @@ Los inserts usan `ON CONFLICT` o `NOT EXISTS` para poder repetirse. `02-tenant.s
 | [`database-schema.integration-spec.ts`](../../app/test/database-schema.integration-spec.ts) | Migraciones, 19 vistas, FK de usuario, CHECK, índice de beneficiarios, inmutabilidad de versiones |
 | [`database-rules.integration-spec.ts`](../../app/test/database-rules.integration-spec.ts)   | Reglas de modelos, notas, cierre y periodo con SQL directo                                        |
 | [`tenants.integration-spec.ts`](../../app/test/tenants.integration-spec.ts)                 | Aislamiento de clientes, rollback, trigger de índice, job y vistas ante fallos                    |
-| [`seeds.integration-spec.ts`](../../app/test/seeds.integration-spec.ts)                     | Semilla, restricción por entorno e idempotencia                                                   |

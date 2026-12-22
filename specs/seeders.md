@@ -1,87 +1,35 @@
-# Datos de demostración de La Beca de tu Vida
+# Generador de demostración 2023–2026
 
-## Recorrido
+El [recorrido de presentación](../docs/guides/demo-2026.md) contiene los accesos de prueba y el detalle de cada caso. Los dos escenarios comparten el calendario, la configuración de autorreportes, las reglas de promoción y los usuarios de la Secretaría.
 
-Entra con `admin@example.com` y la contraseña local `SEED_PASSWORD` de `.env`. La misma contraseña sirve para los demás perfiles. Los correos de acceso son ficticios. Los contactos de las IES son oficinas institucionales públicas. No envíes mensajes ni uses los teléfonos de los estudiantes.
+## Ejecución local
 
-La carga simula un año de uso: los periodos cerrados 2025-2 y 2026-1, el periodo abierto 2026-2 y 2027-1 programado.
+Desde la raíz de `bdv-backend`, configura `NODE_ENV=development`, `POSTGRES_DB=bdv` y una contraseña local `SEED_PASSWORD` de ocho o más caracteres en `.env`. Evita usar credenciales de otros entornos. Los comandos de carga son explícitos. Reiniciar el contenedor aplica migraciones y conserva la información existente.
 
-1. En el dashboard elige 2026-2: 450 beneficiarios, 400 activos, 400 fichas (374 cerradas y 26 pendientes), semáforo general 174 mínimo, 159 bajo, 72 moderado, 27 alto y 18 sin información, y 180 planes de condonación (114 en ejecución, 42 por revisar).
-2. Entra con cada operador para comprobar el alcance. Usa `supervisor@example.com` para supervisión, `beca.uninorte.1@example.com` para el perfil estudiantil y `beca.uninorte.150@example.com` para mostrar el rechazo de una cuenta inactiva.
+```sh
+docker compose up -d --build
+# Espera a que la API esté lista y termine de compilar dist.
+curl --fail http://localhost:3000/health
+docker compose exec api npm run seed:all
+docker compose exec api npm run seed:validate
+```
 
-| IES           | Operador                      | Becarios | Activos | Riesgo alto | Fichas pendientes |
-| ------------- | ----------------------------- | -------: | ------: | ----------: | ----------------: |
-| Norte         | operator.uninorte@example.com |      150 |     134 |          13 |                 6 |
-| Simón Bolívar | operator.unisimon@example.com |      120 |     107 |           8 |                11 |
-| Libre         | operator.unilibre@example.com |      100 |      89 |           5 |                 7 |
-| Costa         | operator.cuc@example.com      |       80 |      70 |           1 |                 2 |
+| Comando dentro de api           | Alcance                                                                                                                                                                                   |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run seed:demo`             | Uninorte con Valentina y Simón Bolívar sin estudiantes. Prepara los reportes.                                                                                                             |
+| `npm run seed:historical`       | 250 estudiantes, cuatro universidades históricas y sus expedientes.                                                                                                                       |
+| `npm run seed:all`              | Ambos escenarios, verificación y reportes.                                                                                                                                                |
+| `npm run seed:validate`         | Comprueba expedientes y archivos sin modificar datos. Los totales excluyen altas manuales.                                                                                                |
+| `npm run seed:reports`          | Genera los Excel que faltan para los dos perfiles globales. Conserva cada exportación disponible durante su vigencia.                                                                     |
+| `npm run seed:reset-historical` | Sustituye los expedientes de los 250 identificadores históricos, incluidos cambios manuales sobre esos expedientes. Conserva a Valentina y a los estudiantes con identificadores propios. |
 
-El riesgo del periodo abierto no está escrito en la semilla: lo calcula el motor con las notas, asistencia, indicadores, autorreportes, entrevistas y planes. Al arrancar la API, la cola tarda cerca de dos minutos en calcular los 432 estudiantes; hasta entonces el semáforo aparece «Sin información». El periodo 2026-1 trae niveles guardados (referencia de la tendencia) y alertas ya atendidas. Las evidencias solo tienen metadatos, sin archivos descargables.
+## Secuencia y límites
 
-Las cifras por dimensión (académico 24, bienestar 20, proyecto de vida 13, condonación 6 en riesgo alto) no pueden superar el riesgo general de cada estudiante. Autorreportes, inglés y entrevistas del panel no dependen de la semilla: el cliente no los consulta todavía.
+1. [El punto de entrada](../app/prisma/seeds/index.mjs) comprueba el entorno y usa un bloqueo de sesión para evitar dos cargas simultáneas. En desarrollo trabaja en el contenedor de la API con la base local `db/bdv`. Las pruebas usan PostgreSQL aislado en localhost y rutas de almacenamiento independientes.
+2. [El catálogo](../app/prisma/seeds/catalog.mjs) distribuye los ingresos en ocho cohortes semestrales mediante una permutación fija. Las seis instituciones utilizan tres cortes de 30 %, 30 % y 40 %. Se publica la versión del modelo después de guardar sus componentes. El banco de 26 preguntas usa puntajes de demostración.
+3. Se crean y migran los esquemas de las IES antes de cargar fichas. Las operaciones de montaje inicial, expedientes y exportaciones son fases separadas. Se puede repetir el comando tras corregir un fallo. Los archivos ya escritos se verifican antes de reutilizarlos.
+4. [La carga de expedientes](../app/prisma/seeds/populate.mjs) se realiza en una transacción. El calendario anterior queda temporalmente en preparación dentro de ella. Se registran los cortes antes de solicitar o aprobar el cierre. Los cálculos usan las funciones de calificación, tendencias, promoción y riesgo del backend. Las promociones se asientan después del cierre por institución. Los egresados entran a la beca con semestres avanzados.
+5. La regeneración histórica usa los identificadores exactos del catálogo. Devuelve las fichas cerradas a corrección antes de rehacerlas. No desactiva restricciones, no elimina cuentas ni borra la bitácora. Los registros de auditoría de la simulación tienen identificadores deterministas. Los archivos físicos anteriores con contenido diferente se conservan.
+6. La validación compara el tamaño y la huella de cada archivo con PostgreSQL, revisa los cortes obligatorios, las dimensiones de riesgo, las horas de los planes y las actas. El generador de Excel usa el servicio de reportes y abre cada libro para verificar su contenido. Las evidencias y las exportaciones dependen de los volúmenes privados de Docker.
 
-## Fuentes y supuestos
-
-Las cuatro IES figuran en la [convocatoria distrital](https://www.sedbaq.com.co/educacionsuperior/index.php/enterate/convocatorias/abierta-la-convocatoria-2027-de-la-beca-de-tu-vida-para-jovenes-de-barranquilla). Los enlaces de cada programa indican su duración en semestres. La escala es de 0 a 5, con aprobación desde 3,0. El umbral de riesgo de 3,3 es de la demo. Las ponderaciones representan escenarios de pregrado y pueden variar por curso o modalidad.
-
-### Universidad del Norte
-
-[NIT](https://guayacan02.uninorte.edu.co/4PL1CACI0N35/normatividad_interna/upload/File/rte/5_Certificacion_Revisor_Fiscal_Permanencia_RTE.pdf#page=1) · [Contacto](https://www.uninorte.edu.co/web/bienestar-y-vida-universitaria/uninorte-te-espera) · [Reglamento](https://www.uninorte.edu.co/reglamento_estudiantil)
-
-El reglamento confirma el mínimo aprobatorio. Los pesos 25 %, 35 % y 40 % son ilustrativos.
-
-- [Derecho](https://www.uninorte.edu.co/web/derecho) · 10 semestres
-- [Psicología](https://www.uninorte.edu.co/web/psicologia) · 10 semestres
-- [Ingeniería Industrial](https://www.uninorte.edu.co/web/ingenieria-industrial) · 10 semestres
-- [Contaduría Pública](https://www.uninorte.edu.co/web/contaduria-publica) · 8 semestres
-- [Ingeniería de Sistemas](https://www.uninorte.edu.co/documents/15954508/53228406/C-30887_EI_MERPRE_VOW_Ing-Sistemas.pdf/4a9e837a-3b4b-289f-4bc7-440506947835#page=1) · 10 semestres
-
-### Universidad Simón Bolívar
-
-[NIT](https://www.unisimon.edu.co/showimagen/showpdf/2025_memoria_ecomomica.pdf#page=8) · [Contacto](https://www.unisimon.edu.co/pregrados/administracion-de-empresas/barranquilla) · [Reglamento](https://www.unisimon.edu.co/showimagen/showpdf/centrodocumentos/20231005090624_0.pdf#page=54)
-
-Dos parciales del 30 % y un final del 40 %.
-
-- [Derecho](https://www.unisimon.edu.co/en/pregrados/derecho-acreditado/barranquilla) · 9 semestres
-- [Psicología](https://mercadeo.unisimon.edu.co/psicologia/) · 9 semestres
-- [Ingeniería Industrial](https://unisimon.edu.co/pregrados/ingenieria-industrial-acreditado/barranquilla) · 9 semestres
-- [Contaduría Pública](https://mercadeo.unisimon.edu.co/contaduria-publica/) · 9 semestres
-- [Ingeniería de Sistemas](https://www.unisimon.edu.co/pregrados/ingenieria-de-sistemas-acreditado/barranquilla) · 9 semestres
-
-### Universidad Libre
-
-[NIT](https://www.unilibre.edu.co/wp-content/uploads/2025/12/INVITACION-N%C2%B005-2025-OUTSOURCING-CONTABLE-IN-HOUSE-A-NIVEL-NACIONAL.pdf#page=3) · [Contacto](https://portal.unilibre.edu.co/barranquilla/wp-content/uploads/sites/10/2025/02/SERVICIOS-DERECHO.pdf#page=4) · [Reglamento](https://www.unilibre.edu.co/wp-content/uploads/2025/01/Acuerdo-2-06-Reglamento-Estudiantil.-Modificado-7-06-7-09-1-12-3-14-1-15-1-16-2-21-1-22-2-25-4-25.pdf#page=20)
-
-Dos parciales del 30 % y un final del 40 %.
-
-- [Derecho](https://www.unilibre.edu.co/pregrados/derecho-barranquilla) · 10 semestres
-- [Medicina](https://www.unilibre.edu.co/pregrados/medicina-barranquilla/) · 12 semestres
-- [Ingeniería Industrial](https://www.unilibre.edu.co/pregrados/ingenieria-industrial-barranquilla) · 8 semestres
-- [Contaduría Pública](https://www.unilibre.edu.co/pregrados/contaduria-publica-barranquilla/) · 8 semestres
-- [Ingeniería de Sistemas](https://www.unilibre.edu.co/pregrados/ingenieria-de-sistemas-barranquilla/) · 8 semestres
-
-### Universidad de la Costa
-
-[NIT](https://www.cuc.edu.co/wp-content/uploads/2026/02/R_023448_28112025.pdf#page=6) · [Contacto](https://www.cuc.edu.co/wp-content/uploads/2022/06/Actualizacion-de-Datos.pdf#page=10) · [Reglamento](https://www.cuc.edu.co/wp-content/uploads/2026/10/AC-No.-CD-723-MODIFICACION-REGLAMENTO-ESTUDIANTIL.pdf#page=39)
-
-Tres cortes del 30 % y una evaluación de competencias genéricas del 10 %.
-
-- [Derecho](https://www.cuc.edu.co/derecho) · 10 semestres
-- [Psicología](https://www.cuc.edu.co/psicologia) · 10 semestres
-- [Ingeniería Industrial](https://www.cuc.edu.co/ingenieria-industrial) · 8 semestres
-- [Contaduría Pública](https://www.cuc.edu.co/contaduria-publica) · 8 semestres
-- [Ingeniería de Sistemas](https://www.cuc.edu.co/course/ingenieria-de-sistemas) · 10 semestres
-
-## Carga y aislamiento
-
-Docker Compose carga la semilla al arrancar en desarrollo. La semilla solo agrega filas, así que sobre una carga anterior las cifras no coinciden: para empezar de cero ejecuta `docker compose down -v` (borra la base, Redis y los archivos subidos) y después `docker compose up -d --build`.
-
-Con `NODE_ENV` en `development` o `test`, `DATABASE_URL` configurada y `SEED_PASSWORD` de ocho caracteres o más, `npm run seed` desde `app/` carga las tablas públicas, crea el administrador y el supervisor, migra los esquemas y completa el historial. Sin contraseña válida, Compose solo carga el catálogo y los beneficiarios. El script no sobrescribe contraseñas ni elimina datos al reiniciar.
-
-La prueba `npm run test:integration -- test/seeds.integration-spec.ts` utiliza un PostgreSQL desechable. Las pruebas de restricciones usan un conjunto mínimo aislado en `test/support/database-fixture.ts` que solo admite `NODE_ENV=test`.
-
-## Autorreportes (HU-14)
-
-- `01-public.sql` pone una escala de **DEMOSTRACIÓN** (0 a 4, Q17 inversa) solo en las opciones con `score` nulo, así que nunca pisa una escala aprobada. También crea la versión `sim-form-2` (las 26 preguntas con su copia de textos, opciones y puntajes, y bandas de demostración); `sim-form-1` queda como versión antigua.
-- `02-tenant.sql` da autorreporte a todos los seguimientos cerrados de periodos anteriores, en el formato antiguo (JSON). En el periodo abierto los activos responden las ventanas de septiembre y diciembre en `sim-form-2`, una fila por respuesta; 20 no responden la de diciembre.
-- La escala y las bandas de demostración no son las oficiales: están pendientes de aprobación (`specs/features/self-reports/spec.md`, escala propuesta).
+Los datos corresponden al 22 de diciembre de 2026. La carga no congela el reloj del sistema. Los datos simulan situaciones académicas y no constituyen resultados reales de las instituciones.
