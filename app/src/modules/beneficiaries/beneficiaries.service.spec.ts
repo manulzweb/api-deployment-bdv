@@ -13,11 +13,13 @@ import {
 } from '../../common/enums/index.js';
 import { AccessPolicy } from '../../common/guards/access.policy.js';
 import { AuditLogger } from '../../common/ports/audit-logger.js';
+import { EventPublisher } from '../../common/ports/event-publisher.js';
 import { TenantTransactionRunner } from '../../common/ports/tenant-transaction-runner.js';
 import { IesSchemaNotFoundError } from '../../database/tenant-prisma.service.js';
 import {
   FakeTenantTransactionRunner,
   RecordingAuditLogger,
+  RecordingEventPublisher,
 } from '../../../test/support/recording-ports.js';
 import {
   adminUser,
@@ -36,7 +38,11 @@ import {
 } from '../../../test/fixtures/beneficiaries.js';
 import { ScopeService } from '../auth/index.js';
 import type { AuthUser } from '../../common/decorators/index.js';
-import type { Beneficiary } from './beneficiaries.types.js';
+import {
+  BENEFICIARY_REGISTERED_EVENT,
+  BENEFICIARY_STATUS_CHANGED_EVENT,
+  type Beneficiary,
+} from './beneficiaries.types.js';
 import { BeneficiariesService } from './beneficiaries.service.js';
 import {
   BeneficiaryDao,
@@ -58,6 +64,7 @@ describe('BeneficiariesService', () => {
   let dao: InMemoryBeneficiaryDao;
   let transactions: FakeTenantTransactionRunner;
   let audit: RecordingAuditLogger;
+  let events: RecordingEventPublisher;
   let service: BeneficiariesService;
   let studentAccounts: InMemoryStudentAccountDao;
   const invitation = {
@@ -83,6 +90,7 @@ describe('BeneficiariesService', () => {
         { provide: BeneficiaryDao, useValue: overrides.dao ?? dao },
         { provide: TenantTransactionRunner, useValue: transactions },
         { provide: AuditLogger, useValue: audit },
+        { provide: EventPublisher, useValue: events },
         { provide: IesDirectory, useValue: new FakeIesDirectory() },
         {
           provide: ProgramDirectory,
@@ -99,6 +107,7 @@ describe('BeneficiariesService', () => {
     dao = new InMemoryBeneficiaryDao();
     transactions = new FakeTenantTransactionRunner();
     audit = new RecordingAuditLogger();
+    events = new RecordingEventPublisher();
     studentAccounts = new InMemoryStudentAccountDao();
     invitation.send.mockClear();
     service = await build({});
@@ -147,6 +156,49 @@ describe('BeneficiariesService', () => {
           changedById: adminUser.id,
         },
       ]);
+    });
+
+    it('announces the registration after the commit, without personal data', async () => {
+      const created = await service.create(
+        buildCreateBeneficiaryDto(),
+        adminUser,
+      );
+
+      expect(events.events).toEqual([
+        {
+          name: BENEFICIARY_REGISTERED_EVENT,
+          payload: {
+            beneficiaryId: created.id,
+            iesId: created.iesId,
+            programId: created.programId,
+            cohortYear: created.cohortYear,
+            userId: adminUser.id,
+            occurredAt: expect.any(String),
+          },
+        },
+      ]);
+    });
+
+    it('publishes nothing when the registration is rejected', async () => {
+      await service.create(buildCreateBeneficiaryDto(), adminUser);
+      events.events.length = 0;
+
+      await expect(
+        service.create(buildCreateBeneficiaryDto(), adminUser),
+      ).rejects.toThrow();
+
+      expect(events.events).toEqual([]);
+    });
+
+    it('still registers when a subscriber fails', async () => {
+      vi.spyOn(events, 'publish').mockRejectedValueOnce(new Error('boom'));
+
+      const created = await service.create(
+        buildCreateBeneficiaryDto(),
+        adminUser,
+      );
+
+      expect(dao.rows.has(created.id)).toBe(true);
     });
 
     it('rejects an email already used by another student', async () => {
@@ -679,6 +731,37 @@ describe('BeneficiariesService', () => {
           reason: 'Academic suspension',
         }),
       ]);
+    });
+
+    it('announces the change after the commit', async () => {
+      const stored = store();
+
+      await service.updateStatus(stored.id, suspend, adminUser);
+
+      expect(events.events).toEqual([
+        {
+          name: BENEFICIARY_STATUS_CHANGED_EVENT,
+          payload: {
+            beneficiaryId: stored.id,
+            iesId: 'ies-a',
+            from: BeneficiaryStatus.ACTIVE,
+            to: BeneficiaryStatus.SUSPENDED,
+            effectiveDate: '2026-12-11',
+            userId: adminUser.id,
+            occurredAt: expect.any(String),
+          },
+        },
+      ]);
+    });
+
+    it('publishes nothing when the transition is rejected', async () => {
+      const stored = store({ status: BeneficiaryStatus.GRADUATED });
+
+      await expect(
+        service.updateStatus(stored.id, suspend, adminUser),
+      ).rejects.toThrow(ConflictException);
+
+      expect(events.events).toEqual([]);
     });
 
     it.each([

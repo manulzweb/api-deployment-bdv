@@ -16,6 +16,7 @@ import {
   Role,
 } from '../../common/enums/index.js';
 import { AuditLogger } from '../../common/ports/audit-logger.js';
+import { EventPublisher } from '../../common/ports/event-publisher.js';
 import { TenantTransactionRunner } from '../../common/ports/tenant-transaction-runner.js';
 import { AccountInvitation } from '../users/account-invitation.js';
 import type { Transaction } from '../../common/ports/transaction-runner.js';
@@ -23,9 +24,13 @@ import { describeError } from '../../common/utils/error-details.js';
 import { toPage } from '../../common/utils/to-page.js';
 import { IesSchemaNotFoundError } from '../../database/tenant-prisma.service.js';
 import { ScopeService } from '../auth/index.js';
-import type {
-  Beneficiary,
-  BeneficiaryStatusChange,
+import {
+  BENEFICIARY_REGISTERED_EVENT,
+  BENEFICIARY_STATUS_CHANGED_EVENT,
+  type Beneficiary,
+  type BeneficiaryRegisteredEvent,
+  type BeneficiaryStatusChange,
+  type BeneficiaryStatusChangedEvent,
 } from './beneficiaries.types.js';
 import {
   BeneficiaryNotFoundError,
@@ -103,6 +108,7 @@ export class BeneficiariesService {
     private readonly invitation: AccountInvitation,
     @Optional()
     private readonly sessions: AuthContextCache = new NoAuthContextCache(),
+    @Optional() private readonly events?: EventPublisher,
   ) {}
 
   /** Registers an ACTIVE beneficiary in an IES within the user's scope. */
@@ -138,6 +144,7 @@ export class BeneficiariesService {
     // Not awaited: a slow mail server must not delay the registration nor
     // multiply its delay by each row of a bulk import.
     void this.inviteAtCurrentEmail(result.account);
+    await this.publishRegistered(result.beneficiary, user.id);
     return result.beneficiary;
   }
 
@@ -259,7 +266,7 @@ export class BeneficiariesService {
     const current = await this.getAccessible(id, user);
     assertStatusTransition(statusStateOf(current), target, user.role);
 
-    return this.runInIes(current.iesId, async (tx) => {
+    const changed = await this.runInIes(current.iesId, async (tx) => {
       const stored = await this.getAccessible(id, user, tx);
       const from = statusStateOf(stored);
       assertStatusTransition(from, target, user.role);
@@ -291,8 +298,15 @@ export class BeneficiariesService {
         },
         tx,
       );
-      return updated;
+      return { updated, previousStatus: from.status };
     });
+    await this.publishStatusChanged(
+      changed.updated,
+      changed.previousStatus,
+      effectiveDate,
+      user.id,
+    );
+    return changed.updated;
   }
 
   /** Advances `currentSemester` inside an existing tenant transaction on promotion. */
@@ -387,6 +401,52 @@ export class BeneficiariesService {
       tx,
     );
     return updated;
+  }
+
+  /** Announces the registration after the commit. */
+  private async publishRegistered(
+    beneficiary: Beneficiary,
+    userId: string,
+  ): Promise<void> {
+    const event: BeneficiaryRegisteredEvent = {
+      beneficiaryId: beneficiary.id,
+      iesId: beneficiary.iesId,
+      programId: beneficiary.programId,
+      cohortYear: beneficiary.cohortYear,
+      userId,
+      occurredAt: new Date().toISOString(),
+    };
+    await this.publishSafely(BENEFICIARY_REGISTERED_EVENT, event);
+  }
+
+  private async publishStatusChanged(
+    beneficiary: Beneficiary,
+    from: BeneficiaryStatus,
+    effectiveDate: string,
+    userId: string,
+  ): Promise<void> {
+    const event: BeneficiaryStatusChangedEvent = {
+      beneficiaryId: beneficiary.id,
+      iesId: beneficiary.iesId,
+      from,
+      to: beneficiary.status,
+      effectiveDate,
+      userId,
+      occurredAt: new Date().toISOString(),
+    };
+    await this.publishSafely(BENEFICIARY_STATUS_CHANGED_EVENT, event);
+  }
+
+  /**
+   * The write is already committed, so a failing subscriber must not turn it
+   * into an error; the sheets are also generated when a period opens.
+   */
+  private async publishSafely(name: string, event: object): Promise<void> {
+    try {
+      await this.events?.publish(name, event);
+    } catch (error) {
+      this.logger.error(`Publishing ${name} failed: ${describeError(error)}`);
+    }
   }
 
   /** Intersects the client filters with the scope of the shared policy. */

@@ -49,6 +49,33 @@ export interface BeneficiaryStatusChange {
   changedById: string;
 }
 
+export const BENEFICIARY_REGISTERED_EVENT = 'beneficiary.registered';
+export const BENEFICIARY_STATUS_CHANGED_EVENT = 'beneficiary.status-changed';
+
+/** Published after the registration commits; carries no personal data. */
+export interface BeneficiaryRegisteredEvent {
+  beneficiaryId: string;
+  iesId: string;
+  programId: string;
+  cohortYear: number;
+  userId: string;
+  occurredAt: string;
+}
+
+/**
+ * Published after a status change commits. Consumers read the current status
+ * instead of trusting `to`, so a repeated or late event converges.
+ */
+export interface BeneficiaryStatusChangedEvent {
+  beneficiaryId: string;
+  iesId: string;
+  from: BeneficiaryStatus;
+  to: BeneficiaryStatus;
+  effectiveDate: CalendarDate;
+  userId: string;
+  occurredAt: string;
+}
+
 /** An uploaded workbook, without any HTTP or Express type. */
 export interface ImportFile {
   content: Uint8Array;

@@ -7,6 +7,7 @@ import { EffectiveGradingModelDao } from './dao/effective-grading-model.dao.js';
 import { PrismaEffectiveGradingModelDao } from './dao/prisma-effective-grading-model.dao.js';
 import { PrismaTrackingRecordDao } from './dao/prisma-tracking-record.dao.js';
 import { TrackingRecordDao } from './dao/tracking-record.dao.js';
+import { BeneficiaryEventsListener } from './listeners/beneficiary-events.listener.js';
 import { TrackingEventsListener } from './listeners/tracking-events.listener.js';
 import {
   GradeCalculator,
@@ -31,6 +32,7 @@ import { TrackingWorkflowService } from './services/tracking-workflow.service.js
     TrackingWorkflowService,
     TrackingConsolidatedService,
     TrackingEventsListener,
+    BeneficiaryEventsListener,
     { provide: TrackingRecordDao, useClass: PrismaTrackingRecordDao },
     {
       provide: EffectiveGradingModelDao,
