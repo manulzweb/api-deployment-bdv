@@ -1,0 +1,91 @@
+# .github/workflows/quality-gate.yml
+
+name: CI - PR Quality Gate
+on:
+  pull_request:
+    branches: [main, develop]
+    # Not on "edited": a new title or description does not change the code.
+    # commit-validation.yml checks them.
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [develop]
+permissions:
+  contents: read
+concurrency:
+  group: quality-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+jobs:
+  code-quality:
+    defaults:
+      run:
+        working-directory: app
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run lint:eslint
+      - run: npm run typecheck
+      - run: npm run check:structure
+      - run: npm run doctor
+      - run: npm run knip
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+      - run: npm run spellcheck
+  tests:
+    defaults:
+      run:
+        working-directory: app
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: docker info
+      - run: npm run test:cov
+      - run: npm run test:integration
+      - run: npm run test:e2e
+  contract-build:
+    defaults:
+      run:
+        working-directory: app
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npm run openapi:generate
+        env:
+          BETTER_AUTH_URL: http://localhost:3000
+          BETTER_AUTH_SECRET: openapi-generation-placeholder-secret
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+      - run: npm run openapi:lint
+      - run: git diff --exit-code -- ../docs/openapi.json
+      - run: git ls-files --error-unmatch ../docs/openapi.json
+  quality-gate:
+    name: Quality Gate
+    # A cancelled run has been replaced by a newer one, which reports the result.
+    if: ${{ !cancelled() }}
+    needs: [code-quality, tests, contract-build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every job to succeed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: jq -e 'to_entries | all(.[]; .value.result == "success")' <<< "$RESULTS"

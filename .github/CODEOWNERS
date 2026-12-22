@@ -1,0 +1,8 @@
+# .github/CODEOWNERS
+
+/.github/workflows/       @manulzweb @DEM2
+/.github/CODEOWNERS       @manulzweb @DEM2
+/app/.husky/                @manulzweb @DEM2
+/app/commitlint.config.mjs    @manulzweb @DEM2
+/app/package.json           @manulzweb @DEM2
+/app/package-lock.json       @manulzweb @DEM2

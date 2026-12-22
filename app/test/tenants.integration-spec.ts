@@ -1,0 +1,351 @@
+import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import type { INestApplicationContext } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { Test } from '@nestjs/testing';
+import pg from 'pg';
+import {
+  GenericContainer,
+  type StartedTestContainer,
+  Wait,
+} from 'testcontainers';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { TenantTransactionRunner } from '../src/common/ports/tenant-transaction-runner.js';
+import type { Transaction } from '../src/common/ports/transaction-runner.js';
+import { PrismaModule } from '../src/database/prisma.module.js';
+import { runPrismaCli } from './support/prisma-cli.js';
+import {
+  IesSchemaNotFoundError,
+  TenantPrismaService,
+} from '../src/database/tenant-prisma.service.js';
+import type { Prisma } from '../src/generated/prisma-tenant/client.js';
+
+const ROOT = resolve(import.meta.dirname, '..');
+const NORTH = 'ies-north';
+const SOUTH = 'ies-south';
+const WITHOUT_SCHEMA = 'ies-draft';
+
+let container: StartedTestContainer;
+let databaseUrl: string;
+let db: pg.Pool;
+let app: INestApplicationContext;
+let tenants: TenantPrismaService;
+let transactions: TenantTransactionRunner;
+
+/** Runs a repository script or the Prisma CLI against the test database. */
+function run(args: string[], cwd = ROOT): string {
+  return execFileSync(args[0], args.slice(1), {
+    cwd,
+    encoding: 'utf8',
+    stdio: 'pipe',
+    // The update check leaves a detached process that locks cwd on Windows.
+    env: { ...process.env, DATABASE_URL: databaseUrl, CHECKPOINT_DISABLE: '1' },
+  });
+}
+
+const tenantTx = (tx: Transaction) => tx as Prisma.TransactionClient;
+
+function newBeneficiary(documentNumber: string, programId: string) {
+  return {
+    fullName: 'Test Beneficiary',
+    documentNumber,
+    email: `${documentNumber}@example.com`,
+    phone: '3000000000',
+    originSchool: 'Test School',
+    programId,
+    currentSemester: 1,
+    admissionDate: new Date('2026-02-01'),
+    cohortYear: 2026,
+  };
+}
+
+/** Same statement shape the ADR prescribes for audit rows in a tenant transaction. */
+function insertAuditRow(tx: Prisma.TransactionClient, entityId: string) {
+  return tx.$executeRaw`
+    INSERT INTO public.audit_logs (id, user_id, user_role, ies_id, action, entity, entity_id, new_value)
+    VALUES (${randomBytes(8).toString('hex')}, 'test-user', 'ADMIN', ${NORTH},
+            'CREATE'::public."AuditAction", 'beneficiary', ${entityId}, '{}'::jsonb)`;
+}
+
+/** Standard error of a command that must fail. */
+function failureOutput(command: () => unknown): string {
+  try {
+    command();
+  } catch (error) {
+    return String((error as { stderr?: unknown }).stderr);
+  }
+  throw new Error('The command was expected to fail.');
+}
+
+async function count(sql: string, params: unknown[]): Promise<number> {
+  const { rows } = await db.query<{ n: number }>(sql, params);
+  return rows[0].n;
+}
+
+beforeAll(async () => {
+  const password = randomBytes(16).toString('hex');
+  container = await new GenericContainer('postgres:16-alpine')
+    .withEnvironment({ POSTGRES_PASSWORD: password })
+    .withExposedPorts(5432)
+    .withWaitStrategy(
+      Wait.forLogMessage('database system is ready to accept connections', 2),
+    )
+    .start();
+  databaseUrl = `postgres://postgres:${password}@${container.getHost()}:${container.getMappedPort(5432)}/postgres`;
+  db = new pg.Pool({ connectionString: databaseUrl });
+
+  runPrismaCli(['migrate', 'deploy'], {
+    cwd: ROOT,
+    env: { ...process.env, DATABASE_URL: databaseUrl },
+  });
+  await db.query(
+    `INSERT INTO public.ies (id, name, tax_id, schema_name, updated_at) VALUES
+       ($1, 'North', '900000001', 'ies_test_north', now()),
+       ($2, 'South', '900000002', 'ies_test_south', now()),
+       ($3, 'Draft', '900000003', NULL, now())`,
+    [NORTH, SOUTH, WITHOUT_SCHEMA],
+  );
+  await db.query(
+    `INSERT INTO public.programs (id, ies_id, name, duration_semesters, schedule, updated_at) VALUES
+       ('program-north', $1, 'North program', 10, 'DAY', now()),
+       ('program-south', $2, 'South program', 10, 'DAY', now())`,
+    [NORTH, SOUTH],
+  );
+  run(['node', 'scripts/migrate-tenants.ts']);
+
+  const moduleRef = await Test.createTestingModule({
+    imports: [
+      ConfigModule.forRoot({
+        isGlobal: true,
+        ignoreEnvFile: true,
+        skipProcessEnv: true,
+        load: [() => ({ DATABASE_URL: databaseUrl })],
+      }),
+      PrismaModule,
+    ],
+  }).compile();
+  app = await moduleRef.init();
+  tenants = app.get(TenantPrismaService);
+  transactions = app.get(TenantTransactionRunner);
+});
+
+afterAll(async () => {
+  await app?.close();
+  await db?.end();
+  await container?.stop();
+});
+
+describe('tenant schemas', () => {
+  let northId: string;
+
+  it('keeps a row written through one IES invisible from the other', async () => {
+    const created = await transactions.run(NORTH, async (tx) => {
+      const row = await tenantTx(tx).beneficiary.create({
+        data: newBeneficiary('1000000001', 'program-north'),
+      });
+      await insertAuditRow(tenantTx(tx), row.id);
+      return row;
+    });
+    northId = created.id;
+
+    const north = await tenants.forIes(NORTH);
+    const south = await tenants.forIes(SOUTH);
+    expect(
+      await north.beneficiary.findUnique({ where: { id: northId } }),
+    ).not.toBeNull();
+    expect(
+      await south.beneficiary.findUnique({ where: { id: northId } }),
+    ).toBeNull();
+    expect(await south.beneficiary.count()).toBe(0);
+    expect(
+      await count(
+        'SELECT count(*)::int AS n FROM ies_test_north.beneficiaries WHERE id = $1',
+        [northId],
+      ),
+    ).toBe(1);
+    expect(
+      await count(
+        'SELECT count(*)::int AS n FROM public.audit_logs WHERE entity_id = $1',
+        [northId],
+      ),
+    ).toBe(1);
+  });
+
+  it('leaves nothing behind when the transaction throws', async () => {
+    let attemptedId = '';
+    const failing = transactions.run(NORTH, async (tx) => {
+      const row = await tenantTx(tx).beneficiary.create({
+        data: newBeneficiary('1000000002', 'program-north'),
+      });
+      attemptedId = row.id;
+      await insertAuditRow(tenantTx(tx), row.id);
+      throw new Error('work failed');
+    });
+
+    await expect(failing).rejects.toThrow('work failed');
+    expect(attemptedId).not.toBe('');
+    const north = await tenants.forIes(NORTH);
+    expect(
+      await north.beneficiary.findUnique({ where: { id: attemptedId } }),
+    ).toBeNull();
+    for (const table of ['public.audit_logs', 'public.beneficiary_index']) {
+      const column = table.endsWith('audit_logs')
+        ? 'entity_id'
+        : 'beneficiary_id';
+      expect(
+        await count(
+          `SELECT count(*)::int AS n FROM ${table} WHERE ${column} = $1`,
+          [attemptedId],
+        ),
+      ).toBe(0);
+    }
+  });
+
+  it('fills public.beneficiary_index from the tenant trigger', async () => {
+    const { rows } = await db.query<{
+      ies_id: string;
+      document_number: string;
+    }>(
+      'SELECT ies_id, document_number FROM public.beneficiary_index WHERE beneficiary_id = $1',
+      [northId],
+    );
+
+    expect(rows).toEqual([{ ies_id: NORTH, document_number: '1000000001' }]);
+  });
+
+  it('resolves the IES of a beneficiary', async () => {
+    await expect(tenants.findIesIdOfBeneficiary(northId)).resolves.toBe(NORTH);
+    await expect(tenants.findIesIdOfBeneficiary('unknown')).resolves.toBeNull();
+  });
+
+  it('rejects an IES without schema with the typed error', async () => {
+    await expect(tenants.forIes(WITHOUT_SCHEMA)).rejects.toBeInstanceOf(
+      IesSchemaNotFoundError,
+    );
+    await expect(
+      transactions.run(WITHOUT_SCHEMA, () => Promise.resolve()),
+    ).rejects.toThrow(`IES ${WITHOUT_SCHEMA} has no schema yet.`);
+  });
+
+  it('rejects an IES whose schema the migration job has not created', async () => {
+    // Registered after the job ran, as the API does when it creates an IES.
+    await db.query(
+      `INSERT INTO public.ies (id, name, tax_id, schema_name, updated_at)
+       VALUES ('ies-pending', 'Pending', '900000004', 'ies_test_pending', now())`,
+    );
+
+    await expect(tenants.forIes('ies-pending')).rejects.toThrow(
+      new IesSchemaNotFoundError('ies-pending', 'has no schema yet'),
+    );
+  });
+});
+
+/**
+ * Regression: a tenant migration that drops a column read by a public.v_*
+ * view used to fail with 2BP01, because the views were only rebuilt after
+ * the loop. Runs last: it changes the tenant schemas.
+ */
+describe('scripts/migrate-tenants.ts', () => {
+  const project = mkdtempSync(join(tmpdir(), 'bdv-tenants-'));
+
+  beforeAll(() => {
+    cpSync(
+      join(ROOT, 'prisma.tenant.config.ts'),
+      join(project, 'prisma.tenant.config.ts'),
+    );
+    cpSync(join(ROOT, 'prisma/tenant'), join(project, 'prisma/tenant'), {
+      recursive: true,
+    });
+    symlinkSync(join(ROOT, 'node_modules'), join(project, 'node_modules'));
+  });
+
+  afterAll(() =>
+    rmSync(project, { recursive: true, force: true, maxRetries: 20 }),
+  );
+
+  function addTenantMigration(name: string, sql: string): void {
+    const dir = join(project, 'prisma/tenant/migrations', name);
+    mkdirSync(dir);
+    writeFileSync(join(dir, 'migration.sql'), sql);
+  }
+
+  const migrateTenants = () =>
+    run(['node', join(ROOT, 'scripts/migrate-tenants.ts')], project);
+
+  const viewColumns = async () => {
+    const { rows } = await db.query<{ column_name: string }>(
+      `SELECT column_name FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'v_beneficiaries'`,
+    );
+    return rows.map((row) => row.column_name);
+  };
+
+  it('leaves the views alone when no migration is pending', () => {
+    // The first run creates the schema of the IES registered by a test above.
+    expect(migrateTenants()).toContain('Migrating ies_test_pending...');
+
+    const output = migrateTenants();
+
+    expect(output).not.toContain('Migrating');
+    expect(output).toContain('3 IES schema(s) up to date; 0 migrated.');
+  });
+
+  it('migrates a column that a consolidated view reads', async () => {
+    expect(await viewColumns()).toContain('origin_school');
+    // Not a consolidated view: the script must not drop it.
+    await db.query(
+      'CREATE VIEW public.north_names AS SELECT full_name FROM ies_test_north.beneficiaries',
+    );
+    addTenantMigration(
+      '20990101000000_drop_origin_school',
+      'ALTER TABLE "beneficiaries" DROP COLUMN "origin_school";',
+    );
+
+    migrateTenants();
+
+    const columns = await viewColumns();
+    expect(columns).toContain('ies_id');
+    expect(columns).not.toContain('origin_school');
+    expect(
+      await count('SELECT count(*)::int AS n FROM public.v_beneficiaries', []),
+    ).toBe(1);
+    expect(
+      await count('SELECT count(*)::int AS n FROM public.north_names', []),
+    ).toBe(1);
+  });
+
+  it('rebuilds the views when an IES fails to migrate', async () => {
+    addTenantMigration('20990102000000_fails', 'SELECT 1 / 0;');
+
+    expect(migrateTenants).toThrow();
+
+    expect(await viewColumns()).toContain('ies_id');
+  });
+
+  it('reports the migration error when the views cannot be rebuilt', async () => {
+    await db.query(
+      'ALTER FUNCTION public.bdv_refresh_consolidated_views() RENAME TO bdv_refresh_off',
+    );
+    try {
+      const stderr = failureOutput(migrateTenants);
+
+      expect(stderr).toContain('Could not rebuild the consolidated views');
+      // The error that ends the script is the failed migration, not the views.
+      expect(stderr).toMatch(/Error: Command failed: .*migrate deploy/);
+    } finally {
+      await db.query(
+        'ALTER FUNCTION public.bdv_refresh_off() RENAME TO bdv_refresh_consolidated_views',
+      );
+    }
+  });
+});

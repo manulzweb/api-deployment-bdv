@@ -1,0 +1,39 @@
+name: Historia de usuario
+description: Una funcionalidad o historia del backlog (HU o BDV)
+title: '[HU-XX] '
+labels: [enhancement]
+body:
+  - type: input
+    id: code
+    attributes:
+      label: Código
+      placeholder: HU-21 / BDV-021
+    validations:
+      required: true
+  - type: textarea
+    id: story
+    attributes:
+      label: Historia
+      placeholder: |
+        Como (rol),
+        quiero (acción),
+        para (beneficio).
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Criterios de aceptación
+      placeholder: '- [ ] …'
+    validations:
+      required: true
+  - type: textarea
+    id: contract
+    attributes:
+      label: Contrato de la API
+      description: Rutas, campos y códigos de respuesta que necesita el frontend.
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencias
+      description: Historias o decisiones que deben estar listas antes.

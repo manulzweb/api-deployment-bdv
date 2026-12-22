@@ -1,0 +1,809 @@
+// =============================================================================
+// Tenant schema: one Postgres schema per IES (ies_<code>, see ies.schema_name).
+//
+// These tables are created once per IES by scripts/migrate-tenants.ts and
+// carry no ies_id: the schema already says which IES the rows belong to.
+// Columns that point to tables in "public" (user, programs, academic_periods,
+// grading_model_versions, grading_model_components, self_report_forms,
+// activity_catalog) are plain ids here; the real foreign keys to "public" are
+// created in the SQL of the tenant migrations.
+//
+// New tenant migration: scripts/new-tenant-migration.sh <name>
+// (do not use "prisma migrate dev" here: the foreign keys to "public" break
+// Prisma's introspection of the tenant schema).
+// =============================================================================
+
+generator client {
+  provider = "prisma-client"
+  output   = "../../src/generated/prisma-tenant"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------- Enums shared with public ----------
+
+enum RiskDimension {
+  ACADEMIC
+  WELLBEING
+  LIFE_PROJECT
+  CONDONATION
+  OVERALL
+}
+
+enum RiskLevel {
+  NO_DATA
+  MINIMAL
+  LOW
+  MODERATE
+  HIGH
+}
+
+// ---------- Beneficiaries ----------
+
+/// ACTIVE plus the three statuses of the program. What led to a non-active
+/// status is a BeneficiaryStatusCause (a CHECK keeps them consistent).
+enum BeneficiaryStatus {
+  ACTIVE
+  SUSPENDED
+  WITHDRAWN
+  GRADUATED
+}
+
+/// SUSPENDED: SUSPENSION or DEFERRAL. WITHDRAWN: WITHDRAWAL or BENEFIT_LOSS.
+/// GRADUATED: GRADUATION or CONDONATION. ACTIVE has none.
+enum BeneficiaryStatusCause {
+  SUSPENSION
+  DEFERRAL
+  WITHDRAWAL
+  BENEFIT_LOSS
+  GRADUATION
+  CONDONATION
+}
+
+enum BeneficiarySex {
+  FEMALE
+  MALE
+  OTHER
+  NOT_REPORTED
+}
+
+/// Scholarship holder. The STUDENT user points here through user.studentId.
+model Beneficiary {
+  id              String                  @id @default(uuid())
+  fullName        String                  @map("full_name") @db.VarChar(150)
+  documentNumber  String                  @unique @map("document_number") @db.VarChar(30)
+  email           String                  @db.VarChar(254)
+  phone           String                  @db.VarChar(16)
+  sex             BeneficiarySex          @default(NOT_REPORTED)
+  originSchool    String                  @map("origin_school") @db.VarChar(200)
+  programId       String                  @map("program_id")
+  currentSemester Int                     @map("current_semester")
+  admissionDate   DateTime                @map("admission_date") @db.Date
+  cohortYear      Int                     @map("cohort_year")
+  status          BeneficiaryStatus       @default(ACTIVE)
+  statusCause     BeneficiaryStatusCause? @map("status_cause")
+  createdAt       DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  statusHistory        BeneficiaryStatusHistory[]
+  promotions           Promotion[]
+  promotionEvaluations PromotionEvaluation[]
+  promotionExceptions  PromotionException[]
+  trackingRecords      TrackingRecord[]
+  interviews           Interview[]
+  selfReports          SelfReport[]
+  condonationPlans     CondonationPlan[]
+  evidences            Evidence[]
+  riskAssessments      RiskAssessment[]
+  alerts               Alert[]
+  condonationClosures  CondonationClosure[]
+  tasks                Task[]
+  selfReportReminders  SelfReportReminder[]
+
+  @@index([status])
+  @@index([programId])
+  @@index([cohortYear])
+  @@index([email])
+  @@map("beneficiaries")
+}
+
+/// Every status change of a beneficiary, with its reason.
+model BeneficiaryStatusHistory {
+  id             String                  @id @default(uuid())
+  beneficiaryId  String                  @map("beneficiary_id")
+  previousStatus BeneficiaryStatus?      @map("previous_status")
+  newStatus      BeneficiaryStatus       @map("new_status")
+  /// Cause of the new status; the closure of condonation writes GRADUATED -> GRADUATED with CONDONATION.
+  cause          BeneficiaryStatusCause?
+  reason         String
+  effectiveDate  DateTime                @map("effective_date") @db.Date
+  changedById    String                  @map("changed_by_id")
+  createdAt      DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  beneficiary Beneficiary @relation(fields: [beneficiaryId], references: [id], onDelete: Restrict)
+
+  @@index([beneficiaryId, createdAt])
+  @@map("beneficiary_status_history")
+}
+
+// ---------- Academic tracking ----------
+
+enum PromotionResult {
+  PROMOTED
+  NOT_PROMOTED
+  EXCEPTION_APPROVED
+}
+
+enum PromotionClassification {
+  ELIGIBLE
+  NOT_ELIGIBLE
+  REQUIRES_DECISION
+}
+
+enum PromotionExceptionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum AcademicStatus {
+  PASSED
+  FAILED
+  AT_RISK
+}
+
+enum TrackingRecordStatus {
+  OPEN
+  CLOSURE_REQUESTED
+  CORRECTION_PENDING
+  CLOSED
+}
+
+enum CutoffGradeStatus {
+  DRAFT
+  SUBMITTED
+}
+
+enum SubjectStatus {
+  IN_PROGRESS
+  PASSED
+  FAILED
+  CANCELLED
+  VALIDATED
+}
+
+enum WellbeingDimension {
+  WELLBEING
+  LIFE_PROJECT
+}
+
+/// Scale a wellbeing value was given in (HU-12): LEVEL is LOW/MEDIUM/HIGH,
+/// NUMERIC is an integer from 1 to 5. Stored with each value so its reading
+/// does not change when the scale in use changes.
+enum WellbeingScale {
+  LEVEL
+  NUMERIC
+}
+
+/// Result of moving a beneficiary to the next semester.
+model Promotion {
+  id               String          @id @default(uuid())
+  beneficiaryId    String          @map("beneficiary_id")
+  periodId         String          @map("period_id")
+  trackingRecordId String?         @unique @map("tracking_record_id")
+  previousSemester Int             @map("previous_semester")
+  newSemester      Int             @map("new_semester")
+  result           PromotionResult
+  evaluatedRules   Json            @map("evaluated_rules")
+  notes            String?
+  registeredById   String          @map("registered_by_id")
+  approvedById     String?         @map("approved_by_id")
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  beneficiary    Beneficiary     @relation(fields: [beneficiaryId], references: [id], onDelete: Restrict)
+  trackingRecord TrackingRecord? @relation(fields: [trackingRecordId], references: [id], onDelete: SetNull)
+
+  @@unique([beneficiaryId, periodId])
+  @@map("promotions")
+}
+
+/// Proposal generated when evaluating promotion rules for a closed period.
+model PromotionEvaluation {
+  id                       String                  @id @default(uuid())
+  beneficiaryId            String                  @map("beneficiary_id")
+  periodId                 String                  @map("period_id")
+  trackingRecordId         String?                 @unique @map("tracking_record_id")
+  currentSemester          Int                     @map("current_semester")
+  programDurationSemesters Int                     @map("program_duration_semesters")
+  computedClassification   PromotionClassification @map("computed_classification")
+  effectiveClassification  PromotionClassification @map("effective_classification")
+  evaluatedRules           Json                    @map("evaluated_rules")
+  manualAdjustmentReason   String?                 @map("manual_adjustment_reason")
+  adjustedById             String?                 @map("adjusted_by_id")
+  adjustedAt               DateTime?               @map("adjusted_at") @db.Timestamptz(3)
+  evaluatedAt              DateTime                @default(now()) @map("evaluated_at") @db.Timestamptz(3)
+  updatedAt                DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  beneficiary      Beneficiary         @relation(fields: [beneficiaryId], references: [id], onDelete: Restrict)
+  trackingRecord   TrackingRecord?     @relation(fields: [trackingRecordId], references: [id], onDelete: SetNull)
+  exceptionRequest PromotionException?
+
+  @@unique([beneficiaryId, periodId])
+  @@index([periodId, effectiveClassification])
+  @@map("promotion_evaluations")
+}
+
+/// Exception request submitted for a beneficiary requiring Administrator review.
+model PromotionException {
+  id            String                   @id @default(uuid())
+  evaluationId  String                   @unique @map("evaluation_id")
+  beneficiaryId String                   @map("beneficiary_id")
+  periodId      String                   @map("period_id")
+  reason        String
+  status        PromotionExceptionStatus @default(PENDING)
+  requestedById String                   @map("requested_by_id")
+  requestedAt   DateTime                 @default(now()) @map("requested_at") @db.Timestamptz(3)
+  reviewedById  String?                  @map("reviewed_by_id")
+  reviewedAt    DateTime?                @map("reviewed_at") @db.Timestamptz(3)
+  reviewComment String?                  @map("review_comment")
+  createdAt     DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  evaluation  PromotionEvaluation @relation(fields: [evaluationId], references: [id], onDelete: Restrict)
+  beneficiary Beneficiary         @relation(fields: [beneficiaryId], references: [id], onDelete: Restrict)
+
+  @@unique([beneficiaryId, periodId])
+  @@index([periodId, status])
+  @@map("promotion_exceptions")
+}
+
+/// Tracking record ("ficha de seguimiento"): one per beneficiary and period.
+model TrackingRecord {
+  id              String               @id @default(uuid())
+  beneficiaryId   String               @map("beneficiary_id")
+  periodId        String               @map("period_id")
+  programId       String               @map("program_id")
+  semester        Int
+  versionId       String               @map("version_id")
+  estimatedGrade  Decimal?             @map("estimated_grade") @db.Decimal(5, 2)
+  finalGrade      Decimal?             @map("final_grade") @db.Decimal(5, 2)
+  /// Final grade on a 0 to 100 scale, to compare IES.
+  normalizedGrade Decimal?             @map("normalized_grade") @db.Decimal(5, 2)
+  academicStatus  AcademicStatus?      @map("academic_status")
+  attendancePct   Decimal?             @map("attendance_pct") @db.Decimal(5, 2)
+  failedSubjects  Int?                 @map("failed_subjects")
+  merits          String?
+  observations    String?
+  recommendations String?
+  returnComment   String?              @map("return_comment")
+  status          TrackingRecordStatus @default(OPEN)
+  closedAt        DateTime?            @map("closed_at") @db.Timestamptz(3)
+  createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  beneficiary Beneficiary @relation(fields: [beneficiaryId], references: [id], onDelete: Restrict)
+
+  cutoffGrades        CutoffGrade[]
+  subjects            SubjectRecord[]
+  englishRecord       EnglishRecord?
+  wellbeingIndicators WellbeingIndicator[]
+  wellbeingFrequency  WellbeingFrequency?
+  evidences           Evidence[]
+  promotion           Promotion?
+  promotionEvaluation PromotionEvaluation?
+
+  @@unique([beneficiaryId, periodId])
+  @@index([periodId])
+  @@index([periodId, status])
+  @@map("tracking_records")
+}
+
+/// Grade of one component (grade or cutoff) of the grading model.
+model CutoffGrade {
+  id               String            @id @default(uuid())
+  trackingRecordId String            @map("tracking_record_id")
+  componentId      String            @map("component_id")
+  grade            Decimal?          @db.Decimal(5, 2)
+  cumulativeGrade  Decimal?          @map("cumulative_grade") @db.Decimal(5, 2)
+  progressPct      Decimal?          @map("progress_pct") @db.Decimal(5, 2)
+  gradedOn         DateTime?         @map("graded_on") @db.Date
+  notGraded        Boolean           @default(false) @map("not_graded")
+  notGradedReason  String?           @map("not_graded_reason")
+  notes            String?
+  /// A SUBMITTED grade is locked (trigger): reopening it as DRAFT needs a reason.
+  status           CutoffGradeStatus @default(DRAFT)
+  correctionReason String?           @map("correction_reason")
+  registeredById   String?           @map("registered_by_id")
+  submittedAt      DateTime?         @map("submitted_at") @db.Timestamptz(3)
+  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  trackingRecord TrackingRecord @relation(fields: [trackingRecordId], references: [id], onDelete: Cascade)
+
+  @@unique([trackingRecordId, componentId])
+  @@map("cutoff_grades")
+}
+
+model SubjectRecord {
+  id               String        @id @default(uuid())
+  trackingRecordId String        @map("tracking_record_id")
+  name             String        @db.VarChar(200)
+  credits          Int?
+  grade            Decimal?      @db.Decimal(5, 2)
+  status           SubjectStatus @default(IN_PROGRESS)
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  trackingRecord TrackingRecord @relation(fields: [trackingRecordId], references: [id], onDelete: Cascade)
+
+  @@index([trackingRecordId])
+  @@map("subject_records")
+}
+
+model EnglishRecord {
+  id               String   @id @default(uuid())
+  trackingRecordId String   @unique @map("tracking_record_id")
+  applies          Boolean
+  grade            Decimal? @db.Decimal(5, 2)
+  passed           Boolean?
+  languageLevel    String?  @map("language_level") @db.VarChar(10)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  trackingRecord TrackingRecord @relation(fields: [trackingRecordId], references: [id], onDelete: Cascade)
+
+  @@map("english_records")
+}
+
+/// One wellbeing or life-project indicator of a tracking record (HU-12).
+/// Rows written before HU-12 have no scale: they are kept as they were.
+model WellbeingIndicator {
+  cycle            Int                @default(1)
+  id               String             @id @default(uuid())
+  trackingRecordId String             @map("tracking_record_id")
+  dimension        WellbeingDimension
+  indicator        String             @db.VarChar(100)
+  value            String
+  /// Null only on rows written before HU-12 (CHECK constraints in the migration).
+  scale            WellbeingScale?
+  notes            String?
+  registeredById   String?            @map("registered_by_id")
+  updatedById      String?            @map("updated_by_id")
+  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  trackingRecord TrackingRecord @relation(fields: [trackingRecordId], references: [id], onDelete: Cascade)
+
+  @@unique([trackingRecordId, indicator, cycle], map: "wellbeing_record_indicator_cycle_key")
+  @@map("wellbeing_indicators")
+}
+
+// ---------- Interviews and self-reports ----------
+
+enum IntervieweeRole {
+  STAFF
+  TEACHER
+  DIRECTOR
+  GUARDIAN
+}
+
+enum SelfReportTrend {
+  VERY_POSITIVE
+  POSITIVE
+  NEUTRAL
+  ON_ALERT
+}
+
+model Interview {
+  id              String          @id @default(uuid())
+  beneficiaryId   String          @map("beneficiary_id")
+  periodId        String          @map("period_id")
+  intervieweeRole IntervieweeRole @map("interviewee_role")
+  purpose         String
+  content         String
+  interviewDate   DateTime        @map("interview_date") @db.Date
+  registeredById  String          @map("registered_by_id")
+  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  beneficiary Beneficiary @relation(fields: [beneficiaryId], references: [id], onDelete: Restrict)
+  evidences   Evidence[]
+
+  @@index([beneficiaryId, periodId])
+  @@map("interviews")
+}
+
+/// Answers of a beneficiary in one self-report window of a period.
+model SelfReport {
+  id            String           @id @default(uuid())
+  beneficiaryId String           @map("beneficiary_id")
+  periodId      String           @map("period_id")
+  /// Name of the window in academic_periods.self_report_windows.
+  windowName    String           @map("window_name") @db.VarChar(50)
+  formId        String           @map("form_id")
+  /// Old JSON answers, kept for the rows written before self_report_answers.
+  /// New self-reports leave it null: their answers are self_report_answers.
+  answers       Json?
+  trend         SelfReportTrend?
+  submittedAt   DateTime         @default(now()) @map("submitted_at") @db.Timestamptz(3)
+
+  beneficiary Beneficiary        @relation(fields: [beneficiaryId], references: [id], onDelete: Restrict)
+  answerItems SelfReportAnswer[]
+
+  @@unique([beneficiaryId, periodId, windowName])
+  @@map("self_reports")
+}
+
+/// One answer of a self-report: the option chosen (closed questions) or the
+/// text written (open ones). The migration adds the FKs to the question bank
+/// in public, and a composite one so the option belongs to that question.
+model SelfReportAnswer {
+  id           String   @id @default(uuid())
+  selfReportId String   @map("self_report_id")
+  questionId   String   @map("question_id")
+  optionId     String?  @map("option_id")
+  answerText   String?  @map("answer_text") @db.VarChar(1000)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  selfReport SelfReport @relation(fields: [selfReportId], references: [id], onDelete: Restrict)
+
+  @@unique([selfReportId, questionId])
+  @@index([questionId])
+  @@map("self_report_answers")
+}
+
+// ---------- Condonation plan ----------
+
+enum CondonationPlanStatus {
+  DRAFT
+  IN_REVIEW
+  APPROVED
+  REJECTED
+  IN_PROGRESS
+  REPORT_SUBMITTED
+  COMPLETED
+  PARTIAL
+  NOT_COMPLETED
+  ANNULLED
+}
+
+enum DurationUnit {
+  HOURS
+  DAYS
+  WEEKS
+  MONTHS
+}
+
+/// Semaphore of an evaluated plan: COMPLETED is GREEN, PARTIAL is YELLOW and
+/// NOT_COMPLETED is RED. Empty until the report is evaluated.
+enum TrafficLight {
+  GREEN
+  YELLOW
+  RED
+}
+
+model CondonationPlan {
+  id             String                @id @default(uuid())
+  beneficiaryId  String                @map("beneficiary_id")
+  periodId       String                @map("period_id")
+  modality       String                @db.VarChar(100)
+  year           Int
+  /// Free text of the plan; it also holds the objectives of older plans.
+  observations   String?               @map("description")
+  durationValue  Decimal               @map("duration_value") @db.Decimal(7, 2)
+  durationUnit   DurationUnit          @map("duration_unit")
+  intensityHours Decimal?              @map("intensity_hours") @db.Decimal(7, 2)
+  startDate      DateTime              @map("start_date") @db.Date
+  endDate        DateTime              @map("end_date") @db.Date
+  status         CondonationPlanStatus @default(DRAFT)
+  reviewNotes    String?               @map("review_notes")
+  version        Int                   @default(1)
+  rejectionCount Int                   @default(0) @map("rejection_count")
+  trafficLight   TrafficLight?         @map("traffic_light")
+  createdById    String                @map("created_by_id")
+  approvedById   String?               @map("approved_by_id")
+  approvedAt     DateTime?             @map("approved_at") @db.Timestamptz(3)
+  createdAt      DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  beneficiary Beneficiary @relation(fields: [beneficiaryId], references: [id], onDelete: Restrict)
+
+  versions   CondonationPlanVersion[]
+  activities PlanActivity[]
+  evidences  Evidence[]
+
+  @@index([beneficiaryId, periodId])
+  @@index([status])
+  @@index([createdById])
+  @@map("condonation_plans")
+}
+
+/// Closing record of the condonation: who closed it, why and the hours and
+/// evidences it was based on. Reopening stamps the same row; a new closure
+/// writes a new one. A partial unique index (see its migration) allows one open
+/// closure per beneficiary.
+model CondonationClosure {
+  id                String    @id @default(uuid())
+  planId            String    @map("plan_id")
+  beneficiaryId     String    @map("beneficiary_id")
+  closedById        String    @map("closed_by_id")
+  reason            String
+  completedHours    Decimal   @map("completed_hours") @db.Decimal(7, 2)
+  committedHours    Decimal   @map("committed_hours") @db.Decimal(7, 2)
+  acceptedEvidences Int       @map("accepted_evidences")
+  closedAt          DateTime  @default(now()) @map("closed_at") @db.Timestamptz(3)
+  reopenedAt        DateTime? @map("reopened_at") @db.Timestamptz(3)
+  reopenedById      String?   @map("reopened_by_id")
+  reopenReason      String?   @map("reopen_reason")
+
+  beneficiary Beneficiary @relation(fields: [beneficiaryId], references: [id], onDelete: Restrict)
+
+  @@index([planId])
+  @@index([beneficiaryId])
+  @@map("condonation_closures")
+}
+
+/// Snapshot of the plan and its activities each time it is submitted.
+model CondonationPlanVersion {
+  id            String                @id @default(uuid())
+  planId        String                @map("plan_id")
+  version       Int
+  content       Json
+  status        CondonationPlanStatus
+  comment       String?
+  submittedById String                @map("submitted_by_id")
+  submittedAt   DateTime              @default(now()) @map("submitted_at") @db.Timestamptz(3)
+
+  plan CondonationPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@unique([planId, version])
+  @@map("condonation_plan_versions")
+}
+
+/// What the beneficiary commits to do.
+model PlanActivity {
+  id             String   @id @default(uuid())
+  planId         String   @map("plan_id")
+  catalogItemId  String   @map("catalog_item_id")
+  description    String?
+  committedHours Decimal  @map("committed_hours") @db.Decimal(7, 2)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  plan       CondonationPlan     @relation(fields: [planId], references: [id], onDelete: Cascade)
+  executions ActivityExecution[]
+
+  @@index([planId])
+  @@map("plan_activities")
+}
+
+/// What the beneficiary actually did.
+model ActivityExecution {
+  id             String   @id @default(uuid())
+  planActivityId String   @map("plan_activity_id")
+  executedOn     DateTime @map("executed_on") @db.Date
+  hours          Decimal  @db.Decimal(7, 2)
+  description    String?
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  planActivity PlanActivity @relation(fields: [planActivityId], references: [id], onDelete: Cascade)
+  evidences    Evidence[]
+
+  @@index([planActivityId])
+  @@map("activity_executions")
+}
+
+// ---------- Evidences ----------
+
+enum FileFormat {
+  PDF
+  WORD
+  JPG
+  PNG
+}
+
+enum EvidenceStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+/// Uploaded file. It may belong to a plan, an activity execution, a tracking
+/// record or an interview.
+model Evidence {
+  id                  String         @id @default(uuid())
+  beneficiaryId       String         @map("beneficiary_id")
+  periodId            String         @map("period_id")
+  planId              String?        @map("plan_id")
+  activityExecutionId String?        @map("activity_execution_id")
+  trackingRecordId    String?        @map("tracking_record_id")
+  interviewId         String?        @map("interview_id")
+  evidenceType        String         @map("evidence_type") @db.VarChar(100)
+  description         String?
+  /// Path of the file in storage.
+  filePath            String         @map("file_path")
+  fileFormat          FileFormat     @map("file_format")
+  sizeBytes           Int            @map("size_bytes")
+  /// SHA-256 of the file.
+  fileHash            String         @map("file_hash") @db.VarChar(64)
+  version             Int            @default(1)
+  previousEvidenceId  String?        @map("previous_evidence_id")
+  status              EvidenceStatus @default(PENDING)
+  reviewComment       String?        @map("review_comment")
+  reviewedById        String?        @map("reviewed_by_id")
+  reviewedAt          DateTime?      @map("reviewed_at") @db.Timestamptz(3)
+  uploadedById        String         @map("uploaded_by_id")
+  uploadedAt          DateTime       @default(now()) @map("uploaded_at") @db.Timestamptz(3)
+
+  beneficiary       Beneficiary        @relation(fields: [beneficiaryId], references: [id], onDelete: Restrict)
+  plan              CondonationPlan?   @relation(fields: [planId], references: [id], onDelete: SetNull)
+  activityExecution ActivityExecution? @relation(fields: [activityExecutionId], references: [id], onDelete: SetNull)
+  trackingRecord    TrackingRecord?    @relation(fields: [trackingRecordId], references: [id], onDelete: SetNull)
+  interview         Interview?         @relation(fields: [interviewId], references: [id], onDelete: SetNull)
+  previousEvidence  Evidence?          @relation("EvidenceVersions", fields: [previousEvidenceId], references: [id], onDelete: SetNull)
+  newerVersions     Evidence[]         @relation("EvidenceVersions")
+
+  @@index([beneficiaryId, periodId])
+  @@index([status])
+  @@index([planId])
+  @@index([activityExecutionId])
+  @@index([trackingRecordId])
+  @@index([interviewId])
+  @@map("evidences")
+}
+
+// ---------- Risk, alerts and tasks ----------
+
+enum RiskTrend {
+  IMPROVING
+  STABLE
+  WORSENING
+}
+
+enum FollowUpStatus {
+  OPEN
+  CLOSED
+}
+
+/// Result of the risk calculation for one dimension. Insert only: the history
+/// is kept to show the trend.
+model RiskAssessment {
+  id            String        @id @default(uuid())
+  beneficiaryId String        @map("beneficiary_id")
+  periodId      String        @map("period_id")
+  dimension     RiskDimension
+  level         RiskLevel
+  score         Decimal?      @db.Decimal(5, 2)
+  trend         RiskTrend?
+  appliedRules  Json          @map("applied_rules")
+  calculatedAt  DateTime      @default(now()) @map("calculated_at") @db.Timestamptz(3)
+
+  beneficiary  Beneficiary    @relation(fields: [beneficiaryId], references: [id], onDelete: Restrict)
+  alerts       Alert[]
+  alertHistory AlertHistory[]
+
+  @@index([beneficiaryId, periodId, dimension, calculatedAt])
+  @@index([level])
+  @@map("risk_assessments")
+}
+
+/// Created by the system.
+model Alert {
+  id               String         @id @default(uuid())
+  beneficiaryId    String         @map("beneficiary_id")
+  riskAssessmentId String?        @map("risk_assessment_id")
+  alertType        String         @map("alert_type") @db.VarChar(100)
+  reason           String
+  description      String?
+  status           FollowUpStatus @default(OPEN)
+  assigneeId       String?        @map("assignee_id")
+  dueDate          DateTime?      @map("due_date") @db.Date
+  closedAt         DateTime?      @map("closed_at") @db.Timestamptz(3)
+  closingReason    String?        @map("closing_reason")
+  /// Period of the cause. A partial unique index (migration) keeps one OPEN
+  /// alert per student, type and period.
+  periodId         String?        @map("period_id")
+  /// When the email notice was sent; null while pending.
+  notifiedAt       DateTime?      @map("notified_at") @db.Timestamptz(3)
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  beneficiary    Beneficiary     @relation(fields: [beneficiaryId], references: [id], onDelete: Restrict)
+  riskAssessment RiskAssessment? @relation(fields: [riskAssessmentId], references: [id], onDelete: SetNull)
+  tasks          Task[]
+  history        AlertHistory[]
+  actions        AlertAction[]
+
+  @@index([status])
+  @@index([beneficiaryId])
+  @@map("alerts")
+}
+
+/// Each reason an alert has carried. Insert only.
+model AlertHistory {
+  id               String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  alertId          String   @map("alert_id")
+  riskAssessmentId String?  @map("risk_assessment_id")
+  level            String?
+  reason           String
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  alert          Alert           @relation(fields: [alertId], references: [id], onDelete: Cascade)
+  riskAssessment RiskAssessment? @relation(fields: [riskAssessmentId], references: [id], onDelete: SetNull)
+
+  @@index([alertId, createdAt])
+  @@index([riskAssessmentId])
+  @@map("alert_history")
+}
+
+/// Follow-up action on an alert (F11).
+model AlertAction {
+  id          String         @id @default(dbgenerated("(gen_random_uuid())::text"))
+  alertId     String         @map("alert_id")
+  description String
+  assigneeId  String?        @map("assignee_id")
+  dueDate     DateTime?      @map("due_date") @db.Date
+  status      FollowUpStatus @default(OPEN)
+  createdById String         @map("created_by_id")
+  completedAt DateTime?      @map("completed_at") @db.Timestamptz(3)
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  alert Alert @relation(fields: [alertId], references: [id], onDelete: Restrict)
+
+  @@index([alertId])
+  @@index([status, dueDate])
+  @@map("alert_actions")
+}
+
+/// Self-report reminder already emailed to a student (OPENING or CLOSING).
+model SelfReportReminder {
+  beneficiaryId String   @map("beneficiary_id")
+  periodId      String   @map("period_id")
+  windowName    String   @map("window_name") @db.VarChar(50)
+  kind          String   @db.VarChar(10)
+  sentAt        DateTime @default(now()) @map("sent_at") @db.Timestamptz(3)
+
+  beneficiary Beneficiary @relation(fields: [beneficiaryId], references: [id], onDelete: Cascade)
+
+  @@id([beneficiaryId, periodId, windowName, kind])
+  @@map("self_report_reminders")
+}
+
+/// Created by a person (IES operator or administrator).
+model Task {
+  id            String         @id @default(uuid())
+  beneficiaryId String         @map("beneficiary_id")
+  alertId       String?        @map("alert_id")
+  taskType      String         @map("task_type") @db.VarChar(100)
+  description   String
+  status        FollowUpStatus @default(OPEN)
+  assigneeId    String         @map("assignee_id")
+  createdById   String         @map("created_by_id")
+  dueDate       DateTime?      @map("due_date") @db.Date
+  closedAt      DateTime?      @map("closed_at") @db.Timestamptz(3)
+  closingReason String?        @map("closing_reason")
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  beneficiary Beneficiary @relation(fields: [beneficiaryId], references: [id], onDelete: Restrict)
+  alert       Alert?      @relation(fields: [alertId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([beneficiaryId])
+  @@index([assigneeId, status])
+  @@map("tasks")
+}
+
+/// Months between wellbeing follow-ups of one tracking record (HU-12).
+model WellbeingFrequency {
+  trackingRecordId String @id @map("tracking_record_id")
+  months           Int
+
+  trackingRecord TrackingRecord @relation(fields: [trackingRecordId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@map("wellbeing_frequencies")
+}

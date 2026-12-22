@@ -1,0 +1,94 @@
+@startuml monitoring
+left to right direction
+' commit 1fb824f59b169f6f4a853d5e63c681632dc1bb45
+actor "Admin" as adm
+actor "Supervisor" as sup
+actor "Operador de IES" as ope
+actor "Estudiante" as est
+actor "Sistema" as sis
+actor "Operador de BD" as dba
+rectangle "Monitoring" {
+  usecase "UC-140 Calcular riesgo automáticamente" as UC140
+  usecase "UC-141 Recalcular riesgo manualmente" as UC141
+  usecase "UC-142 Consultar evaluaciones de riesgo" as UC142
+  usecase "UC-143 Consultar la explicación del riesgo" as UC143
+  usecase "UC-144 Consultar política de riesgo" as UC144
+  usecase "UC-145 Configurar política de riesgo" as UC145
+  usecase "UC-146 Listar alertas" as UC146
+  usecase "UC-147 Consultar historial de una alerta" as UC147
+  usecase "UC-148 Cerrar una alerta" as UC148
+  usecase "UC-149 Abrir, actualizar o cerrar la alerta de riesgo" as UC149
+  usecase "UC-150 Detectar cortes y autorreportes faltantes" as UC150
+  usecase "UC-151 Listar acciones de una alerta" as UC151
+  usecase "UC-152 Registrar una acción de seguimiento" as UC152
+  usecase "UC-153 Actualizar o completar una acción" as UC153
+  usecase "UC-154 Consultar el tablero de acciones" as UC154
+  usecase "UC-155 Notificar alertas por correo" as UC155
+  usecase "UC-156 Recordar autorreportes" as UC156
+  usecase "UC-157 Notificar plazos al abrir un periodo" as UC157
+  usecase "UC-158 Ver el semáforo de estudiantes" as UC158
+  usecase "UC-159 Consultar la analítica del tablero" as UC159
+  usecase "UC-160 Solicitar un informe" as UC160
+  usecase "UC-161 Consultar mis informes" as UC161
+  usecase "UC-162 Descargar un informe" as UC162
+  usecase "UC-163 Generar el archivo del informe" as UC163
+  usecase "UC-164 Expirar archivos de informes" as UC164
+}
+sis -- UC140
+adm -- UC141
+ope -- UC141
+adm -- UC142
+sup -- UC142
+ope -- UC142
+est -- UC142
+adm -- UC143
+sup -- UC143
+ope -- UC143
+adm -- UC144
+dba -- UC144
+adm -- UC145
+dba -- UC145
+adm -- UC146
+sup -- UC146
+ope -- UC146
+adm -- UC147
+sup -- UC147
+ope -- UC147
+adm -- UC148
+ope -- UC148
+sis -- UC149
+sis -- UC150
+adm -- UC151
+sup -- UC151
+ope -- UC151
+adm -- UC152
+ope -- UC152
+adm -- UC153
+ope -- UC153
+adm -- UC154
+sup -- UC154
+ope -- UC154
+sis -- UC155
+sis -- UC156
+sis -- UC157
+adm -- UC158
+sup -- UC158
+ope -- UC158
+adm -- UC159
+sup -- UC159
+ope -- UC159
+est -- UC159
+adm -- UC160
+sup -- UC160
+ope -- UC160
+adm -- UC161
+sup -- UC161
+ope -- UC161
+adm -- UC162
+sup -- UC162
+ope -- UC162
+sis -- UC163
+sis -- UC164
+UC149 ..> UC140 : <<extend>>
+UC164 ..> UC163 : <<extend>>
+@enduml

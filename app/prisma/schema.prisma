@@ -1,0 +1,717 @@
+// Database schema.
+//
+// The user, session, account, verification and jwks tables belong to better-auth:
+// their table and column names must match what better-auth expects
+// (src/modules/auth/config/better-auth.config.ts). better-auth generates ids and dates.
+// The connection (DATABASE_URL) is set in prisma.config.ts.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  SOFT_DELETE
+  STATUS_CHANGE
+  PROMOTION
+  PERIOD_REOPEN
+  EVIDENCE_UPLOAD
+  REPORT_EXPORT
+  /// Download of an evidence file: who read which personal document.
+  EVIDENCE_DOWNLOAD
+  /// Download of a report export: who read the personal data of which export.
+  REPORT_DOWNLOAD
+}
+
+// Audit log. Insert and read only: the migration adds a trigger that
+// rejects UPDATE, DELETE and TRUNCATE.
+model AuditLog {
+  id        String      @id @default(uuid())
+  userId    String      @map("user_id")
+  userRole  String      @map("user_role")
+  iesId     String?     @map("ies_id")
+  action    AuditAction
+  entity    String
+  entityId  String      @map("entity_id")
+  // Indexed for the student's "History" tab.
+  studentId String?     @map("student_id")
+  oldValue  Json?       @map("old_value")
+  newValue  Json?       @map("new_value")
+  reason    String?     @db.Text
+  sourceIp  String?     @map("source_ip")
+  createdAt DateTime    @default(now()) @map("created_at")
+
+  @@index([studentId, createdAt])
+  @@index([userId])
+  @@index([iesId])
+  @@index([entity, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model User {
+  id            String            @id
+  name          String
+  email         String            @unique
+  emailVerified Boolean           @default(false)
+  image         String?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @default(now()) @updatedAt
+  /// Role: ADMIN, SUPERVISOR, IES_OPERATOR or STUDENT (see src/common/enums/index.ts).
+  role          String            @default("STUDENT")
+  /// ACTIVE or INACTIVE (see UserStatus). An INACTIVE account cannot sign in.
+  status        String            @default("ACTIVE")
+  /// IES of an IES_OPERATOR (or of a STUDENT).
+  iesId         String?
+  /// Student record, for the STUDENT role.
+  studentId     String?           @unique
+  ies           Ies?              @relation(fields: [iesId], references: [id], onDelete: Restrict)
+  beneficiary   BeneficiaryIndex? @relation(fields: [studentId], references: [beneficiaryId], onDelete: Restrict)
+  sessions      Session[]
+  accounts      Account[]
+
+  // Back-relations of the program tables (no new columns in "user").
+  publishedGradingModels     GradingModelVersion[] @relation("GradingModelPublishedBy")
+  registeredIesGradingModels IesGradingModel[]     @relation("IesGradingModelRegisteredBy")
+  requestedPeriodClosures    PeriodIesConfig[]     @relation("PeriodClosureRequester")
+  reportExports              ReportExport[]
+
+  @@index([iesId])
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @default(now()) @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+/// Ed25519 keys better-auth signs the JWTs with (jwt plugin).
+model Jwks {
+  id         String    @id
+  publicKey  String
+  privateKey String
+  createdAt  DateTime
+  expiresAt  DateTime?
+  alg        String?
+  crv        String?
+
+  @@map("jwks")
+}
+
+// =============================================================================
+// Program data, part shared by every IES (Postgres schema "public").
+//
+// Multitenancy: one Postgres schema per IES (ies_<code>, see ies.schema_name).
+// "public" keeps what all the IES share: users and better-auth, audit log,
+// IES, programs, academic periods, grading models, rules and catalogs.
+// The scholarship holders' data (beneficiaries, tracking records, plans,
+// evidences, risk, alerts, tasks) lives in each IES schema:
+// prisma/tenant/schema.prisma.
+//
+// Conventions (same as audit_logs): camelCase fields mapped to snake_case
+// columns, plural table names, text ids with a generated UUID.
+// Rules Prisma cannot express (CHECK constraints, case-insensitive unique tax
+// id, the lock on published grading model versions, the consolidated views)
+// are in the SQL of the migrations 20261212190000_program_data and
+// 20261215000000_grading_rules.
+// =============================================================================
+
+// ---------- IES, programs and academic periods ----------
+
+enum IesStatus {
+  DRAFT
+  ACTIVE
+  INACTIVE
+}
+
+enum ProgramSchedule {
+  DAY
+  NIGHT
+  MIXED
+  VIRTUAL
+}
+
+enum PeriodStatus {
+  SCHEDULED
+  OPEN
+  CLOSED
+}
+
+/// Higher education institution (IES).
+model Ies {
+  id                    String    @id @default(uuid())
+  name                  String    @db.VarChar(200)
+  /// NIT. Stored in upper case; the migration also adds a unique index on
+  /// lower(tax_id), so the uniqueness ignores case.
+  taxId                 String    @unique @map("tax_id") @db.VarChar(30)
+  /// Postgres schema with the data of its beneficiaries, e.g. "ies_demo_active".
+  /// Null until the schema is created (scripts/migrate-tenants.ts).
+  schemaName            String?   @unique @map("schema_name") @db.VarChar(63)
+  contactInfo           Json?     @map("contact_info")
+  status                IesStatus @default(DRAFT)
+  /// When true, the IES_OPERATOR of this IES may configure its grading model.
+  delegatesGradingModel Boolean   @default(false) @map("delegates_grading_model")
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  users              User[]
+  programs           Program[]
+  periodConfigs      PeriodIesConfig[]
+  gradingModels      IesGradingModel[]
+  beneficiaryIndexes BeneficiaryIndex[]
+  riskPolicy         RiskPolicy?
+
+  @@index([name])
+  @@map("ies")
+}
+
+/// Academic program of an IES.
+model Program {
+  id                String          @id @default(uuid())
+  iesId             String          @map("ies_id")
+  name              String          @db.VarChar(200)
+  durationSemesters Int             @map("duration_semesters")
+  schedule          ProgramSchedule
+  active            Boolean         @default(true)
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  ies           Ies               @relation(fields: [iesId], references: [id], onDelete: Restrict)
+  gradingModels IesGradingModel[]
+
+  @@unique([iesId, name, schedule])
+  @@map("programs")
+}
+
+/// Academic period, common to every IES (e.g. 2026-1).
+model AcademicPeriod {
+  id                 String       @id @default(uuid())
+  code               String       @unique @db.VarChar(30)
+  startDate          DateTime     @map("start_date") @db.Timestamptz(3)
+  endDate            DateTime     @map("end_date") @db.Timestamptz(3)
+  /// Ordinary deadline to submit grades.
+  gradeDeadline      DateTime     @map("grade_deadline") @db.Timestamptz(3)
+  /// DateWindow[]: { name?, cutoffOrder?, startDate, endDate }.
+  gradeCutoffWindows Json         @default("[]") @map("grade_cutoff_windows")
+  /// DateWindow[]: self-report windows (March, June, September, December).
+  selfReportWindows  Json         @default("[]") @map("self_report_windows")
+  status             PeriodStatus @default(SCHEDULED)
+  createdAt          DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  iesConfigs        PeriodIesConfig[]
+  gradingModelsFrom IesGradingModel[] @relation("GradingModelFromPeriod")
+  gradingModelsTo   IesGradingModel[] @relation("GradingModelToPeriod")
+
+  @@index([status])
+  @@index([startDate])
+  @@map("academic_periods")
+}
+
+/// Exceptions of a period for one IES: extended deadline and closing.
+model PeriodIesConfig {
+  id                   String    @id @default(uuid())
+  periodId             String    @map("period_id")
+  iesId                String    @map("ies_id")
+  extendedDeadline     DateTime? @map("extended_deadline") @db.Timestamptz(3)
+  extensionReason      String?   @map("extension_reason") @db.Text
+  closed               Boolean   @default(false)
+  closedAt             DateTime? @map("closed_at") @db.Timestamptz(3)
+  closingReason        String?   @map("closing_reason") @db.Text
+  closureRequestedAt   DateTime? @map("closure_requested_at") @db.Timestamptz(3)
+  closureRequestedById String?   @map("closure_requested_by_id")
+  closureRequestReason String?   @map("closure_request_reason") @db.Text
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  period             AcademicPeriod @relation(fields: [periodId], references: [id], onDelete: Restrict)
+  ies                Ies            @relation(fields: [iesId], references: [id], onDelete: Restrict)
+  closureRequestedBy User?          @relation("PeriodClosureRequester", fields: [closureRequestedById], references: [id], onDelete: Restrict)
+
+  @@unique([periodId, iesId])
+  @@index([iesId])
+  @@map("period_ies_configs")
+}
+
+// ---------- Grading models (version B) ----------
+//
+// grading_models is the header; each change creates a grading_model_versions
+// row. A version has exactly one configuration, by model type:
+//   SINGLE_GRADE -> single_grade_configs (DIRECT, or AVERAGE of 2 to 5 grades)
+//   CUTOFFS      -> cutoff_configs (1 to 6 cutoffs)
+// grading_model_components holds the grades or cutoffs, with their weights.
+// ies_grading_models assigns a version to an IES (or one of its programs)
+// from one period until another.
+
+enum GradingModelType {
+  SINGLE_GRADE
+  CUTOFFS
+}
+
+enum SingleGradeMode {
+  DIRECT
+  AVERAGE
+}
+
+enum AverageType {
+  SIMPLE
+  WEIGHTED
+}
+
+/// How the IES reports each cutoff grade.
+enum CutoffGradeType {
+  WEIGHTED // each cutoff is graded on its own and weighed
+  CUMULATIVE // each cutoff reports the grade accumulated so far
+  PROGRESS // grade plus percentage of the semester completed
+}
+
+/// What happens with a cutoff that has no grade.
+enum MissingCutoffPolicy {
+  EXCLUDE
+  ZERO
+}
+
+enum Periodicity {
+  SEMIANNUAL
+  QUARTERLY
+  FOUR_MONTH
+  ANNUAL
+}
+
+enum EnglishMode {
+  NOT_APPLICABLE
+  CURRICULAR
+  EXTRACURRICULAR
+}
+
+enum GradingModelVersionStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+model GradingModel {
+  id        String           @id @default(uuid())
+  code      String           @unique @db.VarChar(50)
+  name      String           @db.VarChar(200)
+  modelType GradingModelType @map("model_type")
+  active    Boolean          @default(true)
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  versions GradingModelVersion[]
+
+  @@map("grading_models")
+}
+
+/// Created as DRAFT and published once its components are complete. A PUBLISHED
+/// version, its configuration and its components cannot be edited (triggers);
+/// only archived.
+model GradingModelVersion {
+  id                   String                    @id @default(uuid())
+  gradingModelId       String                    @map("grading_model_id")
+  version              Int
+  sourceVersionId      String?                   @map("source_version_id")
+  scaleMin             Decimal                   @map("scale_min") @db.Decimal(5, 2)
+  scaleMax             Decimal                   @map("scale_max") @db.Decimal(5, 2)
+  decimals             Int                       @default(1)
+  passingGrade         Decimal                   @map("passing_grade") @db.Decimal(5, 2)
+  riskThreshold        Decimal?                  @map("risk_threshold") @db.Decimal(5, 2)
+  periodicity          Periodicity
+  tracksAttendance     Boolean                   @default(false) @map("tracks_attendance")
+  minAttendancePct     Decimal?                  @map("min_attendance_pct") @db.Decimal(5, 2)
+  englishMode          EnglishMode               @default(NOT_APPLICABLE) @map("english_mode")
+  englishPassingGrade  Decimal?                  @map("english_passing_grade") @db.Decimal(5, 2)
+  tracksMerits         Boolean                   @default(false) @map("tracks_merits")
+  tracksFailedSubjects Boolean                   @default(false) @map("tracks_failed_subjects")
+  maxFailedSubjects    Int?                      @map("max_failed_subjects")
+  status               GradingModelVersionStatus @default(DRAFT)
+  publishedById        String?                   @map("published_by_id")
+  publishedAt          DateTime?                 @map("published_at") @db.Timestamptz(3)
+  createdAt            DateTime                  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  gradingModel    GradingModel          @relation(fields: [gradingModelId], references: [id], onDelete: Restrict)
+  sourceVersion   GradingModelVersion?  @relation("VersionSource", fields: [sourceVersionId], references: [id], onDelete: SetNull)
+  derivedVersions GradingModelVersion[] @relation("VersionSource")
+  publishedBy     User?                 @relation("GradingModelPublishedBy", fields: [publishedById], references: [id], onDelete: SetNull)
+
+  singleGradeConfig SingleGradeConfig?
+  cutoffConfig      CutoffConfig?
+  components        GradingModelComponent[]
+  assignments       IesGradingModel[]
+  promotionRules    PromotionRule[]
+  riskRules         RiskRule[]
+
+  @@unique([gradingModelId, version])
+  @@map("grading_model_versions")
+}
+
+/// Configuration of a SINGLE_GRADE version.
+model SingleGradeConfig {
+  versionId   String          @id @map("version_id")
+  mode        SingleGradeMode
+  /// DIRECT: 1. AVERAGE: 2 to 5.
+  gradeCount  Int             @map("grade_count")
+  averageType AverageType?    @map("average_type")
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  version GradingModelVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@map("single_grade_configs")
+}
+
+/// Configuration of a CUTOFFS version.
+model CutoffConfig {
+  versionId           String              @id @map("version_id")
+  /// 1 to 6, chosen for each IES (functional design, section 4.2).
+  cutoffCount         Int                 @map("cutoff_count")
+  gradeType           CutoffGradeType     @map("grade_type")
+  /// Only for PROGRESS: project the final grade from the progress.
+  projectProgress     Boolean?            @map("project_progress")
+  missingCutoffPolicy MissingCutoffPolicy @default(EXCLUDE) @map("missing_cutoff_policy")
+  createdAt           DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  version GradingModelVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@map("cutoff_configs")
+}
+
+/// A grade (SINGLE_GRADE) or a cutoff (CUTOFFS) of a version.
+model GradingModelComponent {
+  id        String   @id @default(uuid())
+  versionId String   @map("version_id")
+  /// 1 to 6, without gaps when the version is published.
+  position  Int
+  name      String   @db.VarChar(100)
+  weightPct Decimal? @map("weight_pct") @db.Decimal(5, 2)
+  required  Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  version GradingModelVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@unique([versionId, position])
+  @@map("grading_model_components")
+}
+
+/// Grading model version used by an IES (or one of its programs) from a period
+/// until another (null = still in force).
+model IesGradingModel {
+  id             String   @id @default(uuid())
+  iesId          String   @map("ies_id")
+  /// Null = every program of the IES.
+  programId      String?  @map("program_id")
+  versionId      String   @map("version_id")
+  fromPeriodId   String   @map("from_period_id")
+  toPeriodId     String?  @map("to_period_id")
+  reason         String?
+  registeredById String   @map("registered_by_id")
+  registeredAt   DateTime @default(now()) @map("registered_at") @db.Timestamptz(3)
+
+  ies          Ies                 @relation(fields: [iesId], references: [id], onDelete: Restrict)
+  program      Program?            @relation(fields: [programId], references: [id], onDelete: SetNull)
+  version      GradingModelVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  fromPeriod   AcademicPeriod      @relation("GradingModelFromPeriod", fields: [fromPeriodId], references: [id], onDelete: Restrict)
+  toPeriod     AcademicPeriod?     @relation("GradingModelToPeriod", fields: [toPeriodId], references: [id], onDelete: SetNull)
+  registeredBy User                @relation("IesGradingModelRegisteredBy", fields: [registeredById], references: [id], onDelete: Restrict)
+
+  // The migration recreates this index with NULLS NOT DISTINCT, so a null
+  // program_id cannot be repeated.
+  @@unique([iesId, programId, fromPeriodId])
+  @@index([versionId])
+  @@index([fromPeriodId])
+  @@index([toPeriodId])
+  @@map("ies_grading_models")
+}
+
+// ---------- Promotion and risk rules ----------
+
+enum RiskDimension {
+  ACADEMIC
+  WELLBEING
+  LIFE_PROJECT
+  CONDONATION
+  OVERALL
+}
+
+enum RiskLevel {
+  NO_DATA
+  MINIMAL
+  LOW
+  MODERATE
+  HIGH
+}
+
+/// Rule checked when a beneficiary is promoted. Null version = global rule.
+model PromotionRule {
+  id        String   @id @default(uuid())
+  versionId String?  @map("version_id")
+  indicator String   @db.VarChar(100)
+  operator  String   @db.VarChar(10)
+  value     Decimal  @db.Decimal(7, 2)
+  blocking  Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  version GradingModelVersion? @relation(fields: [versionId], references: [id], onDelete: SetNull)
+
+  @@index([versionId])
+  @@map("promotion_rules")
+}
+
+/// Rule of the risk semaphore. Null version = global rule.
+model RiskRule {
+  id        String        @id @default(uuid())
+  versionId String?       @map("version_id")
+  dimension RiskDimension
+  indicator String        @db.VarChar(100)
+  operator  String        @db.VarChar(10)
+  value     Decimal       @db.Decimal(7, 2)
+  level     RiskLevel
+  weight    Decimal?      @db.Decimal(5, 2)
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  version GradingModelVersion? @relation(fields: [versionId], references: [id], onDelete: SetNull)
+
+  @@index([versionId])
+  @@map("risk_rules")
+}
+
+/// One default configuration and at most one override per IES.
+model RiskPolicy {
+  scope     String   @id
+  iesId     String?  @unique @map("ies_id")
+  settings  Json
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  ies       Ies?     @relation(fields: [iesId], references: [id], onDelete: Cascade)
+
+  @@map("risk_policies")
+}
+
+/// Durable, coalescing work queue. A newer revision supersedes a pending one.
+model RiskJob {
+  iesId         String    @map("ies_id")
+  beneficiaryId String    @map("beneficiary_id")
+  periodId      String    @map("period_id")
+  revision      String    @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  isFinal       Boolean   @default(false) @map("is_final")
+  availableAt   DateTime  @default(now()) @map("available_at") @db.Timestamptz(3)
+  attempts      Int       @default(0)
+  lastError     String?   @map("last_error")
+  /// Set when the job ran out of attempts; queuing it again clears it.
+  failedAt      DateTime? @map("failed_at") @db.Timestamptz(3)
+
+  @@id([iesId, beneficiaryId, periodId])
+  @@index([availableAt])
+  @@map("risk_jobs")
+}
+
+// ---------- Catalogs ----------
+
+/// A version of the self-report questionnaire: the questions of the bank the
+/// administrator enabled. `questions` holds a full copy of them as published
+/// (text, options and scores), in the order shown, so a later change of the
+/// bank never alters a version already answered. Rows in an older format are
+/// read as legacy and cannot be answered. A new selection is a new version.
+model SelfReportForm {
+  id         String   @id @default(uuid())
+  version    Int      @unique
+  questions  Json
+  /// [{ trend, minimum }]: the lowest average of each trend. Null until a
+  /// scoring is approved; without it no trend can be calculated.
+  trendBands Json?    @map("trend_bands")
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("self_report_forms")
+}
+
+enum SelfReportResponseType {
+  FREQUENCY
+  INTENSITY
+  BINARY
+  OPEN_TEXT
+}
+
+/// Bank of preset self-report questions (Q01 to Q26). The API reads it but
+/// never edits it: the administrator only chooses which ones a version uses.
+model SelfReportQuestion {
+  id                String                 @id @default(uuid())
+  code              String                 @unique @db.VarChar(20)
+  text              String                 @db.VarChar(500)
+  responseType      SelfReportResponseType @map("response_type")
+  /// Default of the versions that include it; a version keeps its own copy.
+  required          Boolean                @default(true)
+  /// Whether its answer counts in the average that gives the trend.
+  scored            Boolean                @default(true)
+  displayOrder      Int                    @unique @map("display_order")
+  /// Shown only when this option of another question is chosen (Q18 after "Sí" in Q17).
+  conditionOptionId String?                @map("condition_option_id")
+  createdAt         DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  options         SelfReportOption[]
+  conditionOption SelfReportOption?  @relation("SelfReportQuestionCondition", fields: [conditionOptionId], references: [id], onDelete: Restrict)
+
+  @@index([conditionOptionId])
+  @@map("self_report_questions")
+}
+
+/// The options a closed question accepts. `score` is its value in the average;
+/// null until a scoring is approved.
+model SelfReportOption {
+  id           String   @id @default(uuid())
+  questionId   String   @map("question_id")
+  label        String   @db.VarChar(100)
+  value        String   @db.VarChar(50)
+  score        Decimal? @db.Decimal(5, 2)
+  displayOrder Int      @map("display_order")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  question     SelfReportQuestion   @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  conditionFor SelfReportQuestion[] @relation("SelfReportQuestionCondition")
+
+  @@unique([questionId, value])
+  @@unique([questionId, displayOrder])
+  /// Target of the composite FK of the answers: an option of that question.
+  @@unique([questionId, id])
+  @@map("self_report_options")
+}
+
+/// Activities a beneficiary may choose for the condonation plan.
+model ActivityCatalogItem {
+  id        String   @id @default(uuid())
+  name      String   @unique @db.VarChar(200)
+  /// The "Other" option: the beneficiary describes the activity.
+  isOther   Boolean  @default(false) @map("is_other")
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("activity_catalog")
+}
+
+// ---------- Beneficiary index ----------
+
+/// One row per beneficiary of any IES: keeps the document number unique
+/// across all the IES and says in which IES schema the beneficiary lives.
+/// user.studentId holds the same beneficiary id.
+model BeneficiaryIndex {
+  documentNumber String   @id @map("document_number") @db.VarChar(30)
+  iesId          String   @map("ies_id")
+  /// Id of the beneficiary inside the schema of its IES.
+  beneficiaryId  String   @unique @map("beneficiary_id")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  ies  Ies   @relation(fields: [iesId], references: [id], onDelete: Restrict)
+  user User?
+
+  @@index([iesId])
+  @@map("beneficiary_index")
+}
+
+/// Asynchronous report exports (ReportsDao reads and writes them with raw SQL).
+model ReportExport {
+  id         String    @id
+  ownerId    String    @map("owner_id")
+  ownerRole  String    @map("owner_role")
+  filters    Json
+  status     String    @default("PENDING")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  startedAt  DateTime? @map("started_at") @db.Timestamptz(6)
+  finishedAt DateTime? @map("finished_at") @db.Timestamptz(6)
+  rowCount   Int?      @map("row_count")
+  leaseId    String?   @map("lease_id")
+
+  attempts    Int      @default(0)
+  availableAt DateTime @default(now()) @map("available_at") @db.Timestamptz(6)
+
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([ownerId, createdAt(sort: Desc)], map: "report_exports_owner")
+  @@index([status, availableAt], map: "report_exports_pending")
+  @@map("report_exports")
+}
+
+/// Attempts of the sign-in limit while Redis is down.
+model LoginAttempt {
+  key String
+  at  DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([key, at])
+  @@ignore
+  @@map("login_attempts")
+}
+
+model IdempotencyKey {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  scope        String
+  userId       String   @map("user_id")
+  operation    String
+  key          String   @db.Uuid
+  requestHash  String   @map("request_hash")
+  status       String   @default("PROCESSING")
+  responseCode Int?     @map("response_code")
+  response     Json?
+  progress     Json     @default("{}")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+  expiresAt    DateTime @map("expires_at") @db.Timestamptz(3)
+
+  @@unique([scope, userId, operation, key])
+  @@index([expiresAt])
+  @@map("idempotency_keys")
+}

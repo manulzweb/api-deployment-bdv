@@ -1,0 +1,619 @@
+import { TenantTransactionRunner } from '../src/common/ports/tenant-transaction-runner.js';
+import { PromotionDao } from '../src/modules/promotions/dao/promotion.dao.js';
+import { ImprovementService } from '../src/modules/promotions/services/improvement.service.js';
+import { execFileSync } from 'node:child_process';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+import {
+  ConflictException,
+  type INestApplicationContext,
+  NotFoundException,
+} from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { Test } from '@nestjs/testing';
+import { memoryAdapter } from 'better-auth/adapters/memory';
+import pg from 'pg';
+import {
+  GenericContainer,
+  Wait,
+  type StartedTestContainer,
+} from 'testcontainers';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  BeneficiaryStatus,
+  EnglishMode,
+  PromotionClassification,
+  PromotionExceptionStatus,
+  PromotionResult,
+  RuleOperator,
+} from '../src/common/enums/index.js';
+import { CommonModule } from '../src/common/common.module.js';
+import { PrismaModule } from '../src/database/prisma.module.js';
+import { AcademicPeriodsModule } from '../src/modules/academic-periods/academic-periods.module.js';
+import { AcademicPeriodsService } from '../src/modules/academic-periods/services/academic-periods.service.js';
+import { PeriodLifecycleService } from '../src/modules/academic-periods/services/period-lifecycle.service.js';
+import { AcademicTrackingModule } from '../src/modules/academic-tracking/academic-tracking.module.js';
+import { TrackingEventsListener } from '../src/modules/academic-tracking/listeners/tracking-events.listener.js';
+import { TrackingConsolidatedService } from '../src/modules/academic-tracking/services/tracking-consolidated.service.js';
+import { TrackingCutoffGradesService } from '../src/modules/academic-tracking/services/tracking-cutoff-grades.service.js';
+import { TrackingMetricsService } from '../src/modules/academic-tracking/services/tracking-metrics.service.js';
+import { TrackingWorkflowService } from '../src/modules/academic-tracking/services/tracking-workflow.service.js';
+import { AuditModule } from '../src/modules/audit/audit.module.js';
+import type { AuthConfig } from '../src/modules/auth/config/auth.config.js';
+import { createBetterAuth } from '../src/modules/auth/config/better-auth.config.js';
+import { PasswordResetHooks } from '../src/modules/auth/config/password-reset-hooks.js';
+import { AuthModule } from '../src/modules/auth/index.js';
+import { BeneficiariesModule } from '../src/modules/beneficiaries/beneficiaries.module.js';
+import { GradingModelsModule } from '../src/modules/grading-models/grading-models.module.js';
+import { GRADING_MODEL_TEMPLATES } from '../src/modules/grading-models/rules/grading-model-templates.js';
+import { GradingModelAssignmentsService } from '../src/modules/grading-models/services/grading-model-assignments.service.js';
+import { GradingModelPublicationService } from '../src/modules/grading-models/services/grading-model-publication.service.js';
+import { GradingModelsService } from '../src/modules/grading-models/services/grading-models.service.js';
+import { IesModule } from '../src/modules/ies/ies.module.js';
+import { MailModule } from '../src/modules/mail/mail.module.js';
+import { ProgramsModule } from '../src/modules/programs/programs.module.js';
+import { PromotionsModule } from '../src/modules/promotions/promotions.module.js';
+import { PromotionEventsListener } from '../src/modules/promotions/listeners/promotion-events.listener.js';
+import { PromotionEvaluationsService } from '../src/modules/promotions/services/promotion-evaluations.service.js';
+import { PromotionExceptionsService } from '../src/modules/promotions/services/promotion-exceptions.service.js';
+import { PromotionExecutionService } from '../src/modules/promotions/services/promotion-execution.service.js';
+import { SelfReportsModule } from '../src/modules/self-reports/self-reports.module.js';
+import { RiskEngine } from '../src/modules/risk/services/risk-engine.service.js';
+import { RiskOverviewModule } from '../src/modules/risk/risk-overview.module.js';
+import { RiskOverviewService } from '../src/modules/risk/services/risk-overview.service.js';
+import { RiskService } from '../src/modules/risk/services/risk.service.js';
+import { PromotionRiskEvaluator } from '../src/common/ports/promotion-risk-evaluator.js';
+import { adminUser, operatorOf } from './support/users.js';
+
+const ROOT = resolve(import.meta.dirname, '..');
+const PRISMA_CLI = createRequire(import.meta.url).resolve(
+  'prisma/build/index.js',
+);
+const SETUP_TIMEOUT = 300_000;
+
+const IES_ID = 'ies-promo-int';
+const IES_SCHEMA = 'ies_promo_int';
+const PROGRAM_ID = 'prog-promo-int';
+const BEN_ADVANCE_ID = 'ben-promo-advance';
+const BEN_GRAD_ID = 'ben-promo-grad';
+const BEN_EXCEPTION_ID = 'ben-promo-exception';
+
+describe('Promotions on Postgres (integration)', () => {
+  let container: StartedTestContainer;
+  let databaseUrl: string;
+  let db: pg.Pool;
+  let app: INestApplicationContext;
+
+  let periods: AcademicPeriodsService;
+  let lifecycle: PeriodLifecycleService;
+  let gradingModels: GradingModelsService;
+  let publication: GradingModelPublicationService;
+  let assignments: GradingModelAssignmentsService;
+  let trackingListener: TrackingEventsListener;
+  let consolidatedTracking: TrackingConsolidatedService;
+  let cutoffs: TrackingCutoffGradesService;
+  let metrics: TrackingMetricsService;
+  let workflow: TrackingWorkflowService;
+  let promotionListener: PromotionEventsListener;
+  let evaluations: PromotionEvaluationsService;
+  let exceptions: PromotionExceptionsService;
+  let execution: PromotionExecutionService;
+
+  const admin = { ...adminUser, id: randomUUID() };
+  const operator = { ...operatorOf(IES_ID), id: randomUUID() };
+
+  function run(args: string[]): void {
+    execFileSync(process.execPath, args, {
+      cwd: ROOT,
+      stdio: 'pipe',
+      env: { ...process.env, NODE_ENV: 'test', DATABASE_URL: databaseUrl },
+    });
+  }
+
+  beforeAll(async () => {
+    const password = randomBytes(16).toString('hex');
+    container = await new GenericContainer('postgres:16-alpine')
+      .withEnvironment({ POSTGRES_PASSWORD: password })
+      .withExposedPorts(5432)
+      .withWaitStrategy(
+        Wait.forLogMessage('database system is ready to accept connections', 2),
+      )
+      .start();
+    databaseUrl = `postgres://postgres:${password}@${container.getHost()}:${container.getMappedPort(5432)}/postgres`;
+    db = new pg.Pool({ connectionString: databaseUrl });
+
+    run([PRISMA_CLI, 'migrate', 'deploy']);
+
+    await db.query(
+      `INSERT INTO public.ies (id, name, tax_id, schema_name, status, updated_at)
+       VALUES ($1, 'Promo Int IES', '888000111-1', $2, 'DRAFT', now())`,
+      [IES_ID, IES_SCHEMA],
+    );
+    await db.query(
+      `INSERT INTO public.programs (id, ies_id, name, duration_semesters, schedule, updated_at)
+       VALUES ($1, $2, 'Systems Engineering', 4, 'DAY', now())`,
+      [PROGRAM_ID, IES_ID],
+    );
+    await db.query(
+      `INSERT INTO public."user"
+         (id, name, email, "emailVerified", role, "iesId", status, "createdAt", "updatedAt")
+       VALUES
+         ($1, 'Promo Admin', 'promo-admin@example.com', true, 'ADMIN', null, 'ACTIVE', now(), now()),
+         ($2, 'Promo Operator', 'promo-op@example.com', true, 'IES_OPERATOR', $3, 'ACTIVE', now(), now())`,
+      [admin.id, operator.id, IES_ID],
+    );
+
+    run(['scripts/migrate-tenants.ts']);
+
+    await db.query(
+      `INSERT INTO ${IES_SCHEMA}.beneficiaries
+         (id, full_name, document_number, email, phone, origin_school, program_id, current_semester, admission_date, cohort_year, status, updated_at)
+       VALUES
+         ($1, 'Advance Student', 'PRM-INT-1', 'adv@example.com', '3001112233', 'School A', $4, 2, '2026-02-01', 2026, 'ACTIVE', now()),
+         ($2, 'Graduating Student', 'PRM-INT-2', 'grad@example.com', '3001112244', 'School B', $4, 4, '2024-02-01', 2024, 'ACTIVE', now()),
+         ($3, 'Exception Student', 'PRM-INT-3', 'exc@example.com', '3001112255', 'School C', $4, 1, '2026-02-01', 2026, 'ACTIVE', now())`,
+      [BEN_ADVANCE_ID, BEN_GRAD_ID, BEN_EXCEPTION_ID, PROGRAM_ID],
+    );
+
+    const authConfig: AuthConfig = {
+      baseURL: 'http://localhost:3003',
+      secret: randomBytes(32).toString('hex'),
+      databaseUrl,
+      trustedOrigins: ['http://localhost:3003'],
+      jwtIssuer: 'http://localhost:3003',
+      jwtAudience: 'http://localhost:3003',
+    };
+    const hooks = new PasswordResetHooks();
+    const auth = createBetterAuth(
+      authConfig,
+      memoryAdapter({
+        user: [],
+        session: [],
+        account: [],
+        verification: [],
+        jwks: [],
+        rateLimit: [],
+      }),
+      hooks,
+    );
+
+    const moduleRef = await Test.createTestingModule({
+      imports: [
+        ConfigModule.forRoot({
+          isGlobal: true,
+          ignoreEnvFile: true,
+          skipProcessEnv: true,
+          load: [() => ({ NODE_ENV: 'test', DATABASE_URL: databaseUrl })],
+        }),
+        PrismaModule,
+        CommonModule,
+        MailModule,
+        AuditModule,
+        AuthModule.forRoot({
+          config: authConfig,
+          auth,
+          passwordResetHooks: hooks,
+        }),
+        IesModule,
+        ProgramsModule,
+        AcademicPeriodsModule,
+        GradingModelsModule,
+        AcademicTrackingModule,
+        BeneficiariesModule,
+        SelfReportsModule,
+        PromotionsModule,
+        RiskOverviewModule,
+      ],
+    }).compile();
+
+    app = await moduleRef.init();
+    periods = app.get(AcademicPeriodsService);
+    lifecycle = app.get(PeriodLifecycleService);
+    gradingModels = app.get(GradingModelsService);
+    publication = app.get(GradingModelPublicationService);
+    assignments = app.get(GradingModelAssignmentsService);
+    trackingListener = app.get(TrackingEventsListener);
+    consolidatedTracking = app.get(TrackingConsolidatedService);
+    cutoffs = app.get(TrackingCutoffGradesService);
+    metrics = app.get(TrackingMetricsService);
+    workflow = app.get(TrackingWorkflowService);
+    promotionListener = app.get(PromotionEventsListener);
+    evaluations = app.get(PromotionEvaluationsService);
+    exceptions = app.get(PromotionExceptionsService);
+    execution = app.get(PromotionExecutionService);
+  }, SETUP_TIMEOUT);
+
+  afterAll(async () => {
+    await app?.close();
+    await db?.end();
+    await container?.stop();
+  });
+
+  it('persists promotion evaluations on period close, enforces tenant CHECK constraints, promotes and graduates, and logs audit rows', async () => {
+    const period1 = await periods.create(
+      {
+        code: 'PRM-INT-2027-1',
+        startDate: new Date('2027-01-15T05:00:00Z'),
+        endDate: new Date('2027-06-30T23:59:59-05:00'),
+        gradeDeadline: new Date('2027-07-15T23:59:59-05:00'),
+        gradeCutoffWindows: [],
+        selfReportWindows: [],
+      },
+      admin,
+    );
+
+    const period2 = await periods.create(
+      {
+        code: 'PRM-INT-2027-2',
+        startDate: new Date('2027-08-01T05:00:00Z'),
+        endDate: new Date('2027-12-15T23:59:59-05:00'),
+        gradeDeadline: new Date('2027-12-20T23:59:59-05:00'),
+        gradeCutoffWindows: [],
+        selfReportWindows: [],
+      },
+      admin,
+    );
+
+    const m1 = GRADING_MODEL_TEMPLATES.find((item) => item.key === 'M1');
+    if (!m1) throw new Error('M1 template missing');
+    const createdModel = await gradingModels.create(
+      {
+        ...structuredClone(m1.body),
+        code: 'PRM_INT_M1',
+        englishMode: EnglishMode.NOT_APPLICABLE,
+        promotionRules: [
+          {
+            indicator: 'finalGrade',
+            operator: RuleOperator.GTE,
+            value: 3,
+            blocking: true,
+          },
+        ],
+      },
+      admin,
+    );
+    const published = await publication.publish(createdModel.version.id, admin);
+    await assignments.assign(
+      IES_ID,
+      {
+        versionId: published.version.id,
+        fromPeriodId: period1.id,
+        programId: null,
+        reason: 'Integration test assignment',
+      },
+      admin,
+    );
+
+    await lifecycle.open(period1.id, admin);
+    await trackingListener.waitForPending();
+
+    const records = await consolidatedTracking.findAll(
+      { periodId: period1.id, page: 1, limit: 10 },
+      operator,
+    );
+    expect(records.data).toHaveLength(3);
+
+    for (const item of records.data) {
+      const passing = item.record.beneficiaryId !== BEN_EXCEPTION_ID;
+      for (const comp of item.components) {
+        await cutoffs.upsertCutoffGrade(
+          item.record.id,
+          {
+            componentId: comp.id,
+            grade: passing ? 4.2 : 2.1,
+            gradedOn: '2027-03-10',
+            notGraded: false,
+            submit: true,
+            ...(passing ? {} : { observations: 'Requires recovery support.' }),
+          },
+          operator,
+        );
+      }
+      await metrics.updateMetrics(
+        item.record.id,
+        { observations: 'Complete semester tracking.' },
+        operator,
+      );
+      await workflow.requestClosure(item.record.id, operator);
+      await workflow.close(item.record.id, admin);
+    }
+
+    // Close period 1 -> PromotionEventsListener computes evaluations automatically.
+    await lifecycle.close(
+      period1.id,
+      { reason: 'End of academic period.' },
+      admin,
+    );
+    await promotionListener.waitForPending();
+
+    const evalPage = await evaluations.findAll(
+      { periodId: period1.id, page: 1, limit: 10 },
+      operator,
+    );
+    expect(evalPage.data).toHaveLength(3);
+
+    const advEval = evalPage.data.find(
+      (item) => item.evaluation.beneficiaryId === BEN_ADVANCE_ID,
+    );
+    const exceptionEval = evalPage.data.find(
+      (item) => item.evaluation.beneficiaryId === BEN_EXCEPTION_ID,
+    );
+    expect(exceptionEval?.evaluation.computedClassification).toBe(
+      PromotionClassification.NOT_ELIGIBLE,
+    );
+
+    const exceptionItem = await exceptions.request(
+      {
+        evaluationId: exceptionEval!.evaluation.id,
+        reason: 'Hospitalization documented by welfare office.',
+      },
+      operator,
+    );
+    const approvedException = await exceptions.approve(
+      exceptionItem.exception.id,
+      { comment: 'Approved by committee.' },
+      admin,
+    );
+    expect(approvedException.exception.status).toBe(
+      PromotionExceptionStatus.APPROVED,
+    );
+
+    // Execute bulk promotion in period 1 (period 2 still SCHEDULED).
+    const execResult = await execution.execute(
+      { periodId: period1.id, iesId: IES_ID },
+      admin,
+    );
+    expect(execResult.executedCount).toBe(3);
+    expect(execResult.promotedCount).toBe(2);
+    expect(execResult.exceptionApprovedCount).toBe(1);
+    expect(execResult.graduatedCount).toBe(1);
+    expect(execResult.nextTrackingRecordsCreatedCount).toBe(0);
+
+    // Verify Postgres public.v_promotions consolidated view & beneficiary rows.
+    const promoList = await execution.findAll(
+      { periodId: period1.id, page: 1, limit: 10 },
+      admin,
+    );
+    expect(promoList.data).toHaveLength(3);
+    const advPromo = promoList.data.find(
+      (p) => p.promotion.beneficiaryId === BEN_ADVANCE_ID,
+    );
+    expect(advPromo?.promotion.previousSemester).toBe(2);
+    expect(advPromo?.promotion.newSemester).toBe(3);
+    expect(advPromo?.promotion.result).toBe(PromotionResult.PROMOTED);
+
+    const gradPromo = promoList.data.find(
+      (p) => p.promotion.beneficiaryId === BEN_GRAD_ID,
+    );
+    expect(gradPromo?.beneficiaryStatus).toBe(BeneficiaryStatus.GRADUATED);
+    expect(gradPromo?.graduated).toBe(true);
+
+    // Verify Postgres CHECK constraint rejects unreasoned rejection on new insert directly.
+    await expect(
+      db.query(
+        `INSERT INTO ${IES_SCHEMA}.promotion_exceptions
+           (id, evaluation_id, beneficiary_id, period_id, reason, status, requested_by_id, reviewed_by_id, reviewed_at, updated_at)
+         VALUES ($1, $2, $3, $4, 'Test', 'REJECTED', $5, $5, now(), now())`,
+        [
+          randomUUID(),
+          advEval!.evaluation.id,
+          BEN_ADVANCE_ID,
+          period2.id,
+          operator.id,
+        ],
+      ),
+    ).rejects.toMatchObject({ code: '23514' });
+
+    // Verify opening period 2 generates tracking records only for non-graduated active students.
+    await lifecycle.open(period2.id, admin);
+    await trackingListener.waitForPending();
+    const period2Records = await consolidatedTracking.findAll(
+      { periodId: period2.id, page: 1, limit: 10 },
+      operator,
+    );
+    expect(period2Records.data).toHaveLength(2);
+
+    const held = await app.get(TenantTransactionRunner).run(IES_ID, (tx) =>
+      app.get(PromotionDao).createPromotionInIes(
+        IES_ID,
+        {
+          beneficiaryId: BEN_ADVANCE_ID,
+          periodId: period2.id,
+          trackingRecordId: null,
+          previousSemester: 3,
+          newSemester: 3,
+          result: PromotionResult.NOT_PROMOTED,
+          evaluatedRules: [],
+          notes: null,
+          registeredById: operator.id,
+          approvedById: null,
+        },
+        tx,
+      ),
+    );
+    expect(
+      await app.get(ImprovementService).read(held.id, operator),
+    ).toMatchObject({
+      id: held.id,
+      status: 'OPEN',
+      alertId: held.id,
+      semester: 3,
+      assigneeId: operator.id,
+    });
+
+    // Duplicate single execution triggers 409 Conflict cleanly.
+    await expect(
+      execution.execute(
+        {
+          periodId: period1.id,
+          iesId: IES_ID,
+          beneficiaryIds: [BEN_ADVANCE_ID],
+        },
+        admin,
+      ),
+    ).rejects.toThrow(ConflictException);
+  });
+
+  it('assesses and alerts a student not promoted in an already closed period', async () => {
+    const { rows: updated } = await db.query<{ period_id: string }>(
+      `UPDATE ${IES_SCHEMA}.promotions SET result = 'NOT_PROMOTED', new_semester = previous_semester
+       WHERE beneficiary_id = $1 RETURNING period_id`,
+      [BEN_EXCEPTION_ID],
+    );
+    const periodId = updated[0]?.period_id ?? '';
+
+    await app.get(TenantTransactionRunner).run(IES_ID, (tx) =>
+      app.get(PromotionRiskEvaluator).evaluatePromotionRisk(
+        {
+          iesId: IES_ID,
+          beneficiaryId: BEN_EXCEPTION_ID,
+          periodId,
+          promotionId: 'promotion',
+          trackingRecordId: null,
+          result: PromotionResult.NOT_PROMOTED,
+          previousSemester: 1,
+          newSemester: 1,
+        },
+        tx,
+      ),
+    );
+
+    const { rows } = await db.query(
+      `SELECT a.status::text, a.reason, r.level::text, r.period_id
+       FROM ${IES_SCHEMA}.alerts a
+       JOIN ${IES_SCHEMA}.risk_assessments r ON r.id = a.risk_assessment_id
+       WHERE a.beneficiary_id = $1 AND a.alert_type = 'RISK_ESCALATION'
+         AND a.status = 'OPEN'`,
+      [BEN_EXCEPTION_ID],
+    );
+    expect(rows).toEqual([
+      {
+        status: 'OPEN',
+        level: 'HIGH',
+        reason: 'Overall risk is HIGH. Beneficiary was not promoted.',
+        period_id: periodId,
+      },
+    ]);
+  });
+
+  it('keeps an alert a person closed until a new critical reason appears', async () => {
+    const { rows: promotions } = await db.query<{ period_id: string }>(
+      `SELECT period_id FROM ${IES_SCHEMA}.promotions
+       WHERE beneficiary_id = $1 AND result = 'NOT_PROMOTED'`,
+      [BEN_EXCEPTION_ID],
+    );
+    const target = {
+      iesId: IES_ID,
+      beneficiaryId: BEN_EXCEPTION_ID,
+      periodId: promotions[0]?.period_id ?? '',
+    };
+    await db.query(
+      `UPDATE ${IES_SCHEMA}.alerts
+       SET status = 'CLOSED', closed_at = now(), closing_reason = 'Handled'
+       WHERE beneficiary_id = $1 AND status = 'OPEN'`,
+      [BEN_EXCEPTION_ID],
+    );
+    await db.query(
+      `INSERT INTO public.self_report_forms (id, version, questions)
+       VALUES ('promo-form', 1, '[]')`,
+    );
+    const report = (id: string, window: string, trend: string) =>
+      db.query(
+        `INSERT INTO ${IES_SCHEMA}.self_reports
+           (id, beneficiary_id, period_id, form_id, window_name, trend)
+         VALUES ($1, $2, $3, 'promo-form', $4, $5)`,
+        [id, BEN_EXCEPTION_ID, target.periodId, window, trend],
+      );
+    const openReasons = async () => {
+      const { rows } = await db.query<{ reason: string }>(
+        `SELECT reason FROM ${IES_SCHEMA}.alerts
+         WHERE beneficiary_id = $1 AND status = 'OPEN'`,
+        [BEN_EXCEPTION_ID],
+      );
+      return rows.map((row) => row.reason);
+    };
+    const engine = app.get(RiskEngine);
+
+    // A new assessment with the same reasons does not reopen it.
+    await report('promo-neutral', 'March', 'NEUTRAL');
+    await engine.recalculateClosed(target);
+    expect(await openReasons()).toEqual([]);
+
+    await report('promo-on-alert', 'June', 'ON_ALERT');
+    await engine.recalculateClosed(target);
+    expect(await openReasons()).toEqual([
+      'Overall risk is HIGH. Self-report is ON_ALERT. Beneficiary was not promoted.',
+    ]);
+  });
+
+  it('keeps one alert and its history while the risk escalates', async () => {
+    const beneficiaryId = 'ben-promo-history';
+    await db.query(
+      `INSERT INTO ${IES_SCHEMA}.beneficiaries
+         (id, full_name, document_number, email, phone, origin_school, program_id, current_semester, admission_date, cohort_year, status, updated_at)
+       VALUES ($1, 'History Student', 'PRM-INT-4', 'hist@example.com', '3001112266', 'School D', $2, 1, '2026-02-01', 2026, 'ACTIVE', now())`,
+      [beneficiaryId, PROGRAM_ID],
+    );
+    const { rows: periodRows } = await db.query<{ id: string }>(
+      `SELECT id FROM public.academic_periods WHERE code = 'PRM-INT-2027-1'`,
+    );
+    const periodId = periodRows[0]?.id ?? '';
+    await db.query(
+      `INSERT INTO public.self_report_forms (id, version, questions)
+       VALUES ('promo-form', 1, '[]') ON CONFLICT DO NOTHING`,
+    );
+    const report = (window: string, trend: string) =>
+      db.query(
+        `INSERT INTO ${IES_SCHEMA}.self_reports
+           (id, beneficiary_id, period_id, form_id, window_name, trend)
+         VALUES ($1, $2, $3, 'promo-form', $4, $5)`,
+        [randomUUID(), beneficiaryId, periodId, window, trend],
+      );
+    const alerts = async () => {
+      const { rows } = await db.query<{ id: string; pending: boolean }>(
+        `SELECT id, notified_at IS NULL AS pending FROM ${IES_SCHEMA}.alerts
+         WHERE beneficiary_id = $1`,
+        [beneficiaryId],
+      );
+      return rows;
+    };
+    const engine = app.get(RiskEngine);
+    const target = { iesId: IES_ID, beneficiaryId, periodId };
+
+    await report('March', 'NEUTRAL');
+    await engine.recalculateClosed(target);
+    const [opened] = await alerts();
+    expect(opened?.pending).toBe(true);
+    await db.query(
+      `UPDATE ${IES_SCHEMA}.alerts SET notified_at = now() WHERE id = $1`,
+      [opened?.id],
+    );
+
+    await report('June', 'ON_ALERT');
+    await engine.recalculateClosed(target);
+
+    expect(await alerts()).toEqual([{ id: opened?.id, pending: true }]);
+    const overview = app.get(RiskOverviewService);
+    const page = { page: 1, limit: 20 };
+    const history = await overview.history(opened?.id ?? '', page, operator);
+    expect(history.data.map((entry) => entry.level)).toEqual([
+      'MODERATE',
+      'HIGH',
+    ]);
+    const outsider = operatorOf('another-ies');
+    await expect(
+      overview.history(opened?.id ?? '', page, outsider),
+    ).rejects.toThrow(NotFoundException);
+    await expect(
+      app.get(RiskService).current(beneficiaryId, periodId, outsider),
+    ).rejects.toThrow(NotFoundException);
+
+    await overview.close(opened?.id ?? '', 'Interview held', operator);
+    const closed = await overview.history(opened?.id ?? '', page, operator);
+    expect(closed.data.at(-1)).toMatchObject({
+      level: 'HIGH',
+      reason: 'Interview held',
+    });
+  });
+});

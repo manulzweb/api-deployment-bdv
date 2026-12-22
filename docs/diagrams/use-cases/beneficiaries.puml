@@ -1,0 +1,45 @@
+@startuml
+' Rama feature/mvp-pendientes, commit 1fb824f59b169f6f4a853d5e63c681632dc1bb45
+left to right direction
+actor ADMIN
+actor SUPERVISOR
+actor IES_OPERATOR
+actor "Promocion" as PROMO
+actor "Estudiante" as STU
+rectangle Beneficiarios {
+  usecase "UC-040 Registrar" as U40
+  usecase "UC-041 Listar" as U41
+  usecase "UC-042 Ver detalle" as U42
+  usecase "UC-043 Actualizar datos" as U43
+  usecase "UC-044 Corregir matricula" as U44
+  usecase "UC-045 Cambiar estado" as U45
+  usecase "UC-046 Revertir perdida" as U46
+  usecase "UC-047 Aplicar promocion" as U47
+  usecase "UC-048 Revisar libro" as U48
+  usecase "UC-049 Importar" as U49
+  usecase "UC-050 Cuenta e invitacion" as U50
+}
+ADMIN -- U40
+ADMIN -- U41
+ADMIN -- U42
+ADMIN -- U43
+ADMIN -- U44
+ADMIN -- U45
+ADMIN -- U46
+ADMIN -- U48
+ADMIN -- U49
+IES_OPERATOR -- U40
+IES_OPERATOR -- U41
+IES_OPERATOR -- U42
+IES_OPERATOR -- U43
+IES_OPERATOR -- U45
+IES_OPERATOR -- U48
+IES_OPERATOR -- U49
+SUPERVISOR -- U41
+SUPERVISOR -- U42
+SUPERVISOR -- U46
+PROMO -- U47
+STU -- U50
+U40 ..> U50 : <<include>>
+U49 ..> U40 : <<include>>
+@enduml

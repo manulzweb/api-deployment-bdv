@@ -1,0 +1,13 @@
+# feature/report-files-volume
+
+- Los archivos de las exportaciones de reportes ya no se guardan en PostgreSQL (`report_exports.file_data`, `bytea`): se escriben en una carpeta privada del servidor (`REPORT_STORAGE_DIR`, por defecto `report-files`; volumen `report_data` en `docker-compose.yml`). Los datos de los estudiantes no quedan en la base ni en sus respaldos.
+- Puerto `ReportFileStorage` (`common/ports/report-file-storage.ts`) y `LocalReportFileStorage` (`modules/storage`): el nombre del archivo es el id de la exportación, sin rutas controladas por el usuario; carpeta `0700` y archivo `0600`; escritura a un archivo temporal que se renombra al terminar; no sigue enlaces simbólicos.
+- El runner escribe el archivo y marca `READY` de forma coherente: si falla la escritura no queda `READY`; si falla el cambio de estado o la bitácora, se borra el archivo. Se mantienen el tope `REPORT_MAX_ROWS`, los reintentos, el arrendamiento y la bitácora.
+- La descarga hace stream desde el disco (dueño, rol e IES revalidados; `REPORT_DOWNLOAD` con el SHA-256 del archivo) y, cuando la respuesta termina (`finish`), borra el archivo y marca la exportación `DELIVERED`. Si la conexión se corta antes, el archivo se conserva hasta las 24 h. Una segunda descarga responde `410 Report already downloaded.`; la de otro usuario sigue respondiendo `404`.
+- Estado nuevo `DELIVERED` (en lugar de reutilizar `EXPIRED`): distingue lo que se entregó de lo que caducó sin descargarse, y la respuesta `410` puede decirlo.
+- El worker borra del disco los archivos vencidos y barre los huérfanos (sin exportación `READY` y de más de 20 minutos) al arrancar y cada hora; un error de borrado se registra sin datos personales y no detiene al worker.
+- Migración `20261222130000_report_files_volume`: marca `EXPIRED` las exportaciones `READY` antiguas, elimina `file_data` y añade `DELIVERED` al CHECK de `status`.
+- Contrato: `GET /report-exports/:id/file` puede responder `410`; el estado `DELIVERED` se añade al enum de `status`. `docs/openapi.json` regenerado.
+- Configuración: variable `REPORT_STORAGE_DIR` (validada al arrancar, en `.env.example` y en `docker-compose.yml`); volumen `report_data`; el `Dockerfile` crea `/app/report-files` con dueño `node`.
+- Límite conocido: con varias réplicas el volumen debe ser compartido; si no, el archivo solo está en la réplica que lo generó. BullMQ y Redis para la cola siguen como deuda técnica (F-RPT-01).
+- Pruebas: almacenamiento local (incluye path traversal), runner, descarga y entrega, controlador (`finish` y `close`), worker (caducidad y huérfanos), e2e del ciclo completo con comprobación de que el archivo desaparece del disco, e integración actualizada.

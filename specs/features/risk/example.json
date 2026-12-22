@@ -1,0 +1,32 @@
+{
+  "mode": "WEIGHTED",
+  "weights": {
+    "ACADEMIC": 50,
+    "WELLBEING": 20,
+    "LIFE_PROJECT": 10,
+    "CONDONATION": 20
+  },
+  "rules": [
+    {
+      "dimension": "ACADEMIC",
+      "indicator": "normalized_grade",
+      "operator": "<",
+      "value": 60,
+      "level": "HIGH"
+    },
+    {
+      "dimension": "ACADEMIC",
+      "indicator": "normalized_grade",
+      "operator": "<",
+      "value": 75,
+      "level": "MODERATE"
+    },
+    {
+      "dimension": "ACADEMIC",
+      "indicator": "normalized_grade",
+      "operator": "<",
+      "value": 90,
+      "level": "LOW"
+    }
+  ]
+}

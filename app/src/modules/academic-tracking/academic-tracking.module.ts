@@ -1,0 +1,54 @@
+import { Module } from '@nestjs/common';
+import { CommonModule } from '../../common/common.module.js';
+import { RiskModule } from '../risk/risk.module.js';
+import { AcademicPeriodsModule } from '../academic-periods/academic-periods.module.js';
+import { AcademicTrackingController } from './academic-tracking.controller.js';
+import { EffectiveGradingModelDao } from './dao/effective-grading-model.dao.js';
+import { PrismaEffectiveGradingModelDao } from './dao/prisma-effective-grading-model.dao.js';
+import { PrismaTrackingRecordDao } from './dao/prisma-tracking-record.dao.js';
+import { TrackingRecordDao } from './dao/tracking-record.dao.js';
+import { BeneficiaryEventsListener } from './listeners/beneficiary-events.listener.js';
+import { TrackingEventsListener } from './listeners/tracking-events.listener.js';
+import {
+  GradeCalculator,
+  PureGradeCalculator,
+} from './rules/grade-calculator.js';
+import { TrackingConsolidatedService } from './services/tracking-consolidated.service.js';
+import { TrackingContextService } from './services/tracking-context.service.js';
+import { TrackingCutoffGradesService } from './services/tracking-cutoff-grades.service.js';
+import { TrackingMetricsService } from './services/tracking-metrics.service.js';
+import { TrackingRecordsService } from './services/tracking-records.service.js';
+import { TrackingWorkflowService } from './services/tracking-workflow.service.js';
+
+/** Student academic tracking sheets, cutoff capture, calculations and lifecycle. */
+@Module({
+  imports: [CommonModule, AcademicPeriodsModule, RiskModule],
+  controllers: [AcademicTrackingController],
+  providers: [
+    TrackingContextService,
+    TrackingRecordsService,
+    TrackingCutoffGradesService,
+    TrackingMetricsService,
+    TrackingWorkflowService,
+    TrackingConsolidatedService,
+    TrackingEventsListener,
+    BeneficiaryEventsListener,
+    { provide: TrackingRecordDao, useClass: PrismaTrackingRecordDao },
+    {
+      provide: EffectiveGradingModelDao,
+      useClass: PrismaEffectiveGradingModelDao,
+    },
+    { provide: GradeCalculator, useClass: PureGradeCalculator },
+  ],
+  exports: [
+    // Lock, scope and period checks of the records, shared with HU-12 (wellbeing).
+    TrackingContextService,
+    TrackingRecordsService,
+    TrackingCutoffGradesService,
+    TrackingMetricsService,
+    TrackingWorkflowService,
+    TrackingConsolidatedService,
+    GradeCalculator,
+  ],
+})
+export class AcademicTrackingModule {}

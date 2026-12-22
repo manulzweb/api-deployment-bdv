@@ -1,0 +1,215 @@
+# docker-compose.yml
+
+# Both Redis instances are only reachable inside the network: no published port.
+x-redis: &redis
+  image: redis:7.4-alpine
+  healthcheck:
+    test: ['CMD-SHELL', 'redis-cli --user bdv ping | grep -qx PONG']
+    interval: 5s
+    timeout: 5s
+    retries: 10
+  deploy:
+    resources:
+      limits:
+        memory: ${REDIS_MEM_LIMIT:-192M}
+  networks:
+    - backend
+
+services:
+  api:
+    volumes:
+      - evidence_data:/app/storage
+      # Report files: private, deleted as soon as they are downloaded.
+      - report_data:${REPORT_STORAGE_DIR:-/app/report-files}
+    build:
+      context: ./app
+      dockerfile: Dockerfile
+      target: dev
+    ports:
+      # Loopback only: in production a reverse proxy faces the network.
+      - '127.0.0.1:${APP_PORT:?}:${APP_INTERNAL_PORT:?}'
+    develop:
+      watch:
+        - action: sync
+          path: ./app/src
+          target: /app/src
+          ignore:
+            - generated/
+        - action: rebuild
+          path: ./app/package-lock.json
+    command:
+      - sh
+      - -ec
+      - |
+        DATABASE_URL=$$(node -e '
+          const env = process.env;
+          const url = new URL("postgresql://db");
+          url.port = env.POSTGRES_PORT;
+          url.username = encodeURIComponent(env.POSTGRES_USER);
+          url.password = encodeURIComponent(env.POSTGRES_PASSWORD);
+          url.pathname = encodeURIComponent(env.POSTGRES_DB);
+          console.log(url.href);
+        ')
+        export DATABASE_URL
+        # Apply pending migrations: the public schema here, every IES schema below.
+        npm run db:migrate
+        node scripts/migrate-tenants.ts
+        # From here on the API runs without DDL rights.
+        node scripts/grant-app-role.ts
+        DATABASE_URL=$$(node -e '
+          const url = new URL(process.env.DATABASE_URL);
+          url.username = encodeURIComponent(process.env.DB_APP_USER);
+          url.password = encodeURIComponent(process.env.DB_APP_PASSWORD);
+          console.log(url.href);
+        ')
+        export DATABASE_URL
+        unset POSTGRES_PASSWORD
+        exec npm run start:dev
+    depends_on:
+      db:
+        condition: service_healthy
+      redis-cache:
+        condition: service_healthy
+      redis-security:
+        condition: service_healthy
+    env_file:
+      - ./.env
+    environment:
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:${APP_PORT:?}}
+      TRUSTED_ORIGINS: ${TRUSTED_ORIGINS:-${FRONTEND_URL:?}}
+      CORS_ORIGINS: ${CORS_ORIGINS:-${FRONTEND_URL:?}}
+      NODE_ENV: ${NODE_ENV:-development}
+      REPORT_STORAGE_DIR: ${REPORT_STORAGE_DIR:-/app/report-files}
+      PORT: ${APP_INTERNAL_PORT:?}
+      NODE_OPTIONS: --max-old-space-size=${NODE_HEAP_MB:-1024}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: ${POSTGRES_INTERNAL_PORT:?}
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: ${API_POSTGRES_DB:-${POSTGRES_DB:?}}
+      DB_APP_USER: ${DB_APP_USER:-bdv_app}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:-bdv_app_dev_password}
+      REDIS_CACHE_URL: redis://bdv:${REDIS_PASSWORD:?}@redis-cache:6379
+      REDIS_SECURITY_URL: redis://bdv:${REDIS_PASSWORD:?}@redis-security:6379
+    deploy:
+      resources:
+        limits:
+          cpus: '${APP_CPU_LIMIT:-2}'
+          memory: ${APP_MEM_LIMIT:-1G}
+    networks:
+      - backend
+
+  # Creates the schema of an IES registered while the stack runs (ADR-004: the
+  # API never runs DDL).
+  tenant-migrator:
+    build:
+      context: ./app
+      dockerfile: Dockerfile
+      target: migrate
+    command:
+      - sh
+      - -ec
+      - |
+        DATABASE_URL=$$(node -e '
+          const env = process.env;
+          const url = new URL("postgresql://db");
+          url.port = env.POSTGRES_PORT;
+          url.username = encodeURIComponent(env.POSTGRES_USER);
+          url.password = encodeURIComponent(env.POSTGRES_PASSWORD);
+          url.pathname = encodeURIComponent(env.POSTGRES_DB);
+          console.log(url.href);
+        ')
+        export DATABASE_URL
+        exec node scripts/watch-tenants.ts
+    depends_on:
+      db:
+        condition: service_healthy
+      # The API applies the public migrations first, on its start.
+      api:
+        condition: service_started
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PORT: ${POSTGRES_INTERNAL_PORT:?}
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: ${API_POSTGRES_DB:-${POSTGRES_DB:?}}
+      TENANT_WATCH_INTERVAL_SECONDS: ${TENANT_WATCH_INTERVAL_SECONDS:-10}
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+    networks:
+      - backend
+
+  db:
+    image: postgres:16-alpine
+    command: ['postgres', '-p', '${POSTGRES_INTERNAL_PORT:?}']
+    ports:
+      - '127.0.0.1:${POSTGRES_PORT:?}:${POSTGRES_INTERNAL_PORT:?}'
+    environment:
+      PGPORT: ${POSTGRES_INTERNAL_PORT:?}
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: ${POSTGRES_DB:?}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'pg_isready -h 127.0.0.1 -p "$$PGPORT" -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"',
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          cpus: '${DB_CPU_LIMIT:-2}'
+          memory: ${DB_MEM_LIMIT:-512M}
+    networks:
+      - backend
+
+  redis-cache:
+    <<: *redis
+    command:
+      - sh
+      - -ec
+      # The API user runs no administrative nor destructive command (-@dangerous).
+      - |
+        exec redis-server --user default off \
+          --user bdv on ">$$REDISCLI_AUTH" '~bdv:*' +@all -@dangerous \
+          --maxmemory "$$REDIS_MAXMEMORY" --maxmemory-policy allkeys-lfu \
+          --save '' --appendonly no
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?}
+      REDIS_MAXMEMORY: ${REDIS_CACHE_MAXMEMORY:-128mb}
+
+  redis-security:
+    <<: *redis
+    command:
+      - sh
+      - -ec
+      # The API user runs no administrative nor destructive command (-@dangerous).
+      - |
+        exec redis-server --user default off \
+          --user bdv on ">$$REDISCLI_AUTH" '~bdv:*' +@all -@dangerous \
+          --maxmemory "$$REDIS_MAXMEMORY" --maxmemory-policy noeviction \
+          --appendonly yes --appendfsync everysec
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?}
+      REDIS_MAXMEMORY: ${REDIS_SECURITY_MAXMEMORY:-128mb}
+    volumes:
+      - redisdata:/data
+
+volumes:
+  evidence_data:
+  report_data:
+  redisdata:
+  pgdata:
+
+networks:
+  backend:
+    driver: bridge
