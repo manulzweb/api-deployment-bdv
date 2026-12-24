@@ -162,6 +162,26 @@ function evaluateSingleRule(
   };
 }
 
+/** Why a FAILED or missing academic status keeps a student from promotion. */
+function rejectedStatusRule(
+  status: AcademicStatus | null,
+): EvaluatedPromotionDecision['evaluatedRules'][number] {
+  return {
+    ruleId: null,
+    indicator: 'academicStatus',
+    operator: RuleOperator.EQ,
+    expectedValue: AcademicStatus.PASSED,
+    actualValue: status,
+    blocking: true,
+    passed: false,
+    source: 'FALLBACK',
+    message:
+      status === AcademicStatus.FAILED
+        ? 'Academic status is FAILED.'
+        : 'Academic status is missing.',
+  };
+}
+
 function evaluateStatusFallback(
   metrics: PromotionRuleMetrics,
 ): EvaluatedPromotionDecision {
@@ -206,22 +226,7 @@ function evaluateStatusFallback(
 
   return {
     computedClassification: PromotionClassification.NOT_ELIGIBLE,
-    evaluatedRules: [
-      {
-        ruleId: null,
-        indicator: 'academicStatus',
-        operator: RuleOperator.EQ,
-        expectedValue: AcademicStatus.PASSED,
-        actualValue: status,
-        blocking: true,
-        passed: false,
-        source: 'FALLBACK',
-        message:
-          status === AcademicStatus.FAILED
-            ? 'Academic status is FAILED.'
-            : 'Academic status is missing.',
-      },
-    ],
+    evaluatedRules: [rejectedStatusRule(status)],
   };
 }
 
@@ -270,6 +275,17 @@ export function evaluatePromotionRules(params: {
   const evaluated = activeRules.map((rule) =>
     evaluateSingleRule(rule, metrics, source),
   );
+
+  // Whatever the configured rules look at, a failed period never promotes.
+  if (metrics.academicStatus === AcademicStatus.FAILED) {
+    return {
+      computedClassification: PromotionClassification.NOT_ELIGIBLE,
+      evaluatedRules: [
+        ...evaluated,
+        rejectedStatusRule(metrics.academicStatus),
+      ],
+    };
+  }
 
   const hasBlockingFailure = evaluated.some(
     (item) => item.blocking && !item.passed,
@@ -387,104 +403,89 @@ export function assertCanReviewException(params: {
   }
 }
 
+type PromotionDecision = 'PROMOTE' | 'NOT_PROMOTE' | null;
+
+type ReviewedException = Pick<PromotionException, 'status' | 'reviewedById'>;
+
 /**
  * Resolves the exact promotion result, semester change, and graduation state
  * for either an explicit individual decision or automatic bulk execution.
  */
 export function resolvePromotionOutcome(params: {
   evaluation: PromotionEvaluation;
-  exception: PromotionException | null;
-  explicitDecision?: 'PROMOTE' | 'NOT_PROMOTE' | null;
+  exception: ReviewedException | null;
+  explicitDecision?: PromotionDecision;
 }): ResolvedPromotionOutcome {
-  const { evaluation, exception, explicitDecision } = params;
+  const { evaluation, exception, explicitDecision = null } = params;
+  const approved =
+    exception?.status === PromotionExceptionStatus.APPROVED ? exception : null;
+  assertAdjustmentStillValid(evaluation, approved, explicitDecision);
+
+  const result = approved
+    ? resolveWithException(explicitDecision)
+    : resolveWithoutException(evaluation, explicitDecision);
+  const promoted = result !== PromotionResult.NOT_PROMOTED;
   const previousSemester = evaluation.currentSemester;
-  const atFinalSemester =
-    evaluation.currentSemester >= evaluation.programDurationSemesters;
-
-  // A new evaluation may invalidate a prior manual adjustment.
-  if (
-    evaluation.computedClassification ===
-      PromotionClassification.NOT_ELIGIBLE &&
-    evaluation.effectiveClassification !==
-      PromotionClassification.NOT_ELIGIBLE &&
-    exception?.status !== PromotionExceptionStatus.APPROVED &&
-    explicitDecision !== 'NOT_PROMOTE'
-  ) {
-    throw new ConflictException('Promotion requires an approved exception.');
-  }
-  let shouldPromote: boolean;
-  let result: PromotionResult;
-  let approvedById: string | null = null;
-
-  if (exception?.status === PromotionExceptionStatus.APPROVED) {
-    if (explicitDecision === 'NOT_PROMOTE') {
-      shouldPromote = false;
-      result = PromotionResult.NOT_PROMOTED;
-    } else {
-      shouldPromote = true;
-      result = PromotionResult.EXCEPTION_APPROVED;
-      approvedById = exception.reviewedById;
-    }
-  } else if (explicitDecision === 'PROMOTE') {
-    if (
-      evaluation.effectiveClassification ===
-      PromotionClassification.NOT_ELIGIBLE
-    ) {
-      throw new ConflictException(
-        'A NOT_ELIGIBLE beneficiary requires an APPROVED exception or manual classification adjustment before promotion.',
-      );
-    }
-    shouldPromote = true;
-    result = PromotionResult.PROMOTED;
-  } else if (explicitDecision === 'NOT_PROMOTE') {
-    shouldPromote = false;
-    result = PromotionResult.NOT_PROMOTED;
-  } else {
-    // Bulk automatic decision (F6 #1 & #2): only ELIGIBLE advances; NOT_ELIGIBLE stays;
-    // REQUIRES_DECISION requires explicit human decision unless adjusted/exception-approved.
-    if (
-      evaluation.effectiveClassification === PromotionClassification.ELIGIBLE
-    ) {
-      shouldPromote = true;
-      result = PromotionResult.PROMOTED;
-    } else if (
-      evaluation.effectiveClassification ===
-      PromotionClassification.NOT_ELIGIBLE
-    ) {
-      shouldPromote = false;
-      result = PromotionResult.NOT_PROMOTED;
-    } else {
-      throw new ConflictException(
-        `Beneficiary evaluation "${evaluation.id}" is classified as REQUIRES_DECISION and needs an explicit individual decision or manual adjustment before bulk promotion.`,
-      );
-    }
-  }
-
-  if (!shouldPromote) {
-    return {
-      result,
-      previousSemester,
-      newSemester: previousSemester,
-      graduated: false,
-      approvedById: null,
-    };
-  }
-
-  if (atFinalSemester) {
-    return {
-      result,
-      previousSemester,
-      newSemester: previousSemester,
-      graduated: true,
-      approvedById,
-    };
-  }
+  const graduated =
+    promoted && previousSemester >= evaluation.programDurationSemesters;
 
   return {
     result,
     previousSemester,
-    newSemester: previousSemester + 1,
-    graduated: false,
-    approvedById,
+    newSemester:
+      promoted && !graduated ? previousSemester + 1 : previousSemester,
+    graduated,
+    approvedById: promoted ? (approved?.reviewedById ?? null) : null,
   };
+}
+
+/** A new evaluation may invalidate a prior manual adjustment. */
+function assertAdjustmentStillValid(
+  evaluation: PromotionEvaluation,
+  approved: ReviewedException | null,
+  decision: PromotionDecision,
+): void {
+  const { NOT_ELIGIBLE } = PromotionClassification;
+  if (
+    evaluation.computedClassification === NOT_ELIGIBLE &&
+    evaluation.effectiveClassification !== NOT_ELIGIBLE &&
+    !approved &&
+    decision !== 'NOT_PROMOTE'
+  ) {
+    throw new ConflictException('Promotion requires an approved exception.');
+  }
+}
+
+function resolveWithException(decision: PromotionDecision): PromotionResult {
+  return decision === 'NOT_PROMOTE'
+    ? PromotionResult.NOT_PROMOTED
+    : PromotionResult.EXCEPTION_APPROVED;
+}
+
+/**
+ * Without a decision (F6 #1 & #2) only ELIGIBLE advances and NOT_ELIGIBLE
+ * stays; REQUIRES_DECISION needs a person to decide.
+ */
+function resolveWithoutException(
+  { id, effectiveClassification }: PromotionEvaluation,
+  decision: PromotionDecision,
+): PromotionResult {
+  const notEligible =
+    effectiveClassification === PromotionClassification.NOT_ELIGIBLE;
+  if (decision === 'NOT_PROMOTE') return PromotionResult.NOT_PROMOTED;
+  if (decision === 'PROMOTE') {
+    if (notEligible) {
+      throw new ConflictException(
+        'A NOT_ELIGIBLE beneficiary requires an APPROVED exception or manual classification adjustment before promotion.',
+      );
+    }
+    return PromotionResult.PROMOTED;
+  }
+  if (notEligible) return PromotionResult.NOT_PROMOTED;
+  if (effectiveClassification === PromotionClassification.ELIGIBLE) {
+    return PromotionResult.PROMOTED;
+  }
+  throw new ConflictException(
+    `Beneficiary evaluation "${id}" is classified as REQUIRES_DECISION and needs an explicit individual decision or manual adjustment before bulk promotion.`,
+  );
 }

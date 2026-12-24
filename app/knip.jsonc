@@ -9,6 +9,8 @@
     // Executed by Node when docker compose starts.
     "scripts/grant-app-role.ts",
     "src/risk-policy.ts",
+    // Run once by hand in a new installation.
+    "src/create-admin.ts",
     // Run by the tenant-migrator service of docker-compose.yml.
     "scripts/watch-tenants.ts",
     "src/modules/auth/index.ts",

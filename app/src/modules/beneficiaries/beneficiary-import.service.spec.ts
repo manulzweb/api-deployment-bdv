@@ -26,6 +26,8 @@ import {
 } from '../../../test/support/xlsx-builder.js';
 import { ScopeService } from '../auth/index.js';
 import { BeneficiariesService } from './beneficiaries.service.js';
+import { BENEFICIARY_SERVICES } from './beneficiary-services.js';
+import { BeneficiaryRegistrationService } from './services/beneficiary-registration.service.js';
 import { BeneficiaryImportService } from './beneficiary-import.service.js';
 import {
   BeneficiaryDao,
@@ -98,7 +100,7 @@ describe('BeneficiaryImportService', () => {
             }),
           },
         },
-        BeneficiariesService,
+        ...BENEFICIARY_SERVICES,
         BeneficiaryImportService,
         AccessPolicy,
         ScopeService,
@@ -366,8 +368,9 @@ describe('BeneficiaryImportService', () => {
         { provide: IesService, useValue: {} },
         { provide: ProgramsService, useValue: {} },
         BeneficiaryImportService,
+        { provide: BeneficiariesService, useValue: {} },
         {
-          provide: BeneficiariesService,
+          provide: BeneficiaryRegistrationService,
           useValue: { create: vi.fn().mockRejectedValue(unrelated) },
         },
       ],

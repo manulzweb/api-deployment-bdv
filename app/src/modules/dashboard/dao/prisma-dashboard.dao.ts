@@ -1,14 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../../generated/prisma/client.js';
 import { PrismaService } from '../../../database/prisma.service.js';
-import {
-  DashboardDao,
-  type CountRow,
-  type DashboardFilter,
-  type DimensionRow,
-  type InstitutionRow,
-  type DashboardRows,
-} from './dashboard.dao.js';
+import type {
+  CountRow,
+  DashboardFilter,
+  DimensionRow,
+  InstitutionRow,
+  DashboardRows,
+} from '../dashboard.types.js';
+import { DashboardDao } from './dashboard.dao.js';
 
 @Injectable()
 export class PrismaDashboardDao extends DashboardDao {

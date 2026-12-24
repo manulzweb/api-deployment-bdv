@@ -207,9 +207,9 @@ describe('Closure, reopening and annulment of plans', () => {
       await expect(
         closure.reopen('plan-1', { reason: 'Mistake' }, user(role)),
       ).rejects.toBeInstanceOf(ForbiddenException);
-      expect(() =>
+      await expect(
         workflow.annul('plan-1', { reason: 'Mistake' }, user(role)),
-      ).toThrow(ForbiddenException);
+      ).rejects.toBeInstanceOf(ForbiddenException);
       expect(records.reopen).not.toHaveBeenCalled();
     },
   );

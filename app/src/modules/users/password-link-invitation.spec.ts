@@ -44,7 +44,7 @@ describe('PasswordLinkInvitation', () => {
   });
 
   it('emails a reset-password link that lasts the invitation TTL', async () => {
-    await invitation.send(user);
+    await expect(invitation.send(user)).resolves.toBe(true);
 
     const [stored] = createVerificationValue.mock.calls[0] as [
       { value: string; identifier: string; expiresAt: Date },
@@ -71,7 +71,7 @@ describe('PasswordLinkInvitation', () => {
       .mockImplementation(() => undefined);
     sendAccountInvitationEmail.mockRejectedValueOnce(new Error('SMTP down'));
 
-    await expect(invitation.send(user)).resolves.toBeUndefined();
+    await expect(invitation.send(user)).resolves.toBe(false);
 
     expect(sendAccountInvitationEmail).toHaveBeenCalledTimes(1);
     expect(logged).toHaveBeenCalledTimes(1);
@@ -83,7 +83,7 @@ describe('PasswordLinkInvitation', () => {
     vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     createVerificationValue.mockResolvedValueOnce(null);
 
-    await expect(invitation.send(user)).resolves.toBeUndefined();
+    await expect(invitation.send(user)).resolves.toBe(false);
     expect(sendAccountInvitationEmail).not.toHaveBeenCalled();
   });
 });

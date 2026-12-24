@@ -49,6 +49,8 @@ export interface BeneficiaryStatusChange {
   changedById: string;
 }
 
+export const BENEFICIARY_AUDIT_ENTITY = 'beneficiary';
+
 export const BENEFICIARY_REGISTERED_EVENT = 'beneficiary.registered';
 export const BENEFICIARY_STATUS_CHANGED_EVENT = 'beneficiary.status-changed';
 

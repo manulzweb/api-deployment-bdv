@@ -14,7 +14,11 @@ import {
   PureGradeCalculator,
 } from './rules/grade-calculator.js';
 import { TrackingConsolidatedService } from './services/tracking-consolidated.service.js';
+import { CutoffChangeService } from './services/cutoff-change.service.js';
 import { TrackingContextService } from './services/tracking-context.service.js';
+import { TrackingEvents } from './services/tracking-events.service.js';
+import { TrackingModelsService } from './services/tracking-models.service.js';
+import { TrackingRiskService } from './services/tracking-risk.service.js';
 import { TrackingCutoffGradesService } from './services/tracking-cutoff-grades.service.js';
 import { TrackingMetricsService } from './services/tracking-metrics.service.js';
 import { TrackingRecordsService } from './services/tracking-records.service.js';
@@ -25,7 +29,11 @@ import { TrackingWorkflowService } from './services/tracking-workflow.service.js
   imports: [CommonModule, AcademicPeriodsModule, RiskModule],
   controllers: [AcademicTrackingController],
   providers: [
+    CutoffChangeService,
     TrackingContextService,
+    TrackingEvents,
+    TrackingModelsService,
+    TrackingRiskService,
     TrackingRecordsService,
     TrackingCutoffGradesService,
     TrackingMetricsService,

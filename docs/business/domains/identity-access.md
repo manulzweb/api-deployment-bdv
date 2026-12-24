@@ -14,7 +14,7 @@ Autentica usuarios, controla permisos y alcance, gestiona cuentas, correo y bit�
 ## Límites conocidos
 
 - No existe el rol de solo lectura del diseño.
-- Ningún script crea el primer administrador en producción (el seed es de desarrollo y pruebas).
+- El primer administrador se crea con un comando en el servidor ([despliegue](../../infrastructure/deployment.md#primer-administrador)).
 
 ## Documentación detallada
 

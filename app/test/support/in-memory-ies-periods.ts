@@ -75,10 +75,17 @@ export class InMemoryAcademicPeriodDao extends AcademicPeriodDao {
     return this.answeredWindows.get(periodId) ?? [];
   }
 
+  /** Active students without a closed record; `null` counts every IES. */
+  readonly pendingTracking = new Map<string | null, number>();
+
+  async countPendingTracking({ iesId }: { iesId?: string }) {
+    return this.pendingTracking.get(iesId ?? null) ?? 0;
+  }
+
   async hasCalendarTargets() {
     return true;
   }
-  async calendarModels() {
+  async calendarModels(): ReturnType<AcademicPeriodDao['calendarModels']> {
     return [];
   }
   /** Nothing runs concurrently in memory. */

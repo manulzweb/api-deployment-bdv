@@ -21,7 +21,7 @@ Diagramas: [límites de confianza](../diagrams/tecnico/seguridad.md#límites-de-
 
 - **Base sólida:** autorización global denegada por defecto, rol leído de la base de datos, sesión comprobada en cada petición, alcance por IES y estudiante, entradas validadas con Zod, SQL parametrizado, almacenamiento privado de archivos.
 - **Lo más urgente:** las rutas nativas `/api/auth/*` esquivan los controles de Nest (F-IAM-002, F-IAM-005, F-IAM-006); restablecer la contraseña no cierra sesiones (F-IAM-003); el login solo tiene el límite de 100 por segundo (F-IAM-004); los filtros de PDF y DOCX se eluden (F-CON-01, F-CON-02, F-SEC-01).
-- **Funcional con efecto de seguridad:** el enlace de recuperación enviado por correo no funciona (F-IAM-001) y no hay forma de crear el primer ADMIN en producción (F-PLT-001).
+- **Funcional con efecto de seguridad:** el enlace de recuperación enviado por correo no funciona (F-IAM-001).
 
 ## Cómo se verificó
 

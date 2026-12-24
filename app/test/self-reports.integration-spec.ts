@@ -41,6 +41,7 @@ import {
   SELF_REPORT_SUBMITTED_EVENT,
   type NewSelfReport,
   type SelfReportAnswer,
+  type TrendBand,
 } from '../src/modules/self-reports/self-reports.types.js';
 import { SelfReportWorkbookMapper } from '../src/modules/self-reports/mapper/self-report-workbook.mapper.js';
 import { SelfReportExportService } from '../src/modules/self-reports/services/self-report-export.service.js';
@@ -84,7 +85,7 @@ const SYNTHETIC_SCORES: Record<string, number> = {
   YES: 4,
   NO: 0,
 };
-const SYNTHETIC_BANDS = [
+const SYNTHETIC_BANDS: TrendBand[] = [
   { trend: 'ON_ALERT', minimum: 0 },
   { trend: 'NEUTRAL', minimum: 1.5 },
   { trend: 'POSITIVE', minimum: 2.5 },
@@ -274,9 +275,15 @@ async function seedDatabase(): Promise<void> {
          (id, full_name, document_number, email, phone, origin_school, program_id,
           current_semester, admission_date, cohort_year, status, status_cause, updated_at)
        VALUES ($1, 'Synthetic Student', $2, $3, '3000000000', 'Synthetic School',
-               $4, 1, '2027-01-20', 2027, $5,
-               CASE WHEN $5 = 'SUSPENDED' THEN 'SUSPENSION' END, now())`,
-      [id, document, `${id}@example.com`, programId, status],
+               $4, 1, '2027-01-20', 2027, $5, $6, now())`,
+      [
+        id,
+        document,
+        `${id}@example.com`,
+        programId,
+        status,
+        status === BeneficiaryStatus.SUSPENDED ? 'SUSPENSION' : null,
+      ],
     );
   }
 }
@@ -471,11 +478,27 @@ describe('Self-reports persistence (PostgreSQL)', () => {
       ).resolves.toMatchObject({ status: 'FORM_NOT_READY' });
     });
 
-    it('becomes AVAILABLE with a version published after the scoring', async () => {
-      const form = await app
-        .get(SelfReportFormsService)
-        .createForm({ questionIds: ENABLED }, adminUser);
+    it('becomes AVAILABLE with a version published with the scoring', async () => {
+      const bankScores = async () =>
+        (
+          await db.query<{ optionId: string; score: number }>(
+            `SELECT id AS "optionId", score::float8 AS score
+               FROM public.self_report_options
+              WHERE score IS NOT NULL ORDER BY id`,
+          )
+        ).rows;
+      const optionScores = await bankScores();
+      await db.query('UPDATE public.self_report_options SET score = NULL');
+
+      const form = await app.get(SelfReportFormsService).createForm(
+        {
+          questionIds: ENABLED,
+          scoring: { optionScores, trendBands: SYNTHETIC_BANDS },
+        },
+        adminUser,
+      );
       formId = form.id;
+      expect(await bankScores()).toEqual(optionScores);
 
       expect(form).toMatchObject({ version: 2, trendBands: SYNTHETIC_BANDS });
       await expect(

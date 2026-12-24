@@ -531,7 +531,22 @@ describe('Academic tracking on Postgres (integration)', () => {
         },
       ],
     };
+    // A job that gave up must run again once the rules change.
+    await db.query(
+      `INSERT INTO public.risk_jobs
+         (ies_id, beneficiary_id, period_id, attempts, failed_at, last_error)
+       VALUES ($1, $2, $3, 5, now(), 'broken source')`,
+      [IES_ID, BEN_ACTIVE_ID, period.id],
+    );
     await policies.configure(IES_ID, policy, 'Test IES override');
+    const { rows: requeued } = await db.query(
+      `SELECT attempts, failed_at, last_error FROM public.risk_jobs
+        WHERE ies_id=$1 AND beneficiary_id=$2 AND period_id=$3`,
+      [IES_ID, BEN_ACTIVE_ID, period.id],
+    );
+    expect(requeued).toEqual([
+      { attempts: 0, failed_at: null, last_error: null },
+    ]);
     await worker.drain();
     const reassessed = await dashboard.analytics(
       { periodId: period.id },
@@ -983,7 +998,9 @@ describe('Academic tracking on Postgres (integration)', () => {
       {
         versionId: published.version.id,
         fromPeriodId: period.id,
-        programId: null,
+        // An earlier test assigned a model to this program, and the program
+        // takes precedence over the IES.
+        programId: PROGRAM_ID,
         reason: 'Status effects test assignment',
       },
       admin,

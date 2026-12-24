@@ -43,7 +43,11 @@ import {
   BENEFICIARY_STATUS_CHANGED_EVENT,
   type Beneficiary,
 } from './beneficiaries.types.js';
-import { BeneficiariesService } from './beneficiaries.service.js';
+import {
+  beneficiaryOperationsOf,
+  type BeneficiaryOperations,
+} from '../../../test/support/beneficiary-operations.js';
+import { BENEFICIARY_SERVICES } from './beneficiary-services.js';
 import {
   BeneficiaryDao,
   DuplicateDocumentNumberError,
@@ -60,12 +64,12 @@ import { InMemoryStudentAccountDao } from '../../../test/support/student-account
 
 const pagination = { page: 1, limit: 20 };
 
-describe('BeneficiariesService', () => {
+describe('Beneficiary services', () => {
   let dao: InMemoryBeneficiaryDao;
   let transactions: FakeTenantTransactionRunner;
   let audit: RecordingAuditLogger;
   let events: RecordingEventPublisher;
-  let service: BeneficiariesService;
+  let service: BeneficiaryOperations;
   let studentAccounts: InMemoryStudentAccountDao;
   const invitation = {
     send: vi.fn(async (_account: StudentAccount) => undefined),
@@ -84,7 +88,7 @@ describe('BeneficiariesService', () => {
     const moduleRef = await Test.createTestingModule({
       imports: [AuthorizationModule.forRoot()],
       providers: [
-        BeneficiariesService,
+        ...BENEFICIARY_SERVICES,
         AccessPolicy,
         ScopeService,
         { provide: BeneficiaryDao, useValue: overrides.dao ?? dao },
@@ -100,7 +104,7 @@ describe('BeneficiariesService', () => {
         { provide: AccountInvitation, useValue: invitation },
       ],
     }).compile();
-    return moduleRef.get(BeneficiariesService);
+    return beneficiaryOperationsOf(moduleRef);
   };
 
   beforeEach(async () => {
@@ -367,7 +371,7 @@ describe('BeneficiariesService', () => {
       const built = await Test.createTestingModule({
         imports: [AuthorizationModule.forRoot()],
         providers: [
-          BeneficiariesService,
+          ...BENEFICIARY_SERVICES,
           AccessPolicy,
           ScopeService,
           { provide: BeneficiaryDao, useValue: dao },
@@ -380,9 +384,10 @@ describe('BeneficiariesService', () => {
         ],
       }).compile();
 
-      await built
-        .get(BeneficiariesService)
-        .create(buildCreateBeneficiaryDto(), adminUser);
+      await beneficiaryOperationsOf(built).create(
+        buildCreateBeneficiaryDto(),
+        adminUser,
+      );
 
       expect(exists).toHaveBeenCalledWith('ies-a');
       expect(findById).toHaveBeenCalledWith('program-a');

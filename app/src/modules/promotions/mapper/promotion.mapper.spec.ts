@@ -101,6 +101,7 @@ describe('PromotionMapper', () => {
       graduatedCount: 0,
       nextTrackingRecordsCreatedCount: 1,
       skippedAlreadyPromotedCount: 0,
+      skippedPendingTrackingCount: 0,
       promotions: [
         {
           promotion: {

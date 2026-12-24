@@ -58,7 +58,7 @@ describe('Users on Postgres (integration)', () => {
     );
     dao = new BetterAuthUsersDao(auth);
     service = new UsersService(dao, {} as IesService, {
-      send: () => Promise.resolve(),
+      send: () => Promise.resolve(true),
     });
   });
 
@@ -116,7 +116,7 @@ describe('Users on Postgres (integration)', () => {
       findOne: () => Promise.resolve(activeIes),
     } as unknown as IesService;
     const scopedService = new UsersService(dao, iesService, {
-      send: () => Promise.resolve(),
+      send: () => Promise.resolve(true),
     });
     const firstIes = 'audit-ies-first';
     const secondIes = 'audit-ies-second';

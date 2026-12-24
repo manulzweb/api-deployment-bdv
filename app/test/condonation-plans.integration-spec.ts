@@ -509,7 +509,7 @@ describe('Condonation plans on Postgres (integration)', () => {
       'rejected',
     ]);
     await db.query(
-      `UPDATE ${SCHEMA}.beneficiaries SET status='ACTIVE' WHERE id=$1`,
+      `UPDATE ${SCHEMA}.beneficiaries SET status='ACTIVE', status_cause=NULL WHERE id=$1`,
       [beneficiaryId],
     );
   });

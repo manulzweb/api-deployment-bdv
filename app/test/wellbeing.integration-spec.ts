@@ -27,6 +27,7 @@ import { EventPublisher } from '../src/common/ports/event-publisher.js';
 import { PrismaModule } from '../src/database/prisma.module.js';
 import { TenantPrismaService } from '../src/database/tenant-prisma.service.js';
 import { AcademicPeriodsModule } from '../src/modules/academic-periods/academic-periods.module.js';
+import { AcademicPeriodDao } from '../src/modules/academic-periods/dao/academic-period.dao.js';
 import { AcademicPeriodsService } from '../src/modules/academic-periods/services/academic-periods.service.js';
 import { PeriodIesService } from '../src/modules/academic-periods/services/period-ies.service.js';
 import { PeriodLifecycleService } from '../src/modules/academic-periods/services/period-lifecycle.service.js';
@@ -600,11 +601,18 @@ describe('Wellbeing indicators on Postgres (integration)', () => {
           error instanceof Error ? error : new Error(String(error)),
       );
 
+    /** These cases are about the locks: the record stays open to be written. */
+    const skipPendingTrackingCheck = () =>
+      vi
+        .spyOn(app.get(AcademicPeriodDao), 'countPendingTracking')
+        .mockResolvedValueOnce(0);
+
     /** Runs `close` while a registration on `target` is paused mid-transaction. */
     async function closeDuringWrite(
       target: string,
       close: () => Promise<unknown>,
     ): Promise<string[]> {
+      skipPendingTrackingCheck();
       const finished: string[] = [];
       const pause = pauseNextWrite();
       const write = settle(
@@ -815,6 +823,7 @@ describe('Wellbeing indicators on Postgres (integration)', () => {
       );
 
       // The approval stops at its audit entry, holding the period row.
+      skipPendingTrackingCheck();
       const pause = pauseNextWrite();
       const approval = settle(
         periodIes.approveClosure(key, { reason: 'Approved' }, admin),

@@ -258,6 +258,39 @@ describe('promotion-evaluator.rules', () => {
       );
     });
 
+    it.each(['modelRules', 'globalRules'] as const)(
+      'never lets a FAILED student be ELIGIBLE, even when every rule of %s passes',
+      (source) => {
+        const rule: PromotionRule = {
+          id: 'r1',
+          indicator: 'attendancePct',
+          operator: RuleOperator.GTE,
+          value: 80,
+          blocking: true,
+        };
+
+        const result = evaluatePromotionRules({
+          metrics: closedMetrics({ academicStatus: AcademicStatus.FAILED }),
+          modelRules: [],
+          globalRules: [],
+          [source]: [rule],
+        });
+
+        expect(result.computedClassification).toBe(
+          PromotionClassification.NOT_ELIGIBLE,
+        );
+        expect(result.evaluatedRules).toMatchObject([
+          { ruleId: 'r1', passed: true },
+          {
+            indicator: 'academicStatus',
+            passed: false,
+            blocking: true,
+            message: 'Academic status is FAILED.',
+          },
+        ]);
+      },
+    );
+
     it('falls back to tracking academicStatus when no model or global rules exist', () => {
       expect(
         evaluatePromotionRules({

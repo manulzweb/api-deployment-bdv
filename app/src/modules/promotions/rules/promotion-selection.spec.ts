@@ -1,0 +1,131 @@
+import { describe, expect, it } from 'vitest';
+import {
+  PromotionClassification,
+  PromotionExceptionStatus,
+  TrackingRecordStatus,
+} from '../../../common/enums/index.js';
+import type { PromotionCandidateData } from '../dao/promotion.dao.js';
+import type { PromotionEvaluationItem } from '../promotions.types.js';
+import {
+  selectPromotable,
+  type PromotionRequest,
+} from './promotion-selection.js';
+
+const { ELIGIBLE, NOT_ELIGIBLE, REQUIRES_DECISION } = PromotionClassification;
+
+const request = (
+  beneficiaryId: string,
+  status: TrackingRecordStatus | null,
+  extra: { hasPromotion?: boolean; decision?: 'PROMOTE' | 'NOT_PROMOTE' } = {},
+): PromotionRequest => ({
+  candidate: {
+    beneficiaryId,
+    beneficiaryName: beneficiaryId,
+    tracking: status && { status },
+    hasPromotion: extra.hasPromotion ?? false,
+  } as PromotionCandidateData,
+  decision: extra.decision ? { beneficiaryId, decision: extra.decision } : null,
+  notes: null,
+});
+
+const evaluation = (
+  beneficiaryId: string,
+  classification: PromotionClassification,
+  exceptionStatus?: PromotionExceptionStatus,
+) =>
+  ({
+    evaluation: {
+      id: `eval-${beneficiaryId}`,
+      beneficiaryId,
+      currentSemester: 1,
+      programDurationSemesters: 8,
+      computedClassification: classification,
+      effectiveClassification: classification,
+    },
+    exceptionRequest: exceptionStatus
+      ? { status: exceptionStatus, reviewedById: 'admin' }
+      : null,
+  }) as PromotionEvaluationItem;
+
+const select = (
+  requests: PromotionRequest[],
+  evaluations: PromotionEvaluationItem[],
+  requested: string[] = [],
+) =>
+  selectPromotable({
+    requests,
+    requested: new Set(requested),
+    evaluations: new Map(
+      evaluations.map((item) => [item.evaluation.beneficiaryId, item]),
+    ),
+    period: { id: 'p-1', code: '2027-1' },
+  });
+
+const { CLOSED, OPEN } = TrackingRecordStatus;
+
+describe('selectPromotable', () => {
+  it('leaves out students without a closed record instead of holding them back', () => {
+    const selection = select(
+      [
+        request('closed', CLOSED),
+        request('open', OPEN),
+        request('without-record', null),
+        request('done', CLOSED, { hasPromotion: true }),
+      ],
+      [evaluation('closed', ELIGIBLE), evaluation('open', NOT_ELIGIBLE)],
+    );
+
+    expect(selection.ready.map((r) => r.candidate.beneficiaryId)).toEqual([
+      'closed',
+    ]);
+    expect(selection).toMatchObject({ alreadyPromoted: 1, pendingTracking: 2 });
+  });
+
+  it('accepts an open record with an approved exception or an explicit decision', () => {
+    const selection = select(
+      [
+        request('exception', OPEN),
+        request('decided', OPEN, { decision: 'NOT_PROMOTE' }),
+      ],
+      [
+        evaluation(
+          'exception',
+          NOT_ELIGIBLE,
+          PromotionExceptionStatus.APPROVED,
+        ),
+        evaluation('decided', NOT_ELIGIBLE),
+      ],
+      ['decided'],
+    );
+
+    expect(selection.ready).toHaveLength(2);
+  });
+
+  it('rejects a student named one by one who cannot be promoted', () => {
+    expect(() =>
+      select(
+        [request('open', OPEN)],
+        [evaluation('open', NOT_ELIGIBLE)],
+        ['open'],
+      ),
+    ).toThrow('is not CLOSED');
+    expect(() =>
+      select([request('done', CLOSED, { hasPromotion: true })], [], ['done']),
+    ).toThrow('already been executed');
+  });
+
+  it('rejects the whole execution when one student is unresolved', () => {
+    const ready = request('ready', CLOSED);
+    const evaluated = evaluation('ready', ELIGIBLE);
+
+    expect(() => select([ready, request('new', CLOSED)], [evaluated])).toThrow(
+      'has not been evaluated',
+    );
+    expect(() =>
+      select(
+        [ready, request('doubt', CLOSED)],
+        [evaluated, evaluation('doubt', REQUIRES_DECISION)],
+      ),
+    ).toThrow('REQUIRES_DECISION');
+  });
+});

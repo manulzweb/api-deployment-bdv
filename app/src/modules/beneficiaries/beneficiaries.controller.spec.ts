@@ -17,7 +17,9 @@ describe('BeneficiariesController', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [BeneficiariesController],
       providers: [{ provide: BeneficiariesService, useValue: service }],
-    }).compile();
+    })
+      .useMocker(() => ({}))
+      .compile();
 
     controller = module.get<BeneficiariesController>(BeneficiariesController);
   });

@@ -20,9 +20,11 @@ import {
 import { PromotionEventsListener } from '../listeners/promotion-events.listener.js';
 import type { PromotionEvaluationItem } from '../promotions.types.js';
 import { PromotionContextService } from './promotion-context.service.js';
+import { PromotionEvaluationRunner } from './promotion-evaluation-runner.service.js';
 import { PromotionEvaluationsService } from './promotion-evaluations.service.js';
 import { PromotionExceptionsService } from './promotion-exceptions.service.js';
 import { PromotionExecutionService } from './promotion-execution.service.js';
+import { StudentPromotionService } from './student-promotion.service.js';
 import { InMemoryPromotionDao } from '../../../../test/support/in-memory-promotions.js';
 import {
   FakeTenantTransactionRunner,
@@ -240,8 +242,13 @@ describe('Promotions services & event listener (unit)', () => {
     const evaluationsService = new PromotionEvaluationsService(
       dao,
       context,
-      gradingModels as never,
-      selfReports as never,
+      new PromotionEvaluationRunner(
+        dao,
+        context,
+        gradingModels as never,
+        selfReports as never,
+        audit,
+      ),
       audit,
     );
     const exceptionsService = new PromotionExceptionsService(
@@ -269,13 +276,16 @@ describe('Promotions services & event listener (unit)', () => {
     const executionService = new PromotionExecutionService(
       dao,
       context,
-      {
-        advanceSemesterForPromotion,
-        graduateForPromotion,
-      } as never,
-      { createForPromotion } as never,
-      riskEvaluator,
-      audit,
+      new StudentPromotionService(
+        dao,
+        {
+          advanceSemester: advanceSemesterForPromotion,
+          graduate: graduateForPromotion,
+        } as never,
+        { createForPromotion } as never,
+        riskEvaluator,
+        audit,
+      ),
     );
 
     const evalRun = await evaluationsService.evaluate(

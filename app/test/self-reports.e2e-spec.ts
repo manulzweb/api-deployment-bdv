@@ -371,12 +371,49 @@ describe('Self-reports (e2e): configuration by the administrator', () => {
     });
   });
 
+  it('publishes the scoring sent with the version', async () => {
+    const trendBands = [
+      { trend: 'ON_ALERT', minimum: 0 },
+      { trend: 'POSITIVE', minimum: 5 },
+    ];
+    const created = await admin
+      .post('/self-report-forms', {
+        questionIds: ['sq-3'],
+        scoring: {
+          optionScores: [
+            { optionId: 'sq-3-yes', score: 0 },
+            { optionId: 'sq-3-no', score: 10 },
+          ],
+          trendBands,
+        },
+      })
+      .expect(201);
+
+    matches(selfReportFormResponseSchema, created.body);
+    expect(created.body).toMatchObject({
+      active: true,
+      scoringComplete: true,
+      trendBands,
+      questions: [{ options: [{ score: 0 }, { score: 10 }] }],
+    });
+  });
+
   it.each([
     ['no questions', { questionIds: [] }],
     ['a repeated question', { questionIds: ['sq-1', 'sq-1'] }],
     ['an unknown question', { questionIds: ['srq-99'] }],
     ['a conditional question without its parent', { questionIds: ['sq-4'] }],
-    ['scores in the body', { questionIds: ['sq-1'], trendBands: [] }],
+    ['bands out of the scoring', { questionIds: ['sq-1'], trendBands: [] }],
+    [
+      'an incomplete scoring',
+      {
+        questionIds: ['sq-1'],
+        scoring: {
+          optionScores: [],
+          trendBands: [{ trend: 'NEUTRAL', minimum: 1 }],
+        },
+      },
+    ],
   ])('answers 400 to %s', async (_case, payload) => {
     const response = await admin
       .post('/self-report-forms', payload)

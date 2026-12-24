@@ -5,10 +5,6 @@ import { PromotionClassification } from '../../../common/enums/index.js';
 import { AuditLogger } from '../../../common/ports/audit-logger.js';
 import { toPage } from '../../../common/utils/to-page.js';
 import { AuditAction } from '../../../generated/prisma/enums.js';
-import type { AcademicPeriod } from '../../academic-periods/academic-periods.types.js';
-import type { PromotionRule } from '../../grading-models/grading-models.types.js';
-import { GradingModelsService } from '../../grading-models/services/grading-models.service.js';
-import { SelfReportCompletionService } from '../../self-reports/services/self-report-completion.service.js';
 import { PromotionDao } from '../dao/promotion.dao.js';
 import type {
   AdjustPromotionEvaluationDto,
@@ -20,20 +16,17 @@ import {
   type PromotionEvaluationItem,
   type PromotionEvaluationRunResult,
 } from '../promotions.types.js';
-import {
-  assertCanManuallyAdjust,
-  evaluatePromotionRules,
-} from '../rules/promotion-evaluator.rules.js';
+import { assertCanManuallyAdjust } from '../rules/promotion-evaluator.rules.js';
 import { PromotionContextService } from './promotion-context.service.js';
+import { PromotionEvaluationRunner } from './promotion-evaluation-runner.service.js';
 
-/** Pre-execution promotion rule evaluation and manual classification overrides (F6 #1). */
+/** Starts, lists and manually adjusts the evaluations before a promotion (F6 #1). */
 @Injectable()
 export class PromotionEvaluationsService {
   constructor(
     private readonly promotionDao: PromotionDao,
     private readonly context: PromotionContextService,
-    private readonly gradingModels: GradingModelsService,
-    private readonly selfReports: SelfReportCompletionService,
+    private readonly runner: PromotionEvaluationRunner,
     private readonly audit: AuditLogger,
   ) {}
 
@@ -54,12 +47,12 @@ export class PromotionEvaluationsService {
       dto.iesId !== undefined || user.scope.type === 'IES',
     );
 
-    return this.runEvaluationForIesList(
+    return this.runner.run({
       period,
-      closedIesIds,
-      user.id,
-      dto.beneficiaryIds,
-    );
+      iesIds: closedIesIds,
+      userId: user.id,
+      beneficiaryIds: dto.beneficiaryIds,
+    });
   }
 
   /** Background entry point triggered when a period or IES closes. */
@@ -74,7 +67,7 @@ export class PromotionEvaluationsService {
       : (await this.promotionDao.findAllIesWithSchemas()).map(
           (item) => item.id,
         );
-    return this.runEvaluationForIesList(period, iesIds, userId);
+    return this.runner.run({ period, iesIds, userId });
   }
 
   async findAll(
@@ -169,173 +162,5 @@ export class PromotionEvaluationsService {
     });
 
     return this.context.getAccessibleEvaluation(id, user);
-  }
-
-  private async runEvaluationForIesList(
-    period: AcademicPeriod,
-    iesIds: string[],
-    userId: string,
-    beneficiaryIds?: string[],
-  ): Promise<PromotionEvaluationRunResult> {
-    const globalRules = await this.gradingModels.findGlobalPromotionRules();
-    const versionRulesCache = new Map<string, PromotionRule[]>();
-
-    let evaluatedCount = 0;
-    let skippedExecutedCount = 0;
-    const touchedIds: string[] = [];
-
-    for (const iesId of iesIds) {
-      const candidates = await this.promotionDao.findEvaluationCandidatesInIes(
-        iesId,
-        period.id,
-        beneficiaryIds,
-      );
-      if (candidates.length === 0) continue;
-
-      const submittedSelfReports =
-        await this.selfReports.findSubmittedBeneficiaryIdsForPeriod(
-          iesId,
-          period.id,
-        );
-      const missingVersionIds = [
-        ...new Set(
-          candidates
-            .map((candidate) => candidate.tracking?.versionId)
-            .filter(
-              (versionId): versionId is string =>
-                typeof versionId === 'string' &&
-                !versionRulesCache.has(versionId),
-            ),
-        ),
-      ];
-      await Promise.all(
-        missingVersionIds.map(async (versionId) => {
-          const { version } = await this.gradingModels.findVersion(versionId);
-          versionRulesCache.set(versionId, version.promotionRules);
-        }),
-      );
-
-      await this.context.runInIes(iesId, async (tx) => {
-        for (const candidate of candidates) {
-          if (candidate.hasPromotion) {
-            skippedExecutedCount += 1;
-            continue;
-          }
-
-          const modelRules = candidate.tracking
-            ? (versionRulesCache.get(candidate.tracking.versionId) ?? [])
-            : [];
-          const decision = evaluatePromotionRules({
-            metrics: {
-              trackingStatus: candidate.tracking?.status ?? null,
-              finalGrade: candidate.tracking?.finalGrade ?? null,
-              normalizedGrade: candidate.tracking?.normalizedGrade ?? null,
-              academicStatus: candidate.tracking?.academicStatus ?? null,
-              failedSubjects: candidate.tracking?.failedSubjects ?? null,
-              attendancePct: candidate.tracking?.attendancePct ?? null,
-              englishPassed: candidate.tracking?.englishPassed ?? null,
-              selfReportSubmitted: submittedSelfReports.has(
-                candidate.beneficiaryId,
-              ),
-            },
-            modelRules,
-            globalRules,
-          });
-
-          const previous =
-            await this.promotionDao.findEvaluationByBeneficiaryAndPeriodForUpdate(
-              iesId,
-              candidate.beneficiaryId,
-              period.id,
-              tx,
-            );
-          const saved = await this.promotionDao.upsertEvaluationInIes(
-            iesId,
-            {
-              beneficiaryId: candidate.beneficiaryId,
-              periodId: period.id,
-              trackingRecordId: candidate.tracking?.id ?? null,
-              currentSemester: candidate.currentSemester,
-              programDurationSemesters: candidate.programDurationSemesters,
-              computedClassification: decision.computedClassification,
-              evaluatedRules: decision.evaluatedRules,
-            },
-            tx,
-          );
-          await this.audit.record(
-            {
-              userId,
-              action: previous ? AuditAction.UPDATE : AuditAction.CREATE,
-              entity: PROMOTION_EVALUATION_AUDIT_ENTITY,
-              entityId: saved.id,
-              iesId,
-              studentId: saved.beneficiaryId,
-              ...(previous && {
-                oldValue: {
-                  computedClassification: previous.computedClassification,
-                  effectiveClassification: previous.effectiveClassification,
-                },
-              }),
-              newValue: {
-                computedClassification: saved.computedClassification,
-                effectiveClassification: saved.effectiveClassification,
-                periodId: saved.periodId,
-              },
-            },
-            tx,
-          );
-          evaluatedCount += 1;
-          touchedIds.push(saved.id);
-        }
-      });
-    }
-
-    const singleIesId = iesIds.length === 1 ? iesIds[0] : null;
-    const { data: items } = await this.promotionDao.findEvaluationsConsolidated(
-      {
-        periodId: period.id,
-        ...(singleIesId !== null && { iesId: singleIesId }),
-      },
-      {
-        page: 1,
-        limit: Math.max(touchedIds.length + skippedExecutedCount, 100),
-      },
-    );
-
-    const touchedSet = new Set(touchedIds);
-    const filteredItems =
-      beneficiaryIds && beneficiaryIds.length > 0
-        ? items.filter((item) => touchedSet.has(item.evaluation.id))
-        : items;
-
-    let eligibleCount = 0;
-    let notEligibleCount = 0;
-    let requiresDecisionCount = 0;
-    for (const item of filteredItems) {
-      if (
-        item.evaluation.effectiveClassification ===
-        PromotionClassification.ELIGIBLE
-      ) {
-        eligibleCount += 1;
-      } else if (
-        item.evaluation.effectiveClassification ===
-        PromotionClassification.NOT_ELIGIBLE
-      ) {
-        notEligibleCount += 1;
-      } else {
-        requiresDecisionCount += 1;
-      }
-    }
-
-    return {
-      periodId: period.id,
-      iesId: singleIesId ?? null,
-      evaluatedCount,
-      skippedExecutedCount,
-      eligibleCount,
-      notEligibleCount,
-      requiresDecisionCount,
-      evaluations: filteredItems,
-    };
   }
 }

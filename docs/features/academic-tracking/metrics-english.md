@@ -26,7 +26,7 @@ Ficha editable y periodo escribible; cada métrica habilitada en la versión del
 
 1. Petición con al menos un campo.
 2. Pipeline común: middleware CSRF en escrituras ([`csrf.ts`](../../../app/src/config/csrf.ts)), JWT EdDSA + sesión y usuario `ACTIVE` leídos de BD ([`authenticated-user.service.ts`](../../../app/src/modules/auth/services/authenticated-user.service.ts)), límite de 100 peticiones/s por cuenta o IP ([`throttle.ts`](../../../app/src/config/throttle.ts)), `@RequirePermission` (deny-by-default) y validación Zod ([`app.setup.ts`](../../../app/src/app.setup.ts)). Permiso `tracking-record:create`.
-3. Alcance, periodo escribible y versión; valida métricas habilitadas e inglés; calcula `passed` ([`updateMetrics`](../../../app/src/modules/academic-tracking/services/tracking-metrics.service.ts#L36)).
+3. Alcance, periodo escribible y versión; valida métricas habilitadas e inglés; calcula `passed` ([`updateMetrics`](../../../app/src/modules/academic-tracking/services/tracking-metrics.service.ts#L43)).
 4. Transacción: bloquea la ficha, recalcula el estado académico, actualiza ficha y upsert de inglés.
 5. Audita ficha y, si hubo inglés, `english_records`; evalúa riesgo.
 6. Publica `tracking-record.updated`; responde `200` con advertencia `LOW_ATTENDANCE` si procede.
@@ -44,7 +44,7 @@ Ficha editable y periodo escribible; cada métrica habilitada en la versión del
 | 400  | `At least one field must be provided.` u otros errores Zod                                                                        | cuerpo vacío, campos extra (p. ej. `passed`)                      | [`update-tracking-metrics.schema.ts`](../../../app/src/modules/academic-tracking/schemas/update-tracking-metrics.schema.ts) |
 | 400  | `Attendance is not tracked by this grading model version.` / `Failed subjects are not tracked ...` / `Merits are not tracked ...` | métrica deshabilitada (incluso con `null`)                        | [L302](../../../app/src/modules/academic-tracking/rules/tracking-validation.rules.ts#L302)                                  |
 | 400  | `English module can only be recorded when the grading model configures English as EXTRACURRICULAR.`                               | modo distinto                                                     | [L333](../../../app/src/modules/academic-tracking/rules/tracking-validation.rules.ts#L333)                                  |
-| 404  | `Tracking record "{id}" does not exist.` / `Not Found`                                                                            | Ficha inexistente / ficha fuera del alcance                       | [`tracking-context.service.ts`](../../../app/src/modules/academic-tracking/services/tracking-context.service.ts#L78)        |
+| 404  | `Tracking record "{id}" does not exist.` / `Not Found`                                                                            | Ficha inexistente / ficha fuera del alcance                       | [`tracking-context.service.ts`](../../../app/src/modules/academic-tracking/services/tracking-context.service.ts#L57)        |
 | 409  | periodo no escribible / `The tracking record is {status} and cannot be edited.`                                                   | ver [registro](cutoff-grades.md#flujos-de-excepción)              | [L61](../../../app/src/modules/academic-tracking/rules/tracking-validation.rules.ts#L61)                                    |
 | 401  | Guard de autenticación                                                                                                            | Sin Bearer válido, sesión inexistente/expirada o usuario inactivo | [`authenticated-user.service.ts`](../../../app/src/modules/auth/services/authenticated-user.service.ts)                     |
 | 403  | Permiso insuficiente                                                                                                              | El rol no tiene ninguno de los permisos de la ruta                | [`access.policy.ts`](../../../app/src/common/guards/access.policy.ts)                                                       |
@@ -87,7 +87,7 @@ Métricas guardadas, estado recalculado, auditoría y riesgo evaluado.
 
 - **BR-TRK-023** Advertencia si la asistencia es menor que el mínimo del modelo ([L429](../../../app/src/modules/academic-tracking/rules/tracking-validation.rules.ts#L429)).
 - **BR-TRK-024** Asistencia, perdidas y méritos solo si el modelo los sigue ([L302](../../../app/src/modules/academic-tracking/rules/tracking-validation.rules.ts#L302)).
-- **BR-TRK-025** Inglés solo en `EXTRACURRICULAR`; `passed = grade >= englishPassingGrade`, o `null` sin alguno de los dos ([`resolveEnglishPayload`](../../../app/src/modules/academic-tracking/services/tracking-metrics.service.ts#L169)).
+- **BR-TRK-025** Inglés solo en `EXTRACURRICULAR`; `passed = grade >= englishPassingGrade`, o `null` sin alguno de los dos ([`resolveEnglishPayload`](../../../app/src/modules/academic-tracking/services/tracking-metrics.service.ts#L176)).
 
 ## Componentes involucrados
 
@@ -111,5 +111,5 @@ Solo `IES_OPERATOR` de la IES. Esquema estricto. La auditoría conserva la ficha
 
 | Comportamiento | Archivo                       | Clase o función | Evidencia                                                                                  |
 | -------------- | ----------------------------- | --------------- | ------------------------------------------------------------------------------------------ |
-| Actualización  | tracking-metrics.service.ts   | `updateMetrics` | [L36](../../../app/src/modules/academic-tracking/services/tracking-metrics.service.ts#L36) |
+| Actualización  | tracking-metrics.service.ts   | `updateMetrics` | [L36](../../../app/src/modules/academic-tracking/services/tracking-metrics.service.ts#L43) |
 | Persistencia   | prisma-tracking-record.dao.ts | `updateMetrics` | [L382](../../../app/src/modules/academic-tracking/dao/prisma-tracking-record.dao.ts#L382)  |

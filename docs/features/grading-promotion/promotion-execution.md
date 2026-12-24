@@ -29,7 +29,7 @@ Periodo cerrado; cada candidato evaluado; los `REQUIRES_DECISION` con decisión,
 2. Periodo, IES objetivo y cierre (igual que la [evaluación](promotion-evaluation.md)).
 3. Candidatos `ACTIVE`; si se enviaron `beneficiaryIds` y falta alguno, 404.
 4. Periodo destino por IES: el explícito (distinto, `OPEN` y escribible) o el primer `OPEN` escribible con inicio ≥ el evaluado (entre los primeros 20 abiertos); puede no haber ninguno.
-5. Una transacción por IES; por candidato: omitir o rechazar si ya promovido; bloquear evaluación; leer excepción; resolver resultado; insertar `promotions`.
+5. Antes de escribir se revisan todos los candidatos: se omite a los ya promovidos y a quienes no tienen la ficha `CLOSED`, y cualquier 409 detiene la ejecución sin guardar nada. Después, una transacción por cada 25 estudiantes; por candidato: bloquear evaluación; leer excepción; resolver resultado; insertar `promotions`.
 6. `NOT_PROMOTED`: alerta y tarea de [plan de mejora](improvement-plan.md) con el `id` de la promoción.
 7. Graduación → `GRADUATED` con causa `GRADUATION` y fecha de Colombia; avance → `currentSemester + 1`.
 8. No graduado con destino: crear (o alinear el semestre de) el seguimiento; sin modelo asignado se omite en destino implícito y falla en explícito.
@@ -53,6 +53,8 @@ Periodo cerrado; cada candidato evaluado; los `REQUIRES_DECISION` con decisión,
 ## Flujos alternativos
 
 - Ya promovidos en ejecución masiva: se omiten (`skippedAlreadyPromotedCount`); con un único `beneficiaryIds` o con decisión para él: 409.
+- Sin ficha `CLOSED`, sin decisión y sin excepción aprobada: queda fuera (`skippedPendingTrackingCount`) y no se registra como `NOT_PROMOTED`; si se pidió solo a ese estudiante, 409.
+- Volver a ejecutar continúa con quienes faltan.
 - Sin periodo destino: se promueve sin crear seguimiento.
 - Historial: operador su IES; estudiante solo sus filas (filtro forzado).
 
@@ -68,13 +70,16 @@ Periodo cerrado; cada candidato evaluado; los `REQUIRES_DECISION` con decisión,
 | 409  | `Academic period "{code}" must be CLOSED…`                                                        | no cerrado                              | `promotion-evaluator.rules.ts:312`   |
 | 409  | `Target period for next tracking records must differ…` / `…must be OPEN…` / `…is closed for IES…` | destino inválido                        | `promotion-context.service.ts:237`   |
 | 409  | `Beneficiary "{nombre}" has not been evaluated for period "{code}" yet.`                          | sin evaluación                          | `promotion-execution.service.ts:151` |
+| 409  | `The tracking record of beneficiary "{nombre}" is not CLOSED…`                                    | ficha sin cerrar, pedido individual     | `promotion-selection.ts`             |
 | 409  | `Promotion requires an approved exception.`                                                       | evaluación obsoleta                     | `promotion-evaluator.rules.ts:413`   |
 | 409  | `A NOT_ELIGIBLE beneficiary requires an APPROVED exception…`                                      | `PROMOTE` no permitido                  | `:433`                               |
 | 409  | `…is classified as REQUIRES_DECISION and needs an explicit individual decision…`                  | masivo                                  | `:457`                               |
 | 409  | `Promotion has already been executed for beneficiary…`                                            | duplicado                               | `promotion.dao.ts:131`               |
 | 500  | `Consolidated promotion views are unavailable.`                                                   | falta `v_promotions`                    | `prisma-promotion.dao.ts:584`        |
 
-Un error revierte la transacción de esa IES; las IES ya procesadas quedan confirmadas.
+Los conflictos de los candidatos se detectan antes de escribir. Un error posterior (por ejemplo, un destino explícito sin modelo asignado o una caída de la base) revierte solo su grupo de 25; los grupos anteriores quedan confirmados. Con `decisions`, al reintentar hay que quitar a los ya promovidos, porque pedirlos de nuevo responde 409.
+
+La respuesta llega al terminar. En la medición local, 2.000 estudiantes tardaron cerca de un minuto: el tiempo límite del proxy y del cliente debe permitirlo.
 
 ## Postcondiciones
 
@@ -113,6 +118,7 @@ Permiso `promotion:run`. Cuerpo estricto: `periodId`; `iesId?`; `targetPeriodId?
   "graduatedCount": 0,
   "nextTrackingRecordsCreatedCount": 0,
   "skippedAlreadyPromotedCount": 0,
+  "skippedPendingTrackingCount": 0,
   "promotions": []
 }
 ```
@@ -140,7 +146,7 @@ Permiso: `promotion:run`, `promotion:approve-exception` o `reports:view`. Query:
 
 ## Componentes involucrados
 
-`PromotionExecutionService`, `PromotionContextService`, `PrismaPromotionDao`, `BeneficiariesService.graduateForPromotion/advanceSemesterForPromotion`, `TrackingRecordsService.createForPromotion`, `PromotionRiskEvaluator` (adaptador sobre `RiskEngine.recalculateClosed`).
+`PromotionExecutionService`, `PromotionContextService`, `PrismaPromotionDao`, `BeneficiaryPromotionService.graduate/advanceSemester`, `TrackingRecordsService.createForPromotion`, `PromotionRiskEvaluator` (adaptador sobre `RiskEngine.recalculateClosed`).
 
 ## Seguridad
 
@@ -160,8 +166,8 @@ Tenant: `promotions` (únicos `(beneficiary_id, period_id)` y `tracking_record_i
 
 | Comportamiento | Archivo                                                                                                             | Clase o función           | Evidencia           |
 | -------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------- | ------------------- |
-| Orquestación   | [`promotion-execution.service.ts`](../../../app/src/modules/promotions/services/promotion-execution.service.ts#L45) | `execute`                 | transacción por IES |
-| Resultado      | [`promotion-evaluator.rules.ts`](../../../app/src/modules/promotions/rules/promotion-evaluator.rules.ts#L394)       | `resolvePromotionOutcome` | ramas               |
+| Orquestación   | [`promotion-execution.service.ts`](../../../app/src/modules/promotions/services/promotion-execution.service.ts#L56) | `execute`                 | transacción por IES |
+| Resultado      | [`promotion-evaluator.rules.ts`](../../../app/src/modules/promotions/rules/promotion-evaluator.rules.ts#L412)       | `resolvePromotionOutcome` | ramas               |
 | Destino        | [`promotion-context.service.ts`](../../../app/src/modules/promotions/services/promotion-context.service.ts#L232)    | `resolveTargetOpenPeriod` | 409                 |
 | Alta           | [`prisma-promotion.dao.ts`](../../../app/src/modules/promotions/dao/prisma-promotion.dao.ts#L448)                   | `createPromotionInIes`    | plan de mejora      |
 | Historial      | [`prisma-promotion.dao.ts`](../../../app/src/modules/promotions/dao/prisma-promotion.dao.ts#L495)                   | `findPromotionById`       | vistas consolidadas |

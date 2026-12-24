@@ -28,7 +28,7 @@ Nota de la ficha; para corregir: `SUBMITTED`, ficha editable y periodo escribibl
 2. Pipeline común: middleware CSRF en escrituras ([`csrf.ts`](../../../app/src/config/csrf.ts)), JWT EdDSA + sesión y usuario `ACTIVE` leídos de BD ([`authenticated-user.service.ts`](../../../app/src/modules/auth/services/authenticated-user.service.ts)), límite de 100 peticiones/s por cuenta o IP ([`throttle.ts`](../../../app/src/config/throttle.ts)), `@RequirePermission` (deny-by-default) y validación Zod ([`app.setup.ts`](../../../app/src/app.setup.ts)). Permiso `tracking-record:create`.
 3. Alcance, periodo escribible, versión y periodo.
 4. Transacción con bloqueo de ficha; nota existente, `SUBMITTED` y motivo distinto del anterior.
-5. Fusiona valores nuevos con los guardados ([`mergeCorrectionInput`](../../../app/src/modules/academic-tracking/services/tracking-cutoff-grades.service.ts#L430)) y valida como envío.
+5. Fusiona valores nuevos con los guardados ([`mergeCorrectionInput`](../../../app/src/modules/academic-tracking/rules/cutoff-grade-values.ts#L77)) y valida como envío.
 6. En BD: primero `DRAFT` + motivo, después valores + `SUBMITTED` (exigido por el trigger).
 7. Recalcula, audita `UPDATE` con motivo, evalúa riesgo, publica evento, responde `200`.
 
@@ -45,9 +45,9 @@ Historial: valida alcance y pertenencia de la nota, lee `public.audit_logs` (`en
 | HTTP | Mensaje                                                                      | Condición                                                         | Origen                                                                                                                |
 | ---- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | 400  | errores Zod o de validación de nota                                          | ver [registro](cutoff-grades.md#flujos-de-excepción)              | [`correct-cutoff-grade.schema.ts`](../../../app/src/modules/academic-tracking/schemas/correct-cutoff-grade.schema.ts) |
-| 404  | `Tracking record "{id}" does not exist.` / `Not Found`                       | Ficha inexistente / ficha fuera del alcance                       | [`tracking-context.service.ts`](../../../app/src/modules/academic-tracking/services/tracking-context.service.ts#L78)  |
+| 404  | `Tracking record "{id}" does not exist.` / `Not Found`                       | Ficha inexistente / ficha fuera del alcance                       | [`tracking-context.service.ts`](../../../app/src/modules/academic-tracking/services/tracking-context.service.ts#L57)  |
 | 404  | `Cutoff grade does not exist.`                                               | corrección de nota ajena o inexistente                            | [L111](../../../app/src/modules/academic-tracking/rules/tracking-validation.rules.ts#L111)                            |
-| 404  | `Cutoff grade "..." does not belong to tracking record "...".`               | historial                                                         | [`tracking-records.service.ts`](../../../app/src/modules/academic-tracking/services/tracking-records.service.ts#L173) |
+| 404  | `Cutoff grade "..." does not belong to tracking record "...".`               | historial                                                         | [`tracking-records.service.ts`](../../../app/src/modules/academic-tracking/services/tracking-records.service.ts#L175) |
 | 409  | `Only a SUBMITTED cutoff grade requires a correction flow.`                  | nota en borrador                                                  | [L114](../../../app/src/modules/academic-tracking/rules/tracking-validation.rules.ts#L114)                            |
 | 409  | `The new correction reason must differ from the previous correction reason.` | mismo motivo                                                      | [L122](../../../app/src/modules/academic-tracking/rules/tracking-validation.rules.ts#L122)                            |
 | 409  | periodo no escribible o ficha no editable                                    | igual que en registro                                             | [L61](../../../app/src/modules/academic-tracking/rules/tracking-validation.rules.ts#L61)                              |
@@ -160,6 +160,6 @@ Corrección: dos `UPDATE` de `cutoff_grades`, `tracking_records`, `audit_logs`, 
 
 | Comportamiento   | Archivo                           | Clase o función      | Evidencia                                                                                          |
 | ---------------- | --------------------------------- | -------------------- | -------------------------------------------------------------------------------------------------- |
-| Corrección       | tracking-cutoff-grades.service.ts | `executeCorrection`  | [L192](../../../app/src/modules/academic-tracking/services/tracking-cutoff-grades.service.ts#L192) |
+| Corrección       | tracking-cutoff-grades.service.ts | `executeCorrection`  | [L192](../../../app/src/modules/academic-tracking/services/tracking-cutoff-grades.service.ts#L153) |
 | Reapertura en BD | prisma-tracking-record.dao.ts     | `correctCutoffGrade` | [L321](../../../app/src/modules/academic-tracking/dao/prisma-tracking-record.dao.ts#L321)          |
 | Historial        | idem                              | `findCutoffHistory`  | [L498](../../../app/src/modules/academic-tracking/dao/prisma-tracking-record.dao.ts#L498)          |

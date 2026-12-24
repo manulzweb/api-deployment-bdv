@@ -5,7 +5,7 @@
 ## Identificación
 
 - **Dominio:** student-support (self-reports)
-- **Estado:** Parcialmente implementado. El flujo está completo, pero depende de puntajes que ninguna API carga (F-STS-001); elegibilidad y periodos admitidos son provisionales en el propio código.
+- **Estado:** Parcialmente implementado. El flujo está completo, pero el estudiante solo puede enviar cuando el administrador publica una versión con la puntuación completa; elegibilidad y periodos admitidos son provisionales en el propio código.
 
 ## Objetivo
 

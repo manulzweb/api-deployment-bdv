@@ -5,7 +5,7 @@
 ## Identificación
 
 - **Dominio:** student-support (self-reports)
-- **Estado:** Parcialmente implementado. Consulta del banco y publicación de versiones funcionan; no hay API para puntajes ni bandas de tendencia (F-STS-001).
+- **Estado:** Implementado. Falta que el programa apruebe los puntajes y las bandas oficiales.
 
 ## Objetivo
 
@@ -25,7 +25,7 @@ El administrador abre la configuración del autorreporte.
 
 ## Ruta feliz (publicar versión)
 
-1. `POST /api/v1/self-report-forms` con `questionIds`.
+1. `POST /api/v1/self-report-forms` con `questionIds` y, si se fija la escala, `scoring`.
 2. Autenticación, permiso `self-report:configure`, CSRF y límite de tasa.
 3. Zod `createSelfReportFormSchema`: objeto estricto, 1 a 100 ids sin repetir.
 4. Se lee el banco completo; `selectFormQuestions` rechaza ids desconocidos y preguntas condicionales sin su pregunta padre, y ordena por `displayOrder` ([form-configuration.ts](../../../app/src/modules/self-reports/rules/form-configuration.ts#L14)).
@@ -41,15 +41,17 @@ El administrador abre la configuración del autorreporte.
 
 ## Flujos de excepción
 
-| HTTP      | Mensaje                                                                   | Condición                            | Origen                                                                                            |
-| --------- | ------------------------------------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------- |
-| 400       | lista de errores Zod                                                      | cuerpo, query o id inválidos         | [schema](../../../app/src/modules/self-reports/schemas/self-report-form.schema.ts#L61)            |
-| 400       | `questionIds: "<id>" is not in the question bank.`                        | id desconocido                       | [form-configuration.ts](../../../app/src/modules/self-reports/rules/form-configuration.ts#L20)    |
-| 400       | `questionIds: "<code>" depends on "<code>", which is not enabled.`        | condicional sin padre                | [form-configuration.ts](../../../app/src/modules/self-reports/rules/form-configuration.ts#L31)    |
-| 401 / 403 | guardas                                                                   | sin sesión / sin permiso             | decorador                                                                                         |
-| 404       | `Not Found`                                                               | pregunta o versión inexistente       | [service](../../../app/src/modules/self-reports/services/self-report-forms.service.ts#L56)        |
-| 409       | `Another self-report form version was saved at the same time. Try again.` | choque del número de versión (P2002) | [service](../../../app/src/modules/self-reports/services/self-report-forms.service.ts#L97)        |
-| 500       | `The stored self-report form could not be read.`                          | `trend_bands` malformadas            | [catalog](../../../app/src/modules/self-reports/services/self-report-form-catalog.service.ts#L61) |
+| HTTP      | Mensaje                                                                   | Condición                                         | Origen                                                                                            |
+| --------- | ------------------------------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| 400       | lista de errores Zod                                                      | cuerpo, query o id inválidos                      | [schema](../../../app/src/modules/self-reports/schemas/self-report-form.schema.ts#L61)            |
+| 400       | `questionIds: "<id>" is not in the question bank.`                        | id desconocido                                    | [form-configuration.ts](../../../app/src/modules/self-reports/rules/form-configuration.ts#L20)    |
+| 400       | `questionIds: "<code>" depends on "<code>", which is not enabled.`        | condicional sin padre                             | [form-configuration.ts](../../../app/src/modules/self-reports/rules/form-configuration.ts#L31)    |
+| 400       | `scoring.optionScores: "<id>" is not an option of a scored question.`     | opción desconocida o que no puntúa                | [form-configuration.ts](../../../app/src/modules/self-reports/rules/form-configuration.ts)        |
+| 400       | `scoring: <motivo>`                                                       | la versión quedaría sin poder calcular tendencias | [service](../../../app/src/modules/self-reports/services/self-report-forms.service.ts)            |
+| 401 / 403 | guardas                                                                   | sin sesión / sin permiso                          | decorador                                                                                         |
+| 404       | `Not Found`                                                               | pregunta o versión inexistente                    | [service](../../../app/src/modules/self-reports/services/self-report-forms.service.ts#L56)        |
+| 409       | `Another self-report form version was saved at the same time. Try again.` | choque del número de versión (P2002)              | [service](../../../app/src/modules/self-reports/services/self-report-forms.service.ts#L97)        |
+| 500       | `The stored self-report form could not be read.`                          | `trend_bands` malformadas                         | [catalog](../../../app/src/modules/self-reports/services/self-report-form-catalog.service.ts#L61) |
 
 ## Postcondiciones
 
@@ -94,10 +96,22 @@ Devuelve `id, version, active, createdAt, answerable, scoringComplete, trendBand
 
 ### POST /api/v1/self-report-forms
 
-Body estricto: `questionIds: string[]` (1 a 100, únicos). Respuesta: versión completa. Códigos 201, 400, 401, 403, 409.
+Body estricto: `questionIds: string[]` (1 a 100, únicos) y `scoring` opcional: `optionScores[{optionId, score}]` (0 a 999,99, dos decimales; las opciones que no se envían conservan el puntaje del banco) y `trendBands[{trend, minimum}]` (de menor a mayor). Respuesta: versión completa. Códigos 201, 400, 401, 403, 409.
 
 ```json
-{ "questionIds": ["srq-01", "srq-17", "srq-18"] }
+{
+  "questionIds": ["srq-17", "srq-18"],
+  "scoring": {
+    "optionScores": [
+      { "optionId": "srq-17-yes", "score": 0 },
+      { "optionId": "srq-17-no", "score": 4 }
+    ],
+    "trendBands": [
+      { "trend": "ON_ALERT", "minimum": 0 },
+      { "trend": "POSITIVE", "minimum": 2.5 }
+    ]
+  }
+}
 ```
 
 ```json
@@ -107,8 +121,11 @@ Body estricto: `questionIds: string[]` (1 a 100, únicos). Respuesta: versión c
   "active": true,
   "createdAt": "2027-01-10T15:00:00.000Z",
   "answerable": true,
-  "scoringComplete": false,
-  "trendBands": null,
+  "scoringComplete": true,
+  "trendBands": [
+    { "trend": "ON_ALERT", "minimum": 0 },
+    { "trend": "POSITIVE", "minimum": 2.5 }
+  ],
   "questions": []
 }
 ```
@@ -122,7 +139,7 @@ Body estricto: `questionIds: string[]` (1 a 100, únicos). Respuesta: versión c
 | BR-STS-001 | Una versión nunca se edita; cada cambio crea otra y pasa a ser la única activa                                              | [DAO](../../../app/src/modules/self-reports/dao/prisma-self-report-form.dao.ts#L80)            |
 | BR-STS-002 | La versión guarda copia de cada pregunta, opción y puntaje                                                                  | [DAO](../../../app/src/modules/self-reports/dao/prisma-self-report-form.dao.ts#L125)           |
 | BR-STS-003 | Subconjunto no vacío y sin repetidos; la condicional exige su padre                                                         | [form-configuration.ts](../../../app/src/modules/self-reports/rules/form-configuration.ts#L14) |
-| BR-STS-004 | Las bandas se heredan de la versión anterior; no se configuran por API                                                      | [service](../../../app/src/modules/self-reports/services/self-report-forms.service.ts#L112)    |
+| BR-STS-004 | Sin `scoring`, las bandas se heredan de la versión anterior; con él, se fijan las enviadas                                  | [service](../../../app/src/modules/self-reports/services/self-report-forms.service.ts#L112)    |
 | BR-STS-005 | Puntuación completa: toda opción de pregunta puntuada con puntaje, bandas únicas, ascendentes y que cubran el menor puntaje | [trend-scoring.ts](../../../app/src/modules/self-reports/rules/trend-scoring.ts#L57)           |
 
 ## Componentes involucrados
@@ -135,7 +152,7 @@ Capas comunes a todos los endpoints: prefijo `/api/v1` ([app.setup.ts](../../../
 
 ## Persistencia
 
-`public.self_report_questions`, `public.self_report_options` (lectura); `public.self_report_forms` (lectura, `updateMany active=false`, `create`); `public.audit_logs`. Restricción única sobre `version`, que resuelve la concurrencia; no hay índice único parcial sobre `active`.
+`public.self_report_questions` (lectura); `public.self_report_options` (lectura; `score` se actualiza con `scoring`); `public.self_report_forms` (lectura, `updateMany active=false`, `create`); `public.audit_logs`. Restricción única sobre `version`, que resuelve la concurrencia; no hay índice único parcial sobre `active`.
 
 ## Pruebas
 

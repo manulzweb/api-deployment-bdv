@@ -7,7 +7,7 @@ import { AuditLogger } from '../src/common/ports/audit-logger.js';
 import { TenantTransactionRunner } from '../src/common/ports/tenant-transaction-runner.js';
 import { BeneficiariesModule } from '../src/modules/beneficiaries/beneficiaries.module.js';
 import { BeneficiariesController } from '../src/modules/beneficiaries/beneficiaries.controller.js';
-import { BeneficiariesService } from '../src/modules/beneficiaries/beneficiaries.service.js';
+import { BENEFICIARY_SERVICES } from '../src/modules/beneficiaries/beneficiary-services.js';
 import { BeneficiaryImportController } from '../src/modules/beneficiaries/beneficiary-import.controller.js';
 import { BeneficiaryImportService } from '../src/modules/beneficiaries/beneficiary-import.service.js';
 import { BeneficiaryDao } from '../src/modules/beneficiaries/dao/beneficiary.dao.js';
@@ -58,8 +58,7 @@ const transactions = new FakeTenantTransactionRunner();
 const audit = new RecordingAuditLogger();
 const studentAccounts = new InMemoryStudentAccountDao();
 const invitation = {
-  send: async (_account: { id: string; email: string; name: string }) =>
-    undefined,
+  send: async (_account: { id: string; email: string; name: string }) => true,
 };
 
 /**
@@ -70,7 +69,7 @@ const invitation = {
   imports: [IesModule],
   controllers: [BeneficiariesController, BeneficiaryImportController],
   providers: [
-    BeneficiariesService,
+    ...BENEFICIARY_SERVICES,
     BeneficiaryImportService,
     ImportIdempotencyService,
     { provide: ImportOperationDao, useClass: InMemoryImportOperationDao },

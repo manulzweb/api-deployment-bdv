@@ -26,7 +26,10 @@ import {
   DuplicateDocumentNumberError,
   StaleBeneficiaryStatusError,
 } from '../src/modules/beneficiaries/dao/beneficiary.dao.js';
-import { BeneficiariesService } from '../src/modules/beneficiaries/beneficiaries.service.js';
+import {
+  buildBeneficiaryOperations,
+  type BeneficiaryOperations,
+} from './support/beneficiary-operations.js';
 import {
   DuplicateDocumentNumberException,
   EmailInUseException,
@@ -432,21 +435,22 @@ describe('PrismaBeneficiaryDao (integration)', () => {
     function buildService(
       extraPrograms: ProgramReference[] = [],
       invitation?: AccountInvitation,
-    ): BeneficiariesService {
+    ): BeneficiaryOperations {
       const programs = new FakeProgramDirectory();
       programs.programs.set(PROGRAM_A, reference(PROGRAM_A, IES_A));
       programs.programs.set(PROGRAM_B, reference(PROGRAM_B, IES_B));
       for (const program of extraPrograms)
         programs.programs.set(program.id, program);
-      return new BeneficiariesService(
+      return buildBeneficiaryOperations({
         dao,
         transactions,
-        app.get(AuditLogger),
-        app.get(ScopeService),
-        { exists: () => Promise.resolve(true) },
+        audit: app.get(AuditLogger),
+        scope: app.get(ScopeService),
+        iesDirectory: { exists: () => Promise.resolve(true) },
         programs,
         studentAccounts,
-        invitation ??
+        invitation:
+          invitation ??
           ({
             send: async (account) => {
               invitations.push(account);
@@ -455,9 +459,10 @@ describe('PrismaBeneficiaryDao (integration)', () => {
                 [account.id],
               );
               expect(rows[0]?.found).toBe(true);
+              return true;
             },
           } satisfies AccountInvitation),
-      );
+      });
     }
 
     const auditRows = async (studentId: string) => {
@@ -1123,16 +1128,16 @@ describe('PrismaBeneficiaryDao (integration)', () => {
         'program-unready',
         reference('program-unready', 'ies-beneficiaries-unready'),
       );
-      const service = new BeneficiariesService(
+      const service = buildBeneficiaryOperations({
         dao,
         transactions,
-        app.get(AuditLogger),
-        app.get(ScopeService),
-        { exists: () => Promise.resolve(true) },
+        audit: app.get(AuditLogger),
+        scope: app.get(ScopeService),
+        iesDirectory: { exists: () => Promise.resolve(true) },
         programs,
         studentAccounts,
-        { send: () => Promise.resolve() },
-      );
+        invitation: { send: () => Promise.resolve(true) },
+      });
       const data = registrationData(
         '5300000021',
         'ies-beneficiaries-unready',

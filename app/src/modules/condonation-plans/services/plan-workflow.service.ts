@@ -149,7 +149,7 @@ export class PlanWorkflowService {
    * Any plan that did not complete to ANNULLED, with a reason. An annulled
    * plan stops blocking the closure of the beneficiary and keeps no semaphore.
    */
-  annul(
+  async annul(
     id: string,
     { reason }: AnnulPlanDto,
     user: AuthUser,

@@ -28,7 +28,7 @@ Beneficiario registrado y `ACTIVE`; periodo `OPEN`, no cerrado para la IES y den
 2. Pipeline común: middleware CSRF en escrituras ([`csrf.ts`](../../../app/src/config/csrf.ts)), JWT EdDSA + sesión y usuario `ACTIVE` leídos de BD ([`authenticated-user.service.ts`](../../../app/src/modules/auth/services/authenticated-user.service.ts)), límite de 100 peticiones/s por cuenta o IP ([`throttle.ts`](../../../app/src/config/throttle.ts)), `@RequirePermission` (deny-by-default) y validación Zod ([`app.setup.ts`](../../../app/src/app.setup.ts)). Permiso `tracking-record:create`.
 3. Zod estricto ([`create-tracking-record.schema.ts`](../../../app/src/modules/academic-tracking/schemas/create-tracking-record.schema.ts)).
 4. Localiza el beneficiario (`public.beneficiary_index` y esquema de la IES) y aplica el alcance.
-5. Exige `ACTIVE`, periodo existente y escribible ([`create`](../../../app/src/modules/academic-tracking/services/tracking-records.service.ts#L38)).
+5. Exige `ACTIVE`, periodo existente y escribible ([`create`](../../../app/src/modules/academic-tracking/services/tracking-records.service.ts#L40)).
 6. Resuelve la versión vigente.
 7. Transacción en el esquema de la IES: inserta la ficha (`OPEN`) y la auditoría `CREATE`.
 8. Carga modelo y versión y responde `201` con cabecera `Location`.
@@ -36,19 +36,19 @@ Beneficiario registrado y `ACTIVE`; periodo `OPEN`, no cerrado para la IES y den
 ## Flujos alternativos
 
 - **Lote al abrir periodo** ([`tracking-events.listener.ts`](../../../app/src/modules/academic-tracking/listeners/tracking-events.listener.ts#L47)): no bloquea la apertura; recorre las IES con esquema en lotes de 5; omite IES no escribibles o sin asignaciones y beneficiarios sin versión aplicable; inserta con `skipDuplicates` y audita cada fila con el usuario que abrió el periodo. El fallo de una IES se registra en el log y no detiene las demás ni se reintenta.
-- **Promoción** ([`createForPromotion`](../../../app/src/modules/academic-tracking/services/tracking-records.service.ts#L79)): si la ficha ya existe y está `OPEN` con otro semestre, actualiza el semestre y audita `UPDATE`; si no existe, la crea en la transacción de la promoción. Con `requireAssignedModel=false` y sin modelo asignado devuelve `null`.
+- **Promoción** ([`createForPromotion`](../../../app/src/modules/academic-tracking/services/tracking-records.service.ts#L81)): si la ficha ya existe y está `OPEN` con otro semestre, actualiza el semestre y audita `UPDATE`; si no existe, la crea en la transacción de la promoción. Con `requireAssignedModel=false` y sin modelo asignado devuelve `null`.
 
 ## Flujos de excepción
 
 | HTTP | Mensaje                                                                                              | Condición                                                                      | Origen                                                                                                                |
 | ---- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
 | 400  | lista de errores Zod                                                                                 | campos ausentes, extra, vacíos, >100 caracteres o con espacios en los extremos | [`text.schema.ts`](../../../app/src/common/schemas/text.schema.ts)                                                    |
-| 404  | `Beneficiary "{id}" does not exist.` / `Not Found`                                                   | inexistente / fuera del alcance                                                | [`tracking-context.service.ts`](../../../app/src/modules/academic-tracking/services/tracking-context.service.ts#L63)  |
-| 404  | periodo no encontrado                                                                                | `periodId` desconocido                                                         | [`tracking-context.service.ts`](../../../app/src/modules/academic-tracking/services/tracking-context.service.ts#L148) |
-| 409  | `Beneficiary "{id}" is {status}: only ACTIVE beneficiaries can open tracking records.`               | estado distinto de `ACTIVE`                                                    | [`tracking-records.service.ts`](../../../app/src/modules/academic-tracking/services/tracking-records.service.ts#L46)  |
+| 404  | `Beneficiary "{id}" does not exist.` / `Not Found`                                                   | inexistente / fuera del alcance                                                | [`tracking-context.service.ts`](../../../app/src/modules/academic-tracking/services/tracking-context.service.ts#L42)  |
+| 404  | periodo no encontrado                                                                                | `periodId` desconocido                                                         | [`tracking-context.service.ts`](../../../app/src/modules/academic-tracking/services/tracking-context.service.ts#L109) |
+| 409  | `Beneficiary "{id}" is {status}: only ACTIVE beneficiaries can open tracking records.`               | estado distinto de `ACTIVE`                                                    | [`tracking-records.service.ts`](../../../app/src/modules/academic-tracking/services/tracking-records.service.ts#L48)  |
 | 409  | `Grades cannot be modified because the academic period is closed or past the deadline for this IES.` | periodo no `OPEN`, cerrado para la IES o vencido                               | [`tracking-validation.rules.ts`](../../../app/src/modules/academic-tracking/rules/tracking-validation.rules.ts#L61)   |
-| 409  | `No published grading model is assigned to IES ... for period ...`                                   | sin asignación vigente                                                         | [`tracking-context.service.ts`](../../../app/src/modules/academic-tracking/services/tracking-context.service.ts#L115) |
-| 409  | `Tracking record already exists for beneficiary ... in period ...`                                   | índice único                                                                   | [`tracking-records.service.ts`](../../../app/src/modules/academic-tracking/services/tracking-records.service.ts#L258) |
+| 409  | `No published grading model is assigned to IES ... for period ...`                                   | sin asignación vigente                                                         | [`tracking-models.service.ts`](../../../app/src/modules/academic-tracking/services/tracking-models.service.ts#L20)    |
+| 409  | `Tracking record already exists for beneficiary ... in period ...`                                   | índice único                                                                   | [`tracking-records.service.ts`](../../../app/src/modules/academic-tracking/services/tracking-records.service.ts#L260) |
 | 409  | mensaje del trigger                                                                                  | regla de BD (`P0001`/`23514`)                                                  | [`database-rule-conflict.ts`](../../../app/src/database/database-rule-conflict.ts)                                    |
 | 401  | Guard de autenticación                                                                               | Sin Bearer válido, sesión inexistente/expirada o usuario inactivo              | [`authenticated-user.service.ts`](../../../app/src/modules/auth/services/authenticated-user.service.ts)               |
 | 403  | Permiso insuficiente                                                                                 | El rol no tiene ninguno de los permisos de la ruta                             | [`access.policy.ts`](../../../app/src/common/guards/access.policy.ts)                                                 |
@@ -84,12 +84,12 @@ Existe una ficha `OPEN` sin notas; `academicStatus` es `NULL` (la API muestra `I
 ## Reglas de negocio
 
 - **BR-TRK-001** Una ficha por beneficiario y periodo ([`schema.prisma`](../../../app/prisma/tenant/schema.prisma#L283)).
-- **BR-TRK-002** La apertura manual exige beneficiario `ACTIVE` ([`tracking-records.service.ts`](../../../app/src/modules/academic-tracking/services/tracking-records.service.ts#L46)).
+- **BR-TRK-002** La apertura manual exige beneficiario `ACTIVE` ([`tracking-records.service.ts`](../../../app/src/modules/academic-tracking/services/tracking-records.service.ts#L48)).
 - **BR-TRK-003** Escribir exige periodo `OPEN`, IES no cerrada y fecha no posterior al plazo efectivo ([`period-ies.service.ts`](../../../app/src/modules/academic-periods/services/period-ies.service.ts#L193)).
 - **BR-TRK-004** Versión vigente: asignación `PUBLISHED` con `desde <= inicio del periodo < hasta`; gana la de programa sobre la general de la IES ([`prisma-effective-grading-model.dao.ts`](../../../app/src/modules/academic-tracking/dao/prisma-effective-grading-model.dao.ts#L72), [`pickEffectiveVersionId`](../../../app/src/modules/academic-tracking/dao/effective-grading-model.dao.ts#L9)).
 - **BR-TRK-005** La ficha fija `versionId`, `programId` y `semester` al crearse.
 - **BR-TRK-006** Al abrir un periodo se generan fichas para los beneficiarios `ACTIVE` con modelo aplicable ([`listener`](../../../app/src/modules/academic-tracking/listeners/tracking-events.listener.ts#L107)).
-- **BR-TRK-007** La promoción es idempotente; solo una ficha `OPEN` cambia de semestre ([`alignSemester`](../../../app/src/modules/academic-tracking/services/tracking-records.service.ts#L184)).
+- **BR-TRK-007** La promoción es idempotente; solo una ficha `OPEN` cambia de semestre ([`alignSemester`](../../../app/src/modules/academic-tracking/services/tracking-records.service.ts#L186)).
 
 ## Componentes involucrados
 
@@ -117,7 +117,7 @@ Lee `public.beneficiary_index`, `public.ies`, `public.academic_periods`, `public
 
 | Comportamiento  | Archivo                               | Clase o función                  | Evidencia                                                                                       |
 | --------------- | ------------------------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Apertura manual | tracking-records.service.ts           | `create`                         | [L38](../../../app/src/modules/academic-tracking/services/tracking-records.service.ts#L38)      |
+| Apertura manual | tracking-records.service.ts           | `create`                         | [L38](../../../app/src/modules/academic-tracking/services/tracking-records.service.ts#L40)      |
 | Lote            | tracking-events.listener.ts           | `generateForIes`                 | [L107](../../../app/src/modules/academic-tracking/listeners/tracking-events.listener.ts#L107)   |
-| Promoción       | tracking-records.service.ts           | `createForPromotion`             | [L79](../../../app/src/modules/academic-tracking/services/tracking-records.service.ts#L79)      |
+| Promoción       | tracking-records.service.ts           | `createForPromotion`             | [L79](../../../app/src/modules/academic-tracking/services/tracking-records.service.ts#L81)      |
 | Versión vigente | prisma-effective-grading-model.dao.ts | `findEffectiveAssignmentsForIes` | [L37](../../../app/src/modules/academic-tracking/dao/prisma-effective-grading-model.dao.ts#L37) |

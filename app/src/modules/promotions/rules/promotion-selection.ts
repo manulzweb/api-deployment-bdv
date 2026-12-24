@@ -1,0 +1,103 @@
+import { ConflictException } from '@nestjs/common';
+import {
+  PromotionExceptionStatus,
+  TrackingRecordStatus,
+} from '../../../common/enums/index.js';
+import {
+  DuplicatePromotionError,
+  type PromotionCandidateData,
+} from '../dao/promotion.dao.js';
+import type { PromotionDecisionEntryDto } from '../dto/promotion-input.dto.js';
+import type { PromotionEvaluationItem } from '../promotions.types.js';
+import { resolvePromotionOutcome } from './promotion-evaluator.rules.js';
+
+/** One student of an execution, with the decision taken for them, if any. */
+export interface PromotionRequest {
+  candidate: PromotionCandidateData;
+  decision: PromotionDecisionEntryDto | null;
+  notes: string | null;
+}
+
+export interface PromotionSelection {
+  ready: PromotionRequest[];
+  alreadyPromoted: number;
+  /** Left out because their tracking record of the period is not CLOSED. */
+  pendingTracking: number;
+}
+
+/**
+ * Chooses who can be promoted and rejects the whole execution when a student
+ * cannot be resolved, so a conflict shows up before anything is written.
+ */
+export function selectPromotable(params: {
+  requests: readonly PromotionRequest[];
+  /** Students named one by one: leaving them out is an error, not a skip. */
+  requested: ReadonlySet<string>;
+  evaluations: ReadonlyMap<string, PromotionEvaluationItem>;
+  period: { id: string; code: string };
+}): PromotionSelection {
+  const { requests, requested, evaluations, period } = params;
+  const ready: PromotionRequest[] = [];
+  let alreadyPromoted = 0;
+  let pendingTracking = 0;
+
+  for (const request of requests) {
+    const { candidate } = request;
+    const isRequested = requested.has(candidate.beneficiaryId);
+    const evaluation = evaluations.get(candidate.beneficiaryId);
+    if (candidate.hasPromotion) {
+      if (isRequested) throw alreadyPromotedError(candidate, period.id);
+      alreadyPromoted += 1;
+    } else if (isWaitingForTracking(request, evaluation)) {
+      if (isRequested) throw pendingTrackingError(candidate);
+      pendingTracking += 1;
+    } else {
+      if (!evaluation) throw notEvaluatedError(candidate, period.code);
+      resolvePromotionOutcome({
+        evaluation: evaluation.evaluation,
+        exception: evaluation.exceptionRequest,
+        explicitDecision: request.decision?.decision ?? null,
+      });
+      ready.push(request);
+    }
+  }
+  return { ready, alreadyPromoted, pendingTracking };
+}
+
+export function alreadyPromotedError(
+  { beneficiaryId }: PromotionCandidateData,
+  periodId: string,
+): ConflictException {
+  return new ConflictException(
+    new DuplicatePromotionError(beneficiaryId, periodId).message,
+  );
+}
+
+export function notEvaluatedError(
+  { beneficiaryName }: PromotionCandidateData,
+  periodCode: string,
+): ConflictException {
+  return new ConflictException(
+    `Beneficiary "${beneficiaryName}" has not been evaluated for period "${periodCode}" yet.`,
+  );
+}
+
+function pendingTrackingError({
+  beneficiaryName,
+}: PromotionCandidateData): ConflictException {
+  return new ConflictException(
+    `The tracking record of beneficiary "${beneficiaryName}" is not CLOSED; close it or send an explicit decision.`,
+  );
+}
+
+/** An explicit decision or an approved exception replaces the closed record. */
+function isWaitingForTracking(
+  { candidate, decision }: PromotionRequest,
+  evaluation: PromotionEvaluationItem | undefined,
+): boolean {
+  return (
+    candidate.tracking?.status !== TrackingRecordStatus.CLOSED &&
+    decision === null &&
+    evaluation?.exceptionRequest?.status !== PromotionExceptionStatus.APPROVED
+  );
+}

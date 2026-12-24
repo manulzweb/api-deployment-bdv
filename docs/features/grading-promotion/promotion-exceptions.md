@@ -115,4 +115,4 @@ JWT + sesión, permisos y alcance. No hay separación de funciones: un mismo `AD
 | -------------- | ---------------------------------------------------------------------------------------------------------------------- | --------------------------- | -------------- |
 | Solicitud      | [`promotion-exceptions.service.ts`](../../../app/src/modules/promotions/services/promotion-exceptions.service.ts#L41)  | `request`                   | bloqueo y alta |
 | Resolución     | [`promotion-exceptions.service.ts`](../../../app/src/modules/promotions/services/promotion-exceptions.service.ts#L167) | `review`                    | auditoría      |
-| Guardas        | [`promotion-evaluator.rules.ts`](../../../app/src/modules/promotions/rules/promotion-evaluator.rules.ts#L335)          | `assertCanRequestException` | 409            |
+| Guardas        | [`promotion-evaluator.rules.ts`](../../../app/src/modules/promotions/rules/promotion-evaluator.rules.ts#L351)          | `assertCanRequestException` | 409            |

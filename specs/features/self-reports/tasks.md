@@ -35,3 +35,4 @@ Leyenda: [x] hecha y verificada; [~] parcial o provisional; [ ] pendiente o bloq
 - [x] SR-T031: Detalle del estudiante sin puntajes ni bandas (`canSeeScores`).
 - [ ] SR-T032: Condición de Q16 respecto de Q15 (pendiente de definición del Product Owner).
 - [x] SR-T033: Exportación `DETAILED` por versión: cada respuesta se lee con la versión respondida y una pregunta que cambió tiene una columna por variante.
+- [x] SR-T034: Puntajes y bandas configurables por el administrador al publicar una versión (`scoring`).

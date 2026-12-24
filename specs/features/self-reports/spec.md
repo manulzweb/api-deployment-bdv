@@ -66,7 +66,8 @@ Versiones (`public.self_report_forms`): `questions` guarda una **copia inmutable
 Todas responden también `401` sin sesión y `403` sin permiso (los documentan `openapi-errors.ts` y `@RequirePermission`).
 
 - **Banco:** cada pregunta trae `responseType`, `required`, `scored`, `conditionOptionId` y sus opciones con `score`.
-- **Versiones:** `answerable` (no es del formato antiguo) y `scoringComplete` (puede calcular tendencias). `POST { questionIds }` acepta cualquier subconjunto del banco, con al menos una pregunta y sin repetidas. El orden y el `required` salen del banco, y una pregunta condicionada exige su pregunta madre (`400`). La versión nueva guarda la copia de sus preguntas y las bandas de la versión anterior.
+- **Versiones:** `answerable` (no es del formato antiguo) y `scoringComplete` (puede calcular tendencias). `POST { questionIds }` acepta cualquier subconjunto del banco, con al menos una pregunta y sin repetidas. El orden y el `required` salen del banco, y una pregunta condicionada exige su pregunta madre (`400`). La versión nueva guarda la copia de sus preguntas.
+- **Puntuación:** el cuerpo admite `scoring: { optionScores: [{ optionId, score }], trendBands: [{ trend, minimum }] }`, opcional. `score` va de 0 a 999,99 con dos decimales; las bandas, de menor a mayor. Los puntajes se guardan también en el banco, en la misma transacción, y una opción que no se envía conserva el suyo. Si la versión resultante no puede calcular tendencias responde `400` y no guarda nada. Sin `scoring` se conservan los puntajes del banco y las bandas de la versión anterior.
 - **Disponibilidad:** `{ status, window, form, submission }`, con `status` `AVAILABLE`, `NO_OPEN_WINDOW`, `ALREADY_SUBMITTED`, `NOT_ELIGIBLE` o `FORM_NOT_READY`. `form` solo llega con `AVAILABLE` y trae preguntas y opciones **sin puntajes**. `submission` trae solo `id`, `trend` y `submittedAt`.
 - **Envío:** `{ formId, answers: [{ questionId, optionId } | { questionId, text }] }`, estricto: cualquier otro campo (`beneficiaryId`, `iesId`, `windowName`, `trend`, `score`…) responde `400`. Devuelve el autorreporte con sus respuestas.
 - **Lista:** `page`, `limit` (máx. 100), `dateFrom`, `dateTo` (día completo en Colombia), `documentNumber` (exacto), `iesId` y `programId`. Las filas no traen respuestas; la más reciente va primero.
@@ -114,7 +115,7 @@ Todas responden también `401` sin sesión y `403` sin permiso (los documentan `
 - El estudiante nunca recibe puntajes ni bandas: ni en la disponibilidad, ni en el detalle de su reporte (`canSeeScores`, solo `ADMIN`), ni en las rutas de configuración (`403`). El envío y la disponibilidad solo le devuelven la tendencia resultante.
 - Bitácora (`public.audit_logs`):
   - Envío: `CREATE` de `self_reports` con periodo, ventana, versión y número de respuestas, en la misma transacción. No guarda respuestas ni tendencia.
-  - Configuración: `CREATE` de `self_report_forms` con la versión anterior y las preguntas habilitadas, en la misma transacción.
+  - Configuración: `CREATE` de `self_report_forms` con la versión anterior, las preguntas habilitadas y la puntuación enviada, en la misma transacción.
   - Exportación: `REPORT_EXPORT` con formato, filtros y número de filas, sin las filas.
 - Las consultas usan parámetros ligados y las filas se validan con Zod. Un error de base de datos responde un `500` genérico.
 - Un registro fuera del alcance del usuario responde `404`, nunca `403`.
@@ -141,7 +142,7 @@ La escala de demostración de los seeders es la propuesta. **No es oficial** has
 - Solo se carga en desarrollo y pruebas: la cargan los seeds (`docker-compose.yml` los ejecuta solo con `NODE_ENV` `development` o `test`; la imagen de producción no trae seeds). La migración deja todos los puntajes en nulo.
 - Los seeds solo rellenan puntajes nulos y solo ponen tendencia a sus reportes `sim-track-…` sin tendencia: no pisan una escala aprobada ni cambian tendencias guardadas (probado).
 
-Para aplicar la escala oficial hace falta una migración de datos (o un script aprobado) que fije `self_report_options.score` y `trend_bands`, y **publicar una versión nueva** después: las versiones anteriores conservan su copia. El administrador no edita puntajes ni bandas desde la API.
+El administrador carga la escala oficial con `scoring` al publicar una versión (`POST /self-report-forms`): fija el puntaje de las opciones en el banco y las bandas de la versión. Las versiones anteriores conservan su copia. Los valores los tiene que aprobar el programa.
 
 ## Fuera de esta historia
 
@@ -149,7 +150,6 @@ Para aplicar la escala oficial hace falta una migración de datos (o un script a
 - Motor de riesgo y alertas (F11): consumidores de `self-report.submitted`.
 - Comparación con la ventana anterior (pendiente de regla).
 - Una condición de Q16 sobre Q15 (no definida en el diseño ni en `auto-reportes.xlsx`).
-- Edición de puntajes y bandas desde la API (se fijan por migración o script aprobado).
 
 ## Decisiones (revisadas el 17/12/2026)
 

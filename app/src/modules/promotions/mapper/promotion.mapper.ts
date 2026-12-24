@@ -209,6 +209,7 @@ export const PromotionMapper = {
       nextTrackingRecordsCreatedCount:
         execution.nextTrackingRecordsCreatedCount,
       skippedAlreadyPromotedCount: execution.skippedAlreadyPromotedCount,
+      skippedPendingTrackingCount: execution.skippedPendingTrackingCount,
       promotions: execution.promotions.map(toPromotionItemResponse),
     };
   },

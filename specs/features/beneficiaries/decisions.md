@@ -39,7 +39,7 @@ Decisiones y límites:
 - Se publican después del commit. El publicador en proceso no es duradero: si el proceso cae entre el commit y la publicación, el evento se pierde sin aviso; la ficha de un alta se genera igual al abrir el siguiente periodo. Un cierre perdido se corrige al repetir el cambio de estado. Si hace falta garantía, se necesita una tabla de salida (outbox) y se decide aparte.
 - Un fallo del consumidor se registra y no deshace el cambio de estado.
 - No se modifican fichas de periodos cerrados ni se escriben resultados de riesgo; la ficha encola la evaluación y el motor deriva `NO_DATA` de las fuentes.
-- `graduateForPromotion` corre dentro de la transacción de la promoción y no publica el evento.
+- `BeneficiaryPromotionService.graduate` corre dentro de la transacción de la promoción y no publica el evento.
 
 ## Orden de la bitácora (infraestructura compartida)
 

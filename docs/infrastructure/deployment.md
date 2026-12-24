@@ -57,9 +57,21 @@ El repositorio no define este procedimiento; se deduce del Dockerfile:
 4. Ejecutar `node scripts/watch-tenants.ts` con la imagen `migrate` para las IES creadas después.
 5. Poner un proxy TLS delante y fijar `TRUST_PROXY_HOPS` al número de saltos.
 
+### Primer administrador
+
+Con las migraciones aplicadas y la API en marcha, dentro del contenedor de la API:
+
+```sh
+docker exec <contenedor-api> node dist/create-admin.js --email admin@example.com --name "Nombre Apellido"
+```
+
+- Crea una cuenta `ADMIN` sin contraseña y envía por correo el enlace para elegirla; necesita `SMTP_*` y `FRONTEND_URL`. El enlace nunca se muestra en la consola.
+- Si el correo falla, termina con código 1. Se corrige el SMTP y se repite con el mismo correo: envía otro enlace a la misma cuenta.
+- Se niega si ya hay otro administrador activo: los demás se crean desde la aplicación.
+- Queda en la bitácora con el autor `system`.
+
 Limitaciones:
 
-- **No hay forma de crear el primer `ADMIN` en producción.** El registro está desactivado, la creación de usuarios exige `users:manage`, las semillas solo corren en `development`/`test` y ninguna migración de `public` inserta usuarios.
 - Los trabajadores de riesgo, reportes y alertas y el límite de peticiones viven en la memoria de cada instancia ([observability.md](observability.md)).
 - La política de riesgo se administra con `node dist/risk-policy.js show|apply` ([`risk-policy.ts`](../../app/src/risk-policy.ts)).
 - No hay procedimiento de copias de seguridad ni de reversión de migraciones en la configuración revisada. Para los archivos, ver la [guía de almacenamiento](../guides/almacenamiento-archivos.md).

@@ -231,7 +231,10 @@ export class AcademicPeriodsController {
     standardSchema: periodResponseSchema,
   })
   @ApiNotFoundResponse({ description: 'Period not found.' })
-  @ApiConflictResponse({ description: 'The period is not OPEN.' })
+  @ApiConflictResponse({
+    description:
+      'The period is not OPEN, or active students still have a tracking record that is not CLOSED.',
+  })
   async close(
     @Param('id', { schema: identifierSchema }) id: string,
     @Body({ schema: closePeriodSchema }) dto: ClosePeriodDto,
@@ -303,7 +306,7 @@ export class AcademicPeriodsController {
   @ApiNotFoundResponse({ description: 'Period or IES not found.' })
   @ApiConflictResponse({
     description:
-      'There is no pending closure request or the period is not OPEN.',
+      'There is no pending closure request, the period is not OPEN, or active students of the IES still have a tracking record that is not CLOSED.',
   })
   async closeForIes(
     @Param('periodId', { schema: identifierSchema }) periodId: string,
