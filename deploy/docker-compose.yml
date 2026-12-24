@@ -78,6 +78,9 @@ services:
       LOGIN_IP_FAILURES_BEFORE_DELAY:
       LOGIN_MAX_REQUESTS_PER_IP:
       RATE_LIMIT_USER_PER_MINUTE:
+      # Captcha disabled for now: see app/src/modules/auth/config/auth.config.ts.
+      # CAPTCHA_PROVIDER:
+      # CAPTCHA_SECRET_KEY:
     depends_on:
       migrate:
         condition: service_completed_successfully

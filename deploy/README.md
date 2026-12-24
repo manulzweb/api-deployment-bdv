@@ -79,6 +79,20 @@ server {
 - Si hay otro proxy o balanceador antes de este, `TRUST_PROXY_HOPS` debe decir cuántos son en total. Con un número equivocado, los límites de intentos cuentan la IP que no es.
 - Si el proxy está en otro servidor, cambie `API_BIND` y permita ese puerto solo desde el proxy. Docker publica puertos sin pasar por `ufw`.
 
+<!-- Captcha desactivado por ahora en el código.
+
+## Captcha (opcional)
+
+Protege el inicio de sesión y la recuperación de contraseña. Enciéndalo solo cuando el frontend instalado ya muestre el captcha; si no, nadie podrá iniciar sesión.
+
+1. Crear el sitio en el proveedor (Cloudflare Turnstile, Google reCAPTCHA o hCaptcha) con el dominio del frontend. Entrega una clave pública, que va en el frontend, y una secreta.
+2. Poner la secreta en `CAPTCHA_SECRET_KEY` y el proveedor en `CAPTCHA_PROVIDER`, dentro de `.env`.
+3. Repetir el paso 3 de [Instalar](#instalar).
+
+La API consulta al proveedor en cada intento, así que necesita salida a Internet. Si no la tiene, responde `503` y nadie entra: deje la clave vacía y vuelva a levantar los servicios.
+
+-->
+
 ## Copias de seguridad
 
 `backup.sh` copia la base y los archivos de evidencias sin detener la API. Verifica la copia y borra las de más de 14 días (`BACKUP_KEEP_DAYS`).

@@ -8,7 +8,7 @@ Cómo se autentica un cliente. El diseño de seguridad está en [authentication.
 2. `POST /api/v1/auth/refresh` con esa cookie: devuelve un JWT EdDSA de 10 minutos.
 3. Enviar `Authorization: Bearer <jwt>` en cada petición privada.
 4. Para escribir (`POST`, `PATCH`) en rutas que no son de autenticación: pedir `GET /api/v1/csrf-token` y mandar `X-CSRF-Token` con sus cookies. Ver [CSRF](conventions.md#csrf).
-5. `POST /api/v1/auth/logout` cierra la sesión actual.
+5. `POST /api/v1/auth/logout` cierra la sesión actual. Las demás se ven y se cierran con las [sesiones propias](../features/identity-access/session-authentication.md#sesiones-propias).
 
 Recuperación de contraseña: `POST /api/v1/auth/forgot-password` y `reset-password` (ver [la funcionalidad](../features/identity-access/password-recovery.md); el enlace por correo llega intacto y el envío no espera al servidor SMTP).
 

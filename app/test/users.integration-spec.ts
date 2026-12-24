@@ -12,6 +12,7 @@ import { Role, UserStatus } from '../src/common/enums/index.js';
 import { createBetterAuth } from '../src/modules/auth/config/better-auth.config.js';
 import type { IesService } from '../src/modules/ies/ies.service.js';
 import { BetterAuthUsersDao } from '../src/modules/users/dao/better-auth-users.dao.js';
+import { BetterAuthUserSessionsDao } from '../src/modules/sessions/dao/better-auth-user-sessions.dao.js';
 import { UsersService } from '../src/modules/users/users.service.js';
 import { adminUser } from './support/users.js';
 import { runPrismaCli } from './support/prisma-cli.js';
@@ -70,6 +71,45 @@ describe('Users on Postgres (integration)', () => {
   afterAll(async () => {
     await pool?.end();
     await database?.stop();
+  });
+
+  it('lists and closes only the sessions of their owner', async () => {
+    const { adapter } = await auth.$context;
+    // Inserted directly: better-auth only opens sessions inside a request.
+    const open = (userId: string, minutes = 60) => {
+      const now = new Date();
+      return adapter.create<Record<string, unknown>, { id: string }>({
+        model: 'session',
+        data: {
+          userId,
+          token: randomBytes(16).toString('hex'),
+          expiresAt: new Date(now.getTime() + minutes * 60_000),
+          createdAt: now,
+          updatedAt: now,
+        },
+      });
+    };
+    const sessions = new BetterAuthUserSessionsDao(auth);
+    const page = { page: 1, limit: 20 };
+    const owner = await createAdmin('owner@example.com');
+    const other = await createAdmin('other@example.com');
+    const kept = await open(owner.id);
+    const closed = await open(owner.id);
+    await open(owner.id, -1);
+    const foreign = await open(other.id);
+
+    const listed = await sessions.findActive(owner.id, page);
+    expect(listed.total).toBe(2);
+    expect(listed.data.map(({ id }) => id).sort()).toEqual(
+      [kept.id, closed.id].sort(),
+    );
+    expect(listed.data[0]).not.toHaveProperty('token');
+
+    expect(await sessions.revoke(owner.id, foreign.id)).toBe(false);
+    expect(await sessions.revoke(owner.id, closed.id)).toBe(true);
+    expect(await sessions.revokeOthers(owner.id, kept.id)).toBe(1);
+    expect((await sessions.findActive(owner.id, page)).total).toBe(1);
+    expect((await sessions.findActive(other.id, page)).total).toBe(1);
   });
 
   it('keeps one active administrator when two changes run at once', async () => {

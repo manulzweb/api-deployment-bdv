@@ -13,6 +13,8 @@
 
 - `deploy/`: Compose de producción, generación de claves, copia y restauración de la base y las evidencias, y guía de instalación.
 - Autorreportes: `POST /self-report-forms` acepta `scoring`, con el puntaje de las opciones y las bandas de tendencia. Sin una escala completa, los estudiantes no pueden enviar el autorreporte. El campo es opcional, así que el frontend actual no se rompe. Faltan los valores oficiales del programa (#53).
+- Sesiones: cada usuario ve sus sesiones abiertas (`GET /auth/sessions`), cierra una (`POST /auth/sessions/:id/revoke`) o todas las demás (`POST /auth/logout-others`).
+- Captcha para el login y la recuperación de contraseña, con el plugin de better-auth. Queda desactivado en el código por ahora: no cambia nada para el frontend.
 - `node dist/create-admin.js` crea el primer administrador de una instalación nueva. El uso está en `deploy/README.md`.
 
 ## Pruebas

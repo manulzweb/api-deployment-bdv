@@ -21,6 +21,13 @@ describe('validateEnv', () => {
       },
       'BETTER_AUTH_SECRET',
     ],
+    [
+      {
+        ...production,
+        CAPTCHA_SECRET_KEY: '1x0000000000000000000000000000000AA',
+      },
+      'CAPTCHA_SECRET_KEY',
+    ],
     [{ ...production, TRUST_PROXY_HOPS: '-1' }, 'TRUST_PROXY_HOPS'],
   ])('rejects %o', (env, variable) => {
     expect(() => validateEnv(env)).toThrow(variable);

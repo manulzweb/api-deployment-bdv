@@ -29,7 +29,7 @@ import {
 const BASE_URL = 'http://localhost:3000';
 const PASSWORD = 'ClaveSegura123';
 
-const config: AuthConfig = {
+const baseConfig: AuthConfig = {
   baseURL: BASE_URL,
   secret: randomBytes(32).toString('hex'),
   databaseUrl: 'unused',
@@ -55,7 +55,9 @@ export class TestApi {
     imports: NonNullable<ModuleMetadata['imports']>,
     configureTestingModule?: (builder: TestingModuleBuilder) => void,
     proxyHops = 0,
+    captcha?: AuthConfig['captcha'],
   ): Promise<TestApi> {
+    const config: AuthConfig = { ...baseConfig, captcha };
     const passwordResetHooks = new PasswordResetHooks();
     const auth = createBetterAuth(
       config,

@@ -32,7 +32,12 @@ import {
 } from '../../../common/utils/client-ip.js';
 import type { BetterAuth } from '../config/better-auth.config.js';
 import { BETTER_AUTH } from '../constants/auth.tokens.js';
+// CAPTCHA: import { ApiCaptcha } from '../../../common/decorators/api-captcha.decorator.js';
 import type { AuthUser } from '../../../common/decorators/auth-user.js';
+import {
+  CAPTCHA_HEADER,
+  CaptchaVerifier,
+} from '../services/captcha-verifier.service.js';
 import { loginSchema, type LoginInput } from '../schemas/login.schema.js';
 
 /** better-auth throws the errors of its hooks instead of answering them. */
@@ -53,7 +58,10 @@ function toResponse(error: unknown): Response {
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
-  constructor(@Inject(BETTER_AUTH) private readonly auth: BetterAuth) {}
+  constructor(
+    @Inject(BETTER_AUTH) private readonly auth: BetterAuth,
+    private readonly captcha: CaptchaVerifier,
+  ) {}
 
   @Post('login')
   @Public()
@@ -62,6 +70,7 @@ export class AuthController {
     summary: 'Sign in with email and password',
     description: 'Checks the credentials and creates a session.',
   })
+  // CAPTCHA: @ApiCaptcha()
   @ApiOkResponse({
     description: 'Session created; answers with the session cookie.',
   })
@@ -72,7 +81,7 @@ export class AuthController {
     description:
       'Too many failed attempts for the account, or too many requests from the IP. Retry after the seconds in Retry-After.',
   })
-  login(
+  async login(
     @Body({ schema: loginSchema, pipes: [StandardSchemaValidationPipe] })
     credentials: LoginInput,
     @Req() req: Request,
@@ -81,6 +90,10 @@ export class AuthController {
     if (!req.is('application/json')) {
       throw new UnsupportedMediaTypeException('Sign in with a JSON body.');
     }
+    await this.captcha.assertSolved('/sign-in/email', {
+      answer: req.get(CAPTCHA_HEADER),
+      ip: normalizeIp(req.ip),
+    });
     const headers = fromNodeHeaders(req.headers);
     headers.set(CLIENT_IP_HEADER, normalizeIp(req.ip));
     return this.auth.api

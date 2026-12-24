@@ -1,12 +1,26 @@
-import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  HttpCode,
+  HttpStatus,
+  Post,
+  Req,
+} from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import type { Request } from 'express';
+// CAPTCHA: import { ApiCaptcha } from '../../common/decorators/api-captcha.decorator.js';
+import { normalizeIp } from '../../common/utils/client-ip.js';
 import { Public } from '../../common/decorators/index.js';
 import { Throttle } from '@nestjs/throttler';
+import {
+  CAPTCHA_HEADER,
+  CaptchaVerifier,
+} from '../auth/services/captcha-verifier.service.js';
 import type { ForgotPasswordDto } from './dto/forgot-password.dto.js';
 import type { RecoveryResponse } from './dto/recovery-response.dto.js';
 import type { ResetPasswordDto } from './dto/reset-password.dto.js';
@@ -25,7 +39,10 @@ import { RESET_LINK_TTL_MINUTES } from '../../config/password-reset.js';
 @ApiBadRequestResponse({ description: 'Invalid input data.' })
 @Controller('auth')
 export class PasswordRecoveryController {
-  constructor(private readonly passwordRecovery: PasswordRecoveryService) {}
+  constructor(
+    private readonly passwordRecovery: PasswordRecoveryService,
+    private readonly captcha: CaptchaVerifier,
+  ) {}
 
   @Post('forgot-password')
   @Public()
@@ -35,13 +52,19 @@ export class PasswordRecoveryController {
     summary: 'Request a password recovery link',
     description: `Emails a single-use link that expires in ${RESET_LINK_TTL_MINUTES} minutes. The answer does not reveal whether the email is registered.`,
   })
+  // CAPTCHA: @ApiCaptcha()
   @ApiOkResponse({
     description: 'Generic answer.',
     standardSchema: recoveryResponseSchema,
   })
-  forgotPassword(
+  async forgotPassword(
     @Body({ schema: forgotPasswordSchema }) { email }: ForgotPasswordDto,
+    @Req() req: Request,
   ): Promise<RecoveryResponse> {
+    await this.captcha.assertSolved('/request-password-reset', {
+      answer: req.get(CAPTCHA_HEADER),
+      ip: normalizeIp(req.ip),
+    });
     return this.passwordRecovery.requestPasswordReset(email);
   }
 
