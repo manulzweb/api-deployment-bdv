@@ -22,9 +22,6 @@ export interface RiskJob extends RiskTarget {
   revision: string;
 }
 
-/** Attempts after which a failing job is parked until it is queued again. */
-export const MAX_JOB_ATTEMPTS = 5;
-
 export abstract class RiskDao {
   abstract institutionOf(beneficiaryId: string): Promise<string | null>;
   abstract periodExists(periodId: string): Promise<boolean>;

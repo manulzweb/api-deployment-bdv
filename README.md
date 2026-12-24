@@ -23,7 +23,7 @@ El becario tiene uno de estos estados: `ACTIVE`, `SUSPENDED`, `WITHDRAWN` o `GRA
 
 ## Arquitectura
 
-Monolito modular de NestJS: un módulo por funcionalidad, con capas controller → service → DAO, validación con Zod y mappers de respuesta. PostgreSQL tiene un esquema `public` compartido y un esquema `ies_*` por institución ([ADR-004](docs/adr/ADR-004-one-schema-per-ies.md)). Redis se usa en dos instancias: una de caché y otra de seguridad (límites de intentos y bloqueos). Los procesos en segundo plano (riesgo, alertas y exportaciones de reportes) corren dentro de la API.
+Monolito modular de NestJS: un módulo por funcionalidad, con capas controller → service → DAO, validación con Zod y mappers de respuesta. PostgreSQL tiene un esquema `public` compartido y un esquema `ies_*` por institución ([ADR-004](docs/adr/ADR-004-one-schema-per-ies.md)). Redis se usa en dos instancias: una de caché y otra de seguridad (límites de intentos y bloqueos), que además guarda la cola de trabajos. Riesgo, alertas y reportes corren en un proceso aparte (`src/worker.ts`), con BullMQ.
 
 Diagrama: [contenedores y comunicación](docs/diagrams/tecnico/arquitectura.md#contenedores).
 

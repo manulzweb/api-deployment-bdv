@@ -43,7 +43,7 @@ export class InMemoryReportExportDao extends ReportExportDao {
   readonly rows = new Map<string, StoredExport>();
   readonly requesters = new Map<string, ReportRequester>();
   readonly failed: string[] = [];
-  readonly retried: { id: string; delayMs: number }[] = [];
+  readonly released: string[] = [];
   /** What `failAbandoned` returns on its next call. */
   abandoned: ReportExportLease[] = [];
   expireCalls = 0;
@@ -123,11 +123,15 @@ export class InMemoryReportExportDao extends ReportExportDao {
     );
   }
 
-  async claimNext(): Promise<ReportExportLease | null> {
-    const row = [...this.rows.values()].find(
-      ({ status }) => status === ReportExportStatus.PENDING,
-    );
-    if (!row) return null;
+  async findClaimableIds() {
+    return [...this.rows.values()]
+      .filter(({ status }) => status === ReportExportStatus.PENDING)
+      .map(({ id }) => id);
+  }
+
+  async claim(id: string): Promise<ReportExportLease | null> {
+    const row = this.rows.get(id);
+    if (row?.status !== ReportExportStatus.PENDING) return null;
     row.status = ReportExportStatus.RUNNING;
     row.attempts++;
     row.leaseId = `lease-${row.id}-${row.attempts}`;
@@ -146,12 +150,12 @@ export class InMemoryReportExportDao extends ReportExportDao {
     return abandoned;
   }
 
-  async retryLater(lease: ReportExportLease, delayMs: number) {
+  async release(lease: ReportExportLease) {
     const row = this.rows.get(lease.id);
     if (row?.leaseId !== lease.leaseId) return;
     row.status = ReportExportStatus.PENDING;
     row.leaseId = null;
-    this.retried.push({ id: lease.id, delayMs });
+    this.released.push(lease.id);
   }
 
   async markFailed(lease: ReportExportLease) {

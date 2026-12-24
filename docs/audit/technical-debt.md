@@ -202,25 +202,14 @@ Los hallazgos de seguridad están en [security-findings.md](../security/security
 
 ## Deuda grande: cola y Excel propios de reportes (BDV-020)
 
-Decisión del 22/12/2026: no se adoptan `bullmq` ni `exceljs`, y por tanto tampoco Redis como cola de los reportes, en esta entrega. Los reportes funcionan con código propio y esta deuda queda registrada para retomarla.
+Decisión del 24/12/2026: se adopta `bullmq` para la cola, los reintentos, las tareas programadas y las prioridades, en un proceso aparte (F-RPT-01, resuelta). `exceljs` sigue sin adoptarse.
 
-| ID       | Severidad | Certeza    | Lo que se mantiene                                                                                                                                                                                                                              | Lo que sustituirían                                                                                                         |
-| -------- | --------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| F-RPT-01 | alta      | confirmado | Cola en PostgreSQL (`report_exports`) con arrendamiento de 15 min, sondeo cada 5 s y `FOR UPDATE SKIP LOCKED` (`prisma-report-export.dao.ts`, `report-export-worker.service.ts`).                                                               | `bullmq` sobre Redis: reintentos, esperas, concurrencia, trabajos detenidos y paneles de la cola ya resueltos y probados.   |
-| F-RPT-02 | alta      | confirmado | Libro Excel propio (`common/utils/institutional-workbook.ts` y `zip-writer.ts`): el paquete comprimido se arma en memoria y se escribe al volumen `report_data` (ya no se guarda en PostgreSQL), con tope de 100 000 filas (`REPORT_MAX_ROWS`). | `exceljs` con `stream.xlsx.WorkbookWriter`: escritura en streaming a disco, sin tope práctico de filas y formato mantenido. |
+| ID       | Severidad | Certeza    | Lo que se mantiene                                                                                                                                                                        | Lo que lo sustituiría                                                                                   |
+| -------- | --------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| F-RPT-02 | alta      | confirmado | Libro Excel propio (`common/utils/institutional-workbook.ts` y `zip-writer.ts`): se arma en memoria y se escribe al volumen `report_data`, con tope de 100 000 filas (`REPORT_MAX_ROWS`). | `exceljs` con `stream.xlsx.WorkbookWriter`: escritura en streaming a disco, sin tope práctico de filas. |
 
-Riesgos de mantener el código propio:
+- **Memoria:** el worker genera un reporte a la vez y su consumo ya no afecta a la API, pero el tope de filas obliga a filtrar los reportes grandes (F-045).
+- **Formatos:** el generador cubre solo lo que usan los reportes; gráficos, fórmulas o imágenes serían trabajo propio.
+- **Observabilidad:** no hay panel de la cola; el estado se lee en las tablas y en los logs del worker.
 
-- **Reintentos:** la espera exponencial (`retry-policy.ts`), el límite de intentos y el arrendamiento los mantiene este repositorio. Un error en `claimNext`, `retryLater` o `failAbandoned` deja exportaciones atascadas o repetidas. No hay prioridades ni limitación por tasa.
-- **Concurrencia:** el sondeo toma una exportación por réplica y por ciclo de 5 s; no hay concurrencia configurable ni control de memoria entre trabajos. Varias exportaciones grandes a la vez comparten el heap de la API (el worker corre dentro del proceso web).
-- **XLSX en streaming:** el libro se comprime entero en memoria y solo después se escribe al volumen (los archivos ya no inflan la base y se borran al entregarlos o a las 24 h). El tope de filas acota el consumo pero obliga a filtrar los reportes grandes (F-045). El generador cubre solo lo que usan los reportes (tipos, estilos, autofiltro, pie, varias hojas); cualquier formato nuevo (gráficos, fórmulas, imágenes) es trabajo propio.
-- **Observabilidad:** no hay panel de la cola; el estado se lee de la tabla.
-
-Criterio para retomarla (basta uno):
-
-- Un reporte legítimo supera 100 000 filas o el heap de la API se ve afectado por exportaciones.
-- Se necesita concurrencia, prioridades o más de una réplica generando a la vez con garantías.
-- Aparece un formato de Excel que el generador propio no cubre (gráficos, validaciones, varias tablas).
-- Un incidente de exportaciones atascadas o duplicadas atribuible a la cola propia.
-
-Al retomarla: crear el worker como proceso aparte, mover los archivos a disco o almacenamiento de objetos (RPT-T019) y conservar `ReportExportRunner` y las reglas de acceso, que no dependen de la librería.
+Retomarla si un reporte legítimo supera 100 000 filas o se necesita un formato que el generador no cubre.

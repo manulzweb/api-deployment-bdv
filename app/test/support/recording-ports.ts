@@ -1,3 +1,4 @@
+import { JobQueue, type QueuedJob } from '../../src/common/ports/job-queue.js';
 import { Readable } from 'node:stream';
 import {
   FileStorage,
@@ -96,5 +97,14 @@ export class RecordingAuditLogWriter extends AuditLogWriter {
   async record(input: AuditRecordInput, tx?: Transaction): Promise<void> {
     this.records.push(input);
     this.transactions.push(tx);
+  }
+}
+
+/** Keeps the jobs it receives instead of queueing them. */
+export class RecordingJobQueue extends JobQueue {
+  readonly jobs: QueuedJob[] = [];
+
+  async add(jobs: QueuedJob[]) {
+    this.jobs.push(...jobs);
   }
 }

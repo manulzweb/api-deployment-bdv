@@ -4,7 +4,7 @@ Guía para instalar, actualizar, respaldar y restaurar la API en un servidor pro
 
 ## Qué se necesita
 
-- Un servidor Linux con Docker Engine y Compose v2. Los límites de los contenedores suman unos 2,7 GB de memoria; se recomienda 4 GB, 2 CPU y disco para la base, los archivos y las copias.
+- Un servidor Linux con Docker Engine y Compose v2. Los límites de los contenedores suman unos 3,7 GB de memoria; se recomiendan 6 GB, 2 CPU y disco para la base, los archivos y las copias.
 - Git, Bash y OpenSSL, y salida a Internet para construir las imágenes. Sin Internet: [servidor sin Internet](#servidor-sin-internet).
 - Dos direcciones con certificado HTTPS **bajo el mismo dominio**, por ejemplo `becas.example.gov.co` y `api.example.gov.co`. En dominios distintos el navegador no envía las cookies y no se puede iniciar sesión.
 - Una cuenta SMTP con TLS y un certificado reconocido. Un servidor de correo interno sin TLS o con certificado propio no funciona con esta configuración.
@@ -23,7 +23,7 @@ Desde la carpeta `deploy/` del repositorio, en la versión que se va a entregar:
 3. Construir y arrancar. Las migraciones se aplican solas antes de que la API reciba peticiones:
 
    ```sh
-   docker compose up -d --build --wait api tenant-migrator
+   docker compose up -d --build --wait api worker tenant-migrator
    ```
 
 4. Comprobar. Debe responder `"status":"ok"`:
@@ -130,20 +130,21 @@ En un servidor nuevo: instale el repositorio en la misma versión, recupere el `
 2. Traer la versión nueva y, en `.env`, poner su etiqueta en `BDV_VERSION`.
 3. Repetir el paso 3 de la instalación. La API se interrumpe unos segundos.
 
-**Volver atrás:** si la versión nueva no trajo migraciones, basta con la etiqueta anterior en `BDV_VERSION` y `docker compose up -d --wait api tenant-migrator`. Si las trajo, hay que restaurar además la copia del paso 1, porque las migraciones no se deshacen.
+**Volver atrás:** si la versión nueva no trajo migraciones, basta con la etiqueta anterior en `BDV_VERSION` y `docker compose up -d --wait api worker tenant-migrator`. Si las trajo, hay que restaurar además la copia del paso 1, porque las migraciones no se deshacen.
 
 ## Operar
 
-| Para                     | Comando                                 |
-| ------------------------ | --------------------------------------- |
-| Ver el estado            | `docker compose ps -a`                  |
-| Ver los logs de la API   | `docker compose logs -f --tail 100 api` |
-| Ver las migraciones      | `docker compose logs migrate`           |
-| Detener sin borrar datos | `docker compose down`                   |
+| Para                     | Comando                                    |
+| ------------------------ | ------------------------------------------ |
+| Ver el estado            | `docker compose ps -a`                     |
+| Ver los logs de la API   | `docker compose logs -f --tail 100 api`    |
+| Ver los trabajos         | `docker compose logs -f --tail 100 worker` |
+| Ver las migraciones      | `docker compose logs migrate`              |
+| Detener sin borrar datos | `docker compose down`                      |
 
 - **Nunca use `docker compose down -v`: borra la base y los archivos.**
 - Conviene vigilar `GET /health/ready` y el espacio en disco.
-- Use una sola instancia de la API: los procesos de riesgo, alertas y reportes corren dentro de ella.
+- `worker` calcula el riesgo, genera los reportes y envía las alertas. Si está detenido, la API sigue respondiendo y el trabajo espera hasta que vuelva: vigile que esté en ejecución.
 - Al registrar una universidad, `tenant-migrator` crea su esquema en unos 10 segundos.
 
 ## Servidor sin Internet
@@ -160,5 +161,5 @@ En el servidor, con el mismo valor de `BDV_VERSION`:
 
 ```sh
 docker load < bdv-images.tar.gz
-docker compose up -d --no-build --wait api tenant-migrator
+docker compose up -d --no-build --wait api worker tenant-migrator
 ```

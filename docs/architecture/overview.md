@@ -41,19 +41,21 @@ Monolito modular. Cada funcionalidad es un módulo de Nest con controller, servi
 
 Middleware → guard de autenticación (JWT y sesión) → autorización (`@RequirePermission`, `@Can.Anyone` o `@Public`) → rate limiting (120 peticiones por minuto por cuenta; 100 por segundo por IP si es anónimo) → interceptores y validación → controller → service (`ScopeService`, reglas, transacción, bitácora) → DAO → mapper. El orden entre guards se deduce del orden de importación en [`app.module.ts`](../../app/src/app.module.ts). Diagrama en [components.md](components.md).
 
-### Trabajo en segundo plano (mismo proceso que la API)
+### Trabajo en segundo plano
 
-| Tarea                                       | Disparo     | Persistencia del pendiente                                | Código                                                                                                         |
-| ------------------------------------------- | ----------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Recalcular riesgo                           | cada 5 s    | `public.risk_jobs`; 5 intentos                            | [`risk-worker.service.ts`](../../app/src/modules/risk/services/risk-worker.service.ts)                         |
-| Generar reportes                            | cada 5 s    | `public.report_exports`; lease 15 min, 3 intentos         | [`report-export-worker.service.ts`](../../app/src/modules/reports/services/report-export-worker.service.ts)    |
-| Detectar faltantes y recordar autorreportes | cada 15 min | Ninguna: recorre periodos `OPEN` (máx. 100) por IES       | [`alert-sweep.service.ts`](../../app/src/modules/notifications/alert-sweep.service.ts)                         |
-| Avisar alertas                              | cada 60 s   | `alerts.notifiedAt`; se marca antes de enviar, 25 por IES | [`alert-notice.service.ts`](../../app/src/modules/notifications/alert-notice.service.ts)                       |
-| Crear fichas al abrir periodo               | evento      | Ninguna                                                   | [`tracking-events.listener.ts`](../../app/src/modules/academic-tracking/listeners/tracking-events.listener.ts) |
-| Preevaluar promociones al cerrar            | evento      | Ninguna                                                   | [`promotion-events.listener.ts`](../../app/src/modules/promotions/listeners/promotion-events.listener.ts)      |
-| Correos de plazos al abrir periodo          | evento      | Ninguna                                                   | [`period-deadline-notifier.ts`](../../app/src/modules/notifications/period-deadline-notifier.ts)               |
+Las cuatro primeras tareas corren en el proceso `worker` ([`worker.service.ts`](../../app/src/worker.service.ts)), con BullMQ sobre `redis-security`; sus frecuencias, prioridades y reintentos están en [`background-jobs.ts`](../../app/src/config/background-jobs.ts). Las tres de eventos corren en la API.
 
-Al apagar, los trabajadores de riesgo y reportes, el barrido y los listeners de fichas y promociones esperan su trabajo en curso; el notificador de plazos no.
+| Tarea                                       | Disparo                        | Persistencia del pendiente                                | Código                                                                                                         |
+| ------------------------------------------- | ------------------------------ | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Recalcular riesgo                           | cada 5 s                       | `public.risk_jobs`; 5 intentos                            | [`risk-worker.service.ts`](../../app/src/modules/risk/services/risk-worker.service.ts)                         |
+| Generar reportes                            | al pedirlo; revisión cada 60 s | `public.report_exports`; lease 15 min, 3 intentos         | [`report-export-worker.service.ts`](../../app/src/modules/reports/services/report-export-worker.service.ts)    |
+| Detectar faltantes y recordar autorreportes | cada 15 min                    | Ninguna: recorre periodos `OPEN` (máx. 100) por IES       | [`alert-sweep.service.ts`](../../app/src/modules/notifications/alert-sweep.service.ts)                         |
+| Avisar alertas                              | cada 60 s                      | `alerts.notifiedAt`; se marca antes de enviar, 25 por IES | [`alert-notice.service.ts`](../../app/src/modules/notifications/alert-notice.service.ts)                       |
+| Crear fichas al abrir periodo               | evento                         | Ninguna                                                   | [`tracking-events.listener.ts`](../../app/src/modules/academic-tracking/listeners/tracking-events.listener.ts) |
+| Preevaluar promociones al cerrar            | evento                         | Ninguna                                                   | [`promotion-events.listener.ts`](../../app/src/modules/promotions/listeners/promotion-events.listener.ts)      |
+| Correos de plazos al abrir periodo          | evento                         | Ninguna                                                   | [`period-deadline-notifier.ts`](../../app/src/modules/notifications/period-deadline-notifier.ts)               |
+
+Al apagar, el worker espera los trabajos en curso y la API, los listeners de fichas y promociones; el notificador de plazos no.
 
 Herramienta aparte, sin servidor HTTP: `risk:policy` ([`risk-policy.ts`](../../app/src/risk-policy.ts)) muestra o aplica políticas de riesgo.
 

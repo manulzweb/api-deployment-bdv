@@ -53,12 +53,13 @@ La instalación, el primer administrador, las copias, la restauración y la actu
 
 - **Migraciones aparte:** el servicio `migrate` corre en cada `up`, con el dueño de la base, y termina. La API espera a que acabe bien y usa el rol `bdv_app`, sin DDL; nunca recibe la contraseña del dueño.
 - **Redes:** PostgreSQL, Redis y las migraciones están en una red sin salida a Internet y sin puertos publicados. Solo la API se publica, en `127.0.0.1`.
-- **Contenedor de la API:** usuario sin privilegios, sistema de archivos de solo lectura, sin capacidades de Linux.
+- **Worker:** usa la imagen de la API con `node dist/worker`, sin puerto ni claves de sesión.
+- **Contenedores de la API y del worker:** usuario sin privilegios, sistema de archivos de solo lectura, sin capacidades de Linux.
 - **Restauración:** se carga en una base nueva y se intercambia por nombre, para no perder la actual si la copia falla.
 
 Limitaciones:
 
-- Los trabajadores de riesgo, reportes y alertas y el límite de peticiones viven en la memoria de cada instancia ([observability.md](observability.md)).
+- El worker no tiene comprobación de salud: hay que vigilar que esté en ejecución y sus logs ([observability.md](observability.md)).
 - La política de riesgo se administra con `node dist/risk-policy.js show|apply` ([`risk-policy.ts`](../../app/src/risk-policy.ts)).
 - Las migraciones no se deshacen: volver a una versión anterior a una migración exige restaurar la copia.
 

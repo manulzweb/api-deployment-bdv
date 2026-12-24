@@ -95,6 +95,46 @@ services:
           memory: 1G
     networks: [data, edge]
 
+  # Background jobs: risk, reports, alerts. It takes them from redis-security.
+  worker:
+    <<: *hardening
+    image: bdv-api:${BDV_VERSION:-local}
+    command: [node, dist/worker]
+    init: true
+    read_only: true
+    tmpfs: [/tmp]
+    volumes:
+      - report_data:/app/report-files
+    # No session keys: the worker receives no requests.
+    environment:
+      NODE_ENV: production
+      NODE_OPTIONS: --max-old-space-size=768
+      DATABASE_URL: postgresql://bdv_app:${DB_APP_PASSWORD:?}@db:5432/bdv
+      REDIS_SECURITY_URL: redis://bdv:${REDIS_PASSWORD:?}@redis-security:6379
+      FRONTEND_URL: ${FRONTEND_URL:?}
+      SMTP_HOST: ${SMTP_HOST:?}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER:
+      SMTP_PASS:
+      SMTP_FROM:
+      DB_POOL_MAX:
+    # The check of the image asks for the HTTP port, which this process lacks.
+    healthcheck:
+      disable: true
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis-security:
+        condition: service_healthy
+    # Lets the running job finish; one that is killed is queued again.
+    stop_grace_period: 1m
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 1G
+    networks: [data, edge]
+
   # Runs on every `up` and ends: public schema, schema of every IES, API role.
   migrate:
     <<: *hardening
@@ -208,5 +248,5 @@ networks:
   # No way out to the Internet: PostgreSQL, Redis and the migrations stay here.
   data:
     internal: true
-  # The API also needs to reach the SMTP server and publish its port.
+  # The API and the worker reach the SMTP server; the API publishes its port.
   edge:

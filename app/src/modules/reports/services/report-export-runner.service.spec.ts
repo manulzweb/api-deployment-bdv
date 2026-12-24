@@ -37,11 +37,11 @@ describe('ReportExportRunner', () => {
   });
 
   async function claimed(): Promise<ReportExportLease> {
-    await exports.create(OWNER, {
+    const created = await exports.create(OWNER, {
       reportType: ReportType.GRADES,
       iesId: 'ies-a',
     });
-    const lease = await exports.claimNext();
+    const lease = created && (await exports.claim(created.id));
     if (!lease) throw new Error('Nothing to claim.');
     return lease;
   }

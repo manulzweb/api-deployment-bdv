@@ -29,13 +29,13 @@ sql() {
 }
 
 docker compose up -d --wait db
-docker compose stop api tenant-migrator
+docker compose stop api worker tenant-migrator
 
 # Until the swap, a failure leaves the current data in use.
 undo() {
   echo 'The restore failed: the current database was not replaced.' >&2
   sql -c "DROP DATABASE IF EXISTS $restored" || true
-  docker compose start api tenant-migrator || true
+  docker compose start api worker tenant-migrator || true
 }
 trap undo EXIT
 
@@ -52,8 +52,9 @@ trap - EXIT
 
 # Cached answers belong to the previous data.
 docker compose up -d --force-recreate --no-deps redis-cache
-# Runs the pending migrations and the grants, and then starts the API.
-docker compose up -d --wait api tenant-migrator
+# Runs the pending migrations and the grants, and then starts the rest. A job
+# still queued from the previous data finds no record and ends.
+docker compose up -d --wait api worker tenant-migrator
 
 echo "Restored. The previous database is still there as $previous."
 echo 'Once the data is checked, delete it with:'

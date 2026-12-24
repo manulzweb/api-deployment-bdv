@@ -5,9 +5,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { AuthUser } from '../../../common/decorators/index.js';
+import { JobQueue } from '../../../common/ports/job-queue.js';
 import { ReportDataDao } from '../dao/report-data.dao.js';
 import { ReportExportDao } from '../dao/report-export.dao.js';
 import type { ReportExport, ReportFilters } from '../reports.types.js';
+import { reportJob } from '../rules/report-job.js';
 import { ownerOf } from './report-owner.js';
 
 /** Queues a report export inside the user scope (BDV-020, F12). */
@@ -16,6 +18,7 @@ export class ReportExportRequestService {
   constructor(
     private readonly exports: ReportExportDao,
     private readonly data: ReportDataDao,
+    private readonly queue: JobQueue,
   ) {}
 
   /**
@@ -44,6 +47,7 @@ export class ReportExportRequestService {
     if (!created) {
       throw new ConflictException('A report is already pending.');
     }
+    await this.queue.add([reportJob(created.id)]);
     return created;
   }
 }

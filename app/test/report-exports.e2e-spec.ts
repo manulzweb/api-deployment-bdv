@@ -26,7 +26,9 @@ import {
   InMemoryReportExportDao,
   RecordingAuditLogger,
 } from './support/report-export-fakes.js';
+import { RecordingJobQueue } from './support/recording-ports.js';
 import { TestApi } from './support/test-api.js';
+import { JobQueue } from '../src/common/ports/job-queue.js';
 
 const exportsDao = new InMemoryReportExportDao();
 const dataDao = new InMemoryReportDataDao();
@@ -57,6 +59,7 @@ const runner = new ReportExportRunner(
     { provide: ReportFileStorage, useValue: reportFiles },
     { provide: ReportExportDao, useValue: exportsDao },
     { provide: ReportDataDao, useValue: dataDao },
+    { provide: JobQueue, useClass: RecordingJobQueue },
   ],
 })
 class ReportRoutesModule {}
@@ -224,9 +227,7 @@ describe('Report exports (e2e)', () => {
 
 /** Runs the generation of an export as the worker would. */
 async function generate(id: string): Promise<void> {
-  // Exports queued by earlier tests are taken first; they are never finished.
-  let lease = await exportsDao.claimNext();
-  while (lease && lease.id !== id) lease = await exportsDao.claimNext();
+  const lease = await exportsDao.claim(id);
   if (!lease) throw new Error(`Export ${id} is not pending.`);
   dataDao.rows = [
     [

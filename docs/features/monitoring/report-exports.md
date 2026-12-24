@@ -30,7 +30,7 @@ Peticiones a `/api/v1/report-exports`.
 2. Validación estricta de `reportType` y filtros.
 3. Rechaza estudiantes; al operador le impone su IES ([`report-export-request.service.ts:26`](../../../app/src/modules/reports/services/report-export-request.service.ts#L26)).
 4. Comprueba que periodo, IES, programa y beneficiario existan y sean coherentes ([`prisma-report-data.dao.ts:20`](../../../app/src/modules/reports/dao/prisma-report-data.dao.ts#L20)).
-5. Inserta `PENDING` con `ON CONFLICT DO NOTHING` ([`prisma-report-export.dao.ts:43`](../../../app/src/modules/reports/dao/prisma-report-export.dao.ts#L43)).
+5. Inserta `PENDING` con `ON CONFLICT DO NOTHING` ([`prisma-report-export.dao.ts`](../../../app/src/modules/reports/dao/prisma-report-export.dao.ts)).
 6. Responde 201. La [generación](report-generation.md) envía el correo al terminar.
 7. El usuario consulta el estado y descarga con `GET .../file`.
 
@@ -108,8 +108,8 @@ Objeto exportación: `id`, `status` (`PENDING|RUNNING|READY|FAILED|EXPIRED`), `f
 | ---------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
 | BR-MON-051 | El operador exporta siempre su IES; una IES ajena o una referencia inexistente responde 404.                       | [`report-export-request.service.ts:26`](../../../app/src/modules/reports/services/report-export-request.service.ts#L26)            |
 | BR-MON-052 | Un usuario solo puede tener una exportación `PENDING` o `RUNNING` (índice único parcial); la segunda responde 409. | [`20261221090000_report_exports/migration.sql:10`](../../../app/prisma/migrations/20261221090000_report_exports/migration.sql#L10) |
-| BR-MON-053 | Solo ve y descarga una exportación el mismo usuario, con el mismo rol e IES.                                       | [`prisma-report-export.dao.ts:33`](../../../app/src/modules/reports/dao/prisma-report-export.dao.ts#L33)                           |
-| BR-MON-054 | El archivo se descarga durante 24 h desde que terminó.                                                             | [`prisma-report-export.dao.ts:77`](../../../app/src/modules/reports/dao/prisma-report-export.dao.ts#L77)                           |
+| BR-MON-053 | Solo ve y descarga una exportación el mismo usuario, con el mismo rol e IES.                                       | [`prisma-report-export.dao.ts`](../../../app/src/modules/reports/dao/prisma-report-export.dao.ts)                                  |
+| BR-MON-054 | El archivo se descarga durante 24 h desde que terminó.                                                             | [`prisma-report-export.dao.ts`](../../../app/src/modules/reports/dao/prisma-report-export.dao.ts)                                  |
 
 ## Componentes involucrados
 
@@ -134,5 +134,5 @@ No cubierto: ninguna prueba HTTP de estas rutas (permisos, CSRF, cabeceras de de
 | Comportamiento       | Archivo                                                                                                                 | Clase o función | Evidencia   |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------- | --------------- | ----------- |
 | Alcance al solicitar | [`report-export-request.service.ts:26`](../../../app/src/modules/reports/services/report-export-request.service.ts#L26) | `create`        | spec        |
-| Propiedad            | [`prisma-report-export.dao.ts:33`](../../../app/src/modules/reports/dao/prisma-report-export.dao.ts#L33)                | `ownedBy`       | integración |
+| Propiedad            | [`prisma-report-export.dao.ts`](../../../app/src/modules/reports/dao/prisma-report-export.dao.ts)                       | `ownedBy`       | integración |
 | Descarga             | [`report-export-query.service.ts:40`](../../../app/src/modules/reports/services/report-export-query.service.ts#L40)     | `download`      | spec        |

@@ -9,6 +9,7 @@ import {
   InMemoryReportDataDao,
   InMemoryReportExportDao,
 } from '../../../../test/support/report-export-fakes.js';
+import { RecordingJobQueue } from '../../../../test/support/recording-ports.js';
 import {
   adminUser,
   operatorOf,
@@ -19,12 +20,14 @@ import { ReportExportRequestService } from './report-export-request.service.js';
 describe('ReportExportRequestService', () => {
   let exports: InMemoryReportExportDao;
   let data: InMemoryReportDataDao;
+  let queue: RecordingJobQueue;
   let service: ReportExportRequestService;
 
   beforeEach(() => {
     exports = new InMemoryReportExportDao();
     data = new InMemoryReportDataDao();
-    service = new ReportExportRequestService(exports, data);
+    queue = new RecordingJobQueue();
+    service = new ReportExportRequestService(exports, data, queue);
   });
 
   it('queues a pending export with the filters of a global user', async () => {
@@ -34,6 +37,13 @@ describe('ReportExportRequestService', () => {
     );
 
     expect(created.status).toBe('PENDING');
+    expect(queue.jobs).toEqual([
+      {
+        name: 'report-generation',
+        id: created.id,
+        data: { exportId: created.id },
+      },
+    ]);
     expect(created.filters).toEqual({
       reportType: ReportType.GRADES,
       periodId: 'p1',
@@ -57,6 +67,7 @@ describe('ReportExportRequestService', () => {
       ),
     ).rejects.toThrow(NotFoundException);
     expect(exports.rows.size).toBe(0);
+    expect(queue.jobs).toEqual([]);
   });
 
   it('responds 404 when a filter names something that does not exist', async () => {

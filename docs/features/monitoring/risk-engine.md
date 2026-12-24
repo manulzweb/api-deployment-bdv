@@ -29,7 +29,7 @@ La IES tiene esquema; existen las vistas `public.v_*`; el periodo está abierto 
 
 ## Ruta feliz
 
-1. Cada 5 s, si no hay otra pasada en curso, `RiskWorker` llama a `drain` ([`risk-worker.service.ts:22`](../../../app/src/modules/risk/services/risk-worker.service.ts#L22)).
+1. Cada 5 s, el trabajo programado `risk-dispatch` busca lo pendiente y lo agrega a la cola de BullMQ como `risk-evaluation` ([`risk-worker.service.ts`](../../../app/src/modules/risk/services/risk-worker.service.ts)).
 2. `pending` toma hasta 25 trabajos disponibles y no aparcados con `FOR UPDATE SKIP LOCKED`, y los arrienda moviendo `available_at` ([`prisma-risk.dao.ts:361`](../../../app/src/modules/risk/dao/prisma-risk.dao.ts#L361)).
 3. `process` lee el estado del beneficiario; solo sigue `ACTIVE` y `SUSPENDED` (incluye congelados) ([`risk-engine.service.ts:128`](../../../app/src/modules/risk/services/risk-engine.service.ts#L128)).
 4. En una transacción del inquilino, `load` toma un bloqueo consultivo por IES y beneficiario y comprueba que el periodo admita cálculo ([`prisma-risk.dao.ts:213`](../../../app/src/modules/risk/dao/prisma-risk.dao.ts#L213)).
@@ -49,12 +49,12 @@ La IES tiene esquema; existen las vistas `public.v_*`; el periodo está abierto 
 
 ## Flujos de excepción
 
-| Condición                             | Efecto                                                                                                                          | Origen                                                                                           |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Error al procesar un trabajo          | Se revierte, `attempts+1`, `last_error`; aviso `Risk job <rev> failed, attempt n of 5: ...`; al 5.º, `failed_at` y log de error | [`risk-worker.service.ts:49`](../../../app/src/modules/risk/services/risk-worker.service.ts#L49) |
-| La revisión fue reemplazada           | Aviso `Risk job <rev> was superseded: ...`                                                                                      | [`risk-worker.service.ts:51`](../../../app/src/modules/risk/services/risk-worker.service.ts#L51) |
-| Cola inaccesible                      | Log `Risk queue unavailable: ...`; se reintenta en la siguiente pasada                                                          | [`risk-worker.service.ts:27`](../../../app/src/modules/risk/services/risk-worker.service.ts#L27) |
-| La caída del proceso no suma intentos | El arrendamiento vence y se retoma (ver F-MON-013)                                                                              | [`prisma-risk.dao.ts:366`](../../../app/src/modules/risk/dao/prisma-risk.dao.ts#L366)            |
+| Condición                             | Efecto                                                                                                                                                                            | Origen                                                                                    |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Error al procesar un trabajo          | Se revierte, `attempts+1`, `last_error`; aviso `Risk job <rev> failed, attempt n of 5: ...`; BullMQ reintenta con espera creciente desde 60 s; al 5.º, `failed_at` y log de error | [`risk-worker.service.ts`](../../../app/src/modules/risk/services/risk-worker.service.ts) |
+| La revisión fue reemplazada           | Aviso `Risk job <rev> was superseded: ...`                                                                                                                                        | [`risk-worker.service.ts`](../../../app/src/modules/risk/services/risk-worker.service.ts) |
+| Redis no responde                     | El trabajo sigue en `public.risk_jobs` y se encola al recuperarse                                                                                                                 | [`bull-job-queue.ts`](../../../app/src/database/queue/bull-job-queue.ts)                  |
+| La caída del proceso no suma intentos | El arrendamiento vence y se retoma (ver F-MON-013)                                                                                                                                | [`prisma-risk.dao.ts:366`](../../../app/src/modules/risk/dao/prisma-risk.dao.ts#L366)     |
 
 ## Postcondiciones
 

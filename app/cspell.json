@@ -81,7 +81,10 @@
     "zrange",
     "zremrangebyscore",
     "cloudflare",
-    "hcaptcha"
+    "hcaptcha",
+    "bullmq",
+    "unstub",
+    "flushall"
   ],
   "import": ["@cspell/dict-es-es/cspell-ext.json"],
   "ignorePaths": ["src/generated/**"]

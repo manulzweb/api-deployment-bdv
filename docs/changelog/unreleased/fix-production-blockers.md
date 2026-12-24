@@ -17,6 +17,12 @@
 - Captcha para el login y la recuperación de contraseña, con el plugin de better-auth. Queda desactivado en el código por ahora: no cambia nada para el frontend.
 - `node dist/create-admin.js` crea el primer administrador de una instalación nueva. El uso está en `deploy/README.md`.
 
+## Segundo plano
+
+- Riesgo, reportes y alertas salen de la API a un proceso propio (`npm run start:worker`, servicio `worker` en Compose) con BullMQ sobre Redis: cola, reintentos, tareas programadas y prioridades. No cambian las rutas ni la estructura de la base de datos.
+- Un reporte entra a la cola al pedirlo, sin esperar la revisión de cada 5 segundos.
+- Si Redis no responde, la petición se acepta igual y el worker la encuentra en PostgreSQL al recuperarse.
+
 ## Pruebas
 
 - Se corrigen las seis pruebas de integración que fallaban: tipos de parámetros SQL, una asignación de modelo por programa que tenía prioridad, la causa del estado al limpiar, un reloj distinto entre Redis y el equipo, y la imagen de producción, que ahora se construye con el CLI de Docker porque necesita BuildKit.

@@ -28,9 +28,9 @@ import { SelfReportsModule } from './modules/self-reports/self-reports.module.js
 import { EvidencesModule } from './modules/evidences/evidences.module.js';
 import { WellbeingModule } from './modules/wellbeing/wellbeing.module.js';
 import { PrismaModule } from './database/prisma.module.js';
+import { JobQueueModule } from './database/queue/job-queue.module.js';
 import { RedisModule } from './database/redis/redis.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
-import { AlertSweepModule } from './modules/notifications/alert-sweep.module.js';
 import { DashboardModule } from './modules/dashboard/dashboard.module.js';
 import { RiskOverviewModule } from './modules/risk/risk-overview.module.js';
 
@@ -45,6 +45,7 @@ import { RiskOverviewModule } from './modules/risk/risk-overview.module.js';
     }),
     PrismaModule,
     RedisModule,
+    JobQueueModule,
     HealthModule,
     MailModule,
     AuditModule,
@@ -60,7 +61,6 @@ import { RiskOverviewModule } from './modules/risk/risk-overview.module.js';
     UsersModule,
     ProgramsModule,
     NotificationsModule,
-    AlertSweepModule,
     GradingModelsModule,
     AcademicTrackingModule,
     PromotionsModule,

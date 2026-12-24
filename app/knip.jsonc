@@ -3,6 +3,7 @@
 {
   "entry": [
     "src/main.ts",
+    "src/worker.ts",
     // Executed by Node in the database constraint tests.
     "test/support/database-fixture.ts",
     "src/generate-openapi.ts",

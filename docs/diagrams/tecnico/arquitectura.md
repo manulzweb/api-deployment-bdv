@@ -7,12 +7,13 @@ Contenedores, módulos, capas y comunicación interna. No hay microservicios: es
 ```mermaid
 flowchart LR
   web["Frontend<br/>otro repositorio"] -->|"HTTPS · JSON"| px["Proxy inverso<br/>fuera del repositorio"]
-  px --> api["API<br/>NestJS · /api/v1<br/>HTTP y tareas periódicas"]
+  px --> api["API<br/>NestJS · /api/v1<br/>solo peticiones"]
+  wk["Worker<br/>riesgo, reportes y alertas"]
   mig["tenant-migrator<br/>crea y migra esquemas"]
 
   db[("PostgreSQL 16<br/>public e ies_*")]
   rc[("redis-cache<br/>lecturas frecuentes")]
-  rs[("redis-security<br/>sesión, límites e intentos")]
+  rs[("redis-security<br/>límites, intentos y cola")]
   vol[("Volúmenes<br/>evidencias y reportes")]
   smtp["Servidor SMTP"]
 
@@ -21,6 +22,11 @@ flowchart LR
   api --> rs
   api --> vol
   api -->|"correo"| smtp
+  api -->|"encola"| rs
+  rs -->|"BullMQ"| wk
+  wk --> db
+  wk --> vol
+  wk --> smtp
   mig -->|"DDL"| db
 ```
 
@@ -75,18 +81,23 @@ flowchart LR
     per -->|"periodo o IES cerrados"| pro["promotions<br/>preevalúa"]
     ben["beneficiaries"] -->|"registro o cambio de estado"| tra
   end
-  subgraph col["Colas en PostgreSQL"]
+  subgraph col["Pendiente en PostgreSQL"]
     trg["Triggers de cada ies_*"] --> rj[("risk_jobs")]
     exp["reports<br/>POST /report-exports"] --> re[("report_exports")]
   end
-  subgraph wrk["Workers · mismo proceso"]
-    rw["RiskWorker<br/>cada 5 s"]
-    ew["ReportExportWorker<br/>cada 5 s"]
+  q[["Cola BullMQ<br/>redis-security<br/>prioridad y reintentos"]]
+  subgraph wrk["Proceso worker"]
+    rw["RiskWorker<br/>busca cada 5 s"]
+    ew["ReportExportWorker<br/>al pedirlo; revisa cada 60 s"]
     sw["AlertSweep<br/>detecta cada 15 min<br/>avisa cada 60 s"]
   end
 
-  rj --> rw
-  re --> ew
+  exp --> q
+  rj --> q
+  re --> q
+  q --> rw
+  q --> ew
+  q -->|"programadas"| sw
   rw -->|"evaluación y alerta"| ten[("ies_*")]
   ten --> sw
   ew -->|"Excel"| vol[("report_data")]
@@ -95,5 +106,5 @@ flowchart LR
 ```
 
 - Un evento en memoria se pierde si el proceso cae antes de atenderlo. Si falla un suscriptor, el error queda en el log.
-- `RiskWorker` y `ReportExportWorker` toman cada trabajo con un arriendo en PostgreSQL. `AlertSweep` no tiene arriendo: con más de una réplica repetiría la detección, aunque cada aviso se reserva antes de enviarlo.
+- PostgreSQL guarda lo pendiente y Redis decide cuándo y en qué orden se hace. Si Redis pierde la cola, el worker la reconstruye. Riesgo y reportes toman además cada trabajo con un arriendo en PostgreSQL.
 - Se publican sin ningún suscriptor `tracking-record.updated`, `tracking-record.status-changed`, `self-report.submitted`, `wellbeing.indicator.changed` y `grading-model.assigned`.

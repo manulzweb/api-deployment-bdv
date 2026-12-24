@@ -8,6 +8,7 @@ import {
   RiskLevel,
   RiskTrend,
 } from '../../../common/enums/index.js';
+import { RISK_MAX_ATTEMPTS } from '../../../config/background-jobs.js';
 import { PrismaService } from '../../../database/prisma.service.js';
 import { TenantPrismaService } from '../../../database/tenant-prisma.service.js';
 import {
@@ -16,7 +17,7 @@ import {
 } from '../../../generated/prisma-tenant/client.js';
 import { z } from 'zod';
 import type { RiskTarget, StoredAssessment } from '../risk.types.js';
-import { MAX_JOB_ATTEMPTS, RiskDao, type RiskJob } from './risk.dao.js';
+import { RiskDao, type RiskJob } from './risk.dao.js';
 import { readSources } from './risk-sources.js';
 import { latestOfPeriod } from '../rules/calculate-risk.js';
 import type { RiskHistoryQuery } from '../dto/risk.dto.js';
@@ -371,7 +372,7 @@ export class PrismaRiskDao extends RiskDao {
   async fail(job: RiskJob, error: string) {
     const [row] = await this.prisma.$queryRaw<{ attempts: number }[]>`
  UPDATE public.risk_jobs SET attempts=attempts+1, last_error=${error},
- failed_at=CASE WHEN attempts+1>=${MAX_JOB_ATTEMPTS}::int THEN now() END
+ failed_at=CASE WHEN attempts+1>=${RISK_MAX_ATTEMPTS}::int THEN now() END
  WHERE ies_id=${job.iesId} AND beneficiary_id=${job.beneficiaryId}
  AND period_id=${job.periodId} AND revision=${job.revision}::uuid
  RETURNING attempts`;

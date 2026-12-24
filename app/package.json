@@ -14,6 +14,8 @@
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
+    "start:worker": "nest start --watch --entryFile worker",
+    "start:worker:prod": "node dist/worker",
     "lint": "oxlint --type-aware src/ test/",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -45,7 +47,8 @@
     "prisma:generate": "prisma generate && prisma generate --config prisma.tenant.config.ts",
     "postinstall": "npm run prisma:generate",
     "prebuild": "npm run prisma:generate",
-    "prestart:dev": "npm run prisma:generate"
+    "prestart:dev": "npm run prisma:generate",
+    "prestart:worker": "npm run prisma:generate"
   },
   "dependencies": {
     "@fastify/static": "^10.1.12",
@@ -61,6 +64,7 @@
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "better-auth": "^1.7.30",
+    "bullmq": "^6.9.1",
     "cookie-parser": "^1.4.7",
     "csrf-csrf": "^4.1.0",
     "express": "^5",

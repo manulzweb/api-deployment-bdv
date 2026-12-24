@@ -8,7 +8,7 @@ Conciliada con el código el 22/12/2026. La implementación usa una cola en Post
 
 - [x] RPT-T001: Criterios de aceptación de la PBI 2057 (CA-1 a CA-5 en la spec).
 - [ ] RPT-T002: Aprobación del contrato de `/report-exports` y de los valores de configuración.
-- [-] RPT-T003: Diferida: deuda técnica. `bullmq` y `exceljs` no se adoptan; el logo de los reportes ya está en el motor propio.
+- [~] RPT-T003: `bullmq` adoptado para la cola, los reintentos, las tareas programadas y las prioridades. `exceljs` sigue como deuda técnica; el logo de los reportes ya está en el motor propio.
 - [x] RPT-T004: Reportes del MVP: Cumplimiento, Notas, Riesgo y Planes de condonación (21/12/2026).
 - [x] RPT-T005: Consolidado sin dictamen y con «No diligenció» (21/12/2026); regla oficial pendiente de producto.
 - [x] RPT-T006: Spec, plan, tareas y decisión 36 (todas las exportaciones en segundo plano).
@@ -26,7 +26,7 @@ Conciliada con el código el 22/12/2026. La implementación usa una cola en Post
 - [x] RPT-T015: Consolidado de cumplimiento en `report-query.ts` (estado del autorreporte, fecha y tendencia, plan y evidencias); comprobado en `reports.integration-spec.ts`.
 - [x] RPT-T016: `ReportExportRequestService` y `ReportExportQueryService` con sus pruebas unitarias.
 - [x] RPT-T017: `ReportsController` (`/report-exports`) y `ReportsModule` registrado en `AppModule` (`report-exports.e2e-spec.ts`).
-- [~] RPT-T018: Worker propio sobre PostgreSQL (`ReportExportWorker` y `ReportExportRunner`): revalidación, estados, bitácora, reintentos con espera creciente y tope de filas. Sin BullMQ ni Redis (RPT-T003).
+- [x] RPT-T018: Worker en un proceso aparte con BullMQ (`BackgroundWorker`, `ReportExportWorker` y `ReportExportRunner`): revalidación, estados, bitácora, reintentos con espera creciente y tope de filas.
 - [x] RPT-T019: `ReportFileStorage` (puerto) y `LocalReportFileStorage` en el volumen `report_data`; el archivo se borra al terminar la descarga (`DELIVERED`) o a las 24 h (`EXPIRED`), con barrido de huérfanos. La descarga se audita (`REPORT_DOWNLOAD`). Migración `20261222130000_report_files_volume`.
 - [x] RPT-T020: `MailService.sendReportReadyEmail` y `sendReportFailedEmail` desde el worker (`report-export-worker.service.spec.ts`); un fallo del correo no falla la exportación.
 - [x] RPT-T021: Los cuatro reportes del MVP (Cumplimiento, Notas, Riesgo y Planes de condonación) están implementados; los reportes no leen el estado del beneficiario.
