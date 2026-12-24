@@ -4,7 +4,7 @@
 
 ## Internas
 
-El grafo y la tabla completos, generados desde el código, están en [module-dependencies.md](../diagrams/architecture/module-dependencies.md).
+La tabla completa, generada desde el código, está en [module-dependencies.md](module-dependencies.md). El mapa por grupos está en los [diagramas de arquitectura](../diagrams/tecnico/arquitectura.md#módulos).
 
 - **Módulos más usados:** `academic-periods` (7 módulos), después `ies` y `risk` (5) y `mail` (4).
 - **Módulo con más dependencias:** `promotions` (periodos, fichas, beneficiarios, modelos, riesgo y autorreportes).
@@ -29,7 +29,8 @@ Fuente: [`package.json`](../../app/package.json).
 | `express`                                       | Parsers, rutas de better-auth y tipos                                                       |
 | `@nestjs/config`                                | Configuración y `.env`                                                                      |
 | `@nestjs/authentication, @nestjs/authorization` | Guards globales, JWT/JWKS y políticas                                                       |
-| `@nestjs/throttler`                             | Rate limiting en memoria                                                                    |
+| `@nestjs/throttler`                             | Rate limiting, con contadores en `redis-security` si hay conexión y en memoria si no        |
+| `redis`                                         | Cliente `node-redis` para la caché y los límites de intentos                                |
 | `@nestjs/swagger`                               | OpenAPI y Swagger UI                                                                        |
 | `@nestjs-modules/mailer`                        | Envío SMTP                                                                                  |
 | `better-auth`                                   | Cuentas, sesiones, JWT, recuperación                                                        |
@@ -47,4 +48,4 @@ Nest CLI, TypeScript, Prisma CLI, Vitest, Supertest, Testcontainers, oxlint, ESL
 
 ## Servicios en ejecución
 
-PostgreSQL 16 y un servidor SMTP. Redis figura en Compose pero el código no lo usa.
+PostgreSQL 16, un servidor SMTP y Redis, en dos instancias: `redis-cache` (caché de lectura y de contexto) y `redis-security` (límites e intentos). Redis es opcional: si faltan `REDIS_CACHE_URL` y `REDIS_SECURITY_URL`, la API arranca sin él y usa respaldos en memoria y PostgreSQL. Detalle en [estado de Redis](../audits/22-12-2026-estado-de-redis.md).

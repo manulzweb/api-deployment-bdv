@@ -4,12 +4,11 @@
 
 ## Identificación
 
-| Campo        | Valor                                   |
-| ------------ | --------------------------------------- |
-| Casos de uso | UC-022                                  |
-| Nombre       | Actualización y cambio de estado de IES |
-| Dominio      | institutions                            |
-| Estado       | Implementado                            |
+| Campo   | Valor                                   |
+| ------- | --------------------------------------- |
+| Nombre  | Actualización y cambio de estado de IES |
+| Dominio | institutions                            |
+| Estado  | Implementado                            |
 
 ## Objetivo
 
@@ -135,58 +134,6 @@ Códigos: 200, 400, 401, 403, 404, 409, 429.
 ## Persistencia
 
 `public.ies` (lectura, actualización), `public.audit_logs`, carpeta de almacenamiento. Transacción única; no hay bloqueo optimista, gana la última escritura.
-
-## Diagramas
-
-### Casos de uso
-
-```mermaid
-flowchart LR
-  A["ADMIN"]
-  A --> U0(["Editar datos de IES"])
-  A --> U1(["Cambiar estado de IES"])
-```
-
-### Secuencia (ruta feliz)
-
-```mermaid
-sequenceDiagram
-  actor A as Admin
-  participant S as IesService
-  participant DB as PostgreSQL
-  A->>S: PATCH /api/v1/ies/id
-  S->>DB: leer IES
-  S->>DB: comprobar modelo asignado
-  S->>DB: actualizar
-  S->>DB: auditar STATUS_CHANGE
-  S-->>A: 200 IES
-```
-
-### Actividad
-
-```mermaid
-flowchart TD
-  X["PATCH /ies/{id}"] --> E{"Existe"}
-  E -- no --> N["404"]
-  E -- si --> T{"NIT libre y no bloqueado"}
-  T -- no --> C["409"]
-  T -- si --> M{"Pasa a ACTIVE sin modelo"}
-  M -- si --> C
-  M -- no --> U["Actualizar y auditar"]
-```
-
-### Estados
-
-```mermaid
-stateDiagram-v2
-  [*] --> DRAFT
-  DRAFT --> ACTIVE: con modelo asignado
-  INACTIVE --> ACTIVE: con modelo asignado
-  DRAFT --> INACTIVE
-  ACTIVE --> INACTIVE
-  ACTIVE --> DRAFT
-  INACTIVE --> DRAFT
-```
 
 ## Pruebas
 

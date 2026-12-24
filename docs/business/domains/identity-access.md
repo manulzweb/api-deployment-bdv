@@ -19,8 +19,6 @@ Autentica usuarios, controla permisos y alcance, gestiona cuentas, correo y bit�
 ## Documentación detallada
 
 - [Funcionalidades](../../features/identity-access/)
-- [Casos de uso](../../use-cases/identity-access/)
 - [API](../../api/identity-access.md)
-- [Diagrama de casos de uso](../../diagrams/use-cases/identity-access.puml)
 
 [Volver a la visión general](../overview.md)

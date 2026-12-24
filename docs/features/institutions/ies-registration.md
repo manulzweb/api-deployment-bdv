@@ -4,12 +4,11 @@
 
 ## Identificación
 
-| Campo        | Valor           |
-| ------------ | --------------- |
-| Casos de uso | UC-020          |
-| Nombre       | Registro de IES |
-| Dominio      | institutions    |
-| Estado       | Implementado    |
+| Campo   | Valor           |
+| ------- | --------------- |
+| Nombre  | Registro de IES |
+| Dominio | institutions    |
+| Estado  | Implementado    |
 
 ## Objetivo
 
@@ -139,54 +138,6 @@ Códigos: 201, 400, 401, 403, 409, 429 (429 no figura en `docs/openapi.json`).
 - Tabla `public.ies`: lectura por NIT y escritura. `public.audit_logs`: inserción.
 - Restricciones: `tax_id` único e índice único `lower(tax_id)`, `schema_name` único y con `CHECK` ([`20261212190000_program_data/migration.sql:297`](../../../app/prisma/migrations/20261212190000_program_data/migration.sql#L297)).
 - Transacción interactiva Prisma; concurrencia cubierta por los índices únicos (409).
-
-## Diagramas
-
-### Casos de uso
-
-```mermaid
-flowchart LR
-  A["ADMIN"]
-  A --> U0(["Registrar IES"])
-```
-
-### Secuencia (ruta feliz)
-
-```mermaid
-sequenceDiagram
-  actor A as Admin
-  participant C as IesController
-  participant S as IesService
-  participant DB as PostgreSQL
-  participant F as IesFolders
-  A->>C: POST /api/v1/ies
-  C->>S: create(dto, user)
-  S->>DB: buscar NIT
-  S->>DB: insertar ies DRAFT
-  S->>DB: insertar auditoria CREATE
-  S->>F: create(NIT)
-  C-->>A: 201 IES
-```
-
-### Actividad
-
-```mermaid
-flowchart TD
-  X["POST /ies"] --> V{"Entrada válida"}
-  V -- no --> E1["400"]
-  V -- si --> N{"NIT libre"}
-  N -- no --> E2["409"]
-  N -- si --> I["Insertar y auditar"] --> F{"Carpeta sin archivos"}
-  F -- no --> E2
-  F -- si --> OK["201"]
-```
-
-### Estados
-
-```mermaid
-stateDiagram-v2
-  [*] --> DRAFT
-```
 
 ## Pruebas
 

@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- **Casos de uso:** [UC-070](../../use-cases/academic-tracking/UC-070-request-record-closure.md), [UC-071](../../use-cases/academic-tracking/UC-071-approve-and-close-record.md), [UC-072](../../use-cases/academic-tracking/UC-072-return-record-for-correction.md)
 - **Dominio:** academic-tracking · **Estado:** Implementado
 
 ## Objetivo
@@ -110,50 +109,6 @@ Segregación de funciones: `tracking-record:create` solo `IES_OPERATOR`; `tracki
 ## Persistencia
 
 `tracking_records`, `audit_logs`, riesgo; una transacción con `FOR UPDATE`. Restricciones: `tracking_records_closed_check`, `_observations_check`, `_return_comment_check`, trigger [`bdv_tracking_record_valid`](../../../app/prisma/tenant/migrations/20261215000100_grading_rules/migration.sql#L55) (exige solo componentes obligatorios; la aplicación es más estricta).
-
-## Diagramas
-
-```mermaid
-flowchart LR
-  OP["Operador IES"] --> U1(["UC-070 Solicitar cierre"])
-  AD["Administrador"] --> U2(["UC-071 Aprobar y cerrar"])
-  AD --> U3(["UC-072 Devolver"])
-```
-
-```mermaid
-sequenceDiagram
-  actor O as Operador
-  actor A as Administrador
-  participant S as WorkflowService
-  participant DB as PostgreSQL
-  O->>S: "POST request-closure"
-  S->>DB: bloqueo, validación, estado y auditoría
-  S-->>O: 200 CLOSURE_REQUESTED
-  A->>S: "POST close"
-  S->>DB: bloqueo, validación, estado y auditoría
-  S-->>A: 200 CLOSED
-```
-
-```mermaid
-flowchart TD
-  A["Petición"] --> B{"Periodo permite la operación"}
-  B -- "no" --> E["409"]
-  B -- "sí" --> C{"Transición válida"}
-  C -- "no" --> E
-  C -- "sí" --> D{"Requiere completitud"}
-  D -- "sí y falta algo" --> F["400 o 409"]
-  D -- "no o completa" --> G["Cambiar estado, auditar, 200"]
-```
-
-```mermaid
-stateDiagram-v2
-  [*] --> OPEN
-  OPEN --> CLOSURE_REQUESTED: solicitar
-  CORRECTION_PENDING --> CLOSURE_REQUESTED: solicitar
-  CLOSURE_REQUESTED --> CLOSED: cerrar
-  CLOSURE_REQUESTED --> CORRECTION_PENDING: devolver
-  CLOSED --> CORRECTION_PENDING: devolver
-```
 
 ## Pruebas
 

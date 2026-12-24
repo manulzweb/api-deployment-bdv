@@ -10,6 +10,6 @@ Cómo se autentica un cliente. El diseño de seguridad está en [authentication.
 4. Para escribir (`POST`, `PATCH`) en rutas que no son de autenticación: pedir `GET /api/v1/csrf-token` y mandar `X-CSRF-Token` con sus cookies. Ver [CSRF](conventions.md#csrf).
 5. `POST /api/v1/auth/logout` cierra la sesión actual.
 
-Recuperación de contraseña: `POST /api/v1/auth/forgot-password` y `reset-password` (ver [la funcionalidad](../features/identity-access/password-recovery.md); en este commit el enlace por correo falla, F-IAM-001).
+Recuperación de contraseña: `POST /api/v1/auth/forgot-password` y `reset-password` (ver [la funcionalidad](../features/identity-access/password-recovery.md); el enlace por correo llega intacto y el envío no espera al servidor SMTP).
 
 better-auth expone además rutas nativas en `/api/auth/*` (entre ellas `jwks`), que no pasan por los controles de NestJS; ver [la matriz de acceso](../security/endpoint-access-matrix.md).

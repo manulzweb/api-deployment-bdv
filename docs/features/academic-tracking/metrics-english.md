@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- **Caso de uso:** [UC-068](../../use-cases/academic-tracking/UC-068-update-metrics-and-english.md)
 - **Dominio:** academic-tracking · **Estado:** Implementado
 
 ## Objetivo
@@ -101,36 +100,6 @@ Solo `IES_OPERATOR` de la IES. Esquema estricto. La auditoría conserva la ficha
 ## Persistencia
 
 `tracking_records`, `english_records` (único por ficha), `audit_logs`, riesgo; una transacción con `FOR UPDATE`. CHECKs de asistencia, perdidas y nota de inglés; trigger [`bdv_tracking_detail_valid`](../../../app/prisma/tenant/migrations/20261215000100_grading_rules/migration.sql#L219).
-
-## Diagramas
-
-```mermaid
-flowchart LR
-  OP["Operador IES"] --> U(["UC-068 Actualizar métricas e inglés"])
-  U -. "incluye" .-> C(["UC-069 Calcular estado"])
-```
-
-```mermaid
-sequenceDiagram
-  actor O as Operador
-  participant S as MetricsService
-  participant DB as PostgreSQL
-  O->>S: "PATCH metrics"
-  S->>S: validar contra el modelo
-  S->>DB: BEGIN y bloqueo
-  S->>DB: ficha, inglés, auditoría y riesgo
-  S->>DB: COMMIT
-  S-->>O: 200 con advertencias
-```
-
-```mermaid
-flowchart TD
-  A["PATCH"] --> B{"Métricas habilitadas"}
-  B -- "no" --> E["400"]
-  B -- "sí" --> C{"Ficha editable y periodo escribible"}
-  C -- "no" --> F["409"]
-  C -- "sí" --> D["Recalcular, guardar, auditar"] --> G["200"]
-```
 
 ## Pruebas
 

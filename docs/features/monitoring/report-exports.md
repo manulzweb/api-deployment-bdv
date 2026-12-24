@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- Casos de uso: [UC-160](../../use-cases/monitoring/UC-160-request-report-export.md), [UC-161](../../use-cases/monitoring/UC-161-view-report-exports.md), [UC-162](../../use-cases/monitoring/UC-162-download-report.md)
 - Nombre: Solicitud y descarga de informes
 - Dominio: monitoring (reports)
 - Estado: Implementado
@@ -123,62 +122,6 @@ JWT, `export`, alcance forzado para operador y propiedad estricta (usuario, rol,
 ## Persistencia
 
 `public.report_exports` (índice único parcial `report_exports_active`, FK a usuario con borrado en cascada). Lista y total en una transacción.
-
-## Diagramas
-
-### Casos de uso
-
-```mermaid
-flowchart LR
-  A0(["ADMIN"])
-  A1(["SUPERVISOR"])
-  A2(["IES_OPERATOR"])
-  UC160["UC-160 Solicitar un informe"]
-  A0 --> UC160
-  A1 --> UC160
-  A2 --> UC160
-  UC161["UC-161 Consultar mis informes"]
-  A0 --> UC161
-  A1 --> UC161
-  A2 --> UC161
-  UC162["UC-162 Descargar un informe"]
-  A0 --> UC162
-  A1 --> UC162
-  A2 --> UC162
-```
-
-### Secuencia de la ruta feliz
-
-```mermaid
-sequenceDiagram
-  actor U as Usuario
-  participant C as ReportsController
-  participant S as RequestService
-  participant DB as PostgreSQL
-  U->>C: POST report-exports
-  C->>S: create
-  S->>DB: referencias
-  S->>DB: INSERT PENDING
-  S-->>U: 201
-  U->>C: GET file
-  C->>DB: fila propia y archivo vigente
-  C-->>U: XLSX o 409
-```
-
-### Actividad
-
-```mermaid
-flowchart TD
-  A["POST report-exports"] --> B{"Filtros válidos y en alcance?"}
-  B -- "No" --> E["400, 403 o 404"]
-  B --> C{"Ya hay activa?"}
-  C -- "Si" --> F["409"]
-  C -- "No" --> D["201 PENDING"]
-```
-
-### Estados
-
-Ver [generación](report-generation.md).
 
 ## Pruebas
 

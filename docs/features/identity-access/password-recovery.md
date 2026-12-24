@@ -4,7 +4,7 @@
 
 ## Identificación
 
-[UC-005](../../use-cases/identity-access/UC-005-request-password-reset.md), [UC-006](../../use-cases/identity-access/UC-006-reset-password.md) · identity-access · Estado: **Parcialmente implementado**. El restablecimiento con token funciona, pero **el enlace que se envía por correo en la recuperación es rechazado con 403** (F-IAM-001).
+identity-access · Estado: **Implementado**. El correo sale en segundo plano y el enlace llega intacto (corregido tras F-IAM-001).
 
 ## Objetivo
 
@@ -28,16 +28,16 @@ SMTP configurado (ver [correo](email-delivery.md)); `FRONTEND_URL` (por defecto 
 2. `forgotPasswordSchema` recorta, pasa a minúsculas y valida el correo (objeto estricto).
 3. El servicio llama a `auth.api.requestPasswordReset` con `redirectTo = <FRONTEND_URL>/reset-password`; no usa la cabecera `Origin` ([servicio](../../../app/src/modules/password-recovery/password-recovery.service.ts#L34)).
 4. Si el usuario existe, better-auth guarda `reset-password:<token>` en `verification` (15 minutos) y llama al gancho registrado por `PasswordResetNotifier`.
-5. `MailService.sendPasswordRecoveryEmail` envía el enlace `<BETTER_AUTH_URL>/api/auth/reset-password/<token>?callbackURL=...`.
+5. `PasswordResetNotifier` lanza el envío sin esperarlo: `MailService.sendPasswordRecoveryEmail` manda el enlace `<BETTER_AUTH_URL>/api/auth/reset-password/<token>?callbackURL=...` y la respuesta tarda lo mismo exista o no la cuenta.
 6. Siempre responde 200 con `If the email is registered, you will receive a recovery link.`
-7. Diseño previsto: `GET` del enlace redirige al frontend con `?token=`; el frontend envía `POST /api/v1/auth/reset-password` (5 por minuto).
+7. `GET` del enlace redirige al frontend con `?token=`; el frontend envía `POST /api/v1/auth/reset-password` (5 por minuto).
 8. better-auth valida el token, guarda el hash en `account` (crea la cuenta `credential` si no existía) y consume el token en una transacción.
 9. `onPasswordReset` registra en la bitácora (`UPDATE`, entidad `User`, motivo `Password reset`). Si falla, solo se registra en el log ([notifier](../../../app/src/modules/password-recovery/password-reset-notifier.ts#L35)).
 10. Responde 200 `The password has been reset.`
 
-### Defecto del enlace (F-IAM-001)
+### Enlace del correo
 
-El enlace de better-auth ya trae `callbackURL` codificado y [`sendLinkEmail`](../../../app/src/modules/mail/mail.service.ts#L253) le aplica `encodeURI`, que codifica de nuevo los `%`. El `GET` recibe `callbackURL=http%3A%2F%2F...` y responde `403 INVALID_CALLBACK_URL`. Reproducido con better-auth 1.7.30 y adaptador en memoria: enlace original 302, enlace tal como se envía 403. La invitación no se ve afectada (apunta directamente al frontend).
+Better Auth ya entrega `callbackURL` codificado, así que `sendLinkEmail` solo escapa el HTML y no vuelve a codificar la URL ([`mail.service.ts`](../../../app/src/modules/mail/mail.service.ts#L253)). Antes se aplicaba `encodeURI` otra vez, el `GET` recibía `%253A` y respondía `403 INVALID_CALLBACK_URL` (F-IAM-001, ya corregido).
 
 ## Flujos alternativos
 
@@ -57,7 +57,7 @@ El enlace de better-auth ya trae `callbackURL` codificado y [`sendLinkEmail`](..
 
 ## Postcondiciones
 
-Contraseña nueva, token consumido, fila en `audit_logs`. **Las sesiones abiertas no se cierran** (F-IAM-003).
+Contraseña nueva, token consumido, fila en `audit_logs`. **Las sesiones abiertas se revocan** (`revokeSessionsOnPasswordReset`).
 
 ## Contrato de API
 
@@ -108,49 +108,6 @@ Body estricto: `token` (string, mínimo 1) · `newPassword` (mínimo 8, con min�
 ## Persistencia
 
 `verification` (alta y consumo), `account` (hash), `user` (lectura), `audit_logs` (alta, fuera de la transacción del cambio).
-
-## Diagramas
-
-```mermaid
-flowchart LR
-  U(["Titular"]) --> A["UC-005 Solicitar recuperacion"]
-  U --> B["UC-006 Restablecer contrasena"]
-```
-
-```mermaid
-sequenceDiagram
-  participant C as Cliente
-  participant S as RecoveryService
-  participant B as BetterAuth
-  participant M as MailService
-  participant A as AuditService
-  C->>S: forgot-password
-  S->>B: requestPasswordReset
-  B->>M: sendResetPassword
-  S-->>C: 200 generico
-  C->>S: reset-password con token
-  S->>B: resetPassword
-  B->>A: onPasswordReset
-  S-->>C: 200
-```
-
-```mermaid
-flowchart TD
-  A["reset-password"] --> B{"Cuerpo valido"}
-  B -- no --> E["400"]
-  B -- si --> C{"Token vigente y sin usar"}
-  C -- no --> F["400 enlace invalido"]
-  C -- si --> D["Guarda hash y consume token"] --> G["Audita"] --> H["200"]
-```
-
-```mermaid
-stateDiagram-v2
-  [*] --> Vigente
-  Vigente --> Consumido : restablecimiento
-  Vigente --> Vencido : expira
-  Consumido --> [*]
-  Vencido --> [*]
-```
 
 ## Pruebas
 

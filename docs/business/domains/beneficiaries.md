@@ -18,8 +18,6 @@ Registro de los beneficiarios, sus estados y la cuenta con la que acceden.
 ## Documentación detallada
 
 - [Funcionalidades](../../features/beneficiaries/)
-- [Casos de uso](../../use-cases/beneficiaries/)
 - [API](../../api/beneficiaries.md)
-- [Diagrama de casos de uso](../../diagrams/use-cases/beneficiaries.puml)
 
 [Volver a la visión general](../overview.md)

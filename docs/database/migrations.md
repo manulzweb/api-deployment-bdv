@@ -66,18 +66,7 @@ Dos pares de migraciones comparten marca de tiempo (`20261221190000` en `public`
 
 [`scripts/migrate-tenants.ts`](../../app/scripts/migrate-tenants.ts):
 
-```mermaid
-flowchart TD
-    A["Leer schema_name de public.ies"] --> B["Comparar carpetas con _prisma_migrations de cada esquema"]
-    B --> C{"Hay pendientes?"}
-    C -->|"sí"| D["DROP de las vistas public.v_* que leen esquemas de IES"]
-    D --> E["prisma migrate deploy en cada esquema pendiente"]
-    C -->|"no"| F["bdv_refresh_consolidated_views()"]
-    E --> F
-    F --> G{"Falló alguna migración?"}
-    G -->|"sí"| H["Relanza el primer error"]
-    G -->|"no"| I["Fin"]
-```
+Diagrama: [migraciones](../diagrams/tecnico/tenants-y-datos.md#migraciones).
 
 - Intenta todos los esquemas antes de fallar. Sin pendientes, no borra vistas pero sí las reconstruye.
 - Entre el DROP y la reconstrucción no hay vistas (F-DB-004). Si un esquema queda con un número de columnas distinto al de los demás, el `UNION ALL` no se puede crear (F-DB-005, potencial).

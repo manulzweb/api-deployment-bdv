@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- **Casos de uso:** [UC-112](../../use-cases/student-support/UC-112-register-wellbeing-indicator.md), [UC-113](../../use-cases/student-support/UC-113-correct-wellbeing-indicator.md), [UC-114](../../use-cases/student-support/UC-114-list-record-indicators.md), [UC-115](../../use-cases/student-support/UC-115-view-wellbeing-indicator.md), [UC-116](../../use-cases/student-support/UC-116-view-wellbeing-history.md)
 - **Dominio:** student-support (wellbeing) · **Estado:** Implementado.
 
 ## Objetivo
@@ -156,53 +155,6 @@ Capas comunes a todos los endpoints: prefijo `/api/v1` ([app.setup.ts](../../../
 ## Persistencia
 
 `wellbeing_indicators` del esquema de la IES (único `tracking_record_id, indicator, cycle`; CHECK de escala, catálogo y longitud cuando `scale` no es nulo; disparador `bdv_tracking_detail_valid` contra periodo cerrado y ficha `CLOSED`) ([migración](../../../app/prisma/tenant/migrations/20261218120000_wellbeing_scale/migration.sql)); `public.audit_logs`; cola `public.risk_jobs` por disparador. Orden de bloqueos: periodo, configuración, ficha.
-
-## Diagramas
-
-```mermaid
-flowchart LR
-  O["IES_OPERATOR"] --> U1(("UC-112 Registrar"))
-  O --> U2(("UC-113 Corregir"))
-  O --> U3(("UC-114 Listar por ficha"))
-  O --> U4(("UC-115 Ver indicador"))
-  O --> U5(("UC-116 Historial"))
-  A["ADMIN"] --> U3
-  A --> U4
-  A --> U5
-```
-
-```mermaid
-sequenceDiagram
-  actor O as IES_OPERATOR
-  participant S as WellbeingService
-  participant DB as Esquema IES
-  O->>S: POST wellbeing-indicators
-  S->>DB: ficha en alcance y periodo
-  S->>DB: BEGIN, bloqueos, ciclo, duplicado
-  S->>DB: insertar, auditar, COMMIT
-  S->>S: publicar evento
-  S-->>O: 201
-```
-
-```mermaid
-flowchart TD
-  A["Escritura"] --> B{"En alcance"}
-  B -- no --> C["404"]
-  B -- sí --> D{"Periodo abierto y ficha editable"}
-  D -- no --> E["409"]
-  D -- sí --> F{"Duplicado o fuera de ciclo"}
-  F -- sí --> E
-  F -- no --> G["Guardar, auditar y publicar"]
-```
-
-```mermaid
-stateDiagram-v2
-  [*] --> Registrado
-  Registrado --> Corregido: PATCH
-  Corregido --> Corregido: PATCH
-  Registrado --> Bloqueado: ficha o periodo cerrado
-  Corregido --> Bloqueado: ficha o periodo cerrado
-```
 
 ## Pruebas
 

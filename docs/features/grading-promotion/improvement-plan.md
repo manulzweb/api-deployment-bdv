@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- **UC:** UC-096
 - **Dominio:** grading-promotion
 - **Estado:** Implementado como creación automática y lectura. Este módulo no permite editarlo ni cerrarlo.
 
@@ -83,35 +82,6 @@ JWT + sesión, `reports:view`, alcance por beneficiario. Sin auditoría de lectu
 ## Persistencia
 
 Tablas tenant `alerts` y `tasks`. El tipo `NOT_PROMOTED` no figura en el enum `AlertType` de la aplicación (F-GRP-024).
-
-## Diagramas
-
-```mermaid
-flowchart LR
-  Y["Sistema"] --> C["Crear plan de mejora"]
-  U["Personal o estudiante titular"] --> R["UC-096 Consultar plan"]
-```
-
-```mermaid
-sequenceDiagram
-  participant U as Usuario
-  participant S as ImprovementService
-  participant D as Tenant
-  U->>S: GET improvement-plan
-  S->>D: promoción y alcance
-  S->>D: buscar tarea
-  S-->>U: 200 o 404
-```
-
-```mermaid
-flowchart TD
-  P{"Promoción visible"} -- No --> E["404"]
-  P -- Sí --> T{"Tarea de mejora"}
-  T -- No --> E
-  T -- Sí --> OK["200"]
-```
-
-El ciclo de vida de la tarea y la alerta pertenece al dominio de monitoreo.
 
 ## Pruebas
 

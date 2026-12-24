@@ -17,8 +17,6 @@ Plan de actividades del becario, evidencias y certificación final.
 ## Documentación detallada
 
 - [Funcionalidades](../../features/condonation/)
-- [Casos de uso](../../use-cases/condonation/)
 - [API](../../api/condonation.md)
-- [Diagrama de casos de uso](../../diagrams/use-cases/condonation.puml)
 
 [Volver a la visión general](../overview.md)

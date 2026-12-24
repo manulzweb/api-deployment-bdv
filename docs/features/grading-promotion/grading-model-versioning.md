@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- **UC:** UC-083, UC-084, UC-085
 - **Dominio:** grading-promotion
 - **Estado:** Implementado. El estado `ARCHIVED` y la desactivación de modelos no tienen endpoint (No implementado, F-GRP-022).
 
@@ -122,51 +121,6 @@ Authn JWT + sesión; permiso y además rol `ADMIN` en el servicio (el operador c
 ## Persistencia
 
 Escribe `grading_model_versions` y tablas hijas en una transacción. `replaceContent` hace borrado y alta. Concurrencia: índice único `(grading_model_id, version)` protege la revisión; publicación y edición no usan bloqueo explícito, solo los disparadores (`FOR SHARE` sobre la versión).
-
-## Diagramas
-
-```mermaid
-flowchart LR
-  A["Administrador"] --> E["UC-083 Editar borrador"]
-  A --> P["UC-084 Publicar"]
-  A --> R["UC-085 Nueva revisión"]
-```
-
-```mermaid
-sequenceDiagram
-  participant A as Admin
-  participant S as PublicationService
-  participant D as PostgreSQL
-  A->>S: POST publish
-  S->>D: BEGIN, leer versión y modelo
-  S->>S: assertIsDraft y assertPublishable
-  S->>D: update status, disparadores de publicación
-  S->>D: auditoría STATUS_CHANGE
-  D-->>S: COMMIT
-  S-->>A: 200
-```
-
-```mermaid
-flowchart TD
-  I["Publicar"] --> R{"ADMIN"}
-  R -- No --> E403["403"]
-  R -- Sí --> X{"Existe"}
-  X -- No --> E404["404"]
-  X -- Sí --> D{"Es DRAFT"}
-  D -- No --> E409["409"]
-  D -- Sí --> V{"Completa y pesos 100"}
-  V -- No --> E400["400"]
-  V -- Sí --> OK["PUBLISHED"]
-```
-
-```mermaid
-stateDiagram-v2
-  [*] --> DRAFT
-  DRAFT --> DRAFT: editar
-  DRAFT --> PUBLISHED: publicar
-  PUBLISHED --> ARCHIVED: solo en base de datos
-  PUBLISHED --> [*]
-```
 
 ## Pruebas
 

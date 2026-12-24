@@ -15,7 +15,7 @@ Documentación de seguridad obtenida por ingeniería inversa del código. No es 
 | [threat-model.md](threat-model.md)                     | STRIDE, superficie, límites de confianza, flujo de datos |
 | [security-findings.md](security-findings.md)           | Inventario consolidado                                   |
 
-Diagramas: [autenticación](../diagrams/security/authentication.md), [autorización](../diagrams/security/authorization.md), [ciclo de sesión](../diagrams/security/session-lifecycle.md), [límites de confianza](../diagrams/security/trust-boundaries.md).
+Diagramas: [límites de confianza](../diagrams/tecnico/seguridad.md#límites-de-confianza), [sesión](../diagrams/tecnico/seguridad.md#sesión-inicio-renovación-y-cierre) y [filtros de una petición](../diagrams/tecnico/seguridad.md#filtros-de-una-petición).
 
 ## Lo principal
 

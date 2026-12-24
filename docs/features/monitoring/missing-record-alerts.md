@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- Casos de uso: [UC-150](../../use-cases/monitoring/UC-150-detect-missing-records.md)
 - Nombre: Barrido de registros faltantes
 - Dominio: monitoring (notifications)
 - Estado: Implementado
@@ -78,48 +77,6 @@ Proceso interno. No audita. Los cierres automáticos no escriben `alert_history`
 ## Persistencia
 
 Lee `public.ies`, `public.period_ies_configs`, `public.grading_model_components`, `<ies>.tracking_records`, `cutoff_grades`, `beneficiaries`, `self_reports`; escribe `<ies>.alerts` y `alert_history`. Entre instancias, `skipDuplicates` y el índice único parcial evitan duplicados.
-
-## Diagramas
-
-### Casos de uso
-
-```mermaid
-flowchart LR
-  A0(["Sistema"])
-  UC150["UC-150 Detectar cortes y autorreportes faltantes"]
-  A0 --> UC150
-```
-
-### Secuencia de la ruta feliz
-
-```mermaid
-sequenceDiagram
-  participant T as AlertSweep
-  participant S as AlertDetectionService
-  participant D as AlertSweepDao
-  T->>S: check(ies, periodo, ahora)
-  S->>D: periodException
-  S->>D: missingCutoffs
-  S->>D: reconcile CUTOFF_MISSING
-  S->>D: missingSelfReports
-  S->>D: reconcile SELF_REPORT_MISSING
-```
-
-### Actividad
-
-```mermaid
-flowchart TD
-  A["Tick 15 min"] --> B["Por IES y periodo OPEN"]
-  B --> C{"IES cerró el periodo?"}
-  C -- "Si" --> Z["Omitir detección"]
-  C -- "No" --> D["Calcular causas"]
-  D --> E["Cerrar alertas sin causa"]
-  E --> F["Abrir alertas faltantes"]
-```
-
-### Estados
-
-Ver el ciclo de vida en [alertas](alerts.md).
 
 ## Pruebas
 

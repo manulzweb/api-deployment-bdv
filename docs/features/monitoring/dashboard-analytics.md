@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- Casos de uso: [UC-159](../../use-cases/monitoring/UC-159-view-dashboard-analytics.md)
 - Nombre: Analítica del tablero
 - Dominio: monitoring (dashboard)
 - Estado: Implementado
@@ -113,52 +112,6 @@ JWT y alcance; sin permiso específico. SQL parametrizado con `Prisma.sql`. No s
 ## Persistencia
 
 `public.v_beneficiaries`, `v_tracking_records`, `v_risk_assessments`, `v_condonation_plans`, `academic_periods`, `ies`. Consultas sin transacción común: los agregados pueden corresponder a instantes distintos.
-
-## Diagramas
-
-### Casos de uso
-
-```mermaid
-flowchart LR
-  A0(["ADMIN"])
-  A1(["SUPERVISOR"])
-  A2(["IES_OPERATOR"])
-  A3(["STUDENT"])
-  UC159["UC-159 Consultar la analítica del tablero"]
-  A0 --> UC159
-  A1 --> UC159
-  A2 --> UC159
-  A3 --> UC159
-```
-
-### Secuencia de la ruta feliz
-
-```mermaid
-sequenceDiagram
-  actor U as Usuario
-  participant C as DashboardController
-  participant S as DashboardService
-  participant DB as PostgreSQL
-  U->>C: GET analytics
-  C->>S: analytics
-  S->>S: filterFor
-  S->>DB: 7 consultas
-  S-->>U: 200
-```
-
-### Actividad
-
-```mermaid
-flowchart TD
-  A["GET analytics"] --> B{"iesId compatible con alcance?"}
-  B -- "No" --> N["404"]
-  B --> C["7 consultas en paralelo"]
-  C --> D["Componer y validar"]
-```
-
-### Estados
-
-No aplica: la funcionalidad no tiene ciclo de vida propio.
 
 ## Pruebas
 

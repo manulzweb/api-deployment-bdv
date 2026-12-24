@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- Casos de uso: [UC-133](../../use-cases/condonation/UC-133-upload-evidence.md)
 - Nombre: Subida de evidencias
 - Dominio: condonation
 - Estado: Implementado (con filtros de contenido eludibles, F-CON-01 y F-CON-02)
@@ -133,62 +132,6 @@ Riesgos:
 ## Persistencia
 
 Disco (`FILE_STORAGE_DIR`, por defecto `storage`) y `evidences` del esquema IES (CHECK `size_bytes > 0`, `version >= 1`), más `audit_logs`. El archivo se escribe antes de la transacción (no atómico). Lock asesor por beneficiario y `FOR SHARE` del plan frente a cambios de estado.
-
-## Diagramas
-
-### Casos de uso
-
-```mermaid
-flowchart LR
-  A["ADMIN, IES_OPERATOR, STUDENT"] --> U(("UC-133 Subir evidencia"))
-  U -.-> S(("UC-138 Custodiar archivo"))
-```
-
-### Secuencia
-
-```mermaid
-sequenceDiagram
-  participant C as Cliente
-  participant A as API
-  participant S as EvidencesService
-  participant F as Almacenamiento
-  participant D as PostgreSQL
-  C->>A: POST multipart
-  A->>A: seguridad, concurrencia, multer, Zod
-  A->>S: upload
-  S->>D: beneficiario en alcance
-  S->>S: revisar archivo
-  S->>F: write
-  S->>D: transaccion insert y auditoria
-  alt falla
-    S->>F: remove
-  end
-  A-->>C: 201
-```
-
-### Actividad
-
-```mermaid
-flowchart TD
-  A["Subida"] --> B{"Cupo libre"}
-  B -- no --> X["429"]
-  B -- sí --> C{"Hasta 10 MiB"}
-  C -- no --> Y["413"]
-  C -- sí --> D{"Alcance, archivo y periodo válidos"}
-  D -- no --> Z["404 o 400"]
-  D -- sí --> E["Escribir archivo"] --> F{"Transacción correcta"}
-  F -- no --> G["Borrar archivo y error"]
-  F -- sí --> H["201"]
-```
-
-### Estados
-
-```mermaid
-stateDiagram-v2
-  [*] --> PENDING
-  PENDING --> ACCEPTED
-  PENDING --> REJECTED
-```
 
 ## Pruebas
 

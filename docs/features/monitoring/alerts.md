@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- Casos de uso: [UC-146](../../use-cases/monitoring/UC-146-list-alerts.md), [UC-147](../../use-cases/monitoring/UC-147-view-alert-history.md), [UC-148](../../use-cases/monitoring/UC-148-close-alert.md), [UC-149](../../use-cases/monitoring/UC-149-synchronize-risk-alert.md)
 - Nombre: Alertas y su ciclo de vida
 - Dominio: monitoring (risk)
 - Estado: Implementado
@@ -146,77 +145,6 @@ JWT, permiso y alcance por IES (404). SUPERVISOR solo lee; STUDENT no accede. Ci
 ## Persistencia
 
 `<ies>.alerts` (índice único parcial `alerts_open_cause_key`, `CHECK` de cierre), `<ies>.alert_history`, vistas `public.v_alerts`, `public.v_beneficiaries`. El cierre concurrente se resuelve con `updateMany ... status=OPEN`: el segundo recibe 409. La sincronización se serializa con el bloqueo consultivo del motor.
-
-## Diagramas
-
-### Casos de uso
-
-```mermaid
-flowchart LR
-  A0(["ADMIN"])
-  A1(["SUPERVISOR"])
-  A2(["IES_OPERATOR"])
-  A3(["Sistema"])
-  UC146["UC-146 Listar alertas"]
-  A0 --> UC146
-  A1 --> UC146
-  A2 --> UC146
-  UC147["UC-147 Consultar historial de una alerta"]
-  A0 --> UC147
-  A1 --> UC147
-  A2 --> UC147
-  UC148["UC-148 Cerrar una alerta"]
-  A0 --> UC148
-  A2 --> UC148
-  UC149["UC-149 Abrir, actualizar o cerrar la alerta de riesgo"]
-  A3 --> UC149
-```
-
-### Secuencia de la ruta feliz
-
-```mermaid
-sequenceDiagram
-  actor O as Operador
-  participant C as RiskOverviewController
-  participant S as RiskOverviewService
-  participant D as PrismaRiskOverviewDao
-  participant A as AuditLogger
-  O->>C: POST close
-  C->>S: close
-  S->>D: alert(id)
-  S->>S: assertIesAccess
-  S->>D: closeAlert en tx
-  S->>A: record en tx
-  S-->>O: 200 CLOSED
-```
-
-### Actividad
-
-```mermaid
-flowchart TD
-  A["Evaluación general"] --> B{"Elevado o crítico?"}
-  B -- "No" --> C["Cerrar actual y anteriores: recuperado"]
-  B -- "Si" --> D{"Hay abierta posterior?"}
-  D -- "Si" --> Z["Nada"]
-  D -- "No" --> E["Cerrar anteriores: reemplazadas"]
-  E --> F{"Hay abierta del periodo?"}
-  F -- "Si" --> G["Historial y actualizar"]
-  F -- "No" --> H{"Descartada por persona sin cambios?"}
-  H -- "Si" --> Z
-  H -- "No" --> I["Crear alerta"]
-```
-
-### Estados
-
-```mermaid
-stateDiagram-v2
-  [*] --> OPEN: causa detectada
-  OPEN --> OPEN: actualiza o escala
-  OPEN --> CLOSED: cierre manual
-  OPEN --> CLOSED: recuperado
-  OPEN --> CLOSED: reemplazada o resuelta
-  CLOSED --> [*]
-```
 
 ## Pruebas
 

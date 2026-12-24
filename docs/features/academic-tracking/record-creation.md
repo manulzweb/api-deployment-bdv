@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- **Casos de uso:** [UC-060](../../use-cases/academic-tracking/UC-060-open-tracking-record.md), [UC-061](../../use-cases/academic-tracking/UC-061-generate-records-on-period-opened.md), [UC-062](../../use-cases/academic-tracking/UC-062-align-record-on-promotion.md)
 - **Dominio:** academic-tracking · **Estado:** Implementado (DAO Prisma en [`academic-tracking.module.ts`](../../../app/src/modules/academic-tracking/academic-tracking.module.ts#L34))
 
 ## Objetivo
@@ -107,46 +106,6 @@ Existe una ficha `OPEN` sin notas; `academicStatus` es `NULL` (la API muestra `I
 ## Persistencia
 
 Lee `public.beneficiary_index`, `public.ies`, `public.academic_periods`, `public.ies_grading_models`, `period_ies_configs`, `beneficiaries` (esquema IES). Escribe `tracking_records` (esquema IES) y `public.audit_logs` en una transacción. Restricciones: único `(beneficiary_id, period_id)`, trigger [`bdv_tracking_record_valid`](../../../app/prisma/tenant/migrations/20261215000100_grading_rules/migration.sql#L55). Concurrencia: la colisión `P2002` se traduce a 409; el lote ignora duplicados.
-
-## Diagramas
-
-```mermaid
-flowchart LR
-  OP["Operador IES"] --> U1(["UC-060 Abrir ficha"])
-  SYS["Sistema"] --> U2(["UC-061 Generar fichas del periodo"])
-  PRO["Módulo de promociones"] --> U3(["UC-062 Alinear ficha por promoción"])
-```
-
-```mermaid
-sequenceDiagram
-  actor O as Operador
-  participant C as Controller
-  participant S as RecordsService
-  participant X as ContextService
-  participant DB as PostgreSQL
-  O->>C: "POST /api/v1/tracking-records"
-  C->>S: create(dto, user)
-  S->>X: beneficiario, alcance, periodo y versión
-  X->>DB: lecturas
-  S->>DB: INSERT ficha y auditoría (transacción)
-  S->>X: enrichDetail
-  C-->>O: 201 y Location
-```
-
-```mermaid
-flowchart TD
-  A["Solicitud válida"] --> B{"Beneficiario en alcance"}
-  B -- "no" --> E4["404"]
-  B -- "sí" --> C{"ACTIVE y periodo escribible"}
-  C -- "no" --> E9["409"]
-  C -- "sí" --> D{"Modelo vigente"}
-  D -- "no" --> E9
-  D -- "sí" --> F{"Ya existe"}
-  F -- "sí" --> E9
-  F -- "no" --> G["Insertar, auditar, 201"]
-```
-
-El ciclo de vida de la ficha está en [cierre](closure-workflow.md#diagramas).
 
 ## Pruebas
 

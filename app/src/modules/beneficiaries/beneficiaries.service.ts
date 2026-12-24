@@ -80,7 +80,7 @@ const GRADUATION: StatusState = {
   cause: BeneficiaryStatusCause.GRADUATION,
 };
 
-/** The Secretariat roles that may reverse a benefit loss (UC-046). */
+/** The Secretariat roles that may reverse a benefit loss. */
 const LOSS_REVERSAL_ROLES: readonly Role[] = [Role.ADMIN, Role.SUPERVISOR];
 
 /**

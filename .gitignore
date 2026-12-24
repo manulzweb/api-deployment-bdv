@@ -1,6 +1,7 @@
 # compiled output
 /app/dist
 /app/node_modules
+/docs/node_modules
 /app/build
 /.agents
 /.claude

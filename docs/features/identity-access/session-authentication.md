@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- Casos de uso: [UC-001](../../use-cases/identity-access/UC-001-sign-in.md), [UC-002](../../use-cases/identity-access/UC-002-issue-access-token.md), [UC-003](../../use-cases/identity-access/UC-003-sign-out.md)
 - Dominio: identity-access · Estado: **Implementado** (con brechas de seguridad, ver «Riesgos»)
 
 ## Objetivo
@@ -121,57 +120,6 @@ No figuran en `docs/openapi.json`, quedan fuera del límite de Nest y de CSRF, y
 ## Persistencia
 
 Tablas `user`, `account`, `session`, `jwks` ([`schema.prisma`](../../../app/prisma/schema.prisma)), accedidas por better-auth con un `pg.Pool` propio (`AUTH_DB_POOL_MAX`). Lecturas: `user`, `account`, `jwks`. Escrituras: `session` (alta y baja), `jwks` (primera emisión).
-
-## Diagramas
-
-```mermaid
-flowchart LR
-  U(["Usuario"]) --> A["UC-001 Iniciar sesion"]
-  U --> B["UC-002 Obtener token de acceso"]
-  U --> C["UC-003 Cerrar sesion"]
-```
-
-```mermaid
-sequenceDiagram
-  participant C as Cliente
-  participant N as AuthController
-  participant B as BetterAuth
-  participant D as PostgreSQL
-  C->>N: POST /api/v1/auth/login
-  N->>B: signInEmail
-  B->>D: verifica user y account
-  B->>D: inserta session si status ACTIVE
-  B-->>C: 200 con cookie
-  C->>N: POST /api/v1/auth/refresh
-  N->>B: getToken
-  B-->>C: JWT de 10 minutos
-  C->>N: POST /api/v1/auth/logout
-  N->>B: signOut
-  B->>D: borra session
-  N-->>C: 204
-```
-
-```mermaid
-flowchart TD
-  A["Login"] --> B{"Cuerpo valido"}
-  B -- no --> E1["400"]
-  B -- si --> C{"Credenciales correctas"}
-  C -- no --> E2["401"]
-  C -- si --> D{"Cuenta ACTIVE"}
-  D -- no --> E3["401 ACCOUNT_INACTIVE"]
-  D -- si --> F["Sesion creada"]
-```
-
-```mermaid
-stateDiagram-v2
-  [*] --> Activa : login
-  Activa --> Cerrada : logout
-  Activa --> Revocada : desactivacion
-  Activa --> Vencida : expiracion
-  Cerrada --> [*]
-  Revocada --> [*]
-  Vencida --> [*]
-```
 
 ## Pruebas
 

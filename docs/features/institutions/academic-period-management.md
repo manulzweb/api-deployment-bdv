@@ -4,12 +4,11 @@
 
 ## Identificación
 
-| Campo        | Valor                                     |
-| ------------ | ----------------------------------------- |
-| Casos de uso | UC-029, UC-030                            |
-| Nombre       | Registro y edición de periodos académicos |
-| Dominio      | institutions                              |
-| Estado       | Implementado                              |
+| Campo   | Valor                                     |
+| ------- | ----------------------------------------- |
+| Nombre  | Registro y edición de periodos académicos |
+| Dominio | institutions                              |
+| Estado  | Implementado                              |
 
 ## Objetivo
 
@@ -159,50 +158,6 @@ Respuesta `200`: periodo. Códigos: 200, 400, 401, 403, 404, 409, 429.
 ## Persistencia
 
 `public.academic_periods` (JSON `grade_cutoff_windows`, `self_report_windows`; `code` único; `CHECK end_date > start_date`, `grade_deadline > start_date` y disparador `grade_deadline > end_date`, [`20261217010000_period_grade_deadline/migration.sql:6`](../../../app/prisma/migrations/20261217010000_period_grade_deadline/migration.sql#L6)); lecturas de `grading_models`, `ies`, vista `v_self_reports` ([`prisma-academic-period.dao.ts:129`](../../../app/src/modules/academic-periods/dao/prisma-academic-period.dao.ts#L129)). Sin bloqueo de fila al editar.
-
-## Diagramas
-
-### Casos de uso
-
-```mermaid
-flowchart LR
-  A["ADMIN"]
-  A --> U0(["Registrar periodo"])
-  A --> U1(["Editar periodo"])
-```
-
-### Secuencia (ruta feliz)
-
-```mermaid
-sequenceDiagram
-  actor A as Admin
-  participant S as AcademicPeriodsService
-  participant DB as PostgreSQL
-  A->>S: POST /api/v1/academic-periods
-  S->>S: assertCoherentCalendar
-  S->>DB: comprobar codigo y referencias
-  S->>DB: insertar SCHEDULED
-  S->>DB: auditar
-  S-->>A: 201 periodo
-```
-
-### Actividad
-
-```mermaid
-flowchart TD
-  X["Alta o edición"] --> C{"Calendario coherente"}
-  C -- no --> E["400"]
-  C -- si --> K{"Código libre"}
-  K -- no --> F["409"]
-  K -- si --> P["Guardar y auditar"]
-```
-
-### Estados
-
-```mermaid
-stateDiagram-v2
-  [*] --> SCHEDULED
-```
 
 ## Pruebas
 

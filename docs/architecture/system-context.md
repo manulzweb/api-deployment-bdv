@@ -2,8 +2,6 @@
 
 > Rama documentada: `feature/mvp-pendientes` · Commit: `1fb824f59b169f6f4a853d5e63c681632dc1bb45`
 
-Diagrama: [c4-context.md](../diagrams/architecture/c4-context.md).
-
 ## Actores
 
 Los cuatro roles están en [`common/enums`](../../app/src/common/enums/index.ts#L13).
@@ -26,3 +24,7 @@ No hay registro público (`disableSignUp`). Los permisos de cada rol están en `
 | Servidor SMTP | Recuperación de contraseña, invitación, plazos, alertas, recordatorios y reportes. Sin `SMTP_HOST` fuera de producción los mensajes no se envían.                      | [`mail.module.ts`](../../app/src/modules/mail/mail.module.ts) |
 
 No se encontraron en `app/src` integraciones con otros servicios (sin proveedor de identidad externo, almacenamiento en la nube, antivirus ni mensajería).
+
+## Diagrama
+
+Diagrama: [contexto del sistema](../diagrams/alcaldia/1-contexto.md).

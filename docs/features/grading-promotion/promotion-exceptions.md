@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- **UC:** UC-091, UC-092, UC-093
 - **Dominio:** grading-promotion
 - **Estado:** Implementado (limitaciones F-GRP-008, 015, 019).
 
@@ -103,52 +102,6 @@ JWT + sesión, permisos y alcance. No hay separación de funciones: un mismo `AD
 ## Persistencia
 
 `promotion_exceptions` (únicos `evaluation_id` y `(beneficiary_id, period_id)`; CHECK de motivo, revisor y comentario de rechazo). Las violaciones de unicidad se traducen a 409. La ejecución lee la excepción sin bloquearla (F-GRP-015).
-
-## Diagramas
-
-```mermaid
-flowchart LR
-  O["Operador IES"] --> R["UC-091 Solicitar"]
-  A["Administrador"] --> R
-  A --> D["UC-093 Resolver"]
-  S["Supervisor"] --> Q["UC-092 Consultar"]
-  O --> Q
-  A --> Q
-```
-
-```mermaid
-sequenceDiagram
-  participant O as Operador
-  participant S as ExceptionsService
-  participant D as Tenant
-  participant A as Admin
-  O->>S: POST excepción
-  S->>D: bloquear evaluación, validar, insertar
-  S-->>O: 201 PENDING
-  A->>S: POST approve
-  S->>D: bloquear excepción, validar, actualizar
-  S-->>A: 200 APPROVED
-```
-
-```mermaid
-flowchart TD
-  I["Solicitud"] --> P{"Ya promovido"}
-  P -- Sí --> C["409"]
-  P -- No --> E{"Elegible"}
-  E -- Sí --> C
-  E -- No --> U{"Ya existe"}
-  U -- Sí --> C
-  U -- No --> OK["PENDING"]
-```
-
-```mermaid
-stateDiagram-v2
-  [*] --> PENDING
-  PENDING --> APPROVED
-  PENDING --> REJECTED
-  APPROVED --> [*]
-  REJECTED --> [*]
-```
 
 ## Pruebas
 

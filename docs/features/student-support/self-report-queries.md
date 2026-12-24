@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- **Casos de uso:** [UC-105](../../use-cases/student-support/UC-105-list-self-reports.md), [UC-106](../../use-cases/student-support/UC-106-view-self-report.md)
 - **Dominio:** student-support · **Estado:** Implementado (la visibilidad para el estudiante es provisional según el código).
 
 ## Objetivo
@@ -125,38 +124,6 @@ Capas comunes a todos los endpoints: prefijo `/api/v1` ([app.setup.ts](../../../
 ## Persistencia
 
 Solo lectura: vistas `public.v_self_reports`, `public.v_beneficiaries`, tablas `public.ies`, `public.programs`, `public.self_report_forms` y `self_report_answers` de cada IES. Lista y conteo son consultas separadas sin instantánea común (F-STS-008).
-
-## Diagramas
-
-```mermaid
-flowchart LR
-  U["Usuario con reports:view"] --> A(("UC-105 Listar"))
-  U --> B(("UC-106 Ver detalle"))
-```
-
-```mermaid
-sequenceDiagram
-  actor U as Usuario
-  participant S as QueryService
-  participant Sc as ScopeService
-  participant DB as PostgreSQL
-  U->>S: GET /self-reports/id
-  S->>DB: buscar en vistas y respuestas
-  S->>Sc: assertStudentAccess
-  S->>DB: versión respondida si puede ver
-  S-->>U: detalle
-```
-
-```mermaid
-flowchart TD
-  A["Buscar id"] --> B{"Existe y en alcance"}
-  B -- no --> C["404"]
-  B -- sí --> D{"ADMIN o propietario"}
-  D -- no --> E["form y answers en null"]
-  D -- sí --> F["form y answers, puntajes solo ADMIN"]
-```
-
-Sin ciclo de vida propio (solo lectura).
 
 ## Pruebas
 

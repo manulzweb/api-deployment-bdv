@@ -2,7 +2,7 @@
 
 > Rama documentada: `feature/mvp-pendientes` · commit `1fb824f59b169f6f4a853d5e63c681632dc1bb45`
 
-Diagrama: [ciclo de sesión](../diagrams/security/session-lifecycle.md).
+Diagrama: [ciclo de sesión](../diagrams/tecnico/seguridad.md#sesión-inicio-renovación-y-cierre).
 
 ## Sesión y token
 

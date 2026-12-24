@@ -4,12 +4,11 @@
 
 ## Identificación
 
-| Campo        | Valor                               |
-| ------------ | ----------------------------------- |
-| Casos de uso | UC-036                              |
-| Nombre       | Prórroga del plazo de notas por IES |
-| Dominio      | institutions                        |
-| Estado       | Implementado                        |
+| Campo   | Valor                               |
+| ------- | ----------------------------------- |
+| Nombre  | Prórroga del plazo de notas por IES |
+| Dominio | institutions                        |
+| Estado  | Implementado                        |
 
 ## Objetivo
 
@@ -120,43 +119,6 @@ Códigos: 200, 400, 401, 403, 404, 409, 429.
 ## Persistencia
 
 `period_ies_configs` (único `period_id,ies_id`; `CHECK` motivo obligatorio si hay prórroga, [`20261212190000_program_data/migration.sql:307`](../../../app/prisma/migrations/20261212190000_program_data/migration.sql#L307)), `audit_logs`; transacción.
-
-## Diagramas
-
-### Casos de uso
-
-```mermaid
-flowchart LR
-  A["ADMIN"]
-  A --> U0(["Prorrogar plazo de una IES"])
-```
-
-### Secuencia (ruta feliz)
-
-```mermaid
-sequenceDiagram
-  actor A as Admin
-  participant S as PeriodIesService
-  participant DB as PostgreSQL
-  A->>S: POST extend-deadline
-  S->>DB: leer IES, periodo, configuracion
-  S->>DB: upsert prorroga
-  S->>DB: auditar
-  S-->>A: 200 configuracion
-```
-
-### Actividad
-
-```mermaid
-flowchart TD
-  X["Prórroga"] --> C{"Periodo CLOSED o IES cerrada"}
-  C -- si --> E["409"]
-  C -- no --> D{"Fecha posterior"}
-  D -- no --> F["400"]
-  D -- si --> U["Guardar y auditar"]
-```
-
-Diagrama de estados: no aplica, la funcionalidad no tiene ciclo de vida propio.
 
 ## Pruebas
 

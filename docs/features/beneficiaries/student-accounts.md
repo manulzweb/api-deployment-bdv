@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- Casos de uso: [UC-050](../../use-cases/beneficiaries/UC-050-provision-student-account.md)
 - Dominio: beneficiaries · Estado: **Implementado** (no tiene endpoints propios; no hay reenvío manual de invitación en este módulo)
 
 ## Objetivo
@@ -68,35 +67,6 @@ No se maneja ninguna contraseña. El correo no se registra en logs. El enlace us
 ## Persistencia
 
 `public."user"`, `public.verification`, `public.session`, `public.account` (lectura). La cola vive en memoria del proceso: un reinicio pierde las invitaciones pendientes (F-BEN-005).
-
-## Diagramas
-
-```mermaid
-flowchart LR
-  S["Sistema"] --> U50(["UC-050 Provisionar cuenta e invitar"])
-  U50 --> E["Estudiante"]
-```
-
-```mermaid
-sequenceDiagram
-  participant S as BeneficiariesService
-  participant Q as TaskQueue
-  participant DB as PostgreSQL
-  participant M as Correo
-  S->>Q: invitacion tras commit
-  Q->>DB: usuario FOR SHARE
-  Q->>DB: guardar token
-  Q->>M: enviar enlace
-  Q->>DB: liberar bloqueo
-```
-
-```mermaid
-flowchart TD
-  A["Turno en la cola"] --> B{"Cuenta sin contraseña y mismo correo?"}
-  B -- no --> X["No enviar"]
-  B -- sí --> C["Crear token y enviar"]
-  C -- falla --> L["Solo log"]
-```
 
 ## Pruebas
 

@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- **UC:** UC-086, UC-087
 - **Dominio:** grading-promotion
 - **Estado:** Parcialmente implementado: la decisión `KEEP`/`REQUEST_REVIEW` solo se registra en auditoría, sin efecto distinto (F-GRP-005).
 
@@ -131,46 +130,6 @@ JWT + sesión; permiso; alcance por IES (404) antes de la política de delegaci�
 ## Persistencia
 
 `ies_grading_models` (único `(ies_id, program_id, from_period_id)` con `NULLS NOT DISTINCT`), `tracking_records` del tenant (`SELECT … FOR UPDATE`), `audit_logs`, `ies`. No hay bloqueo sobre la asignación vigente: dos altas simultáneas con periodos distintos podrían dejar dos abiertas (F-GRP-007, potencial).
-
-## Diagramas
-
-```mermaid
-flowchart LR
-  A["Administrador"] --> G["UC-086 Asignar versión"]
-  O["Operador delegado"] --> G
-  A --> Q["UC-087 Consultar asignaciones"]
-  O --> Q
-  S["Supervisor"] --> Q
-```
-
-```mermaid
-sequenceDiagram
-  participant U as Usuario
-  participant S as AssignmentsService
-  participant D as PostgreSQL
-  participant I as IesService
-  U->>S: POST asignación
-  S->>I: findOne con alcance
-  S->>D: BEGIN, validaciones
-  S->>D: cerrar anterior y crear nueva
-  S->>D: realinear seguimientos abiertos
-  S->>D: auditoría y COMMIT
-  S->>I: handleGradingModelPublished
-  S-->>U: 201
-```
-
-```mermaid
-flowchart TD
-  I["Petición"] --> A{"IES visible"}
-  A -- No --> E404["404"]
-  A -- Sí --> C{"Puede configurar"}
-  C -- No --> E403["403"]
-  C -- Sí --> V{"Publicada, periodo libre y posterior"}
-  V -- No --> E409["409"]
-  V -- Sí --> G{"Notas sin decisión"}
-  G -- Sí --> E409
-  G -- No --> OK["201"]
-```
 
 ## Pruebas
 

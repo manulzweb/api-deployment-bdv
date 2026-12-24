@@ -4,12 +4,11 @@
 
 ## Identificación
 
-| Campo        | Valor                           |
-| ------------ | ------------------------------- |
-| Casos de uso | UC-024, UC-025, UC-026          |
-| Nombre       | Gestión de programas académicos |
-| Dominio      | institutions                    |
-| Estado       | Implementado                    |
+| Campo   | Valor                           |
+| ------- | ------------------------------- |
+| Nombre  | Gestión de programas académicos |
+| Dominio | institutions                    |
+| Estado  | Implementado                    |
 
 ## Objetivo
 
@@ -151,52 +150,6 @@ Respuesta `200`: programa. Códigos: 200, 400, 401, 403, 404, 409, 429.
 ## Persistencia
 
 `public.programs` (único `ies_id,name,schedule`; `CHECK duration_semesters > 0`; FK a `ies` con `RESTRICT`), `public.audit_logs`; lectura de `<esquema>.beneficiaries` para el conteo (fuera de la transacción).
-
-## Diagramas
-
-### Casos de uso
-
-```mermaid
-flowchart LR
-  A["ADMIN"]
-  A --> U0(["Registrar programa"])
-  A --> U1(["Editar programa"])
-  A --> U2(["Activar o desactivar programa"])
-```
-
-### Secuencia (ruta feliz)
-
-```mermaid
-sequenceDiagram
-  actor A as Admin
-  participant S as ProgramsService
-  participant DB as PostgreSQL
-  A->>S: POST /api/v1/programs
-  S->>DB: comprobar IES y clave
-  S->>DB: insertar programa
-  S->>DB: auditar CREATE
-  S-->>A: 201 programa
-```
-
-### Actividad
-
-```mermaid
-flowchart TD
-  X["Alta de programa"] --> I{"IES existe"}
-  I -- no --> N["404"]
-  I -- si --> K{"Clave libre"}
-  K -- no --> C["409"]
-  K -- si --> OK["Crear y auditar"]
-```
-
-### Estados
-
-```mermaid
-stateDiagram-v2
-  [*] --> Activo
-  Activo --> Inactivo: status false
-  Inactivo --> Activo: status true
-```
 
 ## Pruebas
 

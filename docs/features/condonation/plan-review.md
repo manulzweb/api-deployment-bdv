@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- Casos de uso: [UC-126](../../use-cases/condonation/UC-126-submit-plan-for-review.md), [UC-127](../../use-cases/condonation/UC-127-review-condonation-plan.md)
 - Nombre: Envío y revisión de planes
 - Dominio: condonation
 - Estado: Implementado
@@ -114,55 +113,6 @@ Riesgos:
 ## Persistencia
 
 `condonation_plans` (updateMany condicionado al estado), `condonation_plan_versions` (único `plan_id, version`), `audit_logs`; misma transacción. CHECK: REJECTED exige `review_notes`; estados aprobados exigen aprobador y fecha.
-
-## Diagramas
-
-### Casos de uso
-
-```mermaid
-flowchart LR
-  O["IES_OPERATOR"] --> A(("UC-126 Enviar"))
-  R["ADMIN o SUPERVISOR"] --> B(("UC-127 Revisar"))
-```
-
-### Secuencia
-
-```mermaid
-sequenceDiagram
-  participant O as Operador
-  participant S as Secretaria
-  participant A as API
-  participant D as PostgreSQL
-  O->>A: POST submit
-  A->>D: lock, solapamiento, cambio de estado, version
-  A-->>O: 200 IN_REVIEW
-  S->>A: POST review
-  A->>D: cambio de estado, auditoria, resultado de version
-  A-->>S: 200
-```
-
-### Actividad
-
-```mermaid
-flowchart TD
-  A["Decisión"] --> B{"Plan IN_REVIEW"}
-  B -- no --> X["409"]
-  B -- sí --> C{"REJECT"}
-  C -- sí --> D{"Hay observaciones"}
-  D -- no --> Y["400"]
-  D -- sí --> E["REJECTED"]
-  C -- no --> F["APPROVED"]
-```
-
-### Estados
-
-```mermaid
-stateDiagram-v2
-  DRAFT --> IN_REVIEW: submit
-  REJECTED --> IN_REVIEW: submit
-  IN_REVIEW --> APPROVED: approve
-  IN_REVIEW --> REJECTED: reject
-```
 
 ## Pruebas
 

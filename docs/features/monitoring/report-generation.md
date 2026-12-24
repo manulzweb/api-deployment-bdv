@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- Casos de uso: [UC-163](../../use-cases/monitoring/UC-163-generate-report-file.md), [UC-164](../../use-cases/monitoring/UC-164-expire-report-files.md)
 - Nombre: Generación en segundo plano de informes XLSX
 - Dominio: monitoring (reports, common/utils)
 - Estado: Implementado
@@ -90,68 +89,6 @@ Revalidación de acceso al generar. Inyección de fórmulas: todo texto se escri
 ## Persistencia
 
 `public.report_exports` (lease, intentos), vistas `public.v_*`, catálogos públicos, `public.audit_logs`. `markReady`, `markFailed` y `retryLater` exigen `lease_id`. Arrendamiento de 15 min, superior al límite de transacción de 10 min.
-
-## Diagramas
-
-### Casos de uso
-
-```mermaid
-flowchart LR
-  A0(["Sistema"])
-  UC163["UC-163 Generar el archivo del informe"]
-  A0 --> UC163
-  UC164["UC-164 Expirar archivos de informes"]
-  A0 --> UC164
-```
-
-### Secuencia de la ruta feliz
-
-```mermaid
-sequenceDiagram
-  participant W as Worker
-  participant E as ExportDao
-  participant R as Runner
-  participant D as DataDao
-  participant M as MailService
-  W->>E: expireOldFiles, failAbandoned, claimNext
-  W->>R: run(lease)
-  R->>D: runInSnapshot
-  R->>E: findRequester
-  R->>D: filterNames y readRows
-  R->>E: markReady
-  R->>R: audit REPORT_EXPORT
-  W->>M: sendReportReadyEmail
-```
-
-### Actividad
-
-```mermaid
-flowchart TD
-  A["Tick 5 s"] --> B["Expirar y fallar abandonadas"]
-  B --> C{"Hay pendiente?"}
-  C -- "No" --> Z["Fin"]
-  C -- "Si" --> D{"Solicitante con acceso?"}
-  D -- "No" --> F["FAILED sin correo"]
-  D -- "Si" --> E["Escribir XLSX"]
-  E --> G{"Error?"}
-  G -- "No" --> H["READY, auditar, correo"]
-  G -- "Si" --> I{"Intentos menores que 3?"}
-  I -- "Si" --> J["PENDING con espera"]
-  I -- "No" --> K["FAILED y correo"]
-```
-
-### Estados
-
-```mermaid
-stateDiagram-v2
-  [*] --> PENDING
-  PENDING --> RUNNING: claimNext
-  RUNNING --> READY: markReady
-  RUNNING --> PENDING: reintento
-  RUNNING --> FAILED: sin intentos o acceso perdido
-  RUNNING --> RUNNING: lease vencido y retomado
-  READY --> EXPIRED: 24 horas
-```
 
 ## Pruebas
 

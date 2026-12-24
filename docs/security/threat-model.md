@@ -27,31 +27,7 @@ Anónimo de Internet; estudiante; operador de IES; supervisor; administrador; at
 
 ## Límites de confianza y flujo de datos
 
-```mermaid
-flowchart LR
-  U["Navegador (no confiable)"]
-  P["Proxy o balanceador (supuesto, fuera del repo)"]
-  subgraph APP["Proceso API"]
-    BA["better-auth /api/auth/*"]
-    NEST["Nest /api/v1: guards, Zod, servicios"]
-    W["Trabajos: riesgo, informes, barrido de alertas"]
-  end
-  DB[("PostgreSQL: public y un esquema por IES")]
-  FS[("Volumen de evidencias")]
-  SMTP["Servidor SMTP"]
-  M["Migrador de IES"]
-  U -->|"TB1: HTTPS"| P
-  P --> BA
-  P --> NEST
-  NEST -->|"TB2: mismo rol de base"| DB
-  BA --> DB
-  W --> DB
-  M -->|"DDL"| DB
-  NEST -->|"TB3"| FS
-  NEST -->|"TB4: TLS"| SMTP
-  W --> SMTP
-  SMTP -->|"enlaces con token"| U
-```
+Diagrama: [límites de confianza](../diagrams/tecnico/seguridad.md#límites-de-confianza).
 
 ## STRIDE
 

@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- **Casos de uso:** [UC-066](../../use-cases/academic-tracking/UC-066-correct-submitted-grade.md), [UC-067](../../use-cases/academic-tracking/UC-067-view-grade-history.md)
 - **Dominio:** academic-tracking · **Estado:** Implementado (con el defecto F-TRK-002)
 
 ## Objetivo
@@ -150,39 +149,6 @@ Corrección: `IES_OPERATOR`. Historial: cualquiera de `tracking-record:create`, 
 ## Persistencia
 
 Corrección: dos `UPDATE` de `cutoff_grades`, `tracking_records`, `audit_logs`, riesgo, en una transacción. Historial: `public.audit_logs` y `public."user"`, sin paginación.
-
-## Diagramas
-
-```mermaid
-flowchart LR
-  OP["Operador IES"] --> U1(["UC-066 Corregir nota"])
-  V["Secretaría, IES o Estudiante"] --> U2(["UC-067 Ver historial"])
-```
-
-```mermaid
-sequenceDiagram
-  actor O as Operador
-  participant S as CutoffService
-  participant DB as PostgreSQL
-  O->>S: "PATCH cutoff-grades"
-  S->>DB: BEGIN y bloqueo de ficha
-  S->>DB: nota a DRAFT con motivo
-  S->>DB: nuevos valores y SUBMITTED
-  S->>DB: ficha, auditoría y riesgo
-  S->>DB: COMMIT
-  S-->>O: 200
-```
-
-```mermaid
-flowchart TD
-  A["PATCH"] --> B{"Nota SUBMITTED"}
-  B -- "no" --> E["404 o 409"]
-  B -- "sí" --> C{"Motivo distinto"}
-  C -- "no" --> E
-  C -- "sí" --> D["Fusionar y validar"] --> F["Reabrir, guardar, reenviar"] --> G["200"]
-```
-
-El ciclo de vida de la nota está en [registro](cutoff-grades.md#diagramas).
 
 ## Pruebas
 

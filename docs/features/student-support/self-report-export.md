@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- **Caso de uso:** [UC-107](../../use-cases/student-support/UC-107-export-self-reports.md)
 - **Dominio:** student-support · **Estado:** Implementado (límite de filas marcado como provisional).
 
 ## Objetivo
@@ -82,38 +81,6 @@ Capas comunes a todos los endpoints: prefijo `/api/v1` ([app.setup.ts](../../../
 ## Persistencia
 
 Lectura de las vistas y `self_report_answers`; escritura en `public.audit_logs`.
-
-## Diagramas
-
-```mermaid
-flowchart LR
-  A["ADMIN"] --> U(("UC-107 Exportar"))
-  O["IES_OPERATOR"] --> U
-  S["SUPERVISOR"] --> U
-```
-
-```mermaid
-sequenceDiagram
-  actor U as Usuario
-  participant E as ExportService
-  participant DB as PostgreSQL
-  U->>E: GET /self-report-exports
-  E->>DB: filas en alcance
-  E->>DB: respuestas y versiones si DETAILED
-  E->>DB: auditar
-  E-->>U: XLSX
-```
-
-```mermaid
-flowchart TD
-  A["Petición"] --> B{"DETAILED y no ADMIN"}
-  B -- sí --> C["403"]
-  B -- no --> D{"Más de 10000"}
-  D -- sí --> E["400"]
-  D -- no --> F["Auditar y generar"]
-```
-
-Sin ciclo de vida.
 
 ## Pruebas
 

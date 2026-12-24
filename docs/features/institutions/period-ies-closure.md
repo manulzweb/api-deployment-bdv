@@ -4,12 +4,11 @@
 
 ## Identificación
 
-| Campo        | Valor                                             |
-| ------------ | ------------------------------------------------- |
-| Casos de uso | UC-037, UC-038, UC-039                            |
-| Nombre       | Solicitud, aprobación y rechazo de cierre por IES |
-| Dominio      | institutions                                      |
-| Estado       | Implementado                                      |
+| Campo   | Valor                                             |
+| ------- | ------------------------------------------------- |
+| Nombre  | Solicitud, aprobación y rechazo de cierre por IES |
+| Dominio | institutions                                      |
+| Estado  | Implementado                                      |
 
 ## Objetivo
 
@@ -126,58 +125,6 @@ Cuerpo obligatorio `{ "reason": "Faltan notas" }` (1-500). Permiso `period-closu
 ## Persistencia
 
 `period_ies_configs` (FK del solicitante a `user`; `CHECK` de par solicitud/solicitante y `closed` implica `closed_at`: [`20261215100000_period_closure_request/migration.sql:10`](../../../app/prisma/migrations/20261215100000_period_closure_request/migration.sql#L10)), bloqueo en `academic_periods` al aprobar, `audit_logs`, `risk_jobs` por disparador.
-
-## Diagramas
-
-### Casos de uso
-
-```mermaid
-flowchart LR
-  A["IES_OPERATOR y ADMIN"]
-  A --> U0(["Solicitar cierre"])
-  A --> U1(["Aprobar cierre"])
-  A --> U2(["Rechazar cierre"])
-```
-
-### Secuencia (ruta feliz)
-
-```mermaid
-sequenceDiagram
-  actor O as Operador
-  actor A as Admin
-  participant S as PeriodIesService
-  participant DB as PostgreSQL
-  participant E as EventPublisher
-  O->>S: POST request-closure
-  S->>DB: guardar solicitud y auditar
-  A->>S: POST close
-  S->>DB: bloquear periodo
-  S->>DB: marcar closed y auditar
-  S->>E: period-ies.closed
-  S-->>A: 200 configuracion
-```
-
-### Actividad
-
-```mermaid
-flowchart TD
-  X["Solicitud"] --> O{"Periodo OPEN, sin cierre ni pendiente"}
-  O -- no --> E["409"]
-  O -- si --> P["Pendiente"] --> D{"Decisión del ADMIN"}
-  D -- aprobar --> C["Cerrado para la IES"]
-  D -- rechazar --> R["Sin solicitud"]
-```
-
-### Estados
-
-```mermaid
-stateDiagram-v2
-  [*] --> SinSolicitud
-  SinSolicitud --> Pendiente: request
-  Pendiente --> SinSolicitud: reject
-  Pendiente --> Cerrado: approve
-  Cerrado --> [*]
-```
 
 ## Pruebas
 
