@@ -18,7 +18,7 @@ flowchart TB
   subgraph srv["Servidor con Docker"]
     direction LR
     px["Proxy con TLS<br/>supuesto"] --> api["api"]
-    mig["Migraciones<br/>etapa migrate"] --> db[("db<br/>postgres:16-alpine")]
+    mig["migrate y tenant-migrator<br/>etapa migrate"] --> db[("db<br/>postgres:16-alpine")]
     api --> db
     api --> rc[("redis-cache<br/>128 MB")]
     api --> rs[("redis-security<br/>con volumen")]
@@ -29,7 +29,7 @@ flowchart TB
 ```
 
 - **El repositorio no publica imágenes ni despliega.** La flecha punteada no está automatizada aquí.
-- `docker-compose.yml` es de desarrollo: usa la etapa `dev`, migra al arrancar la API y solo publica puertos en `127.0.0.1`. Producción usa la etapa `runtime`.
+- `docker-compose.yml` es de desarrollo: usa la etapa `dev`, migra al arrancar la API y solo publica puertos en `127.0.0.1`. Producción usa [`deploy/`](../../../deploy/README.md), con la etapa `runtime`.
 - Que una comprobación impida fusionar depende de la protección de ramas de GitHub, que no se guarda en el repositorio.
 
 Más detalle: [despliegue](../../infrastructure/deployment.md), [entornos](../../infrastructure/environments.md) y [CI/CD](../../infrastructure/ci-cd.md).

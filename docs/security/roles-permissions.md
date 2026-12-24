@@ -63,7 +63,7 @@ El permiso no basta en estas operaciones:
 
 ## Observaciones de diseño
 
-- El primer `ADMIN` se crea con un comando en el servidor, solo mientras no haya otro activo ([despliegue](../infrastructure/deployment.md#primer-administrador)).
+- El primer `ADMIN` se crea con un comando en el servidor, solo mientras no haya otro activo ([despliegue](../../deploy/README.md#primer-administrador)).
 - Un mismo `ADMIN` puede pedir y aprobar una excepción de promoción (F-GRP-008) y subir, aceptar y certificar una evidencia (F-CON-12).
 - `SUPERVISOR` no tiene `wellbeing:view`, pero recibe indicadores de bienestar por las explicaciones de riesgo (F-MON-002).
 - `STUDENT` tiene `reports:view`, lo que abre sus fichas completas, incluidas notas del personal (F-TRK-011).

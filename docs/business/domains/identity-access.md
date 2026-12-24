@@ -14,7 +14,7 @@ Autentica usuarios, controla permisos y alcance, gestiona cuentas, correo y bit�
 ## Límites conocidos
 
 - No existe el rol de solo lectura del diseño.
-- El primer administrador se crea con un comando en el servidor ([despliegue](../../infrastructure/deployment.md#primer-administrador)).
+- El primer administrador se crea con un comando en el servidor ([despliegue](../../../deploy/README.md#primer-administrador)).
 
 ## Documentación detallada
 

@@ -11,8 +11,9 @@
 
 ## Añadido
 
+- `deploy/`: Compose de producción, generación de claves, copia y restauración de la base y las evidencias, y guía de instalación.
 - Autorreportes: `POST /self-report-forms` acepta `scoring`, con el puntaje de las opciones y las bandas de tendencia. Sin una escala completa, los estudiantes no pueden enviar el autorreporte. El campo es opcional, así que el frontend actual no se rompe. Faltan los valores oficiales del programa (#53).
-- `node dist/create-admin.js` crea el primer administrador de una instalación nueva. El uso está en `docs/infrastructure/deployment.md`.
+- `node dist/create-admin.js` crea el primer administrador de una instalación nueva. El uso está en `deploy/README.md`.
 
 ## Pruebas
 

@@ -2,7 +2,7 @@
 
 > Documentado sobre `feature/mvp-pendientes`, commit `1fb824f59b169f6f4a853d5e63c681632dc1bb45`.
 
-Estado: el despliegue local con Compose está **Implementado**; el de producción está **Parcialmente implementado** (hay imágenes, no hay orquestación ni flujo de entrega).
+Estado: el despliegue local con Compose está **Implementado**; el de producción tiene su propio Compose, copias y guía en [`deploy/`](../../deploy/README.md). No hay publicación de imágenes ni entrega automática.
 
 ## Imágenes ([`app/Dockerfile`](../../app/Dockerfile))
 
@@ -47,34 +47,20 @@ La API guarda `schema_name` al crear una IES y no ejecuta DDL (ADR-004). [`watch
 
 El comentario del script dice que el trabajo usa su propio rol de base de datos; Compose le entrega el mismo `POSTGRES_USER` que a la API.
 
-## Producción: lo que el código permite
+## Producción
 
-El repositorio no define este procedimiento; se deduce del Dockerfile:
+La instalación, el primer administrador, las copias, la restauración y la actualización están en la [guía de instalación](../../deploy/README.md). Decisiones de [`deploy/docker-compose.yml`](../../deploy/docker-compose.yml):
 
-1. Construir `docker build --target migrate app` y ejecutarlo con `DATABASE_URL`.
-2. Construir `docker build app` (etapa `runtime`) y ejecutarlo con las variables de [environments.md](environments.md) y `NODE_ENV=production` (ya fijado en la imagen).
-3. Montar un volumen persistente en `/app/storage`; con varias instancias debe ser compartido.
-4. Ejecutar `node scripts/watch-tenants.ts` con la imagen `migrate` para las IES creadas después.
-5. Poner un proxy TLS delante y fijar `TRUST_PROXY_HOPS` al número de saltos.
-
-### Primer administrador
-
-Con las migraciones aplicadas y la API en marcha, dentro del contenedor de la API:
-
-```sh
-docker exec <contenedor-api> node dist/create-admin.js --email admin@example.com --name "Nombre Apellido"
-```
-
-- Crea una cuenta `ADMIN` sin contraseña y envía por correo el enlace para elegirla; necesita `SMTP_*` y `FRONTEND_URL`. El enlace nunca se muestra en la consola.
-- Si el correo falla, termina con código 1. Se corrige el SMTP y se repite con el mismo correo: envía otro enlace a la misma cuenta.
-- Se niega si ya hay otro administrador activo: los demás se crean desde la aplicación.
-- Queda en la bitácora con el autor `system`.
+- **Migraciones aparte:** el servicio `migrate` corre en cada `up`, con el dueño de la base, y termina. La API espera a que acabe bien y usa el rol `bdv_app`, sin DDL; nunca recibe la contraseña del dueño.
+- **Redes:** PostgreSQL, Redis y las migraciones están en una red sin salida a Internet y sin puertos publicados. Solo la API se publica, en `127.0.0.1`.
+- **Contenedor de la API:** usuario sin privilegios, sistema de archivos de solo lectura, sin capacidades de Linux.
+- **Restauración:** se carga en una base nueva y se intercambia por nombre, para no perder la actual si la copia falla.
 
 Limitaciones:
 
 - Los trabajadores de riesgo, reportes y alertas y el límite de peticiones viven en la memoria de cada instancia ([observability.md](observability.md)).
 - La política de riesgo se administra con `node dist/risk-policy.js show|apply` ([`risk-policy.ts`](../../app/src/risk-policy.ts)).
-- No hay procedimiento de copias de seguridad ni de reversión de migraciones en la configuración revisada. Para los archivos, ver la [guía de almacenamiento](../guides/almacenamiento-archivos.md).
+- Las migraciones no se deshacen: volver a una versión anterior a una migración exige restaurar la copia.
 
 ## Versiones
 
