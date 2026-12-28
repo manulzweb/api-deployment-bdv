@@ -15,7 +15,7 @@ COPY package*.json ./
 RUN --mount=type=cache,target=/root/.npm \
   npm ci --ignore-scripts --no-audit --no-fund
 
-# Development server used by docker-compose.dev.yml.
+# Development server used by deploy/compose/docker-compose.dev.yml.
 FROM deps AS dev
 COPY . .
 CMD ["npm", "run", "start:dev"]

@@ -1,6 +1,6 @@
 # Puesta en marcha
 
-Entorno de desarrollo con `docker-compose.dev.yml`. Producción es otra cosa: [`deploy/`](../../deploy/README.md).
+Entorno de desarrollo con `deploy/compose/docker-compose.dev.yml`. Producción es otra cosa: [`deploy/`](../../deploy/README.md).
 
 ## Requisitos
 
@@ -15,7 +15,7 @@ cp .env.example .env              # solo la primera vez
 docker compose up --build --watch
 ```
 
-Si tu `.env` es anterior, compáralo con [`.env.example`](../../.env.example): necesita al menos `COMPOSE_FILE=docker-compose.dev.yml`.
+Si tu `.env` es anterior, compáralo con [`.env.example`](../../.env.example): necesita al menos `COMPOSE_FILE=deploy/compose/docker-compose.dev.yml`.
 
 `--watch` copia los cambios de `app/src` y reconstruye si cambian `app/prisma/` o `package-lock.json`. Las migraciones se aplican solas al arrancar.
 

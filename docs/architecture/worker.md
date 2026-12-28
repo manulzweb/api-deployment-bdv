@@ -122,7 +122,7 @@ npm run start:worker
 
 Necesita en `.env` `DATABASE_URL` y `REDIS_SECURITY_URL`, y las variables `SMTP_*` para que salgan los correos.
 
-En producción usa la misma imagen que la API con el comando `node dist/worker` ([`deploy/docker-compose.yml`](../../deploy/docker-compose.yml)). No recibe las llaves de sesión ni tiene chequeo HTTP de salud.
+En producción usa la misma imagen que la API con el comando `node dist/worker` ([`deploy/compose/docker-compose.prod.yml`](../../deploy/compose/docker-compose.prod.yml)). No recibe las llaves de sesión ni tiene chequeo HTTP de salud.
 
 ## Cómo añadir una tarea
 

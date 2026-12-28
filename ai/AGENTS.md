@@ -38,7 +38,7 @@ npm run build && npm run openapi:generate   # regenera docs/openapi.json
 
 ## 3. Estructura
 
-La raíz solo tiene infraestructura y documentación (`docker-compose.dev.yml`, `deploy/` para producción, `.github/`, `docs/`, `specs/`, `ai/`). El proyecto Node está en `app/`: `package.json`, configuraciones, `src/`, `test/`, `prisma/` y `scripts/`.
+La raíz solo tiene infraestructura y documentación (`deploy/compose/docker-compose.dev.yml`, `deploy/` para producción, `.github/`, `docs/`, `specs/`, `ai/`). El proyecto Node está en `app/`: `package.json`, configuraciones, `src/`, `test/`, `prisma/` y `scripts/`.
 
 ```text
 src/

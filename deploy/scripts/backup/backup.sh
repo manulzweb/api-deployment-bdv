@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Both copies: the database and then the file volumes.
 #
-#   ./backup.sh [folder]        # default: BACKUP_DIR or /var/backups/bdv
+#   ./scripts/backup/backup.sh [folder]        # default: BACKUP_DIR or /var/backups/bdv
 set -euo pipefail
 
 # The database goes first: every file it names was already on disk.

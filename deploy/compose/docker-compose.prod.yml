@@ -1,4 +1,4 @@
-# deploy/docker-compose.yml
+# deploy/compose/docker-compose.prod.yml
 #
 # Production stack. Install, update, back up and restore: see README.md here.
 # The development stack is ../docker-compose.dev.yml.
@@ -8,12 +8,12 @@ x-logging: &logging
   driver: json-file
   options:
     max-size: 10m
-    max-file: '5'
+    max-file: "5"
 
 x-hardening: &hardening
   restart: unless-stopped
   cap_drop: [ALL]
-  security_opt: ['no-new-privileges:true']
+  security_opt: ["no-new-privileges:true"]
   logging: *logging
 
 x-redis: &redis
@@ -21,7 +21,7 @@ x-redis: &redis
   image: redis:7.4-alpine
   user: redis
   healthcheck:
-    test: ['CMD-SHELL', 'redis-cli --user bdv ping | grep -qx PONG']
+    test: ["CMD-SHELL", "redis-cli --user bdv ping | grep -qx PONG"]
     interval: 5s
     timeout: 5s
     retries: 10
@@ -40,7 +40,7 @@ services:
     <<: *hardening
     image: bdv-api:${BDV_VERSION:-local}
     build:
-      context: ../app
+      context: ../../app
       target: runtime
     # Reaps child processes and forwards SIGTERM to Node.
     init: true
@@ -48,13 +48,13 @@ services:
     tmpfs: [/tmp]
     ports:
       # Loopback by default: the TLS proxy of this server faces the network.
-      - '${API_BIND:-127.0.0.1}:${API_PORT:-3000}:3000'
+      - "${API_BIND:-127.0.0.1}:${API_PORT:-3000}:3000"
     volumes:
       - evidence_data:/app/storage
       - report_data:/app/report-files
     environment:
       NODE_ENV: production
-      PORT: '3000'
+      PORT: "3000"
       NODE_OPTIONS: --max-old-space-size=768
       # This role reads and writes rows and cannot change the schema.
       DATABASE_URL: ${DATABASE_URL:?set it in deploy/.env}
@@ -92,7 +92,7 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '2'
+          cpus: "2"
           memory: 1G
     networks: [data, edge]
 
@@ -132,7 +132,7 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '1'
+          cpus: "1"
           memory: 1G
     networks: [data, edge]
 
@@ -141,9 +141,9 @@ services:
     <<: *hardening
     image: bdv-migrate:${BDV_VERSION:-local}
     build:
-      context: ../app
+      context: ../../app
       target: migrate
-    restart: 'no'
+    restart: "no"
     command:
       - sh
       - -ec
@@ -155,7 +155,7 @@ services:
       DATABASE_URL: *owner-url
       DB_APP_USER: bdv_app
       DB_APP_PASSWORD: ${DB_APP_PASSWORD:?}
-      CHECKPOINT_DISABLE: '1'
+      CHECKPOINT_DISABLE: "1"
     # A way out of Docker to reach the database.
     networks: [edge]
 
@@ -169,7 +169,7 @@ services:
     command: [node, scripts/watch-tenants.ts]
     environment:
       DATABASE_URL: *owner-url
-      CHECKPOINT_DISABLE: '1'
+      CHECKPOINT_DISABLE: "1"
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -178,7 +178,7 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '0.5'
+          cpus: "0.5"
           memory: 256M
     networks: [edge]
 

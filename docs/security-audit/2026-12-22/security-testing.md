@@ -67,34 +67,34 @@ Se asume un helper `api.as(rol)` sobre supertest y datos sintéticos. Prioridad:
 
 ```ts
 // test/security-regression.e2e-spec.ts (propuesta)
-describe('Autenticación', () => {
-  it('ID-001: sexto login fallido para el mismo correo responde 429 aunque cambie la IP', async () => {
+describe("Autenticación", () => {
+  it("ID-001: sexto login fallido para el mismo correo responde 429 aunque cambie la IP", async () => {
     for (let i = 0; i < 5; i += 1) {
       await api
-        .post('/api/v1/auth/login')
-        .set('X-Forwarded-For', `10.0.0.${i}`)
-        .send({ email: seeded.admin.email, password: 'incorrecta' })
+        .post("/api/v1/auth/login")
+        .set("X-Forwarded-For", `10.0.0.${i}`)
+        .send({ email: seeded.admin.email, password: "incorrecta" })
         .expect(401);
     }
     const res = await api
-      .post('/api/v1/auth/login')
-      .set('X-Forwarded-For', '10.0.0.99')
-      .send({ email: seeded.admin.email, password: 'incorrecta' });
+      .post("/api/v1/auth/login")
+      .set("X-Forwarded-For", "10.0.0.99")
+      .send({ email: seeded.admin.email, password: "incorrecta" });
     expect(res.status).toBe(429);
-    expect(res.headers['retry-after']).toBeDefined();
+    expect(res.headers["retry-after"]).toBeDefined();
   });
-  it('ID-002: un reset de contraseña invalida el JWT previo', async () => {
-    const { jwt } = await loginAs('operatorA');
-    await resetPasswordFor('operatorA');
+  it("ID-002: un reset de contraseña invalida el JWT previo", async () => {
+    const { jwt } = await loginAs("operatorA");
+    await resetPasswordFor("operatorA");
     await api
-      .get('/api/v1/auth/me')
-      .set('Authorization', `Bearer ${jwt}`)
+      .get("/api/v1/auth/me")
+      .set("Authorization", `Bearer ${jwt}`)
       .expect(401);
   });
 });
 
-describe('Aislamiento y oráculos', () => {
-  it('operador A no lee ni edita el beneficiario de B (404 idéntico al inexistente)', async () => {
+describe("Aislamiento y oráculos", () => {
+  it("operador A no lee ni edita el beneficiario de B (404 idéntico al inexistente)", async () => {
     const other = await api.as(opA).get(`/api/v1/beneficiaries/${benB.id}`);
     const missing = await api
       .as(opA)
@@ -102,10 +102,10 @@ describe('Aislamiento y oráculos', () => {
     expect(other.status).toBe(404);
     expect(other.body).toEqual(missing.body); // API-009
   });
-  it('PV-001: el duplicado en otra IES no se distingue', async () => {
+  it("PV-001: el duplicado en otra IES no se distingue", async () => {
     const r = await api
       .as(opA)
-      .post('/api/v1/beneficiaries')
+      .post("/api/v1/beneficiaries")
       .send(dtoWithDocumentOf(benB));
     expect(JSON.stringify(r.body)).not.toMatch(
       /already registered|ALREADY_REGISTERED/i,
@@ -113,63 +113,63 @@ describe('Aislamiento y oráculos', () => {
   });
 });
 
-describe('Bitácora', () => {
-  it('LG-001: si falla el insert de auditoría, el estado del usuario no cambia', async () => {
+describe("Bitácora", () => {
+  it("LG-001: si falla el insert de auditoría, el estado del usuario no cambia", async () => {
     auditWriter.failNext();
     await api
       .as(admin)
       .patch(`/api/v1/users/${target.id}/status`)
-      .send({ status: 'INACTIVE', reason: 'prueba' })
+      .send({ status: "INACTIVE", reason: "prueba" })
       .expect((r) => expect(r.status).toBeGreaterThanOrEqual(500));
-    expect((await userById(target.id)).status).toBe('ACTIVE');
+    expect((await userById(target.id)).status).toBe("ACTIVE");
   });
-  it('LG-005: ninguna fila contiene PII en claro', async () => {
+  it("LG-005: ninguna fila contiene PII en claro", async () => {
     await api
       .as(opA)
       .patch(`/api/v1/beneficiaries/${benA.id}`)
-      .send({ phone: '+570000000000' })
+      .send({ phone: "+570000000000" })
       .expect(200);
-    expect(JSON.stringify(await auditRows())).not.toContain('+570000000000');
+    expect(JSON.stringify(await auditRows())).not.toContain("+570000000000");
   });
 });
 
-describe('Concurrencia', () => {
-  it('BL-002: dos POST open simultáneos: uno 200 y otro 409', async () => {
+describe("Concurrencia", () => {
+  it("BL-002: dos POST open simultáneos: uno 200 y otro 409", async () => {
     const [a, b] = await Promise.all([openPeriod(p.id), openPeriod(p.id)]);
     expect([a.status, b.status].sort()).toEqual([200, 409]);
-    expect(await auditRowsFor('PERIOD_OPEN', p.id)).toHaveLength(1);
+    expect(await auditRowsFor("PERIOD_OPEN", p.id)).toHaveLength(1);
   });
 });
 ```
 
 ```ts
 // test/privacy-regression.e2e-spec.ts (propuesta, develop)
-it('DP-001: GET wellbeing deja traza de acceso con actor y estudiante', async () => {
+it("DP-001: GET wellbeing deja traza de acceso con actor y estudiante", async () => {
   await operatorA.get(`${recordRoute}/wellbeing-indicators`).expect(200);
   expect(
     await auditRows({
-      entity: 'WellbeingIndicator',
-      action: 'READ',
+      entity: "WellbeingIndicator",
+      action: "READ",
       studentId,
     }),
   ).toHaveLength(1);
 });
-it('DP-005: SUPERVISOR no ve indicadores de bienestar en risk-explanations', async () => {
+it("DP-005: SUPERVISOR no ve indicadores de bienestar en risk-explanations", async () => {
   const r = await supervisor.get(explanationRoute).expect(200);
   expect(JSON.stringify(r.body)).not.toMatch(
     /physical_health|emotional_social/,
   );
 });
-it('DP-003: el texto libre no entra en audit_logs', async () => {
+it("DP-003: el texto libre no entra en audit_logs", async () => {
   await operatorA
     .post(`/alerts/${alertId}/actions`)
-    .send({ description: 'MARCA-SINTETICA-123' })
+    .send({ description: "MARCA-SINTETICA-123" })
     .expect(201);
   expect(JSON.stringify(await allAuditRows())).not.toContain(
-    'MARCA-SINTETICA-123',
+    "MARCA-SINTETICA-123",
   );
 });
-it('DP-002: sin autorización vigente no se registra bienestar', async () => {
+it("DP-002: sin autorización vigente no se registra bienestar", async () => {
   await operatorA.post(wellbeingRoute).send(validBody).expect(409);
 });
 ```

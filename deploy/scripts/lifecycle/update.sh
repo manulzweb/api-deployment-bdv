@@ -1,18 +1,19 @@
 #!/usr/bin/env bash
 # Updates the production stack: backup, new code, new images, restart.
 #
-#   sudo ./update.sh <tag or commit> [backup folder]
+#   sudo ./scripts/lifecycle/update.sh <tag or commit> [backup folder]
 set -euo pipefail
 
 # Everything runs from main: the checkout below may replace this very file.
 main() {
-  cd "$(dirname "$0")"
+  cd "$(dirname "$0")/../.."
+export COMPOSE_FILE=compose/docker-compose.prod.yml
   local target=${1:-} backups=${2:-} previous label
   if [ -z "$target" ]; then
-    echo 'Usage: sudo ./update.sh <tag or commit> [backup folder]' >&2
+    echo 'Usage: sudo ./scripts/lifecycle/update.sh <tag or commit> [backup folder]' >&2
     exit 1
   fi
-  [ -e .env ] || { echo 'No deploy/.env: run ./install.sh first.' >&2; exit 1; }
+  [ -e .env ] || { echo 'No deploy/.env: run ./scripts/lifecycle/install.sh first.' >&2; exit 1; }
   if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
     echo 'There are local changes in the repository: nothing was done.' >&2
     exit 1
@@ -22,7 +23,7 @@ main() {
   git rev-parse --verify --quiet "$target^{commit}" >/dev/null ||
     { echo "Unknown version: $target (for a branch use origin/<name>)." >&2; exit 1; }
 
-  ./backup.sh ${backups:+"$backups"}
+  ./scripts/backup/backup.sh ${backups:+"$backups"}
 
   previous=$(sed -n 's/^BDV_VERSION=//p' .env | tail -n 1)
   git checkout --quiet --detach "$target"

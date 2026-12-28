@@ -2,6 +2,16 @@
 
 Guía para instalar, actualizar, respaldar y restaurar la API en un servidor propio. El frontend vive en otro repositorio y se instala aparte.
 
+## Si ya tenía una instalación
+
+Los Compose están en `compose/` y los scripts en `scripts/`. Antes de actualizar:
+
+1. Añadir `COMPOSE_FILE=compose/docker-compose.prod.yml` a `.env`.
+2. Cambiar en `cron` la ruta de la copia a `deploy/scripts/backup/backup.sh`.
+3. Hacer esta primera actualización a mano (no con el `update.sh` anterior).
+
+Los volúmenes no cambian: el proyecto sigue siendo `bdv-prod`.
+
 ## Qué se necesita
 
 - Un servidor Linux con Docker Engine y Compose v2. Los límites de los contenedores suman unos 3,7 GB de memoria; se recomiendan 6 GB, 2 CPU y disco para la base, los archivos y las copias.
@@ -15,18 +25,18 @@ Producción usa **su PostgreSQL** (16 o posterior; probado con 16), por URL: el 
 
 Su administrador entrega una base vacía y un usuario **dueño** de ella con permiso `CREATEROLE`, accesible desde este servidor. El dueño aplica las migraciones y crea `bdv_app`, el usuario de la aplicación, que no debe existir antes.
 
-`./install.sh` pregunta las dos URL (`DATABASE_OWNER_URL` y `DATABASE_URL`). Los caracteres especiales de las claves van codificados (`@` es `%40`); con TLS se añade `?sslmode=require`.
+`./scripts/lifecycle/install.sh` pregunta las dos URL (`DATABASE_OWNER_URL` y `DATABASE_URL`). Los caracteres especiales de las claves van codificados (`@` es `%40`); con TLS se añade `?sslmode=require`.
 
 ## Instalar
 
-Lo más rápido: `./install.sh` pregunta los datos, arranca y crea el primer administrador. Los pasos a mano son:
+Lo más rápido: `./scripts/lifecycle/install.sh` pregunta los datos, arranca y crea el primer administrador. Los pasos a mano son:
 
 Desde la carpeta `deploy/` del repositorio, en la versión que se va a entregar:
 
 1. Crear la configuración. Genera las claves, pone en `BDV_VERSION` la versión del repositorio y no reemplaza un `.env` existente:
 
    ```sh
-   ./init-env.sh
+   ./scripts/lifecycle/init-env.sh
    ```
 
 2. Completar en `.env` las direcciones y el SMTP.
@@ -115,7 +125,7 @@ Sin detener la API, y cada uno verifica su copia y borra las propias de más de 
 | `backup.sh`         | Los dos, primero la base                  |
 
 ```sh
-sudo ./backup.sh /var/backups/bdv
+sudo ./scripts/backup/backup.sh /var/backups/bdv
 ```
 
 ### Enviar las copias a otro sitio
@@ -132,7 +142,7 @@ Redis no se copia: guarda sesiones y trabajos en cola, que no deben volver del p
 Para hacerla cada noche a las 2:00, en `/etc/cron.d/bdv-backup`, con la ruta real del repositorio:
 
 ```text
-0 2 * * * root /opt/bdv-backend/deploy/backup.sh /var/backups/bdv >> /var/log/bdv-backup.log 2>&1
+0 2 * * * root /opt/bdv-backend/deploy/scripts/backup/backup.sh /var/backups/bdv >> /var/log/bdv-backup.log 2>&1
 ```
 
 - **Cada noche hay que llevar la copia a otro equipo.** El script no lo hace, y si se daña el disco se pierden las dos.
@@ -145,13 +155,13 @@ Para hacerla cada noche a las 2:00, en `/etc/cron.d/bdv-backup`, con la ruta rea
 1. Detener la aplicación: `docker compose stop api worker tenant-migrator`.
 2. Su administrador carga el `database.dump` de la copia en una base vacía del mismo dueño.
 3. Apuntar las dos URL de `.env` a esa base y arrancar: `docker compose up -d api worker tenant-migrator`.
-4. Restaurar los archivos: `sudo ./restore.sh /var/backups/bdv/bdv-files-20270115-020000`.
+4. Restaurar los archivos: `sudo ./scripts/recovery/restore.sh /var/backups/bdv/bdv-files-20270115-020000`.
 
 **Ensáyelo en un servidor de prueba antes de salir a producción** y cada cierto tiempo.
 
 ## Actualizar
 
-Con un solo comando, que hace la copia, trae la versión y reinicia: `sudo ./update.sh v1.1.0`. Los pasos a mano son:
+Con un solo comando, que hace la copia, trae la versión y reinicia: `sudo ./scripts/lifecycle/update.sh v1.1.0`. Los pasos a mano son:
 
 1. Hacer una copia de seguridad.
 2. Traer la versión nueva y, en `.env`, poner su etiqueta (por ejemplo, `v1.1.0`) en `BDV_VERSION`.

@@ -30,7 +30,7 @@ Conciliada con el código el 22/12/2026. La implementación usa una cola en Post
 - [x] RPT-T019: `ReportFileStorage` (puerto) y `LocalReportFileStorage` en el volumen `report_data`; el archivo se borra al terminar la descarga (`DELIVERED`) o a las 24 h (`EXPIRED`), con barrido de huérfanos. La descarga se audita (`REPORT_DOWNLOAD`). Migración `20261222130000_report_files_volume`.
 - [x] RPT-T020: `MailService.sendReportReadyEmail` y `sendReportFailedEmail` desde el worker (`report-export-worker.service.spec.ts`); un fallo del correo no falla la exportación.
 - [x] RPT-T021: Los cuatro reportes del MVP (Cumplimiento, Notas, Riesgo y Planes de condonación) están implementados; los reportes no leen el estado del beneficiario.
-- [x] RPT-T022: Constantes en `config/report-exports.ts` (incluye `REPORT_MAX_ROWS`), variable `REPORT_STORAGE_DIR` (validada en `env.schema.ts`, en `.env.example` y en `docker-compose.dev.yml`) y volumen `report_data`. Las variables `REDIS_*` ya existen para otros usos.
+- [x] RPT-T022: Constantes en `config/report-exports.ts` (incluye `REPORT_MAX_ROWS`), variable `REPORT_STORAGE_DIR` (validada en `env.schema.ts`, en `.env.example` y en `deploy/compose/docker-compose.dev.yml`) y volumen `report_data`. Las variables `REDIS_*` ya existen para otros usos.
 
 ## Verificación y cierre
 

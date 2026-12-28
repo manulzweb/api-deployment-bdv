@@ -3,7 +3,8 @@
 # It never replaces an existing file: its keys open the current database.
 set -euo pipefail
 umask 077
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/../.."
+export COMPOSE_FILE=compose/docker-compose.prod.yml
 
 if [ -e .env ]; then
   echo 'deploy/.env already exists: nothing was changed.' >&2

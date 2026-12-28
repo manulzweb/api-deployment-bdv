@@ -38,7 +38,7 @@ cp .env.example .env
 docker compose up --build --watch
 ```
 
-El Compose de desarrollo es `docker-compose.dev.yml`; `.env.example` ya lo declara en `COMPOSE_FILE`. Si tu `.env` es anterior, compáralos. Sus valores son públicos: sirven solo en tu máquina.
+El Compose de desarrollo es `deploy/compose/docker-compose.dev.yml`; `.env.example` ya lo declara en `COMPOSE_FILE`. Si tu `.env` es anterior, compáralos. Sus valores son públicos: sirven solo en tu máquina.
 
 Al arrancar se aplican las migraciones de `public` y de cada IES, sin crear cuentas ni datos de demostración. Para cargarlos:
 
