@@ -21,7 +21,7 @@ temporary=$(mktemp .env.XXXXXX)
 trap 'rm -f "$temporary"' EXIT
 while IFS= read -r line; do
   case "$line" in
-    POSTGRES_PASSWORD= | DB_APP_PASSWORD= | REDIS_PASSWORD= | BETTER_AUTH_SECRET= | COOKIE_SECRET=)
+    REDIS_PASSWORD= | BETTER_AUTH_SECRET= | COOKIE_SECRET=)
       key=$(openssl rand -hex 32)
       line="$line$key"
       ;;
