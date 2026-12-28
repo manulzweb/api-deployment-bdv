@@ -29,7 +29,7 @@ flowchart TB
 ```
 
 - **El repositorio no publica imágenes ni despliega.** La flecha punteada no está automatizada aquí.
-- `deploy/compose/docker-compose.dev.yml` es de desarrollo: usa la etapa `dev`, migra al arrancar la API y solo publica puertos en `127.0.0.1`. Producción usa [`deploy/`](../../../deploy/README.md), con la etapa `runtime`.
+- `deploy/compose/docker-compose.dev.yml` es de desarrollo: usa la etapa `dev`, migra al arrancar la API y solo publica puertos en `127.0.0.1`. Producción usa [`deploy/`](../../../../deploy/README.md), con la etapa `runtime`.
 - Que una comprobación impida fusionar depende de la protección de ramas de GitHub, que no se guarda en el repositorio.
 
-Más detalle: [despliegue](../../infrastructure/deployment.md), [entornos](../../infrastructure/environments.md) y [CI/CD](../../infrastructure/ci-cd.md).
+Más detalle: [despliegue](../../../operations/deployment.md), [entornos](../../../operations/environments.md) y [CI/CD](../../../operations/ci-cd.md).

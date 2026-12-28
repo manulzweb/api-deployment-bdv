@@ -44,4 +44,4 @@ flowchart LR
 - El operador solo trabaja con su institución, y el estudiante solo con su propia información.
 - El supervisor ve el nivel de riesgo, pero no los valores ni las observaciones de bienestar.
 - El administrador también puede subir evidencias.
-- La lista exacta de permisos está en [roles y permisos](../../security/roles-permissions.md).
+- La lista exacta de permisos está en [roles y permisos](../../../security/roles-permissions.md).

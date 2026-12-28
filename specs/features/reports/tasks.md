@@ -2,7 +2,7 @@
 
 Leyenda: [x] hecha y verificada; [~] parcial o provisional; [ ] pendiente o bloqueada; [-] diferida.
 
-Conciliada con el código el 22/12/2026. La implementación usa una cola en PostgreSQL (`report_exports`) y el libro Excel propio; `bullmq` y `exceljs` son deuda técnica (`docs/audit/technical-debt.md`, F-RPT-01 y F-RPT-02). Los archivos se guardan en un volumen privado (`REPORT_STORAGE_DIR`) y se borran al entregarlos.
+Conciliada con el código el 22/12/2026. La implementación usa una cola en PostgreSQL (`report_exports`) y el libro Excel propio; `bullmq` y `exceljs` son deuda técnica (`docs/audits/technical-debt/technical-debt.md`, F-RPT-01 y F-RPT-02). Los archivos se guardan en un volumen privado (`REPORT_STORAGE_DIR`) y se borran al entregarlos.
 
 ## Definición
 

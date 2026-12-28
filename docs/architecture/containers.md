@@ -2,7 +2,7 @@
 
 > Verificado contra `deploy/compose/docker-compose.dev.yml` y `app/Dockerfile` de `develop` el 23/12/2026.
 
-La fuente es [`deploy/compose/docker-compose.dev.yml`](../../deploy/compose/docker-compose.dev.yml), pensado para desarrollo (la API usa la etapa `dev` del Dockerfile). Detalle operativo en [infraestructura](../infrastructure/deployment.md).
+La fuente es [`deploy/compose/docker-compose.dev.yml`](../../deploy/compose/docker-compose.dev.yml), pensado para desarrollo (la API usa la etapa `dev` del Dockerfile). Detalle operativo en [infraestructura](../operations/deployment.md).
 
 | Contenedor              | Tecnología                         | Responsabilidad                                                                                                                                                                                                   | Estado       |
 | ----------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
@@ -16,7 +16,7 @@ La fuente es [`deploy/compose/docker-compose.dev.yml`](../../deploy/compose/dock
 
 ## Diagrama
 
-Diagrama: [contenedores](../diagrams/tecnico/arquitectura.md#contenedores).
+Diagrama: [contenedores](diagrams/tecnico/arquitectura.md#contenedores).
 
 ## Notas
 

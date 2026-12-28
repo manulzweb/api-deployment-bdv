@@ -85,4 +85,4 @@ erDiagram
 | `public` | `IES`, `PROGRAM`, `USER`, `ACADEMIC_PERIOD`, `PERIOD_IES_CONFIG`, `GRADING_MODEL`, `GRADING_MODEL_VERSION`, `IES_GRADING_MODEL`, `BENEFICIARY_INDEX` |
 | `ies_*`  | `BENEFICIARY` y todo lo que cuelga de él                                                                                                             |
 
-Es un resumen. Todas las tablas están en [entidades](../../database/entities.md) y en los `schema.prisma`.
+Es un resumen. Todas las tablas están en [entidades](../../../database/entities.md) y en los `schema.prisma`.

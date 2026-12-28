@@ -7,7 +7,7 @@
 - Esquemas:
   - `prisma/schema.prisma` (`public`): tablas compartidas entre todas las IES (autenticación, bitácora, IES, programas, periodos, modelos de calificación, reglas, catálogos e índice de beneficiarios).
   - `prisma/tenant/schema.prisma` (`ies_<code>`): tablas operativas por IES (beneficiarios, seguimiento, notas, entrevistas, autorreportes, planes de condonación, evidencias, riesgo, alertas y tareas).
-  - La decisión de un esquema por IES y sus reglas están en `docs/adr/ADR-004-one-schema-per-ies.md`. La API llega al esquema de una IES con `TenantPrismaService` y `TenantTransactionRunner` (`src/database/`); todos los clientes comparten una sola pool de conexiones.
+  - La decisión de un esquema por IES y sus reglas están en `docs/architecture/adr/ADR-004-one-schema-per-ies.md`. La API llega al esquema de una IES con `TenantPrismaService` y `TenantTransactionRunner` (`src/database/`); todos los clientes comparten una sola pool de conexiones.
 - Migraciones:
   - Compartidas: `prisma/migrations/` (`npm run db:migrate`).
   - Por IES: `prisma/tenant/migrations/` (`npm run db:migrate:tenants`, usando `scripts/migrate-tenants.ts`).

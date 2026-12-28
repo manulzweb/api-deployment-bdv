@@ -2,7 +2,7 @@
 
 > Rama documentada: `feature/mvp-pendientes` · commit `1fb824f59b169f6f4a853d5e63c681632dc1bb45`
 
-Ver [roles y permisos](roles-permissions.md), [matriz por endpoint](endpoint-access-matrix.md) y el [diagrama](../diagrams/tecnico/seguridad.md#filtros-de-una-petición).
+Ver [roles y permisos](roles-permissions.md), [matriz por endpoint](endpoint-access-matrix.md) y el [diagrama](../architecture/diagrams/tecnico/seguridad.md#filtros-de-una-petición).
 
 ## Capas
 

@@ -40,9 +40,9 @@ Los códigos y esquemas documentados deben coincidir con la implementación y co
 
 ## 5. Contrato OpenAPI
 
-- `npm run openapi:generate` escribe `docs/openapi.json`.
+- `npm run openapi:generate` escribe `docs/api/openapi.json`.
 - `npm run openapi:lint` lo valida con Spectral sin advertencias.
-- CI falla si `docs/openapi.json` no coincide con el código.
+- CI falla si `docs/api/openapi.json` no coincide con el código.
 
 ## 6. Comentarios
 
@@ -52,5 +52,5 @@ Solo para comportamiento no evidente, restricciones de negocio, limitaciones té
 
 - Las rutas están documentadas en Swagger con sus respuestas y permisos.
 - Los esquemas generados representan campos obligatorios, opcionales, enums y objetos anidados.
-- `docs/openapi.json` está al día y pasa Spectral.
+- `docs/api/openapi.json` está al día y pasa Spectral.
 - No hay comentarios redundantes, desactualizados ni contradictorios.

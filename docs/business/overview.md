@@ -10,7 +10,7 @@ Este repositorio contiene solo el backend. No hay interfaz web ni portal de estu
 
 ## Ciclo del programa
 
-Diagrama: [ciclo completo de la beca](../diagrams/alcaldia/3-ciclo-de-la-beca.md).
+Diagrama: [ciclo completo de la beca](../architecture/diagrams/alcaldia/3-ciclo-de-la-beca.md).
 
 ## Dominios
 

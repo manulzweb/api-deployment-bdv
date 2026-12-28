@@ -1,6 +1,6 @@
 # Plan de reportes y exportaciones (BDV-020)
 
-> **Estado a 22/12/2026.** Lo construido difiere del plan en dos puntos: el libro Excel es el motor propio y no `exceljs`; y el libro se arma en memoria con tope de `REPORT_MAX_ROWS` filas antes de escribirlo al volumen `report_data` (`REPORT_STORAGE_DIR`; ya no se guarda en la base de datos). Desde el 24/12/2026 la cola es BullMQ, en un proceso aparte. El Excel en streaming queda como deuda técnica (`docs/audit/technical-debt.md`, F-RPT-02). Lo demás del plan sigue vigente; el avance está en `tasks.md`.
+> **Estado a 22/12/2026.** Lo construido difiere del plan en dos puntos: el libro Excel es el motor propio y no `exceljs`; y el libro se arma en memoria con tope de `REPORT_MAX_ROWS` filas antes de escribirlo al volumen `report_data` (`REPORT_STORAGE_DIR`; ya no se guarda en la base de datos). Desde el 24/12/2026 la cola es BullMQ, en un proceso aparte. El Excel en streaming queda como deuda técnica (`docs/audits/technical-debt/technical-debt.md`, F-RPT-02). Lo demás del plan sigue vigente; el avance está en `tasks.md`.
 
 ## Componentes
 

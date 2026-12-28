@@ -1,6 +1,6 @@
 # Seguridad
 
-Límites de confianza, sesión y filtros de una petición. El detalle está en [`docs/security/`](../../security/README.md).
+Límites de confianza, sesión y filtros de una petición. El detalle está en [`docs/security/`](../../../security/README.md).
 
 ## Límites de confianza
 
