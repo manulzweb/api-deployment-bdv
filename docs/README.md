@@ -33,6 +33,7 @@ El contrato es [`openapi.json`](api/openapi.json), generado desde el código. En
 
 - [Auditoría vigente (2026-12-22)](audits/security/README.md): hallazgos, riesgos, matrices y plan de remediación. Es confidencial: no la publiques fuera del equipo.
 - [Informe de seguridad del equipo](security/README.md) y [política de seguridad](../SECURITY.md).
+- [Auditoría de arquitectura (2026-12-28)](audits/architecture/README.md): puntuación, hallazgos y plan de mejora. Es confidencial: no la publiques fuera del equipo.
 - [Deuda técnica](audits/technical-debt/technical-debt.md).
 
 ## Cambios
