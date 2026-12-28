@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import { INestApplication } from '@nestjs/common';
 import {
   SwaggerModule,
@@ -6,11 +7,17 @@ import {
 } from '@nestjs/swagger';
 import { documentErrors } from './openapi-errors.js';
 
+// package.json is the single source of the version; the same relative path
+// works from src/ and from dist/, and the runtime image ships the file.
+const { version } = createRequire(import.meta.url)('../../package.json') as {
+  version: string;
+};
+
 export function createOpenApiDocument(app: INestApplication): OpenAPIObject {
   const config = new DocumentBuilder()
     .setTitle('Beca de tu Vida API')
     .setDescription('Backend API of the Beca de tu Vida platform.')
-    .setVersion('1.0')
+    .setVersion(version)
     .addServer('/')
     .addTag('auth', 'Authentication and session routes')
     .addTag('Beneficiaries', 'Beneficiary registration and management')

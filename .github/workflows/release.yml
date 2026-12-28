@@ -31,6 +31,11 @@ jobs:
             echo "::error::$GITHUB_REF_NAME must point to a commit on main"
             exit 1
           fi
+          version="$(jq -r .version app/package.json)"
+          if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::$GITHUB_REF_NAME does not match version $version in app/package.json"
+            exit 1
+          fi
   release:
     name: Create Release
     needs: verify

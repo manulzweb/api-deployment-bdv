@@ -13,7 +13,7 @@ Guía para instalar, actualizar, respaldar y restaurar la API en un servidor pro
 
 Desde la carpeta `deploy/` del repositorio, en la versión que se va a entregar:
 
-1. Crear la configuración. Genera las claves y no reemplaza un `.env` existente:
+1. Crear la configuración. Genera las claves, pone en `BDV_VERSION` la versión del repositorio y no reemplaza un `.env` existente:
 
    ```sh
    ./init-env.sh
@@ -127,7 +127,7 @@ En un servidor nuevo: instale el repositorio en la misma versión, recupere el `
 ## Actualizar
 
 1. Hacer una copia de seguridad.
-2. Traer la versión nueva y, en `.env`, poner su etiqueta en `BDV_VERSION`.
+2. Traer la versión nueva y, en `.env`, poner su etiqueta (por ejemplo, `v1.1.0`) en `BDV_VERSION`.
 3. Repetir el paso 3 de la instalación. La API se interrumpe unos segundos.
 
 **Volver atrás:** si la versión nueva no trajo migraciones, basta con la etiqueta anterior en `BDV_VERSION` y `docker compose up -d --wait api worker tenant-migrator`. Si las trajo, hay que restaurar además la copia del paso 1, porque las migraciones no se deshacen.
