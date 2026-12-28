@@ -21,16 +21,16 @@ import type {
 import {
   InMemoryEffectiveGradingModelDao,
   InMemoryTrackingRecordDao,
-} from '../../../../test/support/in-memory-tracking.js';
+} from '../../../../test/fakes/in-memory-tracking.js';
 import {
   FakeTenantTransactionRunner,
   RecordingAuditLogger,
   RecordingEventPublisher,
-} from '../../../../test/support/recording-ports.js';
-import { adminUser, operatorOf } from '../../../../test/support/users.js';
+} from '../../../../test/fakes/recording-ports.js';
+import { adminUser, operatorOf } from '../../../../test/helpers/users.js';
 import type { TrackingCutoffGradesService } from './tracking-cutoff-grades.service.js';
 import type { TrackingMetricsService } from './tracking-metrics.service.js';
-import { buildTrackingServices } from '../../../../test/support/tracking-services.js';
+import { buildTrackingServices } from '../../../../test/helpers/tracking-services.js';
 import type { TrackingWorkflowService } from './tracking-workflow.service.js';
 
 const now = new Date('2026-08-01T12:00:00Z');

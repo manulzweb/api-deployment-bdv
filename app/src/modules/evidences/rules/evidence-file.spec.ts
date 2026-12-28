@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildCompoundFile,
   legacyWordFile,
-} from '../../../../test/support/compound-file-builder.js';
+} from '../../../../test/factories/compound-file-builder.js';
 import { EvidenceFileFormat } from '../../../common/enums/index.js';
 import { checkEvidenceFile, storedFileType } from './evidence-file.js';
 

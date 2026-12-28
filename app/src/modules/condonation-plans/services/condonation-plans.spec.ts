@@ -11,7 +11,7 @@ import {
   operatorOf,
   studentOf,
   supervisorUser,
-} from '../../../../test/support/users.js';
+} from '../../../../test/helpers/users.js';
 import {
   FakePeriodDirectory,
   InMemoryActivityCatalogDao,
@@ -19,11 +19,11 @@ import {
   InMemoryCondonationPlanDao,
   InMemoryPlanStore,
   InMemoryPlanVersionDao,
-} from '../../../../test/support/condonation-plan-fakes.js';
+} from '../../../../test/fakes/condonation-plan-fakes.js';
 import {
   FakeTenantTransactionRunner,
   RecordingAuditLogger,
-} from '../../../../test/support/recording-ports.js';
+} from '../../../../test/fakes/recording-ports.js';
 import {
   CondonationPlanStatus as Status,
   DurationUnit,

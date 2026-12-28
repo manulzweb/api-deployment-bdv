@@ -7,7 +7,7 @@ import {
   buildCompoundFile,
   legacyWordFile,
   wordDocumentStream,
-} from '../../../../test/support/compound-file-builder.js';
+} from '../../../../test/factories/compound-file-builder.js';
 import { checkLegacyOffice, checkOpenXml } from './office-content.js';
 
 const FIXTURES = resolve(

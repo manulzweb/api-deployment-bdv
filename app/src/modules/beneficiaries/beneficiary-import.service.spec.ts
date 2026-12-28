@@ -14,16 +14,16 @@ import {
   FakeProgramDirectory,
   InMemoryBeneficiaryDao,
   reference,
-} from '../../../test/support/beneficiary-fakes.js';
+} from '../../../test/fakes/beneficiary-fakes.js';
 import {
   FakeTenantTransactionRunner,
   RecordingAuditLogger,
-} from '../../../test/support/recording-ports.js';
-import { adminUser, operatorOf } from '../../../test/support/users.js';
+} from '../../../test/fakes/recording-ports.js';
+import { adminUser, operatorOf } from '../../../test/helpers/users.js';
 import {
   buildXlsx,
   type CellInput,
-} from '../../../test/support/xlsx-builder.js';
+} from '../../../test/factories/xlsx-builder.js';
 import { ScopeService } from '../auth/index.js';
 import { BeneficiariesService } from './beneficiaries.service.js';
 import { BENEFICIARY_SERVICES } from './beneficiary-services.js';
@@ -38,7 +38,7 @@ import { IMPORT_COLUMNS, type ImportColumn } from './import/import-template.js';
 import { ProgramDirectory } from './program-directory.js';
 import { AccountInvitation } from '../users/account-invitation.js';
 import { StudentAccountDao } from './dao/student-account.dao.js';
-import { InMemoryStudentAccountDao } from '../../../test/support/student-account-fakes.js';
+import { InMemoryStudentAccountDao } from '../../../test/fakes/student-account-fakes.js';
 
 /** Synthetic row in template order; no real person is described here. */
 const row = (

@@ -4,7 +4,7 @@
 x-redis: &redis
   image: redis:7.4-alpine
   healthcheck:
-    test: ["CMD-SHELL", "redis-cli --user bdv ping | grep -qx PONG"]
+    test: ['CMD-SHELL', 'redis-cli --user bdv ping | grep -qx PONG']
     interval: 5s
     timeout: 5s
     retries: 10
@@ -37,9 +37,9 @@ services:
       target: dev
     ports:
       # Loopback only: in production a reverse proxy faces the network.
-      - "127.0.0.1:${APP_PORT:?}:${APP_INTERNAL_PORT:?}"
+      - '127.0.0.1:${APP_PORT:?}:${APP_INTERNAL_PORT:?}'
       # Node inspector: attach a debugger from the editor.
-      - "127.0.0.1:${DEBUG_PORT:-9229}:9229"
+      - '127.0.0.1:${DEBUG_PORT:-9229}:9229'
     develop:
       watch:
         - action: sync
@@ -123,7 +123,7 @@ services:
     deploy:
       resources:
         limits:
-          cpus: "${APP_CPU_LIMIT:-2}"
+          cpus: '${APP_CPU_LIMIT:-2}'
           memory: ${APP_MEM_LIMIT:-1G}
     networks:
       - backend
@@ -140,7 +140,7 @@ services:
       - report_data:${REPORT_STORAGE_DIR:-/app/report-files}
       - dist_data:/app/dist:ro
     ports:
-      - "127.0.0.1:${WORKER_DEBUG_PORT:-9230}:9230"
+      - '127.0.0.1:${WORKER_DEBUG_PORT:-9230}:9230'
     develop:
       watch:
         - action: rebuild
@@ -190,7 +190,7 @@ services:
     deploy:
       resources:
         limits:
-          cpus: "1"
+          cpus: '1'
           memory: ${APP_MEM_LIMIT:-1G}
     networks:
       - backend
@@ -239,7 +239,7 @@ services:
     deploy:
       resources:
         limits:
-          cpus: "0.5"
+          cpus: '0.5'
           memory: 256M
     networks:
       - backend
@@ -248,8 +248,8 @@ services:
   mailpit:
     image: axllent/mailpit:v1.35
     ports:
-      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
-      - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
+      - '127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025'
+      - '127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025'
     deploy:
       resources:
         limits:
@@ -259,9 +259,9 @@ services:
 
   db:
     image: postgres:16-alpine
-    command: ["postgres", "-p", "${POSTGRES_INTERNAL_PORT:?}"]
+    command: ['postgres', '-p', '${POSTGRES_INTERNAL_PORT:?}']
     ports:
-      - "127.0.0.1:${POSTGRES_PORT:?}:${POSTGRES_INTERNAL_PORT:?}"
+      - '127.0.0.1:${POSTGRES_PORT:?}:${POSTGRES_INTERNAL_PORT:?}'
     environment:
       PGPORT: ${POSTGRES_INTERNAL_PORT:?}
       POSTGRES_USER: ${POSTGRES_USER:?}
@@ -272,7 +272,7 @@ services:
     healthcheck:
       test:
         [
-          "CMD-SHELL",
+          'CMD-SHELL',
           'pg_isready -h 127.0.0.1 -p "$$PGPORT" -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"',
         ]
       interval: 5s
@@ -281,7 +281,7 @@ services:
     deploy:
       resources:
         limits:
-          cpus: "${DB_CPU_LIMIT:-2}"
+          cpus: '${DB_CPU_LIMIT:-2}'
           memory: ${DB_MEM_LIMIT:-512M}
     networks:
       - backend
@@ -290,7 +290,7 @@ services:
     <<: *redis
     # Loopback only, to inspect it with a local client.
     ports:
-      - "127.0.0.1:${REDIS_CACHE_PORT:-6379}:6379"
+      - '127.0.0.1:${REDIS_CACHE_PORT:-6379}:6379'
     command:
       - sh
       - -ec
@@ -307,7 +307,7 @@ services:
   redis-security:
     <<: *redis
     ports:
-      - "127.0.0.1:${REDIS_SECURITY_PORT:-6380}:6379"
+      - '127.0.0.1:${REDIS_SECURITY_PORT:-6380}:6379'
     command:
       - sh
       - -ec

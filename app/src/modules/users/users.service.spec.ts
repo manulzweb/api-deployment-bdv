@@ -1,7 +1,7 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { adminUser, operatorOf } from '../../../test/support/users.js';
+import { adminUser, operatorOf } from '../../../test/helpers/users.js';
 import { IesStatus, Role, UserStatus } from '../../common/enums/index.js';
 import { IesService } from '../ies/ies.service.js';
 import { AccountInvitation } from './account-invitation.js';

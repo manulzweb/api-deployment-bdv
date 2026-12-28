@@ -25,11 +25,11 @@ import { PromotionEvaluationsService } from './promotion-evaluations.service.js'
 import { PromotionExceptionsService } from './promotion-exceptions.service.js';
 import { PromotionExecutionService } from './promotion-execution.service.js';
 import { StudentPromotionService } from './student-promotion.service.js';
-import { InMemoryPromotionDao } from '../../../../test/support/in-memory-promotions.js';
+import { InMemoryPromotionDao } from '../../../../test/fakes/in-memory-promotions.js';
 import {
   FakeTenantTransactionRunner,
   RecordingAuditLogger,
-} from '../../../../test/support/recording-ports.js';
+} from '../../../../test/fakes/recording-ports.js';
 
 function makeAdmin(): AuthUser {
   return {

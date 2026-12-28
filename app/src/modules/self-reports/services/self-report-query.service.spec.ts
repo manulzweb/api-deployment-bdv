@@ -12,8 +12,8 @@ import {
   syntheticForm,
 } from '../../../../test/fixtures/self-reports.js';
 import { InvalidSelfReportFormError } from '../dao/self-report-form.dao.js';
-import { buildSelfReportServices } from '../../../../test/support/self-report-testing-module.js';
-import { adminUser, operatorOf } from '../../../../test/support/users.js';
+import { buildSelfReportServices } from '../../../../test/helpers/self-report-testing-module.js';
+import { adminUser, operatorOf } from '../../../../test/helpers/users.js';
 import type { SelfReport, SelfReportAnswer } from '../self-reports.types.js';
 
 const ANSWERS: SelfReportAnswer[] = [

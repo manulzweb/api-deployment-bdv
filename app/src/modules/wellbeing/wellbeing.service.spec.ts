@@ -10,14 +10,14 @@ import {
   WellbeingScale,
 } from '../../common/enums/index.js';
 import type { AuthUser } from '../../common/decorators/index.js';
-import { InMemoryTrackingRecordDao } from '../../../test/support/in-memory-tracking.js';
-import { InMemoryWellbeingIndicatorDao } from '../../../test/support/in-memory-wellbeing.js';
+import { InMemoryTrackingRecordDao } from '../../../test/fakes/in-memory-tracking.js';
+import { InMemoryWellbeingIndicatorDao } from '../../../test/fakes/in-memory-wellbeing.js';
 import {
   FakeTenantTransactionRunner,
   RecordingAuditLogger,
   RecordingEventPublisher,
-} from '../../../test/support/recording-ports.js';
-import { adminUser, operatorOf } from '../../../test/support/users.js';
+} from '../../../test/fakes/recording-ports.js';
+import { adminUser, operatorOf } from '../../../test/helpers/users.js';
 import { TrackingContextService } from '../academic-tracking/services/tracking-context.service.js';
 import { WellbeingService } from './wellbeing.service.js';
 import { WELLBEING_INDICATOR_CHANGED_EVENT } from './wellbeing.types.js';

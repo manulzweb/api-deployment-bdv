@@ -140,5 +140,5 @@ Reglas que debe cumplir ([`ai/AGENTS.md`](../../ai/AGENTS.md#9-procesos-en-segun
 
 ## Pruebas
 
-- [`worker.e2e-spec.ts`](../../app/test/worker.e2e-spec.ts): los procesadores viven en el worker y no en la API.
-- [`worker.integration-spec.ts`](../../app/test/worker.integration-spec.ts): prioridades, reintentos, apagado y caídas de Redis (necesita Docker).
+- [`worker.e2e-spec.ts`](../../app/test/e2e/infrastructure/worker.e2e-spec.ts): los procesadores viven en el worker y no en la API.
+- [`worker.integration-spec.ts`](../../app/test/integration/infrastructure/worker.integration-spec.ts): prioridades, reintentos, apagado y caídas de Redis (necesita Docker).

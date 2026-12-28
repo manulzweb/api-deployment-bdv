@@ -6,11 +6,11 @@ import { ACADEMIC_PERIOD_OPENED_EVENT } from '../../academic-periods/academic-pe
 import {
   InMemoryEffectiveGradingModelDao,
   InMemoryTrackingRecordDao,
-} from '../../../../test/support/in-memory-tracking.js';
+} from '../../../../test/fakes/in-memory-tracking.js';
 import {
   FakeTenantTransactionRunner,
   RecordingAuditLogger,
-} from '../../../../test/support/recording-ports.js';
+} from '../../../../test/fakes/recording-ports.js';
 import { TrackingEventsListener } from './tracking-events.listener.js';
 
 describe('TrackingEventsListener', () => {

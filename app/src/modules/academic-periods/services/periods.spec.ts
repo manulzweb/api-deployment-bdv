@@ -10,8 +10,8 @@ import {
   FakeTransactionRunner,
   RecordingAuditLogger,
   RecordingEventPublisher,
-} from '../../../../test/support/recording-ports.js';
-import { adminUser, operatorOf } from '../../../../test/support/users.js';
+} from '../../../../test/fakes/recording-ports.js';
+import { adminUser, operatorOf } from '../../../../test/helpers/users.js';
 import { ScopeService } from '../../auth/index.js';
 import { AuditLogger } from '../../../common/ports/audit-logger.js';
 import { EventPublisher } from '../../../common/ports/event-publisher.js';
@@ -21,7 +21,7 @@ import { AcademicPeriodDao } from '../dao/academic-period.dao.js';
 import {
   InMemoryAcademicPeriodDao,
   InMemoryPeriodIesConfigDao,
-} from '../../../../test/support/in-memory-ies-periods.js';
+} from '../../../../test/fakes/in-memory-ies-periods.js';
 import { PeriodIesConfigDao } from '../dao/period-ies-config.dao.js';
 import { AcademicPeriodsService } from './academic-periods.service.js';
 import { createPeriodSchema } from '../schemas/create-period.schema.js';
