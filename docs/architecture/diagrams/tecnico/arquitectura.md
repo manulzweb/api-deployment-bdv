@@ -69,7 +69,7 @@ flowchart LR
   ctl -->|"responde con"| map["Mapper<br/>entidad a DTO"]
 ```
 
-El controller no usa DAO ni Prisma, el service no depende de Express y `common/` no importa de `modules/`. Las reglas completas están en [`ai/AGENTS.md`](../../../../ai/AGENTS.md#4-capas-y-responsabilidades).
+El controller no usa DAO ni Prisma, el service no depende de Express y `common/` no importa de `modules/`. Las reglas completas están en [`ai/instructions/AGENTS.md`](../../../../ai/instructions/AGENTS.md#4-capas-y-responsabilidades).
 
 ## Eventos, colas y workers
 

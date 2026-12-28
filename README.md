@@ -4,7 +4,7 @@ API de la plataforma Beca de tu Vida: seguimiento de becarios de un programa de 
 
 **Tecnologías:** Node.js 22, TypeScript, NestJS 12, Prisma 7, PostgreSQL 16, Redis 7, better-auth, Zod y Vitest.
 
-Accesos rápidos: [índice de documentación](docs/README.md) · [puesta en marcha](#puesta-en-marcha) · [arquitectura](#arquitectura) · [seguridad](docs/audits/security/README.md) · [contribuir](.github/CONTRIBUTING.md) · [reglas para agentes](ai/AGENTS.md)
+Accesos rápidos: [índice de documentación](docs/README.md) · [puesta en marcha](#puesta-en-marcha) · [arquitectura](#arquitectura) · [seguridad](docs/audits/security/README.md) · [contribuir](CONTRIBUTING.md) · [reglas para agentes](ai/instructions/AGENTS.md)
 
 ## Qué hace
 
@@ -82,11 +82,11 @@ docker compose exec -e SEED_PASSWORD='una-clave-local' api npm run seed:demo
 
 ## Pruebas y calidad
 
-Desde `app/`: `npm test` (unitarias), `npm run test:e2e` y, con Docker, `npm run test:integration`. Antes de un commit deben pasar `typecheck`, `check:structure`, `format:check`, `lint`, `lint:eslint`, `spellcheck`, `knip`, las pruebas y `build`; la lista completa y el porqué están en [`ai/AGENTS.md`](ai/AGENTS.md#12-antes-de-hacer-commit). Estrategia y huecos conocidos: [pruebas](docs/testing/README.md).
+Desde `app/`: `npm test` (unitarias), `npm run test:e2e` y, con Docker, `npm run test:integration`. Antes de un commit deben pasar `typecheck`, `check:structure`, `format:check`, `lint`, `lint:eslint`, `spellcheck`, `knip`, las pruebas y `build`; la lista completa y el porqué están en [`ai/instructions/AGENTS.md`](ai/instructions/AGENTS.md#12-antes-de-hacer-commit). Estrategia y huecos conocidos: [pruebas](docs/testing/README.md).
 
 ## Seguridad
 
-La auditoría vigente, con hallazgos, riesgos y plan de remediación, está en [`docs/audits/security/`](docs/audits/security/README.md). Para reportar una vulnerabilidad, sigue la [política de seguridad](.github/SECURITY.md). **Antes de desplegar a producción**, revisa el plan de remediación de la auditoría y la [deuda técnica](docs/audits/technical-debt/technical-debt.md).
+La auditoría vigente, con hallazgos, riesgos y plan de remediación, está en [`docs/audits/security/`](docs/audits/security/README.md). Para reportar una vulnerabilidad, sigue la [política de seguridad](SECURITY.md). **Antes de desplegar a producción**, revisa el plan de remediación de la auditoría y la [deuda técnica](docs/audits/technical-debt/technical-debt.md).
 
 ## Más documentación
 
@@ -100,4 +100,4 @@ La auditoría vigente, con hallazgos, riesgos y plan de remediación, está en [
 | Desarrollo      | [setup](docs/development/setup.md), [convenciones](docs/development/conventions.md)                              |
 | Decisiones      | [ADR](docs/architecture/adr/) y [changelog](docs/changelog/README.md)                                            |
 
-Cada versión se publica en [Releases](https://github.com/Beca-de-tu-vida/bdv-backend/releases); el proceso está en [CONTRIBUTING.md](.github/CONTRIBUTING.md#publicar-una-versión).
+Cada versión se publica en [Releases](https://github.com/Beca-de-tu-vida/bdv-backend/releases); el proceso está en [CONTRIBUTING.md](CONTRIBUTING.md#publicar-una-versión).

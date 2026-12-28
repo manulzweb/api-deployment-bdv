@@ -131,7 +131,7 @@ En producción usa la misma imagen que la API con el comando `node dist/worker` 
 3. Añade su manejador en [`worker.service.ts`](../../app/src/worker/processors/background-worker.service.ts) e importa su módulo en [`worker.module.ts`](../../app/src/worker/worker.module.ts).
 4. Si la pide la API, encólala con el puerto [`JobQueue`](../../app/src/common/ports/job-queue.ts).
 
-Reglas que debe cumplir ([`ai/AGENTS.md`](../../ai/AGENTS.md#9-procesos-en-segundo-plano-y-redis)):
+Reglas que debe cumplir ([`ai/instructions/AGENTS.md`](../../ai/instructions/AGENTS.md#9-procesos-en-segundo-plano-y-redis)):
 
 - Lo pendiente se guarda primero en PostgreSQL y la cola se puede reconstruir.
 - Repetir la tarea no produce efectos dobles.

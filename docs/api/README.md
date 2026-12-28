@@ -13,4 +13,4 @@ npm run build && npm run openapi:generate
 npm run openapi:lint
 ```
 
-La CI falla si el archivo versionado no coincide con el generado. Las reglas de rutas, verbos y códigos están en [`ai/AGENTS.md`](../../ai/AGENTS.md#5-endpoints-rest-nivel-2).
+La CI falla si el archivo versionado no coincide con el generado. Las reglas de rutas, verbos y códigos están en [`ai/instructions/AGENTS.md`](../../ai/instructions/AGENTS.md#5-endpoints-rest-nivel-2).

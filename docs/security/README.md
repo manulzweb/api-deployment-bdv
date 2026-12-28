@@ -2,7 +2,7 @@
 
 > Rama documentada: `feature/mvp-pendientes` · commit `1fb824f59b169f6f4a853d5e63c681632dc1bb45`
 
-Documentación de seguridad obtenida por ingeniería inversa del código. No es una certificación ni afirma cumplimiento de ningún estándar; no se ha observado ningún despliegue. La política para avisar de fallos está en [`.github/SECURITY.md`](../../.github/SECURITY.md).
+Documentación de seguridad obtenida por ingeniería inversa del código. No es una certificación ni afirma cumplimiento de ningún estándar; no se ha observado ningún despliegue. La política para avisar de fallos está en [`SECURITY.md`](../../SECURITY.md).
 
 | Documento                                              | Contenido                                                |
 | ------------------------------------------------------ | -------------------------------------------------------- |
