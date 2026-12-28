@@ -2,6 +2,7 @@ import { Global, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { MailerModule } from '@nestjs-modules/mailer';
 import { MailService } from './mail.service.js';
+import { requiresTls } from './rules/smtp-tls.js';
 
 /**
  * Reads the first non-empty environment variable from `keys`.
@@ -72,7 +73,11 @@ function readEnv(
             host,
             port,
             secure,
-            requireTLS: !secure,
+            requireTLS: requiresTls({
+              host,
+              secure,
+              nodeEnv: configService.get<string>('NODE_ENV'),
+            }),
             auth: user ? { user, pass } : undefined,
             connectionTimeout: 10_000,
             greetingTimeout: 10_000,

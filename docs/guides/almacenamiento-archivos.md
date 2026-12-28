@@ -5,7 +5,7 @@ Dónde quedan los archivos de evidencias, cómo comprobarlo y cómo recuperar lo
 ## Dónde se guardan
 
 - La API los guarda en la carpeta `FILE_STORAGE_DIR`; si la variable no está, usa `storage` relativo a la carpeta de trabajo, que dentro del contenedor es `/app/storage`.
-- `docker-compose.yml` monta en `/app/storage` el volumen `evidence_data`. Docker le antepone el nombre del proyecto: `bdv-backend_evidence_data`.
+- `docker-compose.dev.yml` monta en `/app/storage` el volumen `evidence_data`. Docker le antepone el nombre del proyecto: `bdv-backend_evidence_data`.
 - Cada archivo queda en `<NIT>/<documento del estudiante>/<evidenciaId>.<ext>`:
   - `<NIT>`: NIT de la IES en mayúsculas.
   - `<documento del estudiante>`: número de documento; cualquier carácter que no sea letra, número, `_` o `-` se cambia por `-`.

@@ -95,18 +95,18 @@ GET /report-exports/:id/file
 
 ## Configuración
 
-| Constante o variable                         | Valor propuesto                             |
-| -------------------------------------------- | ------------------------------------------- |
-| `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` | Ya en `docker-compose.yml` y `.env.example` |
-| `REPORT_STORAGE_DIR`                         | Variable; volumen `report_data` de Docker   |
-| `REPORT_EXPORT_TTL_HOURS`                    | 72                                          |
-| `REPORT_EXPORT_MAX_ACTIVE_PER_USER`          | 3                                           |
-| `REPORT_WORKER_CONCURRENCY`                  | 2                                           |
-| `REPORT_JOB_ATTEMPTS`                        | 3, con espera exponencial                   |
-| `REPORT_READ_BATCH_SIZE`                     | 1 000                                       |
-| `EXCEL_MAX_ROWS`                             | 1 048 576 (límite de una hoja)              |
+| Constante o variable                         | Valor propuesto                                 |
+| -------------------------------------------- | ----------------------------------------------- |
+| `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` | Ya en `docker-compose.dev.yml` y `.env.example` |
+| `REPORT_STORAGE_DIR`                         | Variable; volumen `report_data` de Docker       |
+| `REPORT_EXPORT_TTL_HOURS`                    | 72                                              |
+| `REPORT_EXPORT_MAX_ACTIVE_PER_USER`          | 3                                               |
+| `REPORT_WORKER_CONCURRENCY`                  | 2                                               |
+| `REPORT_JOB_ATTEMPTS`                        | 3, con espera exponencial                       |
+| `REPORT_READ_BATCH_SIZE`                     | 1 000                                           |
+| `EXCEL_MAX_ROWS`                             | 1 048 576 (límite de una hoja)                  |
 
-Además: el volumen `report_data` en `docker-compose.yml` y la variable `REPORT_STORAGE_DIR` en `.env.example` (hecho). El archivo se borra al entregarse (`DELIVERED`) o a las 24 h (`EXPIRED`).
+Además: el volumen `report_data` en `docker-compose.dev.yml` y la variable `REPORT_STORAGE_DIR` en `.env.example` (hecho). El archivo se borra al entregarse (`DELIVERED`) o a las 24 h (`EXPIRED`).
 
 ## Pruebas
 
@@ -131,4 +131,4 @@ Además: el volumen `report_data` en `docker-compose.yml` y la variable `REPORT_
 7. Aviso por correo.
 8. Reportes adicionales confirmados (P-5).
 9. E2E e integración.
-10. OpenAPI, `docker-compose.yml`, `.env.example`, changelog, `requirements.md` e `implementation-plan.md`.
+10. OpenAPI, `docker-compose.dev.yml`, `.env.example`, changelog, `requirements.md` e `implementation-plan.md`.

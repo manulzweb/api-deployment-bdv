@@ -257,4 +257,4 @@ Filtros: `userId`, `iesId`, `action`, `entity`, `entityId`, `studentId`, `dateFr
 | ------ | --------- | ------- | ----------------------------------------------------- |
 | GET    | `/health` | Pública | `200` con `{ "status": "ok" }` si el proceso responde |
 
-No consulta PostgreSQL ni Redis, para que una caída de la base no haga reiniciar una API sana. Para comprobar la base, usa `pg_isready`, como el healthcheck de `db` en `docker-compose.yml`.
+No consulta PostgreSQL ni Redis, para que una caída de la base no haga reiniciar una API sana. Para comprobar la base, usa `pg_isready`, como el healthcheck de `db` en `docker-compose.dev.yml`.
