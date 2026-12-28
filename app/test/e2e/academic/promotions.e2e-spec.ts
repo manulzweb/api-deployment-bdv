@@ -30,6 +30,8 @@ import { GradingModelsModule } from '../../../src/modules/grading-models/grading
 import { ProgramBeneficiaryDao } from '../../../src/modules/programs/dao/program-beneficiary.dao.js';
 import { ProgramDao } from '../../../src/modules/programs/dao/program.dao.js';
 import { ProgramsService } from '../../../src/modules/programs/programs.service.js';
+import { PromotionEvaluationDao } from '../../../src/modules/promotions/dao/promotion-evaluation.dao.js';
+import { PromotionExceptionDao } from '../../../src/modules/promotions/dao/promotion-exception.dao.js';
 import { PromotionDao } from '../../../src/modules/promotions/dao/promotion.dao.js';
 import { PromotionsModule } from '../../../src/modules/promotions/promotions.module.js';
 import {
@@ -180,6 +182,10 @@ describe('Promotions (e2e)', () => {
           .useClass(FakeSelfReportQuestionDao)
           .overrideProvider(SelfReportBeneficiaryLookup)
           .useClass(FakeSelfReportBeneficiaryLookup)
+          .overrideProvider(PromotionEvaluationDao)
+          .useValue(promotionDao)
+          .overrideProvider(PromotionExceptionDao)
+          .useValue(promotionDao)
           .overrideProvider(PromotionDao)
           .useValue(promotionDao),
     );

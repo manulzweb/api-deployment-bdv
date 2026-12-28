@@ -220,6 +220,8 @@ describe('Promotions services & event listener (unit)', () => {
 
     const context = new PromotionContextService(
       dao,
+      dao,
+      dao,
       periodsService as never,
       periodIesService as never,
       scope as never,
@@ -241,6 +243,7 @@ describe('Promotions services & event listener (unit)', () => {
 
     const evaluationsService = new PromotionEvaluationsService(
       dao,
+      dao,
       context,
       new PromotionEvaluationRunner(
         dao,
@@ -252,6 +255,8 @@ describe('Promotions services & event listener (unit)', () => {
       audit,
     );
     const exceptionsService = new PromotionExceptionsService(
+      dao,
+      dao,
       dao,
       context,
       audit,
@@ -275,8 +280,11 @@ describe('Promotions services & event listener (unit)', () => {
 
     const executionService = new PromotionExecutionService(
       dao,
+      dao,
       context,
       new StudentPromotionService(
+        dao,
+        dao,
         dao,
         {
           advanceSemester: advanceSemesterForPromotion,

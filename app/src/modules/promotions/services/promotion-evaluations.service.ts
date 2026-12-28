@@ -5,6 +5,7 @@ import { PromotionClassification } from '../../../common/enums/index.js';
 import { AuditLogger } from '../../../common/ports/audit-logger.js';
 import { toPage } from '../../../common/utils/to-page.js';
 import { AuditAction } from '../../../generated/prisma/enums.js';
+import { PromotionEvaluationDao } from '../dao/promotion-evaluation.dao.js';
 import { PromotionDao } from '../dao/promotion.dao.js';
 import type {
   AdjustPromotionEvaluationDto,
@@ -24,6 +25,7 @@ import { PromotionEvaluationRunner } from './promotion-evaluation-runner.service
 @Injectable()
 export class PromotionEvaluationsService {
   constructor(
+    private readonly evaluationDao: PromotionEvaluationDao,
     private readonly promotionDao: PromotionDao,
     private readonly context: PromotionContextService,
     private readonly runner: PromotionEvaluationRunner,
@@ -64,7 +66,7 @@ export class PromotionEvaluationsService {
     const period = await this.context.findPeriod(periodId);
     const iesIds = specificIesId
       ? [specificIesId]
-      : (await this.promotionDao.findAllIesWithSchemas()).map(
+      : (await this.evaluationDao.findAllIesWithSchemas()).map(
           (item) => item.id,
         );
     return this.runner.run({ period, iesIds, userId });
@@ -78,10 +80,11 @@ export class PromotionEvaluationsService {
     if (!scoped) {
       return toPage([], 0, { page, limit });
     }
-    const { data, total } = await this.promotionDao.findEvaluationsConsolidated(
-      scoped,
-      { page, limit },
-    );
+    const { data, total } =
+      await this.evaluationDao.findEvaluationsConsolidated(scoped, {
+        page,
+        limit,
+      });
     return toPage(data, total, { page, limit });
   }
 
@@ -99,7 +102,7 @@ export class PromotionEvaluationsService {
     const iesId = current.evaluation.iesId;
 
     await this.context.runInIes(iesId, async (tx) => {
-      const locked = await this.promotionDao.findEvaluationForUpdate(
+      const locked = await this.evaluationDao.findEvaluationForUpdate(
         iesId,
         id,
         tx,
@@ -128,7 +131,7 @@ export class PromotionEvaluationsService {
           'An ineligible student requires an approved promotion exception.',
         );
       }
-      const updated = await this.promotionDao.updateEvaluationAdjustment(
+      const updated = await this.evaluationDao.updateEvaluationAdjustment(
         iesId,
         id,
         {

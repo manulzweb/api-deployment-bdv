@@ -18,7 +18,7 @@ const KNOWN_DOMAIN_LEAKS = [
   'modules/academic-tracking/rules/tracking-validation.rules.ts -> generated/prisma/client',
   'modules/beneficiaries/beneficiaries.types.ts -> generated/prisma-tenant/client',
   'modules/promotions/rules/promotion-evaluator.rules.ts -> generated/prisma/client',
-  'modules/promotions/rules/promotion-selection.ts -> modules/promotions/dao/promotion.dao',
+  'modules/promotions/rules/promotion-selection.ts -> modules/promotions/dao/promotion-evaluation.dao',
   'modules/risk/rules/collect-signals.ts -> generated/prisma-tenant/enums',
 ];
 

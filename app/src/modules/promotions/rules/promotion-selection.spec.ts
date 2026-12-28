@@ -4,7 +4,7 @@ import {
   PromotionExceptionStatus,
   TrackingRecordStatus,
 } from '../../../common/enums/index.js';
-import type { PromotionCandidateData } from '../dao/promotion.dao.js';
+import type { PromotionCandidateData } from '../dao/promotion-evaluation.dao.js';
 import type { PromotionEvaluationItem } from '../promotions.types.js';
 import {
   selectPromotable,

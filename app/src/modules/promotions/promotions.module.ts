@@ -9,7 +9,11 @@ import { AcademicPeriodsModule } from '../academic-periods/academic-periods.modu
 import { AcademicTrackingModule } from '../academic-tracking/academic-tracking.module.js';
 import { BeneficiariesModule } from '../beneficiaries/beneficiaries.module.js';
 import { SelfReportsModule } from '../self-reports/self-reports.module.js';
+import { PrismaPromotionEvaluationDao } from './dao/prisma-promotion-evaluation.dao.js';
+import { PrismaPromotionExceptionDao } from './dao/prisma-promotion-exception.dao.js';
 import { PrismaPromotionDao } from './dao/prisma-promotion.dao.js';
+import { PromotionEvaluationDao } from './dao/promotion-evaluation.dao.js';
+import { PromotionExceptionDao } from './dao/promotion-exception.dao.js';
 import { PromotionDao } from './dao/promotion.dao.js';
 import { PromotionEventsListener } from './listeners/promotion-events.listener.js';
 import { PromotionsController } from './promotions.controller.js';
@@ -41,6 +45,8 @@ import { StudentPromotionService } from './services/student-promotion.service.js
     PromotionExceptionsService,
     PromotionExecutionService,
     PromotionEventsListener,
+    { provide: PromotionEvaluationDao, useClass: PrismaPromotionEvaluationDao },
+    { provide: PromotionExceptionDao, useClass: PrismaPromotionExceptionDao },
     { provide: PromotionDao, useClass: PrismaPromotionDao },
     {
       provide: PromotionRiskEvaluator,

@@ -12,21 +12,29 @@ import {
 import type { AcademicPeriod } from '../../src/modules/academic-periods/academic-periods.types.js';
 import type { InMemoryTrackingRecordDao } from './in-memory-tracking.js';
 import type { InMemoryBeneficiaryDao } from './beneficiary-fakes.js';
+import type {
+  AdjustPromotionEvaluationData,
+  IesPromotionTarget,
+  PromotionCandidateData,
+  PromotionEvaluationDao,
+  PromotionEvaluationFilter,
+  UpsertPromotionEvaluationData,
+} from '../../src/modules/promotions/dao/promotion-evaluation.dao.js';
+import type {
+  CreatePromotionExceptionData,
+  PromotionExceptionDao,
+  PromotionExceptionFilter,
+  ReviewPromotionExceptionData,
+} from '../../src/modules/promotions/dao/promotion-exception.dao.js';
+import {
+  PromotionDao,
+  type CreatePromotionData,
+  type PromotionFilter,
+} from '../../src/modules/promotions/dao/promotion.dao.js';
 import {
   DuplicatePromotionError,
   DuplicatePromotionExceptionError,
-  PromotionDao,
-  type AdjustPromotionEvaluationData,
-  type CreatePromotionData,
-  type CreatePromotionExceptionData,
-  type IesPromotionTarget,
-  type PromotionCandidateData,
-  type PromotionEvaluationFilter,
-  type PromotionExceptionFilter,
-  type PromotionFilter,
-  type ReviewPromotionExceptionData,
-  type UpsertPromotionEvaluationData,
-} from '../../src/modules/promotions/dao/promotion.dao.js';
+} from '../../src/modules/promotions/promotions.errors.js';
 import type {
   Promotion,
   PromotionEvaluation,
@@ -62,10 +70,14 @@ interface SeededTracking {
 }
 
 /**
- * In-memory persistence double for `PromotionDao` (unit and HTTP E2E tests).
+ * In-memory double of the three promotion DAOs, which read each other's rows
+ * (unit and HTTP E2E tests).
  * Can stand alone via `seed*` helpers or mirror live `InMemoryBeneficiaryDao` / `InMemoryTrackingRecordDao`.
  */
-export class InMemoryPromotionDao extends PromotionDao {
+export class InMemoryPromotionDao
+  extends PromotionDao
+  implements PromotionEvaluationDao, PromotionExceptionDao
+{
   readonly iesTargets = new Map<string, IesPromotionTarget>();
   readonly programs = new Map<
     string,

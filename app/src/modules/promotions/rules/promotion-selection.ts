@@ -3,11 +3,9 @@ import {
   PromotionExceptionStatus,
   TrackingRecordStatus,
 } from '../../../common/enums/index.js';
-import {
-  DuplicatePromotionError,
-  type PromotionCandidateData,
-} from '../dao/promotion.dao.js';
+import type { PromotionCandidateData } from '../dao/promotion-evaluation.dao.js';
 import type { PromotionDecisionEntryDto } from '../dto/promotion-input.dto.js';
+import { DuplicatePromotionError } from '../promotions.errors.js';
 import type { PromotionEvaluationItem } from '../promotions.types.js';
 import { resolvePromotionOutcome } from './promotion-evaluator.rules.js';
 

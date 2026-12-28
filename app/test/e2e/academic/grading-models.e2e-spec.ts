@@ -184,6 +184,9 @@ describe('Grading models (e2e)', () => {
     );
     const ies = await admin.get(`/ies/${iesId}`).expect(200);
     expect(ies.body).toMatchObject({ status: 'ACTIVE' });
+    // The IES module asks this one whether the model is in force.
+    await admin.patch(`/ies/${iesId}`, { status: 'INACTIVE' }).expect(200);
+    await admin.patch(`/ies/${iesId}`, { status: 'ACTIVE' }).expect(200);
 
     const list = await admin
       .get(`/ies/${iesId}/grading-model-assignments`)
