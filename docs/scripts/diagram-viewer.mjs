@@ -7,25 +7,25 @@
 // librería `mermaid` instalada en docs/node_modules. GitHub ya dibuja estos bloques solo: el visor
 // sirve para verlos todos juntos, en local, y para comprobar que ninguno tiene errores de sintaxis
 // (botón "Validar todos").
-import { createServer } from "node:http";
-import { readdir, readFile } from "node:fs/promises";
-import { existsSync } from "node:fs";
-import { dirname, extname, join, relative, resolve, sep } from "node:path";
-import { fileURLToPath } from "node:url";
+import { createServer } from 'node:http';
+import { readdir, readFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { dirname, extname, join, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const DOCS_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const MODULES_DIR = join(DOCS_DIR, "node_modules");
-const SKIP_DIRS = new Set(["node_modules", "scripts"]);
+const DOCS_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const MODULES_DIR = join(DOCS_DIR, 'node_modules');
+const SKIP_DIRS = new Set(['node_modules', 'scripts']);
 const FENCE = /```mermaid\n([\s\S]*?)```/g;
 
 const MIME = {
-  ".html": "text/html; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".mjs": "text/javascript; charset=utf-8",
-  ".json": "application/json; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".map": "application/json; charset=utf-8",
-  ".woff2": "font/woff2",
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.map': 'application/json; charset=utf-8',
+  '.woff2': 'font/woff2',
 };
 
 /** Every Markdown file under docs/, except dependencies and tooling. */
@@ -36,7 +36,7 @@ async function listMarkdown(dir) {
       const full = join(dir, entry.name);
       if (entry.isDirectory())
         return SKIP_DIRS.has(entry.name) ? [] : listMarkdown(full);
-      return entry.name.endsWith(".md") ? [full] : [];
+      return entry.name.endsWith('.md') ? [full] : [];
     }),
   );
   return nested.flat();
@@ -45,10 +45,10 @@ async function listMarkdown(dir) {
 /** The Mermaid blocks of one file, each with the nearest heading above it. */
 function extractBlocks(markdown) {
   const blocks = [];
-  let heading = "";
+  let heading = '';
   let cursor = 0;
   for (const match of markdown.matchAll(FENCE)) {
-    for (const line of markdown.slice(cursor, match.index).split("\n")) {
+    for (const line of markdown.slice(cursor, match.index).split('\n')) {
       const found = /^#{1,4}\s+(.+)$/.exec(line);
       if (found) heading = found[1].trim();
     }
@@ -62,12 +62,12 @@ async function collectDiagrams() {
   const files = (await listMarkdown(DOCS_DIR)).sort();
   const result = [];
   for (const file of files) {
-    const text = await readFile(file, "utf8");
+    const text = await readFile(file, 'utf8');
     const blocks = extractBlocks(text);
     if (blocks.length === 0) continue;
     const title = /^#\s+(.+)$/m.exec(text)?.[1].trim() ?? file;
     result.push({
-      path: relative(DOCS_DIR, file).split(sep).join("/"),
+      path: relative(DOCS_DIR, file).split(sep).join('/'),
       title,
       blocks,
     });
@@ -225,10 +225,10 @@ await show(start);
 `;
 
 function parsePort(argv) {
-  const index = argv.indexOf("--port");
+  const index = argv.indexOf('--port');
   const port = index === -1 ? 4173 : Number(argv[index + 1]);
   if (!Number.isInteger(port) || port < 1 || port > 65535)
-    throw new Error("Puerto no válido: usa --port <1-65535>.");
+    throw new Error('Puerto no válido: usa --port <1-65535>.');
   return port;
 }
 
@@ -237,41 +237,41 @@ function createViewer() {
   return createServer(async (request, response) => {
     const send = (status, type, body) => {
       response.writeHead(status, {
-        "content-type": type,
-        "cache-control": "no-store",
+        'content-type': type,
+        'cache-control': 'no-store',
       });
       response.end(body);
     };
     try {
-      const { pathname } = new URL(request.url ?? "/", "http://localhost");
-      if (pathname === "/") return send(200, MIME[".html"], PAGE);
-      if (pathname === "/diagrams.json")
+      const { pathname } = new URL(request.url ?? '/', 'http://localhost');
+      if (pathname === '/') return send(200, MIME['.html'], PAGE);
+      if (pathname === '/diagrams.json')
         return send(
           200,
-          MIME[".json"],
+          MIME['.json'],
           JSON.stringify(await collectDiagrams()),
         );
-      if (pathname.startsWith("/node_modules/")) {
+      if (pathname.startsWith('/node_modules/')) {
         const target = resolve(DOCS_DIR, `.${decodeURIComponent(pathname)}`);
         if (!target.startsWith(MODULES_DIR + sep) || !existsSync(target))
-          return send(404, "text/plain", "No encontrado");
-        const type = MIME[extname(target)] ?? "application/octet-stream";
+          return send(404, 'text/plain', 'No encontrado');
+        const type = MIME[extname(target)] ?? 'application/octet-stream';
         return send(200, type, await readFile(target));
       }
-      return send(404, "text/plain", "No encontrado");
+      return send(404, 'text/plain', 'No encontrado');
     } catch (error) {
-      return send(500, "text/plain", String(error?.message ?? error));
+      return send(500, 'text/plain', String(error?.message ?? error));
     }
   });
 }
 
-if (!existsSync(join(MODULES_DIR, "mermaid"))) {
-  console.error("Falta mermaid. Ejecuta `npm install` dentro de docs/.");
+if (!existsSync(join(MODULES_DIR, 'mermaid'))) {
+  console.error('Falta mermaid. Ejecuta `npm install` dentro de docs/.');
   process.exit(1);
 }
 
 const port = parsePort(process.argv.slice(2));
-createViewer().listen(port, "127.0.0.1", () => {
+createViewer().listen(port, '127.0.0.1', () => {
   console.log(`Visor de diagramas en http://127.0.0.1:${port}`);
-  console.log("Ctrl+C para detenerlo.");
+  console.log('Ctrl+C para detenerlo.');
 });
