@@ -25,9 +25,19 @@ COPY . .
 RUN npm run build
 
 # One-off migration job: the public schema, then the schema of every IES.
-# Prisma CLI and migrations only: no application code and no seeds.
-FROM deps AS migrate
-# deps skipped install scripts; fetch the Prisma engines now, while root may
+# Prisma CLI and migrations only: no application code, no seeds and none of the
+# development tooling. npm keeps the Prisma CLI with --omit=dev because a runtime
+# dependency lists it as an optional peer.
+FROM base AS migrate
+WORKDIR /app
+COPY package*.json ./
+RUN --mount=type=cache,target=/root/.npm \
+  npm ci --omit=dev --ignore-scripts --no-audit --no-fund \
+  && rm -rf node_modules/vitest node_modules/@vitest node_modules/typescript \
+    node_modules/@commitlint node_modules/@cspell node_modules/@eslint \
+    node_modules/vite node_modules/rolldown node_modules/@rolldown \
+    node_modules/lightningcss node_modules/lightningcss-*
+# Install scripts were skipped; fetch the Prisma engines now, while root may
 # still write to node_modules.
 RUN npm rebuild @prisma/engines prisma
 COPY prisma.config.ts prisma.tenant.config.ts ./
