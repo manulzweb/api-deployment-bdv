@@ -17,12 +17,17 @@ x-redis: &redis
 
 services:
   api:
+    # The migrations are copied into the image: build on every `up`, so a
+    # pull is never run with the previous ones (cached layers keep it fast).
+    pull_policy: build
     # Reaps child processes and forwards SIGTERM to Node, which runs as PID 1.
     init: true
     volumes:
       - evidence_data:/app/storage
       # Report files: private, deleted as soon as they are downloaded.
       - report_data:${REPORT_STORAGE_DIR:-/app/report-files}
+      # Compiled output, which the worker runs: the code is compiled only here.
+      - dist_data:/app/dist
     build:
       context: ./app
       dockerfile: Dockerfile
@@ -39,6 +44,9 @@ services:
             - generated/
         - action: rebuild
           path: ./app/package-lock.json
+        # Migrations and schemas live inside the image.
+        - action: rebuild
+          path: ./app/prisma
     command:
       - sh
       - -ec
@@ -66,7 +74,21 @@ services:
         ')
         export DATABASE_URL
         unset POSTGRES_PASSWORD
-        exec npm run start:dev
+        # Nothing from a previous run may look like a finished build.
+        find dist -mindepth 1 -delete
+        # This configuration keeps dist/, a volume that Nest cannot remove.
+        exec npm run start:dev -- --config nest-cli.docker.json
+    # Healthy once the code is compiled and the API answers.
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:'+process.env.PORT+'/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+      interval: 5s
+      timeout: 5s
+      start_period: 3m
+      retries: 3
     depends_on:
       db:
         condition: service_healthy
@@ -103,6 +125,7 @@ services:
 
   # Background jobs: risk, reports, alerts. It takes them from redis-security.
   worker:
+    pull_policy: build
     init: true
     build:
       context: ./app
@@ -110,15 +133,14 @@ services:
       target: dev
     volumes:
       - report_data:${REPORT_STORAGE_DIR:-/app/report-files}
+      - dist_data:/app/dist:ro
     develop:
       watch:
-        - action: sync
-          path: ./app/src
-          target: /app/src
-          ignore:
-            - generated/
         - action: rebuild
           path: ./app/package-lock.json
+        # Migrations and schemas live inside the image.
+        - action: rebuild
+          path: ./app/prisma
     command:
       - sh
       - -ec
@@ -133,11 +155,13 @@ services:
           console.log(url.href);
         ')
         export DATABASE_URL
-        exec npm run start:worker
+        # Runs what the API compiles and restarts when it changes.
+        until [ -f dist/worker.js ]; do sleep 1; done
+        exec node --watch dist/worker.js
     depends_on:
-      # The API applies the migrations and creates the role, on its start.
+      # The API applies the migrations, creates the role and compiles the code.
       api:
-        condition: service_started
+        condition: service_healthy
       redis-security:
         condition: service_healthy
     environment:
@@ -167,10 +191,15 @@ services:
   # Creates the schema of an IES registered while the stack runs (ADR-004: the
   # API never runs DDL).
   tenant-migrator:
+    pull_policy: build
     build:
       context: ./app
       dockerfile: Dockerfile
       target: migrate
+    develop:
+      watch:
+        - action: rebuild
+          path: ./app/prisma
     command:
       - sh
       - -ec
@@ -272,6 +301,7 @@ services:
 volumes:
   evidence_data:
   report_data:
+  dist_data:
   redisdata:
   pgdata:
 
