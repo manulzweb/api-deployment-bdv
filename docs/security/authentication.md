@@ -2,7 +2,7 @@
 
 > Rama documentada: `feature/mvp-pendientes` · commit `1fb824f59b169f6f4a853d5e63c681632dc1bb45`
 
-La hace better-auth 1.7.30 (correo y contraseña) más dos capas propias de Nest. Detalle funcional: [sesión](../features/identity-access/session-authentication.md), [recuperación](../features/identity-access/password-recovery.md). Diagrama: [authentication](../diagrams/tecnico/seguridad.md#sesión-inicio-renovación-y-cierre).
+La hace better-auth 1.7.30 (correo y contraseña) más dos capas propias de Nest. Reglas: [identidad y acceso](../business/business-rules.md#identidad-y-acceso). Diagrama: [authentication](../diagrams/tecnico/seguridad.md#sesión-inicio-renovación-y-cierre).
 
 ## Credenciales
 

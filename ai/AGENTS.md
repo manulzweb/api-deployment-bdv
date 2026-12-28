@@ -228,7 +228,7 @@ El flujo completo (ramas, PR y publicación de versiones) está en [`.github/CON
 
 - Cada rama anota sus cambios en `docs/changelog/unreleased/<rama>.md` (la `/` cambiada por `-`); ver `docs/changelog/README.md`.
 - Una sola fuente de verdad por historia: requisitos y reglas en `specs/features/<funcionalidad>/spec.md`, componentes en `plan.md` y pendientes en `tasks.md`. No se crean documentos `docs/hu-XX`.
-- `docs/` se ordena por tipo; el [índice](../docs/README.md) es el punto de entrada. Cada auditoría va en `docs/audits/<dd-mm-aaaa>-<tema>.md` con su fila en el índice de esa carpeta, y las auditorías de seguridad, en `docs/security-audit/<fecha>/` (confidenciales: no se publican fuera del equipo).
+- `docs/` se ordena por tipo; el [índice](../docs/README.md) es el punto de entrada. Las auditorías de seguridad van en `docs/security-audit/<fecha>/` (confidenciales: no se publican fuera del equipo).
 - Los diagramas se escriben en Mermaid, dentro de `docs/` (ver [`docs/diagrams/`](../docs/diagrams/README.md)).
 - Todo documento para agentes de IA vive en `ai/` (ver `ai/README.md`). En la raíz solo queda `AGENTS.md`, un puntero que las herramientas buscan ahí.
 - Si cambias una regla o decisión, actualiza el spec correspondiente en `specs/` y, si contradice a fleet-core-api, añade una fila en `specs/decisions/spec-discrepancies.md`.

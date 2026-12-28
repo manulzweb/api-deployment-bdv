@@ -16,4 +16,4 @@ Solo la última versión publicada recibe correcciones de seguridad.
 
 ## Controles automáticos
 
-Cada PR pasa por Gitleaks (secretos), Trivy (dependencias, Dockerfile e imagen) y CodeQL (código). Las reglas de seguridad del proyecto están en [specs/security.md](specs/security.md).
+Cada PR pasa por Gitleaks (secretos), Trivy (dependencias, Dockerfile e imagen) y CodeQL (código). Las reglas de seguridad del proyecto están en [specs/security.md](../specs/security.md).

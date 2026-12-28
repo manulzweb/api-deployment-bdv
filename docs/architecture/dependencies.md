@@ -48,4 +48,4 @@ Nest CLI, TypeScript, Prisma CLI, Vitest, Supertest, Testcontainers, oxlint, ESL
 
 ## Servicios en ejecución
 
-PostgreSQL 16, un servidor SMTP y Redis, en dos instancias: `redis-cache` (caché de lectura y de contexto) y `redis-security` (límites e intentos). Redis es opcional: si faltan `REDIS_CACHE_URL` y `REDIS_SECURITY_URL`, la API arranca sin él y usa respaldos en memoria y PostgreSQL. Detalle en [estado de Redis](../audits/22-12-2026-estado-de-redis.md).
+PostgreSQL 16, un servidor SMTP y Redis, en dos instancias: `redis-cache` (caché de lectura y de contexto) y `redis-security` (límites e intentos). Redis es opcional: si faltan `REDIS_CACHE_URL` y `REDIS_SECURITY_URL`, la API arranca sin él y usa respaldos en memoria y PostgreSQL. Detalle en estado de Redis.

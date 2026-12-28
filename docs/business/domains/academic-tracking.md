@@ -17,7 +17,6 @@ Ficha por becario y periodo con cortes, asistencia, inglés y observaciones.
 
 ## Documentación detallada
 
-- [Funcionalidades](../../features/academic-tracking/)
-- [API](../../api/academic-tracking.md)
+- [Reglas de negocio](../business-rules.md)
 
 [Volver a la visión general](../overview.md)

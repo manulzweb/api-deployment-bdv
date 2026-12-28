@@ -2,7 +2,7 @@
 
 > Documentado sobre `feature/mvp-pendientes`, commit `1fb824f59b169f6f4a853d5e63c681632dc1bb45`.
 
-Los casos funcionales de cada dominio están en los documentos de `docs/features/`. Aquí solo los transversales.
+Las reglas de cada dominio están en [reglas de negocio](../business/business-rules.md). Aquí solo los transversales.
 
 ## Existentes
 

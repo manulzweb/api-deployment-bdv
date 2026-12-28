@@ -31,51 +31,37 @@ Más detalle: [visión de arquitectura](docs/architecture/overview.md), [el work
 
 ## Puesta en marcha
 
-Requisitos: Node.js 22 y Docker con Docker Compose.
+Requisito: Docker con Docker Compose. Node.js 22 solo para correr comandos de `app/` en tu equipo.
 
 ```sh
 cp .env.example .env
 docker compose up --build --watch
 ```
 
-Los valores de `.env.example` son públicos: sirven solo en tu máquina. En un despliegue genera los tuyos; `BETTER_AUTH_SECRET` y `COOKIE_SECRET` necesitan 32 caracteres o más. Al arrancar se aplican las migraciones de `public` y de cada IES, sin crear cuentas ni datos de demostración.
+El Compose de desarrollo es `docker-compose.dev.yml`; `.env.example` ya lo declara en `COMPOSE_FILE`. Si tu `.env` es anterior, compáralos. Sus valores son públicos: sirven solo en tu máquina.
 
-**Después de un `git pull`:** `docker compose up` reconstruye las imágenes, así que aplica las migraciones nuevas. Con `--watch` activo, un cambio en `app/prisma/` reconstruye y reinicia los servicios solo. En Docker el código se compila con SWC, que no revisa los tipos: para eso usa `npm run typecheck` desde `app/`. Sin Docker para la API, repite `npm ci`, `npm run db:migrate` y `npm run db:migrate:tenants`.
-
-**Conectarte desde tu equipo** (solo desde `127.0.0.1`; las claves están en tu `.env`):
-
-| Servicio              | Puerto                                    | Usuario         |
-| --------------------- | ----------------------------------------- | --------------- |
-| PostgreSQL            | `5434` (`POSTGRES_PORT`)                  | `POSTGRES_USER` |
-| Redis de caché        | `6379` (`REDIS_CACHE_PORT`)               | `bdv`           |
-| Redis de seguridad    | `6380` (`REDIS_SECURITY_PORT`)            | `bdv`           |
-| Correos (Mailpit)     | http://localhost:8025 (`MAILPIT_UI_PORT`) | —               |
-| Depurador de la API   | `9229` (`DEBUG_PORT`)                     | —               |
-| Depurador de `worker` | `9230` (`WORKER_DEBUG_PORT`)              | —               |
-
-Para depurar desde VS Code usa las configuraciones de `.vscode/launch.json`. Para que los correos lleguen a Mailpit, tu `.env` debe tener `SMTP_HOST=mailpit` y `SMTP_PORT=1025`, sin usuario ni contraseña.
-
-El Compose de desarrollo es `docker-compose.dev.yml`. Si tu `.env` es anterior, añade `COMPOSE_FILE=docker-compose.dev.yml`. El usuario `bdv` de Redis solo ve las claves `bdv:*`.
-
-**Sin Docker para la API** (desde `app/`, con `DATABASE_URL` en `.env`):
+Al arrancar se aplican las migraciones de `public` y de cada IES, sin crear cuentas ni datos de demostración. Para cargarlos:
 
 ```sh
-docker compose up -d db
-npm ci
-npm run db:migrate
-npm run db:migrate:tenants
-npm run start:dev
+docker compose exec -e SEED_PASSWORD='una-clave-local' api npm run seed:demo
 ```
 
-| Recurso                    | Dirección local                  |
-| -------------------------- | -------------------------------- |
-| API                        | `http://localhost:3000/api/v1`   |
-| Estado                     | `http://localhost:3000/health`   |
-| Swagger (no en producción) | `http://localhost:3000/api/docs` |
+| Recurso              | Dirección local                  |
+| -------------------- | -------------------------------- |
+| API                  | `http://localhost:3000/api/v1`   |
+| Swagger              | `http://localhost:3000/api/docs` |
+| Estado               | `http://localhost:3000/health`   |
+| Correos (Mailpit)    | `http://localhost:8025`          |
+| PostgreSQL           | `127.0.0.1:5434`                 |
+| Redis caché          | `127.0.0.1:6379`                 |
+| Redis seguridad      | `127.0.0.1:6380`                 |
+| Depurador API/worker | `127.0.0.1:9229` / `9230`        |
 
-Para cargar datos de demostración usa `npm run seed:demo` (pide `SEED_PASSWORD`); el recorrido está en la [guía de demostración](docs/guides/demo-2026.md) y la configuración del generador en [specs/seeders.md](specs/seeders.md).
+**La [guía de desarrollo](docs/development/setup.md)** explica cómo conectarte y probar cada uno, qué hacer ante los problemas frecuentes y cómo correr la API fuera de Docker. El recorrido de la demostración está en la [guía de demostración](docs/guides/demo-2026.md) y el generador de datos, en [specs/seeders.md](specs/seeders.md).
 
-**Producción:** instalación, copias y actualización en la [guía de `deploy/`](deploy/README.md). Variables y entornos: [infraestructura](docs/infrastructure/README.md).
+**Después de un `git pull`:** `docker compose up` reconstruye las imágenes y aplica las migraciones nuevas; con `--watch` activo se hace solo. En Docker se compila con SWC, que no revisa los tipos: usa `npm run typecheck` desde `app/`.
+
+**Producción:** [despliegue paso a paso](docs/guides/despliegue-paso-a-paso.md); el detalle de copias y restauración está en la [guía de `deploy/`](deploy/README.md). Variables y entornos: [infraestructura](docs/infrastructure/README.md).
 
 ## Estructura del repositorio
 
@@ -107,8 +93,8 @@ La auditoría vigente, con hallazgos, riesgos y plan de remediación, está en [
 | Área            | Entrada                                                                                                          |
 | --------------- | ---------------------------------------------------------------------------------------------------------------- |
 | Negocio         | [visión general](docs/business/overview.md) y [diseño funcional](docs/diseno-funcional/diseno-funcional-v1.0.md) |
-| Funcionalidades | [docs/features](docs/features/README.md)                                                                         |
-| API             | [docs/api](docs/api/README.md) y [openapi.json](docs/openapi.json)                                               |
+| Reglas          | [reglas de negocio](docs/business/business-rules.md) y [`specs/`](specs/)                                        |
+| API             | [openapi.json](docs/openapi.json)                                                                                |
 | Base de datos   | [docs/database](docs/database/README.md)                                                                         |
 | Infraestructura | [docs/infrastructure](docs/infrastructure/README.md)                                                             |
 | Desarrollo      | [setup](docs/development/setup.md), [convenciones](docs/development/conventions.md)                              |

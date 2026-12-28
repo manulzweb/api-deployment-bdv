@@ -16,7 +16,6 @@ Plan de actividades del becario, evidencias y certificación final.
 
 ## Documentación detallada
 
-- [Funcionalidades](../../features/condonation/)
-- [API](../../api/condonation.md)
+- [Reglas de negocio](../business-rules.md)
 
 [Volver a la visión general](../overview.md)

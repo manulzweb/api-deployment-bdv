@@ -56,7 +56,7 @@ Ninguno de estos puntos debe leerse como funcionalidad existente. "Fase" indica 
 | 14  | Evidencia obligatoria configurable por modalidad (F10.5)                                                                         | No implementado                       | El cierre exige al menos una evidencia aceptada y ninguna pendiente, igual para todos ([`closure.service.ts`](../../app/src/modules/condonation-plans/services/closure.service.ts)).                           |
 | 15  | Analítica predictiva, app móvil, integración con sistemas de las IES, firmas digitales, georreferenciación, API pública (Fase 3) | No implementado                       | Sin módulos correspondientes en `app/src/modules`.                                                                                                                                                             |
 
-Los huecos de detalle de cada funcionalidad se documentan en las carpetas de `docs/features/`.
+Los huecos de detalle de cada funcionalidad se documentan en [reglas de negocio](business-rules.md).
 
 ## Documentación previa
 
