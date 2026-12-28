@@ -24,8 +24,16 @@ try {
   if (rows[0]?.owner) {
     throw new Error('DB_APP_USER must differ from the owner of the database.');
   }
-  await client.query(`${rows.length ? 'ALTER' : 'CREATE'} ROLE ${role}
-    LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD ${password}`);
+  // PostgreSQL 16 lets only a superuser name the SUPERUSER attribute of an
+  // existing role, and the owner of an external server usually is not one.
+  const { rows: me } = await client.query<{ superuser: boolean }>(
+    'SELECT rolsuper AS superuser FROM pg_roles WHERE rolname = current_user',
+  );
+  const exists = rows.length > 0;
+  const limits =
+    exists && !me[0]?.superuser ? '' : 'NOSUPERUSER NOCREATEDB NOCREATEROLE';
+  await client.query(`${exists ? 'ALTER' : 'CREATE'} ROLE ${role}
+    LOGIN ${limits} PASSWORD ${password}`);
 
   await client.query(`
     ALTER DEFAULT PRIVILEGES GRANT USAGE ON SCHEMAS TO ${role};

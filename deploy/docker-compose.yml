@@ -31,8 +31,9 @@ x-redis: &redis
         memory: 192M
   networks: [data]
 
-# Owner of the database: only the migration jobs receive it, never the API.
-x-owner-url: &owner-url postgresql://bdv:${POSTGRES_PASSWORD:?run ./init-env.sh first}@db:5432/bdv
+# The database is an external PostgreSQL, reached by URL. Its owner is only
+# given to the migration jobs, never to the API.
+x-owner-url: &owner-url ${DATABASE_OWNER_URL:?set it in deploy/.env}
 
 services:
   api:
@@ -56,7 +57,7 @@ services:
       PORT: '3000'
       NODE_OPTIONS: --max-old-space-size=768
       # This role reads and writes rows and cannot change the schema.
-      DATABASE_URL: postgresql://bdv_app:${DB_APP_PASSWORD:?}@db:5432/bdv
+      DATABASE_URL: ${DATABASE_URL:?set it in deploy/.env}
       REDIS_CACHE_URL: redis://bdv:${REDIS_PASSWORD:?}@redis-cache:6379
       REDIS_SECURITY_URL: redis://bdv:${REDIS_PASSWORD:?}@redis-security:6379
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?}
@@ -109,7 +110,7 @@ services:
     environment:
       NODE_ENV: production
       NODE_OPTIONS: --max-old-space-size=768
-      DATABASE_URL: postgresql://bdv_app:${DB_APP_PASSWORD:?}@db:5432/bdv
+      DATABASE_URL: ${DATABASE_URL:?set it in deploy/.env}
       REDIS_SECURITY_URL: redis://bdv:${REDIS_PASSWORD:?}@redis-security:6379
       FRONTEND_URL: ${FRONTEND_URL:?}
       SMTP_HOST: ${SMTP_HOST:?}
@@ -155,10 +156,8 @@ services:
       DB_APP_USER: bdv_app
       DB_APP_PASSWORD: ${DB_APP_PASSWORD:?}
       CHECKPOINT_DISABLE: '1'
-    depends_on:
-      db:
-        condition: service_healthy
-    networks: [data]
+    # A way out of Docker to reach the database.
+    networks: [edge]
 
   # Creates the schema of an IES registered while the stack runs (ADR-004: the
   # API never runs DDL).
@@ -181,33 +180,7 @@ services:
         limits:
           cpus: '0.5'
           memory: 256M
-    networks: [data]
-
-  db:
-    image: postgres:16-alpine
-    restart: unless-stopped
-    security_opt: ['no-new-privileges:true']
-    logging: *logging
-    shm_size: 256m
-    environment:
-      POSTGRES_USER: bdv
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
-      POSTGRES_DB: bdv
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-    healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U bdv -d bdv']
-      interval: 5s
-      timeout: 5s
-      retries: 20
-    # Lets PostgreSQL finish its checkpoint before Docker kills it.
-    stop_grace_period: 1m
-    deploy:
-      resources:
-        limits:
-          cpus: '2'
-          memory: ${DB_MEM_LIMIT:-1G}
-    networks: [data]
+    networks: [edge]
 
   redis-cache:
     <<: *redis
@@ -242,11 +215,10 @@ volumes:
   evidence_data:
   report_data:
   redisdata:
-  pgdata:
 
 networks:
-  # No way out to the Internet: PostgreSQL, Redis and the migrations stay here.
+  # No way out to the Internet: Redis stays here.
   data:
     internal: true
-  # The API and the worker reach the SMTP server; the API publishes its port.
+  # Reaches the database and the SMTP server; the API publishes its port.
   edge:
