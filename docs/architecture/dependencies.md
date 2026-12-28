@@ -4,7 +4,7 @@
 
 ## Internas
 
-La tabla completa, generada desde el código, está en [module-dependencies.md](module-dependencies.md). El mapa por grupos está en los [diagramas de arquitectura](../diagrams/tecnico/arquitectura.md#módulos).
+La tabla completa, generada desde el código, está en [module-dependencies.md](module-dependencies.md). El mapa por grupos está en los [diagramas de arquitectura](diagrams/tecnico/arquitectura.md#módulos).
 
 - **Módulos más usados:** `academic-periods` (7 módulos), después `ies` y `risk` (5) y `mail` (4).
 - **Módulo con más dependencias:** `promotions` (periodos, fichas, beneficiarios, modelos, riesgo y autorreportes).

@@ -11,7 +11,7 @@ npm run start:dev          # API en local (necesita la base: docker compose up -
 npm test                   # unitarias
 npm run test:e2e           # flujos HTTP
 npm run test:integration   # Testcontainers: necesita Docker
-npm run build && npm run openapi:generate   # regenera docs/openapi.json
+npm run build && npm run openapi:generate   # regenera docs/api/openapi.json
 ```
 
 **Nunca:**
@@ -114,7 +114,7 @@ Usamos los niveles 0, 1 y 2 de REST (recursos, verbos HTTP y códigos de estado)
 
 - Cada ruta lleva `@ApiOperation` y la respuesta de éxito con `standardSchema`.
 - No documentes a mano el `401`, el `403` ni el cuerpo de error: el `401` y el esquema `ApiError` de los `4xx` los añade `config/openapi-errors.ts`, y el `403` lo añade `@RequirePermission`.
-- Si cambias una ruta o un esquema, regenera `docs/openapi.json`.
+- Si cambias una ruta o un esquema, regenera `docs/api/openapi.json`.
 
 ## 6. Buenas prácticas de código
 
@@ -159,7 +159,7 @@ return buildUser(session); // camino normal
 
 ## 7. Datos y multi-IES
 
-- PostgreSQL tiene un esquema `public` compartido y un esquema `ies_*` por institución ([ADR-004](../docs/adr/ADR-004-one-schema-per-ies.md)). Los DAO de datos de una IES toman su cliente de `TenantPrismaService`; las transacciones de una IES usan `TenantTransactionRunner`.
+- PostgreSQL tiene un esquema `public` compartido y un esquema `ies_*` por institución ([ADR-004](../docs/architecture/adr/ADR-004-one-schema-per-ies.md)). Los DAO de datos de una IES toman su cliente de `TenantPrismaService`; las transacciones de una IES usan `TenantTransactionRunner`.
 - Migraciones: `npm run db:migrate` aplica las de `public` y `npm run db:migrate:tenants` las de cada IES. Una migración aplicada no se edita: se añade otra.
 - La API corre con un rol de base de datos **sin DDL** (`scripts/grant-app-role.ts`). Si una funcionalidad necesita crear tablas, va por migración, no por la API.
 - El beneficiario tiene cuatro estados (`ACTIVE`, `SUSPENDED`, `WITHDRAWN`, `GRADUATED`) y, salvo en `ACTIVE`, una causa (`statusCause`). Las transiciones están en `modules/beneficiaries/rules/status-transitions.ts`; cualquier estado nuevo se discute antes.
@@ -212,7 +212,7 @@ npm run build
 ```
 
 - Con Docker disponible, `npm run test:integration`.
-- Si cambian rutas o esquemas, regenera `docs/openapi.json` (`npm run build && npm run openapi:generate`) y pasa `npm run openapi:lint`.
+- Si cambian rutas o esquemas, regenera `docs/api/openapi.json` (`npm run build && npm run openapi:generate`) y pasa `npm run openapi:lint`.
 - Los hooks de Husky lo vuelven a comprobar: `pre-commit` (lint-staged), `commit-msg` (commitlint) y `pre-push` (`typecheck`). Si uno falla, arregla la causa; no lo saltes.
 
 ## 13. Git
@@ -228,8 +228,8 @@ El flujo completo (ramas, PR y publicación de versiones) está en [`.github/CON
 
 - Cada rama anota sus cambios en `docs/changelog/unreleased/<rama>.md` (la `/` cambiada por `-`); ver `docs/changelog/README.md`.
 - Una sola fuente de verdad por historia: requisitos y reglas en `specs/features/<funcionalidad>/spec.md`, componentes en `plan.md` y pendientes en `tasks.md`. No se crean documentos `docs/hu-XX`.
-- `docs/` se ordena por tipo; el [índice](../docs/README.md) es el punto de entrada. Las auditorías de seguridad van en `docs/security-audit/<fecha>/` (confidenciales: no se publican fuera del equipo).
-- Los diagramas se escriben en Mermaid, dentro de `docs/` (ver [`docs/diagrams/`](../docs/diagrams/README.md)).
+- `docs/` se ordena por tipo; el [índice](../docs/README.md) es el punto de entrada. Las auditorías de seguridad van en `docs/audits/security/<fecha>/` (confidenciales: no se publican fuera del equipo).
+- Los diagramas se escriben en Mermaid, dentro de `docs/` (ver [`docs/diagrams/`](../docs/architecture/diagrams/README.md)).
 - Todo documento para agentes de IA vive en `ai/` (ver `ai/README.md`). En la raíz solo queda `AGENTS.md`, un puntero que las herramientas buscan ahí.
 - Si cambias una regla o decisión, actualiza el spec correspondiente en `specs/` y, si contradice a fleet-core-api, añade una fila en `specs/decisions/spec-discrepancies.md`.
 - Un documento que describe el estado del código lleva la fecha y el commit contra los que se verificó. Si no puedes verificarlo, no lo afirmes.

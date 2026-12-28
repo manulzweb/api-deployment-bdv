@@ -7,7 +7,7 @@
 - better-auth expone sus rutas propias en `/api/auth/*` (login, token, jwks).
 - Tipo de contenido: `application/json`.
 - Autenticación: `Authorization: Bearer <jwt>`.
-- Documentación: Swagger en `/api/docs`; contrato en `docs/openapi.json`, que CI regenera y compara.
+- Documentación: Swagger en `/api/docs`; contrato en `docs/api/openapi.json`, que CI regenera y compara.
 - Paginación: parámetros `page` (por defecto 1) y `limit` (por defecto 20, máximo 100).
 - Toda lista responde `{ data, meta }`, con `meta` = `{ page, limit, total, totalPages, hasNext, hasPrev }` (`pageResponseSchema` de `common/schemas/page.schema.ts`). También `/ies` y `/academic-periods`, que antes devolvían un arreglo.
 - Campos desconocidos en el cuerpo: `400`.

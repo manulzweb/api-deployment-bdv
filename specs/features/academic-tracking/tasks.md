@@ -6,5 +6,5 @@
 - [x] TRK-T004: Esquemas Zod estrictos (`z.strictObject`), DTO (`z.infer`), `TrackingRecordMapper` e historial de correcciones por corte.
 - [x] TRK-T005: `PrismaEffectiveGradingModelDao` (con `pickEffectiveVersionId` compartido) y `PrismaTrackingRecordDao` (`SELECT ... FOR UPDATE`, `conflictOnDatabaseRule` para `P0001`/`23514`, vistas `public.v_*` con conteo consistente y lectura de `audit_logs`).
 - [x] TRK-T006: Servicios divididos (`TrackingContextService`, `TrackingRecordsService`, `TrackingCutoffGradesService`, `TrackingMetricsService`, `TrackingWorkflowService`, `TrackingConsolidatedService`) y `TrackingEventsListener` en segundo plano con auditoría.
-- [x] TRK-T007: `AcademicTrackingController` con RBAC, alcance, historial de cortes y `docs/openapi.json` actualizado.
+- [x] TRK-T007: `AcademicTrackingController` con RBAC, alcance, historial de cortes y `docs/api/openapi.json` actualizado.
 - [x] TRK-T008: Pruebas unitarias por regla, E2E e integración en PostgreSQL real (incluyendo concurrencia `FOR UPDATE` y disparo real de trigger `P0001`).

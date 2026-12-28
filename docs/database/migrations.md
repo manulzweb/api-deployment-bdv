@@ -66,7 +66,7 @@ Dos pares de migraciones comparten marca de tiempo (`20261221190000` en `public`
 
 [`scripts/migrate-tenants.ts`](../../app/scripts/migrate-tenants.ts):
 
-Diagrama: [migraciones](../diagrams/tecnico/tenants-y-datos.md#migraciones).
+Diagrama: [migraciones](../architecture/diagrams/tecnico/tenants-y-datos.md#migraciones).
 
 - Intenta todos los esquemas antes de fallar. Sin pendientes, no borra vistas pero sí las reconstruye.
 - Entre el DROP y la reconstrucción no hay vistas (F-DB-004). Si un esquema queda con un número de columnas distinto al de los demás, el `UNION ALL` no se puede crear (F-DB-005, potencial).

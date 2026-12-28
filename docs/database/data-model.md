@@ -10,7 +10,7 @@
 
 ## Multi-tenancy: un esquema por IES
 
-Diagrama: [creación de una IES y entidades](../diagrams/tecnico/tenants-y-datos.md).
+Diagrama: [creación de una IES y entidades](../architecture/diagrams/tecnico/tenants-y-datos.md).
 
 - Al crear una IES, la API guarda `schema_name` = `ies_<slug>_<6 hex>` ([`ies-schema-name.ts`](../../app/src/modules/ies/rules/ies-schema-name.ts)) pero no ejecuta DDL. El job crea el esquema. Hasta que termina su primera migración, `forIes` lanza `IesSchemaNotFoundError` ([líneas 58-62](../../app/src/database/tenant-prisma.service.ts#L58)).
 - El nombre sale de `public.ies`, nunca de la petición, y se valida contra `^ies_[a-z0-9_]{2,40}$` en el CHECK `ies_schema_name_check`, en `TenantPrismaService` y en `migrate-tenants.ts`. Esa validación respalda su interpolación en SQL crudo (`Prisma.raw`).

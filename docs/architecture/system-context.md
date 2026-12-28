@@ -27,4 +27,4 @@ No se encontraron en `app/src` integraciones con otros servicios (sin proveedor 
 
 ## Diagrama
 
-Diagrama: [contexto del sistema](../diagrams/alcaldia/1-contexto.md).
+Diagrama: [contexto del sistema](diagrams/alcaldia/1-contexto.md).

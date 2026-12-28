@@ -27,7 +27,7 @@ Anónimo de Internet; estudiante; operador de IES; supervisor; administrador; at
 
 ## Límites de confianza y flujo de datos
 
-Diagrama: [límites de confianza](../diagrams/tecnico/seguridad.md#límites-de-confianza).
+Diagrama: [límites de confianza](../architecture/diagrams/tecnico/seguridad.md#límites-de-confianza).
 
 ## STRIDE
 

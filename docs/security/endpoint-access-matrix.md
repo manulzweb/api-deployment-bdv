@@ -2,7 +2,7 @@
 
 > Rama documentada: `feature/mvp-pendientes` · commit `1fb824f59b169f6f4a853d5e63c681632dc1bb45`
 
-132 operaciones, las mismas que [openapi.json](../openapi.json) (contrastadas por script: ninguna falta ni sobra, y las 6 públicas coinciden con las operaciones sin `security`). La tabla se genera leyendo los decoradores de los controladores y la [matriz de permisos](roles-permissions.md); el alcance y las notas se revisaron en los servicios.
+132 operaciones, las mismas que [openapi.json](../api/openapi.json) (contrastadas por script: ninguna falta ni sobra, y las 6 públicas coinciden con las operaciones sin `security`). La tabla se genera leyendo los decoradores de los controladores y la [matriz de permisos](roles-permissions.md); el alcance y las notas se revisaron en los servicios.
 
 Claves: **A** ADMIN · **S** SUPERVISOR · **O** IES_OPERATOR · **E** STUDENT. «Roles efectivos» combina el permiso de la ruta con las restricciones por rol del servicio que cierran toda la operación; las parciales van en «Notas».
 

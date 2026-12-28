@@ -24,7 +24,7 @@
 
 ## En CI
 
-El trabajo `tests` ejecuta cobertura, integración y e2e ([ci-cd.md](../infrastructure/ci-cd.md)).
+El trabajo `tests` ejecuta cobertura, integración y e2e ([ci-cd.md](../operations/ci-cd.md)).
 
 ## Recomendaciones
 
