@@ -18,7 +18,6 @@ Riesgo, alertas y seguimiento, tablero y reportes.
 
 ## Documentación detallada
 
-- [Funcionalidades](../../features/monitoring/)
-- [API](../../api/monitoring.md)
+- [Reglas de negocio](../business-rules.md)
 
 [Volver a la visión general](../overview.md)

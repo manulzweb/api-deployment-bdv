@@ -16,7 +16,6 @@ Catálogo de IES, programas y calendario académico.
 
 ## Documentación detallada
 
-- [Funcionalidades](../../features/institutions/)
-- [API](../../api/institutions.md)
+- [Reglas de negocio](../business-rules.md)
 
 [Volver a la visión general](../overview.md)

@@ -1,6 +1,6 @@
 # Cómo contribuir
 
-Las reglas de arquitectura y código están en [specs/](specs/constitution.md). Aquí está el flujo de trabajo.
+Las reglas de arquitectura y código están en [specs/](../specs/constitution.md). Aquí está el flujo de trabajo.
 
 ## Ramas
 

@@ -2,7 +2,7 @@
 
 > Rama documentada: `feature/mvp-pendientes` · Commit: `1fb824f59b169f6f4a853d5e63c681632dc1bb45`
 
-El comportamiento de cada funcionalidad está en `docs/features/`.
+Las reglas de cada funcionalidad están en [reglas de negocio](../business/business-rules.md) y sus requisitos en `specs/features/`.
 
 ## Infraestructura compartida
 
