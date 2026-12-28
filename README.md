@@ -40,6 +40,8 @@ docker compose up --build --watch
 
 Los valores de `.env.example` son públicos: sirven solo en tu máquina. En un despliegue genera los tuyos; `BETTER_AUTH_SECRET` y `COOKIE_SECRET` necesitan 32 caracteres o más. Al arrancar se aplican las migraciones de `public` y de cada IES, sin crear cuentas ni datos de demostración.
 
+**Después de un `git pull`:** `docker compose up` reconstruye las imágenes, así que aplica las migraciones nuevas. Con `--watch` activo, un cambio en `app/prisma/` reconstruye y reinicia los servicios solo. Sin Docker para la API, repite `npm ci`, `npm run db:migrate` y `npm run db:migrate:tenants`.
+
 **Sin Docker para la API** (desde `app/`, con `DATABASE_URL` en `.env`):
 
 ```sh

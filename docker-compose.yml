@@ -17,6 +17,9 @@ x-redis: &redis
 
 services:
   api:
+    # The migrations are copied into the image: build on every `up`, so a
+    # pull is never run with the previous ones (cached layers keep it fast).
+    pull_policy: build
     # Reaps child processes and forwards SIGTERM to Node, which runs as PID 1.
     init: true
     volumes:
@@ -39,6 +42,9 @@ services:
             - generated/
         - action: rebuild
           path: ./app/package-lock.json
+        # Migrations and schemas live inside the image.
+        - action: rebuild
+          path: ./app/prisma
     command:
       - sh
       - -ec
@@ -103,6 +109,7 @@ services:
 
   # Background jobs: risk, reports, alerts. It takes them from redis-security.
   worker:
+    pull_policy: build
     init: true
     build:
       context: ./app
@@ -119,6 +126,9 @@ services:
             - generated/
         - action: rebuild
           path: ./app/package-lock.json
+        # Migrations and schemas live inside the image.
+        - action: rebuild
+          path: ./app/prisma
     command:
       - sh
       - -ec
@@ -167,10 +177,15 @@ services:
   # Creates the schema of an IES registered while the stack runs (ADR-004: the
   # API never runs DDL).
   tenant-migrator:
+    pull_policy: build
     build:
       context: ./app
       dockerfile: Dockerfile
       target: migrate
+    develop:
+      watch:
+        - action: rebuild
+          path: ./app/prisma
     command:
       - sh
       - -ec
