@@ -15,7 +15,7 @@
    - `AcademicTrackingModule`: método idempotente `createForPromotion` sobre `TrackingRecordsService` (soporte opcional de transacción activa y modelo asignado).
 3. **Módulo `PromotionsModule` (`src/modules/promotions/`):**
    - Reglas puras determinísticas (`rules/promotion-evaluator.rules.ts`).
-   - Contrato `PromotionDao`, mapeadores de fila (`dao/promotion-row.ts`) e implementación Prisma multi-tenant (`dao/prisma-promotion.dao.ts`) con bloqueo `FOR UPDATE`, consultas `UNION ALL` seguras sobre esquemas IES existentes y lectura de `public.v_promotions`.
+   - Contratos `PromotionEvaluationDao`, `PromotionExceptionDao` y `PromotionDao`, mapeadores de fila (`dao/promotion-row.ts`) e implementaciones Prisma multi-tenant (`dao/prisma-promotion*.dao.ts`) con bloqueo `FOR UPDATE`, consultas `UNION ALL` seguras sobre esquemas IES existentes y lectura de `public.v_promotions`.
    - Esquemas Zod `z.strictObject` (`schemas/`), DTOs de solo tipos (`dto/`), mapeadores puros (`mapper/`), servicios (`PromotionContextService`, `PromotionEvaluationsService`, `PromotionExceptionsService`, `PromotionExecutionService`), listener de eventos (`PromotionEventsListener`) y controlador (`PromotionsController`).
 4. **Esquema y migración (`prisma/tenant/`):**
    - Modelos `PromotionEvaluation` y `PromotionException` con enums `PromotionClassification` y `PromotionExceptionStatus` más migración SQL con llaves foráneas a `public` y restricciones `CHECK`.

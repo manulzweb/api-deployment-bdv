@@ -170,7 +170,7 @@ Primero las reglas que cruzan varios dominios y después las de cada uno.
 - **BR-TRK-029** Cerrar/devolver no dependen del plazo de notas; solo de que el periodo no esté cerrado (global en la aplicación; también por IES en BD) ([`close`](../../app/src/modules/academic-tracking/services/tracking-workflow.service.ts#L77)).
 - **BR-TRK-030** Alcance: GLOBAL ve todo; operador su IES; estudiante sus propias fichas. Fuera de alcance: 404 en recursos, lista vacía en el listado ([`access.policy.ts`](../../app/src/common/guards/access.policy.ts)).
 - **BR-TRK-031** Cada mutación de ficha, nota e inglés se audita en su transacción ([`prisma-audit-logger.ts`](../../app/src/database/prisma-audit-logger.ts)).
-- **BR-TRK-032** Escrituras sobre una misma ficha serializadas con bloqueo de fila ([DAO L138](../../app/src/modules/academic-tracking/dao/prisma-tracking-record.dao.ts#L138)).
+- **BR-TRK-032** Escrituras sobre una misma ficha serializadas con bloqueo de fila ([DAO L95](../../app/src/modules/academic-tracking/dao/prisma-tracking-record.dao.ts#L95)).
 
 ## Calificación y promoción
 
@@ -198,13 +198,13 @@ Primero las reglas que cruzan varios dominios y después las de cada uno.
 - **BR-GRP-022** Seguimientos sin notas pasan a la nueva versión; la asignación por programa prevalece (`prisma-grading-model-assignment.dao.ts:44`).
 - **BR-GRP-023** La primera asignación activa una IES `DRAFT` ([`ies.service.ts`](../../app/src/modules/ies/ies.service.ts#L126)).
 - **BR-GRP-024** Periodo cerrado global o para la IES (`promotion-context.service.ts:185`).
-- **BR-GRP-025** Solo beneficiarios `ACTIVE` (`prisma-promotion.dao.ts:93`).
+- **BR-GRP-025** Solo beneficiarios `ACTIVE` (`prisma-promotion-evaluation.dao.ts:63`).
 - **BR-GRP-026** Seguimiento `CLOSED` obligatorio (`promotion-evaluator.rules.ts:241`).
 - **BR-GRP-027** Reglas del modelo sustituyen a las globales (`:263`).
 - **BR-GRP-028** Sin reglas decide `academicStatus` (`:165`).
 - **BR-GRP-029** Bloqueante → no elegible; informativa o `AT_RISK` → decisión (`:274`).
 - **BR-GRP-030** Los ya promovidos no se reevalúan (`promotion-evaluations.service.ts:220`).
-- **BR-GRP-031** La reevaluación conserva el ajuste manual (`prisma-promotion.dao.ts:207`).
+- **BR-GRP-031** La reevaluación conserva el ajuste manual (`prisma-promotion-evaluation.dao.ts:177`).
 - **BR-GRP-032** Ajuste con motivo y solo antes de ejecutar (`promotion-evaluator.rules.ts:318`).
 - **BR-GRP-033** Un no elegible calculado no se ajusta: requiere excepción (`promotion-evaluations.service.ts:129`).
 - **BR-GRP-034** No procede para elegibles ni tras ejecutar, y es única (`promotion-evaluator.rules.ts:335`).
@@ -216,7 +216,7 @@ Primero las reglas que cruzan varios dominios y después las de cada uno.
 - **BR-GRP-040** Una promoción por beneficiario y periodo (`promotion-execution.service.ts:129`; índice único).
 - **BR-GRP-041** Destino explícito distinto, `OPEN` y no cerrado para la IES (`promotion-context.service.ts:237`).
 - **BR-GRP-042** Seguimiento siguiente solo para no graduados (`promotion-execution.service.ts:226`).
-- **BR-GRP-043** Toda `NOT_PROMOTED` abre alerta y plan de mejora con el mismo identificador ([`improvement.dao.ts`](../../app/src/modules/promotions/dao/improvement.dao.ts#L7), `prisma-promotion.dao.ts:470`).
+- **BR-GRP-043** Toda `NOT_PROMOTED` abre alerta y plan de mejora con el mismo identificador ([`improvement.dao.ts`](../../app/src/modules/promotions/dao/improvement.dao.ts#L7), `prisma-promotion.dao.ts:67`).
 - **BR-GRP-044** Cada promoción recalcula el riesgo (`promotions.module.ts:41`).
 - **BR-GRP-045** El estudiante solo ve sus promociones (`promotion-context.service.ts:64`).
 - **BR-GRP-046** El cierre de periodo genera evaluaciones en segundo plano ([`promotion-events.listener.ts`](../../app/src/modules/promotions/listeners/promotion-events.listener.ts)).
