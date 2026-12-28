@@ -1,7 +1,6 @@
-import { CondonationPlanStatus, Role } from '../../../common/enums/index.js';
+import { Role } from '../../../common/enums/index.js';
 import {
   ConflictException,
-  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -36,6 +35,10 @@ import {
   totalCommittedHours,
 } from '../rules/plan-content.rules.js';
 import { assertPlanEditable } from '../rules/plan-status.rules.js';
+import {
+  asSeenByStudent,
+  statusesSeenByStudent,
+} from '../rules/plan-visibility.rules.js';
 import { PlanAccessService } from './plan-access.service.js';
 
 export const PLAN_AUDIT_ENTITY = 'condonation_plan';
@@ -117,22 +120,32 @@ export class CondonationPlansService {
 
   /** Lists the plans of the user's scope; client filters only narrow it. */
   async findAll(
-    { page, limit, ...filters }: PlanQueryDto,
+    { page, limit, status, ...filters }: PlanQueryDto,
     user: AuthUser,
   ): Promise<Page<CondonationPlan>> {
     const scoped = this.restrictToScope(filters, user);
     if (!scoped) return toPage([], 0, { page, limit });
+    const isStudent = user.role === Role.STUDENT;
+    if (status) {
+      scoped.statuses = isStudent ? statusesSeenByStudent(status) : [status];
+    }
+    if (scoped.statuses?.length === 0) return toPage([], 0, { page, limit });
 
     const { data, total } = await this.plans.findAll(scoped, { page, limit });
-    return toPage(data, total, { page, limit });
+    return toPage(isStudent ? data.map(asSeenByStudent) : data, total, {
+      page,
+      limit,
+    });
   }
 
   /** A plan with its activities and its consolidated hours. */
   findOne(id: string, user: AuthUser): Promise<CondonationPlanDetail> {
-    return this.access.withPlan(id, user, async (plan) => plan);
+    return this.access.withPlan(id, user, async (plan) =>
+      user.role === Role.STUDENT ? asSeenByStudent(plan) : plan,
+    );
   }
 
-  /** Corrects a DRAFT or REJECTED plan; `activities` replaces the list. */
+  /** Corrects a draft or a rejected plan; `activities` replaces the list. */
   update(
     id: string,
     dto: UpdatePlanDto,
@@ -140,13 +153,6 @@ export class CondonationPlansService {
   ): Promise<CondonationPlanDetail> {
     return this.access.withPlan(id, user, async (plan, at) => {
       assertPlanEditable(plan.status);
-      if (
-        plan.status === CondonationPlanStatus.REJECTED &&
-        user.role !== Role.IES_OPERATOR
-      )
-        throw new ForbiddenException(
-          'Only the institution operator can correct a rejected plan.',
-        );
       const content = await this.buildContent({
         ...planContentOf(plan),
         ...dto,

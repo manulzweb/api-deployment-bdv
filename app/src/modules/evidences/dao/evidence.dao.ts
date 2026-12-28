@@ -23,8 +23,15 @@ export abstract class EvidenceDao {
     userId: string,
     tx: Transaction,
   ): Promise<Evidence | null>;
-  /** Inserts the evidence inside a transaction on the schema of its IES. */
-  abstract create(data: NewEvidence, tx: Transaction): Promise<Evidence>;
+  /**
+   * Inserts the evidence inside a transaction on the schema of its IES. A
+   * student may add files to a plan in fewer statuses than the staff.
+   */
+  abstract create(
+    data: NewEvidence,
+    tx: Transaction,
+    byStudent?: boolean,
+  ): Promise<Evidence>;
   abstract findById(iesId: string, id: string): Promise<Evidence | null>;
   /** One page of the evidences of a beneficiary, the newest first. */
   abstract findAll(

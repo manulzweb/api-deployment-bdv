@@ -40,10 +40,18 @@ import type {
 } from './dto/closure.dto.js';
 import type { EvaluatePlanDto } from './dto/evaluate-plan.dto.js';
 import type { PlanDetailResponseDto } from './dto/plan-response.dto.js';
+import type {
+  ReturnPlanDto,
+  SubmitCorrectionDto,
+} from './dto/return-plan.dto.js';
 import type { ReviewPlanDto } from './dto/review-plan.dto.js';
 import { CondonationPlanMapper } from './mapper/condonation-plan.mapper.js';
 import { evaluatePlanSchema } from './schemas/evaluate-plan.schema.js';
 import { planDetailResponseSchema } from './schemas/plan-response.schema.js';
+import {
+  returnPlanSchema,
+  submitCorrectionSchema,
+} from './schemas/return-plan.schema.js';
 import { reviewPlanSchema } from './schemas/review-plan.schema.js';
 import { PlanWorkflowService } from './services/plan-workflow.service.js';
 
@@ -151,7 +159,7 @@ export class PlanWorkflowController {
   @ApiOperation({
     summary: 'Send a condonation plan to review',
     description:
-      'DRAFT or REJECTED to IN_REVIEW. Locks the plan and keeps an immutable snapshot as a new version; after a rejection the version number goes up by one. 409 when the dates overlap another active plan.',
+      'DRAFT, REJECTED, RETURNED or CORRECTED to IN_REVIEW. Locks the plan and keeps an immutable snapshot as a new version; after a rejection the version number goes up by one. 409 when the dates overlap another active plan.',
   })
   @ApiOkResponse({
     description: 'The plan in review.',
@@ -184,6 +192,52 @@ export class PlanWorkflowController {
   ): Promise<PlanDetailResponseDto> {
     return CondonationPlanMapper.toDetail(
       await this.workflow.review(id, dto, user),
+    );
+  }
+
+  @Post(':id/return')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(Permission.PLAN_EDIT)
+  @ApiOperation({
+    summary: 'Return a rejected condonation plan to its student',
+    description:
+      'REJECTED or CORRECTED to RETURNED. The observations tell the student what to correct; until then the student does not see the rejection.',
+  })
+  @ApiOkResponse({
+    description: 'The returned plan.',
+    standardSchema: planDetailResponseSchema,
+  })
+  @ApiBadRequestResponse({ description: 'A return without observations.' })
+  async returnToStudent(
+    @Param('id', { schema: identifierSchema }) id: string,
+    @Body({ schema: returnPlanSchema }) dto: ReturnPlanDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<PlanDetailResponseDto> {
+    return CondonationPlanMapper.toDetail(
+      await this.workflow.returnToStudent(id, dto, user),
+    );
+  }
+
+  @Post(':id/submit-correction')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(Permission.PLAN_ACTIVITIES_RECORD)
+  @ApiOperation({
+    summary: 'Submit the correction of a returned condonation plan',
+    description:
+      'RETURNED to CORRECTED, by the student of the plan. The operator checks it before sending the plan to review again.',
+  })
+  @ApiOkResponse({
+    description: 'The corrected plan.',
+    standardSchema: planDetailResponseSchema,
+  })
+  @ApiBadRequestResponse({ description: 'A correction without an answer.' })
+  async submitCorrection(
+    @Param('id', { schema: identifierSchema }) id: string,
+    @Body({ schema: submitCorrectionSchema }) dto: SubmitCorrectionDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<PlanDetailResponseDto> {
+    return CondonationPlanMapper.toDetail(
+      await this.workflow.submitCorrection(id, dto, user),
     );
   }
 

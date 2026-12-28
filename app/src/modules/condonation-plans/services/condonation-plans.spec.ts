@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
 import { AuthorizationModule } from '@nestjs/authorization';
@@ -152,8 +153,7 @@ describe('Condonation plans (HU-15)', () => {
       ]);
     });
 
-    it('lets a student create its own plan and hides the others with a 404', async () => {
-      await expect(plans.create(planDto(), student)).resolves.toBeDefined();
+    it('hides the other beneficiaries from a student with a 404', async () => {
       await expect(
         plans.create(planDto({ beneficiaryId: 'student-2' }), student),
       ).rejects.toThrow(NotFoundException);
@@ -353,6 +353,97 @@ describe('Condonation plans (HU-15)', () => {
       await expect(workflow.submitReport(plan.id, operator)).rejects.toThrow(
         ConflictException,
       );
+    });
+  });
+
+  describe('return to the student', () => {
+    const rejectedPlan = async () => {
+      const plan = await plans.create(planDto(), operator);
+      await workflow.submit(plan.id, operator);
+      return workflow.review(
+        plan.id,
+        { decision: PlanReviewDecision.REJECT, observations: 'Bad file.' },
+        adminUser,
+      );
+    };
+    const statusFor = async (status: Status) =>
+      (await plans.findAll({ page: 1, limit: 20, status }, student)).meta.total;
+
+    it('hides the rejection from the student until the operator returns it', async () => {
+      const { id } = await rejectedPlan();
+
+      const hidden = {
+        status: Status.IN_REVIEW,
+        reviewNotes: null,
+        rejectionCount: 0,
+      };
+      expect(await plans.findOne(id, student)).toMatchObject(hidden);
+      const list = await plans.findAll({ page: 1, limit: 20 }, student);
+      expect(list.data).toMatchObject([hidden]);
+      expect(await statusFor(Status.IN_REVIEW)).toBe(1);
+      expect(await statusFor(Status.REJECTED)).toBe(0);
+      expect(await plans.findOne(id, operator)).toMatchObject({
+        status: Status.REJECTED,
+        reviewNotes: 'Bad file.',
+      });
+
+      await workflow.returnToStudent(
+        id,
+        { observations: 'Upload the signed file.' },
+        operator,
+      );
+      expect(await plans.findOne(id, student)).toMatchObject({
+        status: Status.RETURNED,
+        reviewNotes: 'Upload the signed file.',
+      });
+    });
+
+    it('goes back to the operator, who returns it again or sends it to review', async () => {
+      const { id } = await rejectedPlan();
+      const note = { observations: 'Upload the signed file.' };
+      await workflow.returnToStudent(id, note, operator);
+      await expect(
+        workflow.submitCorrection(id, note, operator),
+      ).rejects.toThrow(ForbiddenException);
+
+      const corrected = await workflow.submitCorrection(
+        id,
+        { observations: 'Uploaded.' },
+        student,
+      );
+      expect(corrected).toMatchObject({
+        status: Status.CORRECTED,
+        reviewNotes: 'Uploaded.',
+      });
+      await expect(
+        workflow.submitCorrection(id, note, student),
+      ).rejects.toThrow(ConflictException);
+
+      await workflow.returnToStudent(id, note, operator);
+      await workflow.submitCorrection(id, note, student);
+      expect(await workflow.submit(id, operator)).toMatchObject({
+        status: Status.IN_REVIEW,
+        version: 2,
+        rejectionCount: 1,
+        reviewNotes: null,
+      });
+    });
+
+    it('lets the operator correct and send a plan the student never answered', async () => {
+      const { id } = await rejectedPlan();
+      await workflow.returnToStudent(id, { observations: 'Fix it.' }, operator);
+
+      await plans.update(id, { endDate: '2026-12-15' }, operator);
+      expect((await workflow.submit(id, operator)).status).toBe(
+        Status.IN_REVIEW,
+      );
+    });
+
+    it('refuses to return a plan that was not rejected with a 409', async () => {
+      const plan = await plans.create(planDto(), operator);
+      await expect(
+        workflow.returnToStudent(plan.id, { observations: 'x' }, operator),
+      ).rejects.toThrow(ConflictException);
     });
   });
 

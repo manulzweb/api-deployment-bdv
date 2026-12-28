@@ -57,8 +57,8 @@ export class CondonationPlansController {
   constructor(private readonly plans: CondonationPlansService) {}
 
   @Post()
-  // F9 step 1: the operator or the student creates it (section 11 matrix).
-  @RequirePermission(Permission.PLAN_EDIT, Permission.PLAN_ACTIVITIES_RECORD)
+  // F9 step 1: only the operator creates it; the student completes it.
+  @RequirePermission(Permission.PLAN_EDIT)
   @ApiOperation({
     summary: 'Create a condonation plan',
     description:
@@ -91,7 +91,7 @@ export class CondonationPlansController {
   @ApiOperation({
     summary: 'List condonation plans',
     description:
-      'Plans of the user scope, newest first. An IES_OPERATOR gets the plans of its IES and a STUDENT only its own.',
+      'Plans of the user scope, newest first. An IES_OPERATOR gets the plans of its IES and a STUDENT only its own; to a STUDENT a REJECTED plan reads IN_REVIEW until the operator returns it.',
   })
   @ApiOkResponse({
     description: 'One page of plans.',
@@ -129,11 +129,11 @@ export class CondonationPlansController {
   }
 
   @Patch(':id')
-  @RequirePermission(Permission.PLAN_EDIT, Permission.PLAN_ACTIVITIES_RECORD)
+  @RequirePermission(Permission.PLAN_EDIT)
   @ApiOperation({
     summary: 'Correct a condonation plan',
     description:
-      'Edits a DRAFT or REJECTED plan. `activities`, when present, replaces the whole list. At least one field is required.',
+      'Edits a DRAFT, REJECTED, RETURNED or CORRECTED plan. `activities`, when present, replaces the whole list. At least one field is required.',
   })
   @ApiOkResponse({
     description: 'The corrected plan.',

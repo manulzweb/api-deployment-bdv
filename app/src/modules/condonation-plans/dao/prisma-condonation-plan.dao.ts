@@ -168,7 +168,7 @@ export class PrismaCondonationPlanDao extends CondonationPlanDao {
   ): Promise<CondonationPlanDetail> {
     const client = tenantClient(at);
     if (replaceActivities) {
-      // Only DRAFT and REJECTED plans are edited, and they have no executions.
+      // Only plans that were never approved are edited, and they have no executions.
       await client.planActivity.deleteMany({ where: { planId: id } });
     }
     const row = await client.condonationPlan.update({
@@ -256,16 +256,18 @@ async function withTotals(
 
 /** Builds the parameterized filter of the consolidated view. */
 function toWhere(filter: PlanFilter): Prisma.Sql {
-  const columns: Array<[keyof PlanFilter, string]> = [
+  const columns: Array<[Exclude<keyof PlanFilter, 'statuses'>, string]> = [
     ['beneficiaryId', 'beneficiary_id'],
     ['iesId', 'ies_id'],
     ['periodId', 'period_id'],
-    ['status', 'status'],
     ['year', 'year'],
   ];
   const conditions = columns
     .filter(([key]) => filter[key] !== undefined)
     .map(([key, column]) => Prisma.sql`${Prisma.raw(column)} = ${filter[key]}`);
+  if (filter.statuses) {
+    conditions.push(Prisma.sql`status IN (${Prisma.join(filter.statuses)})`);
+  }
   return conditions.length
     ? Prisma.sql`WHERE ${Prisma.join(conditions, ' AND ')}`
     : Prisma.empty;

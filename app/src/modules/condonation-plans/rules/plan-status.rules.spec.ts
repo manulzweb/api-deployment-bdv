@@ -19,6 +19,11 @@ describe('plan status rules (F9)', () => {
     [Status.IN_REVIEW, Status.APPROVED],
     [Status.IN_REVIEW, Status.REJECTED],
     [Status.REJECTED, Status.IN_REVIEW],
+    [Status.REJECTED, Status.RETURNED],
+    [Status.RETURNED, Status.CORRECTED],
+    [Status.RETURNED, Status.IN_REVIEW],
+    [Status.CORRECTED, Status.RETURNED],
+    [Status.CORRECTED, Status.IN_REVIEW],
     [Status.APPROVED, Status.IN_PROGRESS],
     [Status.IN_PROGRESS, Status.REPORT_SUBMITTED],
     [Status.REPORT_SUBMITTED, Status.COMPLETED],
@@ -36,6 +41,9 @@ describe('plan status rules (F9)', () => {
     [Status.DRAFT, Status.APPROVED],
     [Status.IN_REVIEW, Status.IN_PROGRESS],
     [Status.REJECTED, Status.APPROVED],
+    [Status.REJECTED, Status.CORRECTED],
+    [Status.IN_REVIEW, Status.RETURNED],
+    [Status.CORRECTED, Status.APPROVED],
     [Status.APPROVED, Status.REPORT_SUBMITTED],
     [Status.IN_PROGRESS, Status.COMPLETED],
     [Status.COMPLETED, Status.IN_PROGRESS],
@@ -47,9 +55,11 @@ describe('plan status rules (F9)', () => {
     expect(() => assertPlanTransition(from, to)).toThrow(ConflictException);
   });
 
-  it('locks the general data outside DRAFT and REJECTED', () => {
+  it('locks the general data outside the draft and the correction', () => {
     expect(isPlanLocked(Status.DRAFT)).toBe(false);
     expect(isPlanLocked(Status.REJECTED)).toBe(false);
+    expect(isPlanLocked(Status.RETURNED)).toBe(false);
+    expect(isPlanLocked(Status.CORRECTED)).toBe(false);
     for (const status of [
       Status.IN_REVIEW,
       Status.APPROVED,

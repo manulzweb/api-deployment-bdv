@@ -8,19 +8,36 @@ import { CondonationPlanStatus as Status } from '../../../common/enums/index.js'
 const EVIDENCE_PLAN_STATUSES: readonly Status[] = [
   Status.DRAFT,
   Status.REJECTED,
+  Status.RETURNED,
+  Status.CORRECTED,
   Status.APPROVED,
   Status.IN_PROGRESS,
 ];
 
-export function planAcceptsEvidence(status: Status): boolean {
+/** While the operator holds a rejected plan, its student cannot add files. */
+const OPERATOR_TURN: readonly Status[] = [Status.REJECTED, Status.CORRECTED];
+
+export function planAcceptsEvidence(
+  status: Status,
+  byStudent = false,
+): boolean {
+  if (byStudent && OPERATOR_TURN.includes(status)) return false;
   return EVIDENCE_PLAN_STATUSES.includes(status);
 }
 
 /** Throws 409 when the plan is locked for new evidences. */
-export function assertPlanAcceptsEvidence(status: Status): void {
-  if (!planAcceptsEvidence(status)) {
+export function assertPlanAcceptsEvidence(
+  status: Status,
+  byStudent = false,
+): void {
+  if (planAcceptsEvidence(status, byStudent)) return;
+  // The status is left out for a student, who must not learn of a rejection.
+  if (byStudent) {
     throw new ConflictException(
-      `A condonation plan in ${status} does not accept evidences; only DRAFT, REJECTED, APPROVED and IN_PROGRESS plans do.`,
+      'The condonation plan does not accept evidences now.',
     );
   }
+  throw new ConflictException(
+    `A condonation plan in ${status} does not accept evidences; only DRAFT, REJECTED, RETURNED, CORRECTED, APPROVED and IN_PROGRESS plans do.`,
+  );
 }

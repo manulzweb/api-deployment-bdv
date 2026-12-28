@@ -177,3 +177,17 @@ Existentes: `condonation-plans.spec.ts`, `plan-status.rules.spec.ts`, `plan-inpu
 | Tabla de transiciones | [`plan-status.rules.ts:16`](../../../app/src/modules/condonation-plans/rules/plan-status.rules.ts#L16)                     | `TRANSITIONS`                | línea 16  |
 | Compare-and-set       | [`prisma-condonation-plan.dao.ts:187`](../../../app/src/modules/condonation-plans/dao/prisma-condonation-plan.dao.ts#L187) | `changeStatus`               | línea 187 |
 | Resultado en versión  | [`prisma-plan-version.dao.ts:34`](../../../app/src/modules/condonation-plans/dao/prisma-plan-version.dao.ts#L34)           | `recordOutcome`              | línea 34  |
+
+## Devolución al estudiante
+
+El operador es el intermediario entre la Secretaría y el estudiante. Un plan `REJECTED` se muestra al estudiante como `IN_REVIEW`, sin observaciones, hasta que el operador lo devuelve.
+
+### POST /api/v1/condonation-plans/{id}/return
+
+`IES_OPERATOR`. Cuerpo `{ observations }` (obligatorio). `REJECTED` o `CORRECTED` -> `RETURNED`. La nota reemplaza a `reviewNotes`; el comentario de la Secretaría se conserva en la versión revisada.
+
+### POST /api/v1/condonation-plans/{id}/submit-correction
+
+`STUDENT`. Cuerpo `{ observations }` (obligatorio). `RETURNED` -> `CORRECTED`. El operador revisa la respuesta y reenvía el plan a revisión o lo devuelve otra vez.
+
+Desde `RETURNED` el operador también puede corregir y reenviar el plan, por si el estudiante no responde. Al reenviarlo sube `version` y se limpian las notas entre operador y estudiante.
