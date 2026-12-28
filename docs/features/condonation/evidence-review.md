@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- Casos de uso: [UC-137](../../use-cases/condonation/UC-137-review-evidence.md)
 - Nombre: Revisión de evidencias
 - Dominio: condonation
 - Estado: Implementado
@@ -99,47 +98,6 @@ Riesgos:
 ## Persistencia
 
 `evidences` (CHECK: REJECTED exige `review_comment`) y `audit_logs`. El filtro por `status=PENDING` evita dos decisiones concurrentes.
-
-## Diagramas
-
-### Casos de uso
-
-```mermaid
-flowchart LR
-  R["ADMIN o SUPERVISOR"] --> U(("UC-137 Revisar evidencia"))
-```
-
-### Secuencia
-
-```mermaid
-sequenceDiagram
-  participant R as Revisor
-  participant S as EvidencesService
-  participant D as PostgreSQL
-  R->>S: PATCH review
-  S->>D: beneficiario
-  S->>D: update si PENDING y auditoria
-  S-->>R: 200
-```
-
-### Actividad
-
-```mermaid
-flowchart TD
-  A["Revisar"] --> B{"Body válido"}
-  B -- no --> X["400"]
-  B -- sí --> C{"PENDING del beneficiario"}
-  C -- no --> Y["404"]
-  C -- sí --> D["Actualizar y auditar"] --> E["200"]
-```
-
-### Estados
-
-```mermaid
-stateDiagram-v2
-  PENDING --> ACCEPTED
-  PENDING --> REJECTED
-```
 
 ## Pruebas
 

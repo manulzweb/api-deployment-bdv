@@ -4,15 +4,14 @@
 
 PostgreSQL con Prisma 7 (`@prisma/adapter-pg` sobre `pg`). Multi-tenant por esquema: `public` compartido y un esquema `ies_*` por institución.
 
-| Documento                                        | Contenido                                                                                                              |
-| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| [data-model.md](data-model.md)                   | Motor, multi-tenancy, relaciones lógicas, restricciones, triggers, vistas, índices, divergencias Prisma/SQL, seguridad |
-| [entities.md](entities.md)                       | Cada tabla: propósito, ciclo de vida y código que la usa                                                               |
-| [data-dictionary.md](data-dictionary.md)         | Todas las tablas y columnas, índices y CHECK                                                                           |
-| [migrations.md](migrations.md)                   | Historial, despliegue, job de inquilinos y semillas                                                                    |
-| [transactions.md](transactions.md)               | Transacciones, bloqueos, idempotencia y concurrencia                                                                   |
-| [ER `public`](../diagrams/database/er-public.md) | Diagramas del esquema compartido                                                                                       |
-| [ER `ies_*`](../diagrams/database/er-tenant.md)  | Diagramas de los esquemas de IES                                                                                       |
+| Documento                                                                             | Contenido                                                                                                              |
+| ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| [data-model.md](data-model.md)                                                        | Motor, multi-tenancy, relaciones lógicas, restricciones, triggers, vistas, índices, divergencias Prisma/SQL, seguridad |
+| [entities.md](entities.md)                                                            | Cada tabla: propósito, ciclo de vida y código que la usa                                                               |
+| [data-dictionary.md](data-dictionary.md)                                              | Todas las tablas y columnas, índices y CHECK                                                                           |
+| [migrations.md](migrations.md)                                                        | Historial, despliegue, job de inquilinos y semillas                                                                    |
+| [transactions.md](transactions.md)                                                    | Transacciones, bloqueos, idempotencia y concurrencia                                                                   |
+| [Entidades principales](../diagrams/tecnico/tenants-y-datos.md#entidades-principales) | Diagrama resumido de `public` e `ies_*`                                                                                |
 
 ## Cifras
 

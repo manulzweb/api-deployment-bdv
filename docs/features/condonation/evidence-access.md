@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- Casos de uso: [UC-134](../../use-cases/condonation/UC-134-list-evidences.md), [UC-135](../../use-cases/condonation/UC-135-get-evidence.md), [UC-136](../../use-cases/condonation/UC-136-download-evidence-file.md)
 - Nombre: Consulta y descarga de evidencias
 - Dominio: condonation
 - Estado: Implementado
@@ -127,46 +126,6 @@ Riesgos:
 ## Persistencia
 
 Lecturas de `evidences` (esquema IES) y del disco; escritura de auditoría en la descarga.
-
-## Diagramas
-
-### Casos de uso
-
-```mermaid
-flowchart LR
-  R["Roles con acceso"] --> A(("UC-134 Listar"))
-  R --> B(("UC-135 Consultar"))
-  R --> C(("UC-136 Descargar"))
-```
-
-### Secuencia
-
-```mermaid
-sequenceDiagram
-  participant C as Cliente
-  participant S as EvidencesService
-  participant D as PostgreSQL
-  participant F as Almacenamiento
-  C->>S: GET file
-  S->>D: beneficiario y evidencia
-  S->>F: open y leer
-  S->>S: comparar SHA-256
-  S->>D: auditoria EVIDENCE_DOWNLOAD
-  S-->>C: 200 adjunto
-```
-
-### Actividad
-
-```mermaid
-flowchart TD
-  A["Descarga"] --> B{"Evidencia del beneficiario en alcance"}
-  B -- no --> X["404"]
-  B -- sí --> C{"Archivo presente"}
-  C -- no --> X
-  C -- sí --> D{"Hash igual"}
-  D -- no --> Y["500"]
-  D -- sí --> E["Auditar y enviar"]
-```
 
 ## Pruebas
 

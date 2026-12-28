@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- Casos de uso: [UC-121](../../use-cases/condonation/UC-121-create-condonation-plan.md), [UC-122](../../use-cases/condonation/UC-122-correct-condonation-plan.md), [UC-123](../../use-cases/condonation/UC-123-list-condonation-plans.md), [UC-124](../../use-cases/condonation/UC-124-get-condonation-plan.md), [UC-125](../../use-cases/condonation/UC-125-list-plan-versions.md)
 - Nombre: Propuesta y consulta de planes de condonación
 - Dominio: condonation
 - Estado: Implementado
@@ -185,65 +184,6 @@ Riesgos:
 ## Persistencia
 
 Esquema por IES: `condonation_plans`, `plan_activities`, `condonation_plan_versions`; lecturas de `activity_executions` y `evidences` para totales; `public.v_condonation_plans`, `public.beneficiary_index`, `public.activity_catalog`. CHECK de fechas (`end >= start`), duración > 0, aprobación y semáforo. Concurrencia: lock asesor por beneficiario solo en creación y envío; PATCH no lo usa (F-CON-04).
-
-## Diagramas
-
-### Casos de uso
-
-```mermaid
-flowchart LR
-  O["IES_OPERATOR o STUDENT"] --> A(("UC-121 Crear"))
-  O --> B(("UC-122 Corregir"))
-  R["Todos los roles"] --> C(("UC-123 Listar"))
-  R --> D(("UC-124 Detalle"))
-  S["ADMIN, SUPERVISOR, IES_OPERATOR"] --> E(("UC-125 Versiones"))
-```
-
-### Secuencia (crear)
-
-```mermaid
-sequenceDiagram
-  participant C as Cliente
-  participant A as API
-  participant S as PlansService
-  participant D as PostgreSQL
-  C->>A: POST condonation-plans
-  A->>A: CSRF, JWT, permiso, Zod
-  A->>S: create
-  S->>D: IES del beneficiario
-  S->>S: alcance, fechas, periodo, catalogo
-  S->>D: BEGIN y lock asesor
-  S->>D: condonado y solapamiento
-  S->>D: insert plan, actividades y auditoria
-  D-->>S: COMMIT
-  A-->>C: 201 con Location
-```
-
-### Actividad (corregir)
-
-```mermaid
-flowchart TD
-  A["PATCH"] --> B{"Plan en alcance"}
-  B -- no --> X["404"]
-  B -- sí --> C{"DRAFT o REJECTED"}
-  C -- no --> Y["409"]
-  C -- sí --> D{"REJECTED y rol distinto de IES_OPERATOR"}
-  D -- sí --> Z["403"]
-  D -- no --> E{"Contenido válido"}
-  E -- no --> W["400 o 404"]
-  E -- sí --> F["Actualizar y auditar"] --> G["200"]
-```
-
-### Estados
-
-```mermaid
-stateDiagram-v2
-  [*] --> DRAFT
-  DRAFT --> IN_REVIEW
-  IN_REVIEW --> REJECTED
-  REJECTED --> IN_REVIEW
-  IN_REVIEW --> APPROVED
-```
 
 ## Pruebas
 

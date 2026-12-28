@@ -4,7 +4,7 @@
 
 ## Identificación
 
-[UC-012](../../use-cases/identity-access/UC-012-send-transactional-email.md) · identity-access (transversal) · Estado: **Implementado** (el enlace de recuperación llega alterado, F-IAM-001).
+identity-access (transversal) · Estado: **Implementado**.
 
 ## Objetivo
 
@@ -72,33 +72,6 @@ Escape HTML y TLS. `describeError` oculta correos, URL y tokens en los logs de q
 ## Persistencia
 
 No aplica: no escribe en la base de datos.
-
-## Diagramas
-
-```mermaid
-flowchart LR
-  S(["Modulos del sistema"]) --> A["UC-012 Enviar correo"]
-```
-
-```mermaid
-sequenceDiagram
-  participant M as Modulo emisor
-  participant S as MailService
-  participant T as SMTP
-  M->>S: send...Email
-  S->>S: escapa y compone
-  S->>T: sendMail
-  T-->>M: resultado
-```
-
-```mermaid
-flowchart TD
-  A["Arranque"] --> B{"Hay host SMTP"}
-  B -- si --> C["Transporte SMTP con TLS"]
-  B -- no --> D{"Produccion"}
-  D -- si --> E["Error de arranque"]
-  D -- no --> F["jsonTransport sin envio"]
-```
 
 ## Pruebas
 

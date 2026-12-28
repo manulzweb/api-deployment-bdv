@@ -4,7 +4,7 @@
 
 ## Identificación
 
-[UC-007](../../use-cases/identity-access/UC-007-create-user.md), [UC-008](../../use-cases/identity-access/UC-008-list-users.md), [UC-009](../../use-cases/identity-access/UC-009-get-user.md), [UC-010](../../use-cases/identity-access/UC-010-update-user.md), [UC-011](../../use-cases/identity-access/UC-011-change-user-status.md) · identity-access · Estado: **Implementado**.
+identity-access · Estado: **Implementado**.
 
 ## Objetivo
 
@@ -50,7 +50,7 @@ Rutas `/api/v1/users`.
 
 ## Flujos alternativos
 
-- El correo de invitación falla: la cuenta se crea igual (201) y se registra el error sin el correo. No hay endpoint de reenvío; el usuario depende de `forgot-password`, cuyo enlace hoy falla (F-IAM-001).
+- El correo de invitación falla: la cuenta se crea igual (201) y se registra el error sin el correo. No hay endpoint de reenvío; el usuario depende de `forgot-password`, cuyo enlace de recuperación funciona.
 - Carrera por el mismo correo: el error de inserción se reinterpreta como 409 ([`insert`](../../../app/src/modules/users/users.service.ts#L139)).
 - `UsersModule` exporta `AccountInvitation`, que también usa el módulo de beneficiarios para las cuentas de estudiante.
 
@@ -172,49 +172,6 @@ Permiso `users:manage`; sin filtro de alcance adicional (solo lo tiene el rol gl
 ## Persistencia
 
 `user`, `session` (borrado), `verification` (invitación), `audit_logs`. Restricciones: `email` único, `studentId` único, `user_status_check`, `user_role_check`, `user_role_scope_check`, FK a `ies` y `beneficiary_index` ([migraciones](../../../app/prisma/migrations)). Concurrencia: `withAdminsLocked` reescribe `status` de los administradores activos para bloquear sus filas. La actualización solo de nombre corre sin bloqueo y reescribe `iesId`: con un cambio de rol simultáneo puede fallar por la restricción (F-IAM-009, potencial).
-
-## Diagramas
-
-```mermaid
-flowchart LR
-  A(["Administrador"]) --> U7["UC-007 Crear"]
-  A --> U8["UC-008 Listar"]
-  A --> U9["UC-009 Consultar"]
-  A --> U10["UC-010 Actualizar"]
-  A --> U11["UC-011 Cambiar estado"]
-```
-
-```mermaid
-sequenceDiagram
-  participant A as Admin
-  participant C as UsersController
-  participant S as UsersService
-  participant D as UsersDao
-  participant I as Invitation
-  A->>C: POST /api/v1/users
-  C->>S: create
-  S->>D: findByEmail y create
-  S->>I: send
-  S-->>C: user
-  C->>C: AuditInterceptor registra
-  C-->>A: 201
-```
-
-```mermaid
-flowchart TD
-  A["Desactivar"] --> B["Bloquear administradores"] --> C{"Es uno mismo"}
-  C -- si --> X["409"]
-  C -- no --> D{"Ya inactivo o ultimo admin"}
-  D -- si --> X
-  D -- no --> E["status INACTIVE"] --> F["Borrar sesiones"] --> G["200"]
-```
-
-```mermaid
-stateDiagram-v2
-  [*] --> ACTIVE : creacion
-  ACTIVE --> INACTIVE : desactivar
-  INACTIVE --> ACTIVE : reactivar
-```
 
 ## Pruebas
 

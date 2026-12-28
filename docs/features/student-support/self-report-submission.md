@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- **Casos de uso:** [UC-103](../../use-cases/student-support/UC-103-check-self-report-availability.md), [UC-104](../../use-cases/student-support/UC-104-submit-self-report.md)
 - **Dominio:** student-support (self-reports)
 - **Estado:** Parcialmente implementado. El flujo está completo, pero depende de puntajes que ninguna API carga (F-STS-001); elegibilidad y periodos admitidos son provisionales en el propio código.
 
@@ -146,51 +145,6 @@ Capas comunes a todos los endpoints: prefijo `/api/v1` ([app.setup.ts](../../../
 ## Persistencia
 
 Esquema de la IES: `self_reports` (único `beneficiary_id, period_id, window_name`; FK a periodo, formulario y becario), `self_report_answers` (único `self_report_id, question_id`; CHECK opción o texto; FK compuesta a opción), [migración](../../../app/prisma/tenant/migrations/20261216100000_self_report_answers/migration.sql). `public.audit_logs`. Todo en una transacción junto con el riesgo. El cierre del periodo por IES no se comprueba (F-STS-003).
-
-## Diagramas
-
-```mermaid
-flowchart LR
-  S["STUDENT"] --> U1(("UC-103 Consultar disponibilidad"))
-  S --> U2(("UC-104 Enviar autorreporte"))
-  U2 --> R["Motor de riesgo"]
-```
-
-```mermaid
-sequenceDiagram
-  actor E as STUDENT
-  participant C as Controller
-  participant S as SelfReportsService
-  participant P as Periodos
-  participant DB as Esquema IES
-  E->>C: POST /self-reports
-  C->>S: submit(user, dto)
-  S->>P: periodos OPEN
-  S->>DB: versión, becario, envío previo
-  S->>DB: BEGIN, insertar, auditar, riesgo, COMMIT
-  S->>S: publicar evento
-  C-->>E: 201
-```
-
-```mermaid
-flowchart TD
-  A["POST"] --> B{"Ventana única abierta"}
-  B -- no --> X["409"]
-  B -- sí --> C{"Versión respondible y vigente"}
-  C -- no --> X
-  C -- sí --> D{"Respuestas válidas"}
-  D -- no --> Y["400"]
-  D -- sí --> E{"Elegible y sin envío"}
-  E -- no --> X
-  E -- sí --> F["Transacción y 201"]
-```
-
-```mermaid
-stateDiagram-v2
-  [*] --> Disponible
-  Disponible --> Enviado: POST valido
-  Enviado --> [*]
-```
 
 ## Pruebas
 

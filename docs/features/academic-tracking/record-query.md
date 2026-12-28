@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- **Casos de uso:** [UC-063](../../use-cases/academic-tracking/UC-063-list-consolidated-tracking.md), [UC-064](../../use-cases/academic-tracking/UC-064-view-tracking-record.md)
 - **Dominio:** academic-tracking · **Estado:** Implementado
 
 ## Objetivo
@@ -173,35 +172,6 @@ Definido en [`tracking-record-response.schema.ts`](../../../app/src/modules/acad
 ## Persistencia
 
 Vistas `public.v_*` (unión de los esquemas IES, enums como texto), `public.grading_model_components`; lectura individual en `tracking_records`, `cutoff_grades`, `english_records`. Sin escrituras ni transacciones; listado y conteo se consultan en paralelo, sin instantánea común.
-
-## Diagramas
-
-```mermaid
-flowchart LR
-  ST["Secretaría, IES o Estudiante"] --> U1(["UC-063 Listar consolidado"])
-  ST --> U2(["UC-064 Consultar ficha"])
-```
-
-```mermaid
-sequenceDiagram
-  actor U as Usuario
-  participant C as Controller
-  participant S as ConsolidatedService
-  participant DB as PostgreSQL
-  U->>C: "GET /api/v1/tracking-records"
-  C->>S: findAll(query, user)
-  S->>S: restringir al alcance
-  S->>DB: SELECT y COUNT sobre vistas
-  S->>DB: notas, inglés y componentes
-  C-->>U: 200 data y meta
-```
-
-```mermaid
-flowchart TD
-  A["Query válida"] --> B{"Filtros compatibles con el alcance"}
-  B -- "no" --> V["200 página vacía"]
-  B -- "sí" --> C["Consultar vistas"] --> D["200"]
-```
 
 ## Pruebas
 

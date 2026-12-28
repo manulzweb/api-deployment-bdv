@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- **Casos de uso:** [UC-100](../../use-cases/student-support/UC-100-browse-question-bank.md), [UC-101](../../use-cases/student-support/UC-101-browse-form-versions.md), [UC-102](../../use-cases/student-support/UC-102-publish-form-version.md)
 - **Dominio:** student-support (self-reports)
 - **Estado:** Parcialmente implementado. Consulta del banco y publicación de versiones funcionan; no hay API para puntajes ni bandas de tendencia (F-STS-001).
 
@@ -137,47 +136,6 @@ Capas comunes a todos los endpoints: prefijo `/api/v1` ([app.setup.ts](../../../
 ## Persistencia
 
 `public.self_report_questions`, `public.self_report_options` (lectura); `public.self_report_forms` (lectura, `updateMany active=false`, `create`); `public.audit_logs`. Restricción única sobre `version`, que resuelve la concurrencia; no hay índice único parcial sobre `active`.
-
-## Diagramas
-
-```mermaid
-flowchart LR
-  A["ADMIN"] --> U1(("UC-100 Consultar banco"))
-  A --> U2(("UC-101 Consultar versiones"))
-  A --> U3(("UC-102 Publicar versión"))
-```
-
-```mermaid
-sequenceDiagram
-  actor A as ADMIN
-  participant C as FormsController
-  participant S as FormsService
-  participant DB as PostgreSQL
-  A->>C: POST /self-report-forms
-  C->>S: createForm(dto, user)
-  S->>DB: leer banco
-  S->>DB: BEGIN, leer activa, desactivar, insertar, auditar, COMMIT
-  S->>DB: releer versión
-  C-->>A: 201 y Location
-```
-
-```mermaid
-flowchart TD
-  A["Recibir questionIds"] --> B{"Existen en el banco"}
-  B -- no --> E["400"]
-  B -- sí --> C{"Condicionales con padre"}
-  C -- no --> E
-  C -- sí --> D["Guardar versión y auditoría"]
-  D --> F{"Número de versión libre"}
-  F -- no --> G["409"]
-  F -- sí --> H["201"]
-```
-
-```mermaid
-stateDiagram-v2
-  [*] --> Activa: publicar
-  Activa --> Inactiva: publicar otra
-```
 
 ## Pruebas
 

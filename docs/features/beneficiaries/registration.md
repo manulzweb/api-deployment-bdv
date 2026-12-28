@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- Casos de uso: [UC-040](../../use-cases/beneficiaries/UC-040-register-beneficiary.md)
 - Nombre: registro individual de un beneficiario · Dominio: beneficiaries · Estado: **Implementado** (persistencia Prisma, [`beneficiaries.module.ts:29-36`](../../../app/src/modules/beneficiaries/beneficiaries.module.ts#L29))
 
 ## Objetivo
@@ -153,50 +152,6 @@ Riesgo: las respuestas 409 permiten a un operador saber si un documento o correo
 - Transacción única sobre el cliente del esquema de la IES; las comprobaciones previas van fuera de ella.
 - Restricciones: índice único de documento en la IES y clave primaria del índice global; `user_email_key`; `CHECK` de semestre, cohorte y teléfono ([`migration.sql:572-574`](../../../app/prisma/tenant/migrations/20261212190000_init/migration.sql#L572)).
 - Concurrencia: los índices únicos deciden las carreras; `FOR SHARE` sobre el programa.
-
-## Diagramas
-
-```mermaid
-flowchart LR
-  A["ADMIN"] --> U40(["UC-040 Registrar beneficiario"])
-  O["IES_OPERATOR"] --> U40
-  U40 -.-> U50(["UC-050 Crear cuenta e invitar"])
-  U50 --> M["Servidor de correo"]
-```
-
-```mermaid
-sequenceDiagram
-  actor U as Usuario
-  participant C as Controller
-  participant S as BeneficiariesService
-  participant DB as PostgreSQL
-  participant Q as ColaInvitaciones
-  U->>C: POST /beneficiaries
-  C->>S: create(dto, user)
-  S->>DB: comprobaciones de alcance, programa, esquema, documento y correo
-  S->>DB: BEGIN y programa FOR SHARE
-  S->>DB: beneficiario e historial
-  S->>DB: usuario STUDENT y auditoria
-  S->>DB: COMMIT
-  S-->>Q: invitar (sin esperar)
-  S-->>C: Beneficiary
-  C-->>U: 201
-```
-
-```mermaid
-flowchart TD
-  A["Petición"] --> B{"Cuerpo válido?"}
-  B -- no --> E400["400"]
-  B -- sí --> C{"IES en alcance y existente, programa válido?"}
-  C -- no --> E404["404, 409 o 400"]
-  C -- sí --> D{"Esquema listo, documento y correo libres?"}
-  D -- no --> E409["409"]
-  D -- sí --> T["Transacción: bloqueo, altas y auditoría"]
-  T -- falla --> R["Rollback"]
-  T -- ok --> I["Encolar invitación y responder 201"]
-```
-
-El ciclo de vida del estado está en [estados](status-lifecycle.md).
 
 ## Pruebas
 

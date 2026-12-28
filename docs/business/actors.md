@@ -31,5 +31,3 @@ Fuente: enum `Role` y matriz de permisos en [`common/enums/index.ts`](../../app/
 | Manejadores de eventos      | Generan fichas al abrir periodos, evalúan promociones al cerrarlos y notifican fechas límite ([`in-process-event-publisher.ts`](../../app/src/common/ports/in-process-event-publisher.ts)). |
 | Migrador de IES             | Proceso aparte que crea y migra el esquema de cada IES (servicio `tenant-migrator` de Docker Compose).                                                                                      |
 | Servidor SMTP               | Entrega invitaciones, recuperación de contraseña y avisos.                                                                                                                                  |
-
-El diagrama de casos de uso de cada dominio está en `docs/diagrams/use-cases/`, enlazado desde los [resúmenes de dominio](domains/).

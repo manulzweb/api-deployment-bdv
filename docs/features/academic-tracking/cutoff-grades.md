@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- **Caso de uso:** [UC-065](../../use-cases/academic-tracking/UC-065-register-cutoff-grade.md)
 - **Dominio:** academic-tracking · **Estado:** Implementado
 
 ## Objetivo
@@ -124,53 +123,6 @@ Solo `IES_OPERATOR`, limitado a su IES (404 fuera). Esquema estricto; CSRF; audi
 ## Persistencia
 
 Escribe `cutoff_grades`, `tracking_records`, `public.audit_logs` y tablas de riesgo en una transacción. Restricciones: único `(tracking_record_id, component_id)`, CHECKs y trigger [`bdv_cutoff_grade_valid`](../../../app/prisma/tenant/migrations/20261215000100_grading_rules/migration.sql#L129). Concurrencia: `FOR UPDATE`. La comprobación del plazo ocurre antes de la transacción.
-
-## Diagramas
-
-```mermaid
-flowchart LR
-  OP["Operador IES"] --> U(["UC-065 Registrar nota"])
-  U -. "incluye" .-> C(["UC-069 Calcular estado"])
-```
-
-```mermaid
-sequenceDiagram
-  actor O as Operador
-  participant S as CutoffService
-  participant DB as PostgreSQL
-  participant R as RiskEngine
-  O->>S: "POST cutoff-grades"
-  S->>DB: leer ficha, periodo y modelo
-  S->>DB: BEGIN y bloqueo FOR UPDATE
-  S->>S: validar y calcular
-  S->>DB: upsert nota, ficha y auditoría
-  S->>R: evaluateAcademicRisk en la misma transacción
-  S->>DB: COMMIT
-  S-->>O: 200 con advertencias
-```
-
-```mermaid
-flowchart TD
-  A["Solicitud"] --> B{"Periodo y ficha editables"}
-  B -- "no" --> E["409"]
-  B -- "sí" --> C{"Validaciones"}
-  C -- "fallan" --> F["400 o 409"]
-  C -- "pasan" --> D{"submit"}
-  D -- "sí" --> G{"Riesgo sin observaciones"}
-  G -- "sí" --> F
-  G -- "no" --> H["Guardar y recalcular"]
-  D -- "no" --> H
-  H --> I["200"]
-```
-
-```mermaid
-stateDiagram-v2
-  [*] --> DRAFT: submit false
-  [*] --> SUBMITTED: submit true
-  DRAFT --> DRAFT: guardar borrador
-  DRAFT --> SUBMITTED: enviar
-  SUBMITTED --> SUBMITTED: corregir con motivo
-```
 
 ## Pruebas
 

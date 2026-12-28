@@ -17,8 +17,6 @@ Autorreportes del becario y registro de bienestar y proyecto de vida.
 ## Documentación detallada
 
 - [Funcionalidades](../../features/student-support/)
-- [Casos de uso](../../use-cases/student-support/)
 - [API](../../api/student-support.md)
-- [Diagrama de casos de uso](../../diagrams/use-cases/student-support.puml)
 
 [Volver a la visión general](../overview.md)

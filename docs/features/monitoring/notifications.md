@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- Casos de uso: [UC-155](../../use-cases/monitoring/UC-155-notify-new-alerts.md), [UC-156](../../use-cases/monitoring/UC-156-remind-self-reports.md), [UC-157](../../use-cases/monitoring/UC-157-notify-period-deadlines.md)
 - Nombre: Notificaciones por correo y eventos
 - Dominio: monitoring (notifications, mail)
 - Estado: Implementado
@@ -87,52 +86,6 @@ El correo de alerta lleva nombre del estudiante y tipo, sin razón; el HTML esca
 ## Persistencia
 
 `<ies>.alerts.notified_at`, `<ies>.self_report_reminders` (PK compuesta), `public.user`. Las marcas condicionales evitan duplicados entre instancias. El aviso de plazos no persiste estado.
-
-## Diagramas
-
-### Casos de uso
-
-```mermaid
-flowchart LR
-  A0(["Sistema"])
-  UC155["UC-155 Notificar alertas por correo"]
-  A0 --> UC155
-  UC156["UC-156 Recordar autorreportes"]
-  A0 --> UC156
-  UC157["UC-157 Notificar plazos al abrir un periodo"]
-  A0 --> UC157
-```
-
-### Secuencia de la ruta feliz
-
-```mermaid
-sequenceDiagram
-  participant P as PeriodLifecycle
-  participant B as EventBus
-  participant N as PeriodDeadlineNotifier
-  participant M as MailService
-  P->>B: publish academic-period.opened
-  B->>N: handler
-  N-->>B: resuelve de inmediato
-  N->>N: periodo, operadores, calendarios
-  N->>M: sendPeriodDeadlinesEmail en lotes
-```
-
-### Actividad
-
-```mermaid
-flowchart TD
-  A["Tick 60 s"] --> B["Alertas pendientes por IES"]
-  B --> C{"Marcada ahora?"}
-  C -- "No" --> Z["Saltar"]
-  C -- "Si" --> D["Enviar a cada destinatario"]
-  D --> E{"Falla?"}
-  E -- "Si" --> F["Registrar aviso"]
-```
-
-### Estados
-
-No aplica: la funcionalidad no tiene ciclo de vida propio.
 
 ## Pruebas
 

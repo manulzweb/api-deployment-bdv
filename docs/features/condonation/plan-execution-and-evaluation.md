@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- Casos de uso: [UC-128](../../use-cases/condonation/UC-128-record-plan-activity.md), [UC-129](../../use-cases/condonation/UC-129-submit-activity-report.md), [UC-130](../../use-cases/condonation/UC-130-evaluate-activity-report.md)
 - Nombre: Ejecución, informe y evaluación del plan
 - Dominio: condonation
 - Estado: Parcialmente implementado (se registran ejecuciones pero no se pueden consultar, F-CON-07)
@@ -137,57 +136,6 @@ Riesgos:
 ## Persistencia
 
 `activity_executions` (CHECK horas > 0), `condonation_plans` (CHECK semáforo), `audit_logs`, en una transacción. Triggers de recálculo de riesgo observan estas tablas. Sin clave de idempotencia: un reintento duplica horas.
-
-## Diagramas
-
-### Casos de uso
-
-```mermaid
-flowchart LR
-  O["IES_OPERATOR o STUDENT"] --> A(("UC-128 Registrar"))
-  P["IES_OPERATOR"] --> B(("UC-129 Informe"))
-  R["ADMIN o SUPERVISOR"] --> C(("UC-130 Evaluar"))
-```
-
-### Secuencia
-
-```mermaid
-sequenceDiagram
-  participant C as Cliente
-  participant A as API
-  participant D as PostgreSQL
-  C->>A: POST activities
-  A->>D: leer plan y comprobar alcance
-  A->>D: insert ejecucion y auditoria
-  A->>D: APPROVED a IN_PROGRESS si aplica
-  A->>D: sumar horas
-  A-->>C: 201 con avance
-```
-
-### Actividad
-
-```mermaid
-flowchart TD
-  A["Registrar"] --> B{"APPROVED o IN_PROGRESS"}
-  B -- no --> X["409"]
-  B -- sí --> C{"Actividad del plan"}
-  C -- no --> Y["404"]
-  C -- sí --> D["Guardar y sumar"] --> E["201"]
-```
-
-### Estados
-
-```mermaid
-stateDiagram-v2
-  APPROVED --> IN_PROGRESS: primera ejecucion
-  IN_PROGRESS --> REPORT_SUBMITTED: informe
-  REPORT_SUBMITTED --> COMPLETED
-  REPORT_SUBMITTED --> PARTIAL
-  REPORT_SUBMITTED --> NOT_COMPLETED
-  COMPLETED --> [*]
-  PARTIAL --> [*]
-  NOT_COMPLETED --> [*]
-```
 
 ## Pruebas
 

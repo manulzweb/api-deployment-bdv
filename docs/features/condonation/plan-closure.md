@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- Casos de uso: [UC-131](../../use-cases/condonation/UC-131-close-condonation.md), [UC-132](../../use-cases/condonation/UC-132-read-closing-record.md)
 - Nombre: Cierre de condonación
 - Dominio: condonation
 - Estado: Parcialmente implementado (bloqueos sin salida, F-CON-03)
@@ -124,53 +123,6 @@ Riesgos:
 ## Persistencia
 
 Esquema IES: `beneficiaries`, `beneficiary_status_history`, `condonation_plans`, `evidences`, `activity_executions`; `public.audit_logs`. Lock asesor `(15, hashtext(beneficiaryId))`, compartido con las subidas de evidencia ligadas a plan.
-
-## Diagramas
-
-### Casos de uso
-
-```mermaid
-flowchart LR
-  A["ADMIN"] --> C(("UC-131 Cerrar"))
-  R["Roles con reports view"] --> D(("UC-132 Constancia"))
-```
-
-### Secuencia
-
-```mermaid
-sequenceDiagram
-  participant A as Admin
-  participant S as ClosureService
-  participant D as PostgreSQL
-  A->>S: POST close
-  S->>D: lock y relectura del plan
-  S->>D: verificar requisitos y demas planes
-  S->>D: causa GRADUATION a CONDONATION, historial, auditoria
-  S-->>A: 200 constancia
-```
-
-### Actividad
-
-```mermaid
-flowchart TD
-  A["Cerrar"] --> B{"ADMIN"}
-  B -- no --> X["403"]
-  B -- sí --> C{"Plan y evidencias listos"}
-  C -- no --> Y["409"]
-  C -- sí --> D{"Todos los planes COMPLETED"}
-  D -- no --> Y
-  D -- sí --> E{"Beneficiario GRADUATED por GRADUATION"}
-  E -- no --> Y
-  E -- sí --> F["Causa CONDONATION y constancia"]
-```
-
-### Estados del beneficiario
-
-```mermaid
-stateDiagram-v2
-  GRADUATION --> CONDONATION: cierre (estado GRADUATED)
-  CONDONATION --> [*]
-```
 
 ## Pruebas
 

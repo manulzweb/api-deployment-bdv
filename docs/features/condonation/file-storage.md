@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- Casos de uso: [UC-138](../../use-cases/condonation/UC-138-store-private-file.md)
 - Nombre: Almacenamiento privado de archivos
 - Dominio: condonation
 - Estado: Implementado
@@ -80,37 +79,6 @@ Riesgos:
 ## Persistencia
 
 Sistema de archivos local (volumen `evidence_data` en `/app/storage` según `docker-compose.yml`). Con varias instancias se requiere volumen compartido. No tiene tablas; `evidences.file_path` guarda `NIT/documento/uuid.ext`.
-
-## Diagramas
-
-### Casos de uso
-
-```mermaid
-flowchart LR
-  S["Sistema"] --> U(("UC-138 Custodiar archivo"))
-```
-
-### Secuencia
-
-```mermaid
-sequenceDiagram
-  participant S as Servicio
-  participant F as LocalFileStorage
-  participant D as Disco
-  S->>F: write ref y contenido
-  F->>F: validar segmentos
-  F->>D: mkdir y writeFile wx
-  F-->>S: ok
-```
-
-### Actividad
-
-```mermaid
-flowchart TD
-  A["Operación"] --> B{"Segmentos válidos y dentro de la raíz"}
-  B -- no --> X["Error"]
-  B -- sí --> C["write, open o remove"]
-```
 
 ## Pruebas
 

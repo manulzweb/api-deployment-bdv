@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- **UC:** UC-088, UC-089, UC-090, UC-097
 - **Dominio:** grading-promotion
 - **Estado:** Implementado (limitaciones F-GRP-002, 003, 011, 013, 015).
 
@@ -46,7 +45,7 @@ Indicadores admitidos (camelCase o snake_case): `finalGrade`, `normalizedGrade`,
 ## Flujos alternativos
 
 - **Reevaluación:** idempotente; si hubo ajuste manual, se conserva `effectiveClassification`.
-- **Cierre de periodo (UC-097):** el listener lanza la evaluación sin bloquear; los errores solo se registran en log; no hay cola ni reintento.
+- **Cierre de periodo:** el listener lanza la evaluación sin bloquear; los errores solo se registran en log; no hay cola ni reintento.
 - **Consulta:** filtros `iesId`, `periodId`, `programId`, `beneficiaryId`, `classification` (efectiva), `exceptionStatus`, `pendingExecutionOnly`, `search`. Operador limitado a su IES (otra IES → lista vacía); estudiante → lista vacía y 404 en detalle.
 - **Ajuste:** bloquea la evaluación, rechaza si ya hay promoción o si el cálculo fue `NOT_ELIGIBLE` y se pide otra clasificación, actualiza y audita con motivo.
 
@@ -137,48 +136,6 @@ JWT + sesión, permiso, alcance por IES. La evaluación expone nombre y document
 ## Persistencia
 
 Tenant: `promotion_evaluations` (único `(beneficiary_id, period_id)` y `tracking_record_id`; CHECK que exige motivo si la efectiva difiere), lectura de `beneficiaries`, `tracking_records`, `english_records`, `self_reports`, `promotions`, `promotion_exceptions`. Público: `programs`, `academic_periods`, reglas, `audit_logs`. Transacción por IES: un fallo deja confirmadas las IES anteriores. Las consultas consolidadas unen todos los esquemas con `UNION ALL`.
-
-## Diagramas
-
-```mermaid
-flowchart LR
-  A["Administrador"] --> E["UC-088 Evaluar"]
-  O["Operador IES"] --> E
-  A --> L["UC-089 Consultar"]
-  O --> L
-  S["Supervisor"] --> L
-  O --> J["UC-090 Ajustar"]
-  A --> J
-  Y["Sistema"] --> B["UC-097 Evaluar al cerrar"]
-```
-
-```mermaid
-sequenceDiagram
-  participant O as Operador
-  participant S as EvaluationsService
-  participant D as PostgreSQL
-  O->>S: POST /promotion-evaluations
-  S->>D: periodo, IES y cierre
-  S->>D: candidatos, autorreportes y reglas
-  loop por beneficiario en transacción de la IES
-    S->>S: evaluatePromotionRules
-    S->>D: upsert y auditoría
-  end
-  S->>D: lectura consolidada
-  S-->>O: 200
-```
-
-```mermaid
-flowchart TD
-  T{"Seguimiento CLOSED"} -- No --> N["NOT_ELIGIBLE"]
-  T -- Sí --> R{"Hay reglas"}
-  R -- No --> F["Según academicStatus"]
-  R -- Sí --> B{"Falla bloqueante"}
-  B -- Sí --> N
-  B -- No --> I{"Falla informativa o AT_RISK"}
-  I -- Sí --> D["REQUIRES_DECISION"]
-  I -- No --> E["ELIGIBLE"]
-```
 
 ## Pruebas
 

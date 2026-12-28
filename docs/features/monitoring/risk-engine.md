@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- Casos de uso: [UC-140](../../use-cases/monitoring/UC-140-calculate-risk-automatically.md)
 - Nombre: Motor de cálculo de riesgo
 - Dominio: monitoring (risk)
 - Estado: Implementado
@@ -114,68 +113,6 @@ Proceso interno sin autenticación de usuario. El nombre de esquema interpolado 
 | `<ies>.alerts`, `<ies>.alert_history`                                                                                                                            | Sincronización                                                                                                                |
 
 Concurrencia: `SKIP LOCKED` entre instancias, `pg_advisory_xact_lock` por beneficiario, `FOR SHARE` sobre el periodo y borrado condicionado a `revision`.
-
-## Diagramas
-
-### Casos de uso
-
-```mermaid
-flowchart LR
-  A0(["Sistema"])
-  UC140["UC-140 Calcular riesgo automáticamente"]
-  A0 --> UC140
-```
-
-### Secuencia de la ruta feliz
-
-```mermaid
-sequenceDiagram
-  participant W as RiskWorker
-  participant E as RiskEngine
-  participant D as PrismaRiskDao
-  participant DB as PostgreSQL
-  W->>D: pending()
-  D->>DB: UPDATE risk_jobs con SKIP LOCKED
-  W->>E: process(job)
-  E->>D: statusOf
-  E->>D: load en transaccion del inquilino
-  D->>DB: bloqueo y lectura de fuentes
-  E->>E: calculateRisk
-  E->>D: append y syncAlert
-  E->>D: finish
-  D->>DB: DELETE condicionado a revision
-```
-
-### Actividad
-
-```mermaid
-flowchart TD
-  A["Trabajo arrendado"] --> B{"Estado seguido?"}
-  B -- "No" --> Z["Borrar trabajo"]
-  B -- "Si" --> C{"Periodo admite cálculo?"}
-  C -- "No" --> Z
-  C -- "Si" --> D["Leer fuentes y calcular"]
-  D --> E{"Cambió algo?"}
-  E -- "No" --> Z
-  E -- "Si" --> F["Insertar 5 evaluaciones"]
-  F --> G{"General con datos o razón crítica?"}
-  G -- "Si" --> H["Sincronizar alerta"]
-  G -- "No" --> Z
-  H --> Z
-  D -. "error" .-> X["attempts+1, aparcar al 5"]
-```
-
-### Estados
-
-```mermaid
-stateDiagram-v2
-  [*] --> Encolado
-  Encolado --> Arrendado: pending
-  Arrendado --> [*]: finish
-  Arrendado --> Encolado: fallo o revision nueva
-  Arrendado --> Aparcado: quinto fallo
-  Aparcado --> Encolado: nueva escritura o cierre
-```
 
 ## Pruebas
 

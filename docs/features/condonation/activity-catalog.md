@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- Casos de uso: [UC-120](../../use-cases/condonation/UC-120-list-activity-catalog.md)
 - Nombre: Catálogo de actividades de condonación
 - Dominio: condonation
 - Estado: Implementado
@@ -91,38 +90,6 @@ Riesgos:
 ## Persistencia
 
 Lectura de `public.activity_catalog` (nombre único). Sin transacción. La migración `20261221160000_activity_catalog` carga siete actividades.
-
-## Diagramas
-
-### Casos de uso
-
-```mermaid
-flowchart LR
-  A["Usuario con permiso de planes"] --> U(("UC-120 Listar catálogo"))
-```
-
-### Secuencia
-
-```mermaid
-sequenceDiagram
-  participant C as Cliente
-  participant A as API
-  participant D as PostgreSQL
-  C->>A: GET activity-catalog
-  A->>A: JWT, permiso, Zod
-  A->>D: findMany activos y count
-  D-->>A: filas
-  A-->>C: 200 pagina
-```
-
-### Actividad
-
-```mermaid
-flowchart TD
-  A["Petición"] --> B{"Permiso y query válidos"}
-  B -- no --> E["401, 403 o 400"]
-  B -- sí --> C["Leer activos ordenados"] --> D["200"]
-```
 
 ## Pruebas
 

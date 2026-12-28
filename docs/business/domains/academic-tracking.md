@@ -18,8 +18,6 @@ Ficha por becario y periodo con cortes, asistencia, inglés y observaciones.
 ## Documentación detallada
 
 - [Funcionalidades](../../features/academic-tracking/)
-- [Casos de uso](../../use-cases/academic-tracking/)
 - [API](../../api/academic-tracking.md)
-- [Diagrama de casos de uso](../../diagrams/use-cases/academic-tracking.puml)
 
 [Volver a la visión general](../overview.md)

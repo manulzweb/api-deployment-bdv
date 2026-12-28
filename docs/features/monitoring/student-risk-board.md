@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- Casos de uso: [UC-158](../../use-cases/monitoring/UC-158-view-student-risk-board.md)
 - Nombre: Semáforo de estudiantes
 - Dominio: monitoring (risk)
 - Estado: Implementado
@@ -99,51 +98,6 @@ JWT, permiso y alcance. Expone niveles de bienestar (no valores) a SUPERVISOR. N
 ## Persistencia
 
 `public.v_beneficiaries`, `v_risk_assessments`, `academic_periods`, `ies`. Solo lectura; lista y total son consultas separadas.
-
-## Diagramas
-
-### Casos de uso
-
-```mermaid
-flowchart LR
-  A0(["ADMIN"])
-  A1(["SUPERVISOR"])
-  A2(["IES_OPERATOR"])
-  UC158["UC-158 Ver el semáforo de estudiantes"]
-  A0 --> UC158
-  A1 --> UC158
-  A2 --> UC158
-```
-
-### Secuencia de la ruta feliz
-
-```mermaid
-sequenceDiagram
-  actor U as Usuario
-  participant C as RiskOverviewController
-  participant S as RiskOverviewService
-  participant D as PrismaRiskOverviewDao
-  U->>C: GET students
-  C->>S: students
-  S->>S: scoped
-  S->>D: students
-  D-->>U: pagina
-```
-
-### Actividad
-
-```mermaid
-flowchart TD
-  A["GET dashboard/students"] --> B{"Alcance válido?"}
-  B -- "No" --> N["404"]
-  B --> C{"Hay vistas?"}
-  C -- "No" --> E["Lista vacía"]
-  C --> D["Consultar, ordenar y paginar"]
-```
-
-### Estados
-
-No aplica: la funcionalidad no tiene ciclo de vida propio.
 
 ## Pruebas
 

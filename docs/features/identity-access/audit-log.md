@@ -4,7 +4,7 @@
 
 ## Identificación
 
-[UC-013](../../use-cases/identity-access/UC-013-query-audit-log.md), [UC-014](../../use-cases/identity-access/UC-014-record-audit-entry.md) · identity-access (transversal) · Estado: **Implementado**.
+identity-access (transversal) · Estado: **Implementado**.
 
 ## Objetivo
 
@@ -122,37 +122,6 @@ Solo lectura por API. La bitácora contiene datos personales que no pueden borra
 ## Persistencia
 
 `public.audit_logs` con índices por `(student_id, created_at)`, `user_id`, `ies_id`, `(entity, entity_id)`, `created_at`. El `iesId` del interceptor es el del **actor**, no el de la entidad (F-IAM-010).
-
-## Diagramas
-
-```mermaid
-flowchart LR
-  A(["Administrador"]) --> Q["UC-013 Consultar bitacora"]
-  S(["Sistema"]) --> R["UC-014 Registrar operacion"]
-```
-
-```mermaid
-sequenceDiagram
-  participant A as Admin
-  participant C as AuditController
-  participant S as AuditService
-  participant D as PostgreSQL
-  A->>C: GET /api/v1/audit-entries
-  C->>S: findAuditLogs
-  S->>D: findMany y count
-  S-->>A: 200 pagina
-```
-
-```mermaid
-flowchart TD
-  A["Peticion auditable"] --> B{"Hay usuario"}
-  B -- no --> X["401"]
-  B -- si --> C{"Motivo valido"}
-  C -- no --> Y["400"]
-  C -- si --> D["Lee valor anterior"] --> E["Ejecuta manejador"] --> F{"Exito"}
-  F -- si --> G["Inserta en audit_logs"]
-  F -- no --> H["Sin registro"]
-```
 
 ## Pruebas
 

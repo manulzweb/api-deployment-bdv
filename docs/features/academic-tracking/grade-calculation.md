@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- **Caso de uso:** [UC-069](../../use-cases/academic-tracking/UC-069-calculate-grades-and-status.md) (interno)
 - **Dominio:** academic-tracking · **Estado:** Implementado
 
 ## Objetivo
@@ -78,37 +77,6 @@ Sin superficie propia; las entradas calculadas se rechazan en los DTO estrictos.
 ## Persistencia
 
 No escribe; el servicio que lo invoca guarda `estimated_grade`, `final_grade`, `normalized_grade`, `academic_status` (`Decimal(5,2)`).
-
-## Diagramas
-
-```mermaid
-flowchart LR
-  SYS["Sistema"] --> U(["UC-069 Calcular notas y estado"])
-```
-
-```mermaid
-sequenceDiagram
-  participant S as Servicio
-  participant C as GradeCalculator
-  participant V as Reglas
-  S->>C: calculate(modelo, versión, notas, métricas)
-  C-->>S: estimada, final, normalizada, estado
-  S->>V: detectar advertencias
-  V-->>S: warnings
-```
-
-```mermaid
-flowchart TD
-  A["Notas SUBMITTED"] --> B{"Todos los componentes"}
-  B -- "sí" --> C{"Final disponible"}
-  C -- "sí" --> D{"Aprueba y sin exceso de perdidas"}
-  D -- "sí" --> P["PASSED"]
-  D -- "no" --> F["FAILED"]
-  C -- "no" --> R
-  B -- "no" --> R{"Señal de riesgo"}
-  R -- "sí" --> X["AT_RISK"]
-  R -- "no" --> N["null"]
-```
 
 ## Pruebas
 

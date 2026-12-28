@@ -51,20 +51,7 @@ Cada sentencia del pool compartido está limitada a 15 s.
 
 ## Colas en la base de datos
 
-```mermaid
-sequenceDiagram
-    participant S as Trigger_fuente
-    participant Q as risk_jobs
-    participant W as Worker
-    S->>Q: upsert con nueva revision
-    W->>Q: toma hasta 25 con FOR UPDATE SKIP LOCKED y aplaza available_at
-    W->>W: calcula en transaccion de la IES
-    alt exito
-        W->>Q: borra si la revision no cambio
-    else fallo
-        W->>Q: attempts mas 1, failed_at al quinto
-    end
-```
+Diagrama: [eventos, colas y workers](../diagrams/tecnico/arquitectura.md#eventos-colas-y-workers).
 
 El aplazamiento es exponencial (60 s por 2^intentos, máximo 3600 s). `report_exports` usa un patrón parecido: `SKIP LOCKED`, arriendo de 15 min, 3 intentos y expiración del archivo a las 24 h.
 

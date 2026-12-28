@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- Casos de uso: [UC-043](../../use-cases/beneficiaries/UC-043-update-beneficiary.md), [UC-044](../../use-cases/beneficiaries/UC-044-correct-enrollment.md)
 - Dominio: beneficiaries · Estado: **Implementado**
 
 ## Objetivo
@@ -110,43 +109,6 @@ La auditoría de `UPDATE` sí copia datos personales, a diferencia del alta (F-B
 ## Persistencia
 
 Escribe `<ies>.beneficiaries`, `public."user"`, `public.verification` y `public.session` (borrado), `public.audit_logs`. Transacción única; `FOR UPDATE` sobre beneficiario y usuario, `FOR SHARE` sobre programa. Dentro de la transacción se consulta `beneficiary_index` con otra conexión del pool (F-BEN-012).
-
-## Diagramas
-
-```mermaid
-flowchart LR
-  A["ADMIN"] --> U43(["UC-043 Actualizar datos"])
-  O["IES_OPERATOR"] --> U43
-  A --> U44(["UC-044 Corregir matrícula"])
-```
-
-```mermaid
-sequenceDiagram
-  actor U as Usuario
-  participant S as BeneficiariesService
-  participant DB as PostgreSQL
-  U->>S: PATCH /beneficiaries/{id}
-  S->>DB: leer y comprobar alcance, correo y programa
-  S->>DB: BEGIN, fila FOR UPDATE
-  S->>DB: actualizar beneficiario y cuenta
-  S->>DB: revocar accesos si cambia el correo
-  S->>DB: auditoria y COMMIT
-  S-->>U: 200
-```
-
-```mermaid
-flowchart TD
-  A["Cuerpo válido"] --> B{"Cambia matrícula?"}
-  B -- sí --> C{"Es ADMIN?"}
-  C -- no --> F["403"]
-  C -- sí --> D["Validar programa y semestre"]
-  B -- no --> E["Validar correo si cambia"]
-  D --> E
-  E --> T["Transacción con bloqueo"]
-  T --> G{"Conflicto?"}
-  G -- sí --> H["409 y rollback"]
-  G -- no --> I["200 e invitación si procede"]
-```
 
 ## Pruebas
 

@@ -4,12 +4,11 @@
 
 ## Identificación
 
-| Campo        | Valor                                     |
-| ------------ | ----------------------------------------- |
-| Casos de uso | UC-032, UC-033, UC-034                    |
-| Nombre       | Apertura, cierre y reapertura de periodos |
-| Dominio      | institutions                              |
-| Estado       | Implementado                              |
+| Campo   | Valor                                     |
+| ------- | ----------------------------------------- |
+| Nombre  | Apertura, cierre y reapertura de periodos |
+| Dominio | institutions                              |
+| Estado  | Implementado                              |
 
 ## Objetivo
 
@@ -135,54 +134,6 @@ Mismos códigos.
 ## Persistencia
 
 `public.academic_periods` y `public.audit_logs` en una transacción; `risk_jobs` por disparador. La actualización de la fila bloquea frente a escrituras que tomen el periodo con `FOR SHARE`, pero la comprobación de estado se hace sin bloqueo previo.
-
-## Diagramas
-
-### Casos de uso
-
-```mermaid
-flowchart LR
-  A["ADMIN"]
-  A --> U0(["Abrir periodo"])
-  A --> U1(["Cerrar periodo"])
-  A --> U2(["Reabrir periodo"])
-```
-
-### Secuencia (ruta feliz)
-
-```mermaid
-sequenceDiagram
-  actor A as Admin
-  participant S as PeriodLifecycleService
-  participant DB as PostgreSQL
-  participant E as EventPublisher
-  A->>S: POST open
-  S->>DB: leer y validar estado
-  S->>DB: actualizar y auditar
-  S->>E: academic-period.opened
-  S-->>A: 200 periodo
-```
-
-### Actividad
-
-```mermaid
-flowchart TD
-  X["Transición"] --> E{"Periodo existe"}
-  E -- no --> N["404"]
-  E -- si --> S{"Estado de origen"}
-  S -- no --> C["409"]
-  S -- si --> U["Actualizar, auditar, publicar"]
-```
-
-### Estados
-
-```mermaid
-stateDiagram-v2
-  [*] --> SCHEDULED
-  SCHEDULED --> OPEN: open
-  OPEN --> CLOSED: close
-  CLOSED --> OPEN: reopen
-```
 
 ## Pruebas
 

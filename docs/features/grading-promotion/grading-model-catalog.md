@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- **UC:** UC-080, UC-081, UC-082
 - **Dominio:** grading-promotion
 - **Estado:** Implementado (con la salvedad F-GRP-001 sobre `riskThreshold`).
 
@@ -167,46 +166,6 @@ Cualquier autenticado. 200: `id, model, version, sourceVersionId, status, publis
 ## Persistencia
 
 `grading_models`, `grading_model_versions`, `cutoff_configs`, `single_grade_configs`, `grading_model_components`, `promotion_rules`, `risk_rules`. Índices únicos: `code`, `(grading_model_id, version)`, `(version_id, position)`. CHECK de escala, decimales, atributos opcionales y posiciones 1–6. La violación del índice de código se traduce a 409 para peticiones concurrentes.
-
-## Diagramas
-
-```mermaid
-flowchart LR
-  A["Administrador"] --> C["UC-081 Crear modelo"]
-  A --> P["UC-080 Ver plantillas"]
-  O["Operador IES"] --> P
-  U["Usuario autenticado"] --> Q["UC-082 Consultar catálogo"]
-```
-
-```mermaid
-sequenceDiagram
-  participant A as Admin
-  participant C as Controller
-  participant S as Service
-  participant D as PostgreSQL
-  A->>C: POST /api/v1/grading-models
-  C->>S: create(dto, user)
-  S->>S: validar rol y contenido
-  S->>D: BEGIN, buscar código
-  S->>D: insertar modelo, versión 1 y auditoría
-  D-->>S: COMMIT
-  S-->>A: 201
-```
-
-```mermaid
-flowchart TD
-  I["Petición"] --> Z{"Zod válido"}
-  Z -- No --> E400["400"]
-  Z -- Sí --> R{"Es ADMIN"}
-  R -- No --> E403["403"]
-  R -- Sí --> V{"Contenido coherente"}
-  V -- No --> E400
-  V -- Sí --> K{"Código libre"}
-  K -- No --> E409["409"]
-  K -- Sí --> OK["201"]
-```
-
-El ciclo de vida de la versión está en [versionado](grading-model-versioning.md).
 
 ## Pruebas
 

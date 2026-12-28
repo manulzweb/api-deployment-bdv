@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- Casos de uso: [UC-151](../../use-cases/monitoring/UC-151-list-alert-actions.md), [UC-152](../../use-cases/monitoring/UC-152-add-alert-action.md), [UC-153](../../use-cases/monitoring/UC-153-update-alert-action.md), [UC-154](../../use-cases/monitoring/UC-154-view-action-board.md)
 - Nombre: Acciones sobre alertas
 - Dominio: monitoring (alert-actions)
 - Estado: Implementado
@@ -130,73 +129,6 @@ JWT, permiso, alcance por IES. Auditoría `alert_actions` en la misma transacci�
 ## Persistencia
 
 `<ies>.alert_actions` (FK a `alerts` con `ON DELETE RESTRICT`), `public.user` (responsable), `public.v_alerts`, `v_beneficiaries`, `v_alert_actions`, `public.audit_logs`. La comprobación de alerta abierta ocurre fuera de la transacción (F-MON-011).
-
-## Diagramas
-
-### Casos de uso
-
-```mermaid
-flowchart LR
-  A0(["ADMIN"])
-  A1(["SUPERVISOR"])
-  A2(["IES_OPERATOR"])
-  UC151["UC-151 Listar acciones de una alerta"]
-  A0 --> UC151
-  A1 --> UC151
-  A2 --> UC151
-  UC152["UC-152 Registrar una acción de seguimiento"]
-  A0 --> UC152
-  A2 --> UC152
-  UC153["UC-153 Actualizar o completar una acción"]
-  A0 --> UC153
-  A2 --> UC153
-  UC154["UC-154 Consultar el tablero de acciones"]
-  A0 --> UC154
-  A1 --> UC154
-  A2 --> UC154
-```
-
-### Secuencia de la ruta feliz
-
-```mermaid
-sequenceDiagram
-  actor O as Operador
-  participant C as AlertActionsController
-  participant S as AlertActionsService
-  participant D as PrismaAlertActionDao
-  participant A as AuditLogger
-  O->>C: POST accion
-  C->>S: create
-  S->>D: findAlert
-  S->>S: assertIesAccess
-  S->>D: canBeAssigned
-  S->>D: create en tx
-  S->>A: record en tx
-  S-->>O: 201
-```
-
-### Actividad
-
-```mermaid
-flowchart TD
-  A["POST accion"] --> B{"Alerta existe y en alcance?"}
-  B -- "No" --> N["404"]
-  B --> C{"Alerta OPEN?"}
-  C -- "No" --> E["409"]
-  C --> D{"Responsable válido?"}
-  D -- "No" --> F["400"]
-  D --> G["Crear y auditar"]
-  G --> H["201"]
-```
-
-### Estados
-
-```mermaid
-stateDiagram-v2
-  [*] --> OPEN
-  OPEN --> CLOSED: completar
-  CLOSED --> OPEN: reabrir
-```
 
 ## Pruebas
 

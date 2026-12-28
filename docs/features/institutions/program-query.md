@@ -4,12 +4,11 @@
 
 ## Identificación
 
-| Campo        | Valor                           |
-| ------------ | ------------------------------- |
-| Casos de uso | UC-027, UC-028                  |
-| Nombre       | Consulta de programas y totales |
-| Dominio      | institutions                    |
-| Estado       | Implementado                    |
+| Campo   | Valor                           |
+| ------- | ------------------------------- |
+| Nombre  | Consulta de programas y totales |
+| Dominio | institutions                    |
+| Estado  | Implementado                    |
 
 ## Objetivo
 
@@ -131,43 +130,6 @@ Códigos: 200, 400, 401, 429.
 ## Persistencia
 
 `public.programs`, `public.ies`, `information_schema.tables`, `<esquema>.beneficiaries` (lectura). El listado usa `$transaction` para página y total; los conteos van aparte.
-
-## Diagramas
-
-### Casos de uso
-
-```mermaid
-flowchart LR
-  A["Usuario autenticado"]
-  A --> U0(["Listar programas"])
-  A --> U1(["Ver programa"])
-  A --> U2(["Ver totales"])
-```
-
-### Secuencia (ruta feliz)
-
-```mermaid
-sequenceDiagram
-  actor U as Usuario
-  participant S as ProgramsService
-  participant P as PrismaProgramDao
-  participant B as BeneficiaryCountDao
-  U->>S: GET /api/v1/programs
-  S->>P: findPage
-  S->>B: countByProgram
-  S-->>U: 200 pagina
-```
-
-### Actividad
-
-```mermaid
-flowchart TD
-  X["Consulta"] --> V{"IES visible"}
-  V -- ninguna --> E["Vacío o ceros"]
-  V -- alguna --> Q["Consultar y contar"] --> R["200"]
-```
-
-Diagrama de estados: no aplica, la funcionalidad no tiene ciclo de vida propio.
 
 ## Pruebas
 

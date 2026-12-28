@@ -8,68 +8,7 @@ Los límites TB1 a TB10 son los definidos en [threat-model.md](../threat-model.m
 
 ## 1. Vista general
 
-```mermaid
-flowchart TB
-  subgraph Z0["Zona no confiable: Internet"]
-    U1["Navegador del usuario<br/>(ADMIN, SUPERVISOR, OPERADOR, ESTUDIANTE)"]
-    ATK["Atacante anónimo<br/>o cuenta comprometida"]
-  end
-
-  subgraph Z1["Zona semiconfiable: borde (no inspeccionado)"]
-    PX["Proxy inverso y TLS<br/>(Traefik, supuesto)"]
-  end
-
-  subgraph Z2["Zona de aplicación: contenedor api (USER node)"]
-    direction TB
-    BA["Montaje nativo Better Auth<br/>/api/auth/* (antes de Nest)"]
-    subgraph NEST["Pipeline de Nest (Express 5)"]
-      direction TB
-      L0["Helmet, CORS, cookies, JSON 100 kb,<br/>CSRF doble envio (excepto auth)"]
-      L1["Guard: JWT EdDSA<br/>(capas 1 y 2)"]
-      L2["Sesion en BD, usuario ACTIVE<br/>(capas 3 y 4)"]
-      L3["Permiso del rol (capa 5)"]
-      L4["Alcance IES o estudiante (capa 6)"]
-      L5["Zod strictObject, servicios,<br/>auditoria en la transaccion"]
-      L0 --> L1 --> L2 --> L3 --> L4 --> L5
-    end
-    WK["Workers en segundo plano<br/>(develop: riesgo, exportes, alertas)"]
-  end
-
-  subgraph Z3["Zona de datos: red interna backend"]
-    PG[("PostgreSQL 16<br/>esquema public + ies_xxx<br/>sin RLS, pool unico de 10")]
-    RC[("redis-cache (develop)<br/>allkeys-lfu")]
-    RS[("redis-security (develop)<br/>noeviction, 128 MB")]
-    VOL[/"Volumen de evidencias<br/>(develop, modo 0600/0700)"/]
-  end
-
-  subgraph Z4["Servicios externos"]
-    SMTP["Servidor SMTP<br/>(invitaciones, recuperacion, avisos)"]
-  end
-
-  subgraph Z5["Cadena de suministro y despliegue"]
-    GH["GitHub y GitHub Actions<br/>(CodeQL, Sonar, Trivy, Gitleaks)"]
-    NPM["Registro npm<br/>(lockfile con integridad)"]
-    IMG["Imagenes base por tag<br/>(sin digest)"]
-  end
-
-  U1 -- "TB1: HTTPS" --> PX
-  ATK -. "ataques TB1" .-> PX
-  PX -- "TB2: HTTP interno,<br/>cabecera de IP de confianza" --> BA
-  PX -- "TB2" --> L0
-  BA -- "TB4: Prisma SQL" --> PG
-  L5 -- "TB4: Prisma SQL (adapter pg)" --> PG
-  L2 -- "TB5: cache de usuario y sesion" --> RC
-  BA -- "TB5: LoginThrottle, rate limit" --> RS
-  L5 -- "TB5: throttler, idempotencia" --> RS
-  L5 -- "TB6: archivos" --> VOL
-  WK --> PG
-  WK --> VOL
-  L5 -- "TB7: correo saliente (TLS)" --> SMTP
-  WK -- "TB7" --> SMTP
-  GH -- "TB9: construccion y publicacion" --> IMG
-  NPM -- "TB9: dependencias" --> IMG
-  IMG -- "TB9: despliegue" --> Z2
-```
+_Diagrama retirado de esta copia. La versión original está en el historial de Git (`605cb1b`)._
 
 Notas de lectura:
 
@@ -94,33 +33,7 @@ Notas de lectura:
 
 ## 3. Dónde se rompen los límites (vista de hallazgos)
 
-```mermaid
-flowchart LR
-  subgraph B3["TB3 Identidad"]
-    F1["ID-001 / API-001:<br/>login sin limite por cuenta (main)"]
-    F2["ID-004: sin MFA"]
-    F3["ID-005 / API-002:<br/>rutas nativas fuera del pipeline"]
-    F4["ID-007: sesion de 7 dias<br/>sin timeout absoluto"]
-  end
-  subgraph B4["TB4 Base de datos"]
-    F5["DB-002: sin RLS,<br/>aislamiento solo en la app"]
-    F6["DB-001 / DO-006:<br/>superusuario en Compose (main)"]
-    F7["DB-003 / DX-016:<br/>auditoria eludible por el dueño"]
-  end
-  subgraph B6["TB6 Archivos (develop)"]
-    F8["DX-002: omision del filtro de PDF"]
-    F9["DX-003: sin antimalware"]
-  end
-  subgraph B8["TB8 Autorizacion"]
-    F10["DV-002 / BL-006:<br/>operador cierra beneficios"]
-    F11["DV-016: un ADMIN completa<br/>todo el ciclo de condonacion"]
-    F12["DP-005: supervisor ve bienestar<br/>via risk-explanations"]
-  end
-  subgraph B9["TB9 Cadena de suministro"]
-    F13["DO-001: CI inoperante"]
-    F14["DO-004: acciones por tag"]
-  end
-```
+_Diagrama retirado de esta copia. La versión original está en el historial de Git (`605cb1b`)._
 
 ## 4. Qué NO está dibujado
 

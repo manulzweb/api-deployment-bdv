@@ -6,43 +6,11 @@
 
 ## 1. Estados de la sesión
 
-```mermaid
-stateDiagram-v2
-  [*] --> Creada: login con cuenta ACTIVE
-  Creada --> Activa: cookie HttpOnly, duracion por defecto de la libreria No verificado
-  Activa --> Activa: refresh emite JWT de 10 min, cada peticion revalida sesion y usuario
-  Activa --> Revocada: logout
-  Activa --> Revocada: ADMIN pone al usuario INACTIVE y se borran sus sesiones
-  Activa --> Revocada: reset de contrasena solo en develop
-  Activa --> Vigente_tras_reset: reset de contrasena en main no revoca ID-002
-  Activa --> Expirada: expiresAt alcanzado y capa 3 devuelve 401
-  Vigente_tras_reset --> Revocada: logout o expiracion
-  Revocada --> [*]
-  Expirada --> [*]
-```
+_Diagrama retirado de esta copia. La versión original está en el historial de Git (`605cb1b`)._
 
 ## 2. Secuencia de revocación con caché (solo develop)
 
-```mermaid
-sequenceDiagram
-  participant A as ADMIN
-  participant U as UsersService
-  participant R as Redis seguridad
-  participant DB as PostgreSQL
-  participant I1 as Instancia 1
-  participant I2 as Instancia 2
-  A->>U: PATCH /users/id/status INACTIVE
-  U->>R: changing() anuncia el cambio antes de escribir
-  alt Redis responde
-    R-->>U: ok, version incrementada
-  else Redis falla o cortacircuitos abierto
-    U->>I1: marca stale solo en la instancia local
-    Note over I2: DX-009 la instancia 2 puede servir cache hasta 5 min
-  end
-  U->>DB: cambia estado y borra sesiones en la misma transaccion
-  I1->>DB: siguiente peticion lee estado real
-  I2->>R: lee cache, version vigente o entrada antigua segun el caso
-```
+_Diagrama retirado de esta copia. La versión original está en el historial de Git (`605cb1b`)._
 
 ## 3. Eventos y tiempos
 

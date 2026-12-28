@@ -10,19 +10,7 @@
 
 ## Multi-tenancy: un esquema por IES
 
-```mermaid
-flowchart LR
-    API["API NestJS"] --> PUB["PrismaService (public)"]
-    API --> TEN["TenantPrismaService.forIes(iesId)"]
-    TEN -->|"lee schema_name"| IES["public.ies"]
-    TEN --> S1["ies_a.*"]
-    TEN --> S2["ies_b.*"]
-    JOB["scripts/migrate-tenants.ts"] -->|"prisma migrate deploy"| S1
-    JOB --> S2
-    JOB -->|"bdv_refresh_consolidated_views()"| V["public.v_*"]
-    S1 --> V
-    S2 --> V
-```
+Diagrama: [creación de una IES y entidades](../diagrams/tecnico/tenants-y-datos.md).
 
 - Al crear una IES, la API guarda `schema_name` = `ies_<slug>_<6 hex>` ([`ies-schema-name.ts`](../../app/src/modules/ies/rules/ies-schema-name.ts)) pero no ejecuta DDL. El job crea el esquema. Hasta que termina su primera migración, `forIes` lanza `IesSchemaNotFoundError` ([líneas 58-62](../../app/src/database/tenant-prisma.service.ts#L58)).
 - El nombre sale de `public.ies`, nunca de la petición, y se valida contra `^ies_[a-z0-9_]{2,40}$` en el CHECK `ies_schema_name_check`, en `TenantPrismaService` y en `migrate-tenants.ts`. Esa validación respalda su interpolación en SQL crudo (`Prisma.raw`).

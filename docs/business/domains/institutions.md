@@ -17,8 +17,6 @@ Catálogo de IES, programas y calendario académico.
 ## Documentación detallada
 
 - [Funcionalidades](../../features/institutions/)
-- [Casos de uso](../../use-cases/institutions/)
 - [API](../../api/institutions.md)
-- [Diagrama de casos de uso](../../diagrams/use-cases/institutions.puml)
 
 [Volver a la visión general](../overview.md)

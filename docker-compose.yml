@@ -17,6 +17,8 @@ x-redis: &redis
 
 services:
   api:
+    # Reaps child processes and forwards SIGTERM to Node, which runs as PID 1.
+    init: true
     volumes:
       - evidence_data:/app/storage
       # Report files: private, deleted as soon as they are downloaded.
@@ -81,7 +83,7 @@ services:
       NODE_ENV: ${NODE_ENV:-development}
       REPORT_STORAGE_DIR: ${REPORT_STORAGE_DIR:-/app/report-files}
       PORT: ${APP_INTERNAL_PORT:?}
-      NODE_OPTIONS: --max-old-space-size=${NODE_HEAP_MB:-1024}
+      NODE_OPTIONS: --max-old-space-size=${NODE_HEAP_MB:-768}
       POSTGRES_HOST: db
       POSTGRES_PORT: ${POSTGRES_INTERNAL_PORT:?}
       POSTGRES_USER: ${POSTGRES_USER:?}

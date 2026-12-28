@@ -4,12 +4,11 @@
 
 ## Identificación
 
-| Campo        | Valor           |
-| ------------ | --------------- |
-| Casos de uso | UC-021          |
-| Nombre       | Consulta de IES |
-| Dominio      | institutions    |
-| Estado       | Implementado    |
+| Campo   | Valor           |
+| ------- | --------------- |
+| Nombre  | Consulta de IES |
+| Dominio | institutions    |
+| Estado  | Implementado    |
 
 ## Objetivo
 
@@ -133,44 +132,6 @@ Códigos: 200, 400, 401, 404, 429.
 ## Persistencia
 
 Lectura de `public.ies` (`findMany` y `count` en paralelo, sin transacción).
-
-## Diagramas
-
-### Casos de uso
-
-```mermaid
-flowchart LR
-  A["Usuario autenticado"]
-  A --> U0(["Listar IES"])
-  A --> U1(["Ver detalle de IES"])
-```
-
-### Secuencia (ruta feliz)
-
-```mermaid
-sequenceDiagram
-  actor U as Usuario
-  participant C as IesController
-  participant S as IesService
-  participant DB as PostgreSQL
-  U->>C: GET /api/v1/ies
-  C->>S: findAll(query, user)
-  S->>S: scopeFilter
-  S->>DB: findMany y count
-  C-->>U: 200 pagina
-```
-
-### Actividad
-
-```mermaid
-flowchart TD
-  X["GET /ies"] --> R{"Alcance"}
-  R -- STUDENT --> V["Página vacía"]
-  R -- IES --> O["Filtrar por su IES"] --> Q["Consultar"]
-  R -- GLOBAL --> Q
-```
-
-Diagrama de estados: no aplica, la funcionalidad no tiene ciclo de vida propio.
 
 ## Pruebas
 

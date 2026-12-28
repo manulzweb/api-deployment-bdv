@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- Casos de uso: [UC-144](../../use-cases/monitoring/UC-144-view-risk-policy.md), [UC-145](../../use-cases/monitoring/UC-145-configure-risk-policy.md)
 - Nombre: Políticas de riesgo
 - Dominio: monitoring (risk, risk-policy.ts)
 - Estado: Implementado
@@ -152,53 +151,6 @@ Solo ADMIN tiene `ies:configure` ([`index.ts:52`](../../../app/src/common/enums/
 ## Persistencia
 
 `public.risk_policies` (PK `scope`, `CHECK` coherente con `ies_id`), `public.risk_jobs` (upsert masivo), `public.audit_logs`. Una transacción; sin control de versión: la última escritura gana.
-
-## Diagramas
-
-### Casos de uso
-
-```mermaid
-flowchart LR
-  A0(["ADMIN"])
-  A1(["operador de BD (CLI)"])
-  UC144["UC-144 Consultar política de riesgo"]
-  A0 --> UC144
-  A1 --> UC144
-  UC145["UC-145 Configurar política de riesgo"]
-  A0 --> UC145
-  A1 --> UC145
-```
-
-### Secuencia de la ruta feliz
-
-```mermaid
-sequenceDiagram
-  actor A as Admin
-  participant C as RiskPolicyController
-  participant S as RiskPolicyService
-  participant D as PrismaPolicyDao
-  A->>C: PATCH politica
-  C->>S: configure
-  S->>D: find, store, enqueue en tx
-  S->>S: audit.record
-  S-->>A: 200 queued
-```
-
-### Actividad
-
-```mermaid
-flowchart TD
-  A["PATCH risk-policies"] --> B{"Cuerpo válido?"}
-  B -- "No" --> E["400"]
-  B --> C{"IES existe o global?"}
-  C -- "No" --> N["404"]
-  C --> D["Guardar, encolar y auditar"]
-  D --> F["200 queued"]
-```
-
-### Estados
-
-No aplica: la funcionalidad no tiene ciclo de vida propio.
 
 ## Pruebas
 

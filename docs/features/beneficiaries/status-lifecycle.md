@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- Casos de uso: [UC-045](../../use-cases/beneficiaries/UC-045-change-status.md), [UC-046](../../use-cases/beneficiaries/UC-046-reverse-benefit-loss.md), [UC-047](../../use-cases/beneficiaries/UC-047-apply-promotion-outcome.md)
 - Dominio: beneficiaries · Estado: **Implementado** (la causa `CONDONATION` la asigna el dominio condonation)
 
 ## Objetivo
@@ -24,7 +23,7 @@ La migración `20261221220000_merge_beneficiary_statuses` convirtió los datos: 
 
 ## Actores
 
-`ADMIN`, `IES_OPERATOR`, `SUPERVISOR` (solo reversión). Sistema de promoción (UC-047).
+`ADMIN`, `IES_OPERATOR`, `SUPERVISOR` (solo reversión). Sistema de promoción.
 
 ## Precondiciones
 
@@ -46,7 +45,7 @@ Beneficiario accesible y transición permitida.
 ## Flujos alternativos
 
 - Pérdida del beneficio (`SUSPENDED`/`SUSPENSION` → `WITHDRAWN`/`BENEFIT_LOSS`): solo `ADMIN` (Secretaría). Como antes, la pérdida solo sigue a una suspensión.
-- Reversión de pérdida (`WITHDRAWN`/`BENEFIT_LOSS` → `SUSPENDED`/`SUSPENSION`, UC-046): solo `ADMIN` o `SUPERVISOR`; no reactiva. Un retiro con causa `WITHDRAWAL` no se puede reabrir.
+- Reversión de pérdida (`WITHDRAWN`/`BENEFIT_LOSS` → `SUSPENDED`/`SUSPENSION`): solo `ADMIN` o `SUPERVISOR`; no reactiva. Un retiro con causa `WITHDRAWAL` no se puede reabrir.
 - Egreso manual (`ACTIVE` → `GRADUATED`/`GRADUATION`): solo `ADMIN`; el `IES_OPERATOR` solo egresa a un estudiante por la promoción.
 - Promoción: `advanceSemesterForPromotion` cambia `currentSemester` y audita `UPDATE` sin revisar el estado; `graduateForPromotion` aplica la tabla (`ACTIVE` → `GRADUATED`/`GRADUATION`, también para el `IES_OPERATOR` que ejecuta la promoción) y audita `STATUS_CHANGE` ([`beneficiaries.service.ts:299-385`](../../../app/src/modules/beneficiaries/beneficiaries.service.ts#L299), llamadas en [`promotion-execution.service.ts:195-225`](../../../app/src/modules/promotions/services/promotion-execution.service.ts#L195)). Ambos usan la transacción recibida y no comprueban alcance por sí mismos.
 - Condonación: el cierre del plan mantiene `GRADUATED` y cambia la causa de `GRADUATION` a `CONDONATION` fuera de esta tabla ([`closure.dao.ts:38`](../../../app/src/modules/condonation-plans/dao/closure.dao.ts#L38)).
@@ -116,57 +115,6 @@ Un `IES_OPERATOR` ya no puede fijar `GRADUATED` (salvo por la promoción) ni la 
 ## Persistencia
 
 `<ies>.beneficiaries`, `<ies>.beneficiary_status_history`, `public.audit_logs` en una transacción. No se bloquea la fila antes: decide la actualización condicional.
-
-## Diagramas
-
-```mermaid
-flowchart LR
-  A["ADMIN"] --> U45(["UC-045 Cambiar estado"])
-  O["IES_OPERATOR"] --> U45
-  A --> U46(["UC-046 Revertir pérdida"])
-  S["SUPERVISOR"] --> U46
-  P["Promoción"] --> U47(["UC-047 Aplicar promoción"])
-```
-
-```mermaid
-sequenceDiagram
-  actor U as Usuario
-  participant S as BeneficiariesService
-  participant DB as PostgreSQL
-  U->>S: PATCH status
-  S->>DB: leer y validar alcance, rol y transicion
-  S->>DB: BEGIN y releer
-  S->>DB: UPDATE condicional e historial
-  S->>DB: auditoria y COMMIT
-  S-->>U: 200
-```
-
-```mermaid
-flowchart TD
-  A["Petición válida"] --> B{"Accesible?"}
-  B -- no --> E["404"]
-  B -- sí --> C{"Rol autorizado?"}
-  C -- no --> F["403"]
-  C -- sí --> D{"Transición permitida?"}
-  D -- no --> G["409"]
-  D -- sí --> T{"Estado sin cambios desde la lectura?"}
-  T -- no --> G
-  T -- sí --> H["Guardar, auditar y 200"]
-```
-
-```mermaid
-stateDiagram-v2
-  [*] --> ACTIVE
-  ACTIVE --> SUSPENDED: SUSPENSION o DEFERRAL
-  SUSPENDED --> ACTIVE
-  ACTIVE --> WITHDRAWN: WITHDRAWAL
-  SUSPENDED --> WITHDRAWN: WITHDRAWAL, o BENEFIT_LOSS desde SUSPENSION (ADMIN)
-  WITHDRAWN --> SUSPENDED: reversión de BENEFIT_LOSS (ADMIN o SUPERVISOR)
-  ACTIVE --> GRADUATED: GRADUATION (promoción o ADMIN)
-  GRADUATED --> GRADUATED: cierre de condonación, causa CONDONATION
-  WITHDRAWN --> [*]: WITHDRAWAL
-  GRADUATED --> [*]
-```
 
 ## Pruebas
 

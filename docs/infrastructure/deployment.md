@@ -8,14 +8,20 @@ Estado: el despliegue local con Compose está **Implementado**; el de producció
 
 | Etapa             | Base             | Uso         | Notas                                                                                          |
 | ----------------- | ---------------- | ----------- | ---------------------------------------------------------------------------------------------- |
-| `base`            | `node:22-alpine` | Común       | `apk upgrade`                                                                                  |
-| `deps`            | `base`           | Instalación | `npm ci --ignore-scripts`                                                                      |
+| `base`            | `node:22-alpine` | Común       | Fijada por digest; `apk upgrade`                                                               |
+| `deps`            | `base`           | Instalación | `npm ci --ignore-scripts`, con la caché de npm en un montaje de caché de BuildKit              |
 | `dev`             | `deps`           | Compose     | `npm run start:dev`, usuario root                                                              |
 | `build`           | `deps`           | Compilación | `npm run build` (`prebuild` genera Prisma)                                                     |
 | `migrate`         | `deps`           | Migraciones | Usuario `node`; `prisma migrate deploy && node scripts/migrate-tenants.ts`                     |
 | `runtime` (final) | `base`           | Producción  | Solo dependencias de ejecución, sin npm ni yarn, usuario `node`, puerto 3000, `node dist/main` |
 
-[`.dockerignore`](../../app/.dockerignore) excluye `.env*`, pruebas y configuración de herramientas. No hay `HEALTHCHECK` en la imagen.
+La imagen `base` se fija por digest para que cada construcción parta de los mismos bytes. Para tomar un parche nuevo de Node 22 hay que resolver el digest actual de `node:22-alpine` (`docker buildx imagetools inspect node:22-alpine`) y cambiarlo en el `Dockerfile`; el repositorio no tiene Dependabot ni Renovate que lo haga solo.
+
+La etapa `runtime` borra de `node_modules` la cadena del CLI de Prisma (`prisma`, su studio y servidor de desarrollo, `effect`, `pglite`) y `vite` con `rolldown` y `lightningcss`. npm los conserva con `--omit=dev` porque `prisma` y `vite` son `devDependencies` que una dependencia de producción lista como pares opcionales; la API compilada no los carga. La imagen conserva `@prisma/client`, `@prisma/adapter-pg` y el binario nativo de `@css-inline`, que usa el correo, por lo que no se puede usar `--omit=optional`. Medido en una construcción en frío: la imagen pasó de 940 MB a 588 MB y `node_modules`, de 522 MB a 264 MB.
+
+La etapa `runtime` define un `HEALTHCHECK` de vida sobre `GET /health`, que no consulta PostgreSQL ni Redis, de modo que una caída de la base no reinicia una API sana. La comprobación usa `node`, porque la imagen no trae `curl` ni `wget` de forma garantizada. No es una comprobación de disponibilidad: para eso está `GET /health/ready`.
+
+[`.dockerignore`](../../app/.dockerignore) excluye `.env*`, pruebas, configuración de herramientas y las carpetas de archivos locales (`storage/`, `report-files/`).
 
 ## Compose ([`docker-compose.yml`](../../docker-compose.yml))
 

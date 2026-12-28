@@ -1,0 +1,15 @@
+{
+  "name": "bdv-docs",
+  "private": true,
+  "description": "Herramientas locales de la documentación: visor de diagramas Mermaid.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "diagramas": "node scripts/diagram-viewer.mjs"
+  },
+  "dependencies": {
+    "mermaid": "^13.0.0"
+  }
+}

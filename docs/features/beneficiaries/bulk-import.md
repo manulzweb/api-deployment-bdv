@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- Casos de uso: [UC-048](../../use-cases/beneficiaries/UC-048-review-import-workbook.md), [UC-049](../../use-cases/beneficiaries/UC-049-import-beneficiaries.md)
 - Dominio: beneficiaries · Estado: **Implementado**
 
 ## Objetivo
@@ -167,50 +166,6 @@ El archivo no se escribe en disco. Los mensajes de formato no incluyen contenido
 ## Persistencia
 
 La de cada [registro](registration.md). Sin tabla de trabajos de importación ni clave de idempotencia. Procesamiento síncrono y secuencial dentro de la petición.
-
-## Diagramas
-
-```mermaid
-flowchart LR
-  A["ADMIN"] --> V(["UC-048 Revisar libro"])
-  O["IES_OPERATOR"] --> V
-  A --> I(["UC-049 Importar"])
-  O --> I
-  I -.-> R(["UC-040 Registrar"])
-```
-
-```mermaid
-sequenceDiagram
-  actor U as Usuario
-  participant C as ImportController
-  participant I as ImportService
-  participant S as BeneficiariesService
-  U->>C: POST import con archivo
-  C->>I: importWorkbook
-  I->>I: leer y validar libro
-  loop cada fila valida
-    I->>S: create
-    S-->>I: beneficiario o rechazo
-  end
-  I-->>C: resultado
-  C-->>U: 200 informe
-```
-
-```mermaid
-flowchart TD
-  A["Subida"] --> B{"Permiso libre?"}
-  B -- no --> E429["429"]
-  B -- sí --> C{"Archivo y plantilla válidos?"}
-  C -- no --> E400["400 o 413"]
-  C -- sí --> D["Procesar fila"]
-  D --> F{"Resultado"}
-  F -- negocio --> R["Anotar rechazo"]
-  F -- ok --> O["Anotar importada"]
-  F -- infraestructura --> X["Abortar con 500"]
-  R --> D
-  O --> D
-  D -- fin --> Z["200 informe"]
-```
 
 ## Pruebas
 

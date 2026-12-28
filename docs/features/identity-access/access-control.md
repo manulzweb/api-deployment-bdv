@@ -4,7 +4,7 @@
 
 ## Identificación
 
-[UC-004](../../use-cases/identity-access/UC-004-get-current-user.md) · dominio identity-access · Estado: **Implementado**.
+dominio identity-access · Estado: **Implementado**.
 
 ## Objetivo
 
@@ -114,41 +114,6 @@ Un cambio de rol o de estado surte efecto en la siguiente petición con el mismo
 ## Persistencia
 
 Solo lecturas de `session` y `user`; dos consultas por petición autenticada.
-
-## Diagramas
-
-```mermaid
-flowchart LR
-  U(["Usuario autenticado"]) --> A["UC-004 Consultar usuario actual"]
-```
-
-```mermaid
-sequenceDiagram
-  participant C as Cliente
-  participant J as JwtProvider
-  participant S as AuthUserService
-  participant D as PostgreSQL
-  participant G as Guards
-  C->>J: Bearer JWT
-  J->>J: firma, iss, aud, exp
-  J->>S: sub y sid
-  S->>D: session y user
-  S-->>G: AuthUser
-  G-->>C: 200 AuthUser
-```
-
-```mermaid
-flowchart TD
-  A["Peticion"] --> B{"JWT valido"}
-  B -- no --> X["401"]
-  B -- si --> C{"Sesion y cuenta validas"}
-  C -- no --> X
-  C -- si --> D{"Permiso"}
-  D -- no --> Y["403"]
-  D -- si --> E{"Dentro del alcance"}
-  E -- no --> Z["404"]
-  E -- si --> F["Controlador"]
-```
 
 ## Pruebas
 

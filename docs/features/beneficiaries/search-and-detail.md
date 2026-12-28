@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- Casos de uso: [UC-041](../../use-cases/beneficiaries/UC-041-list-beneficiaries.md), [UC-042](../../use-cases/beneficiaries/UC-042-get-beneficiary.md)
 - Dominio: beneficiaries · Estado: **Implementado**
 
 ## Objetivo
@@ -117,39 +116,6 @@ Alcance por [`access.policy.ts:36-58`](../../../app/src/common/guards/access.pol
 ## Persistencia
 
 Lee `public.v_beneficiaries` (unión de todos los esquemas), `public.ies`, `public.programs` (orden), `public.beneficiary_index` y `<ies>.beneficiaries`. Sin transacción común entre filas y total: pueden diferir bajo escrituras concurrentes. La búsqueda `ILIKE '%...%'` no tiene índice específico.
-
-## Diagramas
-
-```mermaid
-flowchart LR
-  A["ADMIN"] --> L(["UC-041 Listar"])
-  S["SUPERVISOR"] --> L
-  O["IES_OPERATOR"] --> L
-  A --> D(["UC-042 Ver detalle"])
-  S --> D
-  O --> D
-```
-
-```mermaid
-sequenceDiagram
-  actor U as Usuario
-  participant S as BeneficiariesService
-  participant DB as PostgreSQL
-  U->>S: GET /beneficiaries
-  S->>S: restrictToScope
-  S->>DB: filas y total de v_beneficiaries
-  DB-->>S: resultados
-  S-->>U: 200 data y meta
-```
-
-```mermaid
-flowchart TD
-  A["Query validado"] --> B{"Alcance compatible?"}
-  B -- no --> V["Página vacía"]
-  B -- sí --> C{"Existe la vista?"}
-  C -- no --> V
-  C -- sí --> Q["Consultar y paginar"]
-```
 
 ## Pruebas
 

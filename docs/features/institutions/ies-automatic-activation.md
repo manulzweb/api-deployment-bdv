@@ -4,12 +4,11 @@
 
 ## Identificación
 
-| Campo        | Valor                                             |
-| ------------ | ------------------------------------------------- |
-| Casos de uso | UC-023                                            |
-| Nombre       | Activación automática de IES al asignar un modelo |
-| Dominio      | institutions                                      |
-| Estado       | Implementado                                      |
+| Campo   | Valor                                             |
+| ------- | ------------------------------------------------- |
+| Nombre  | Activación automática de IES al asignar un modelo |
+| Dominio | institutions                                      |
+| Estado  | Implementado                                      |
 
 ## Objetivo
 
@@ -76,44 +75,6 @@ No expone endpoints (contrato interno `GradingModelPublishedEvent`: `iesId`, `gr
 ## Persistencia
 
 `public.ies` y `public.audit_logs` en una transacción.
-
-## Diagramas
-
-### Casos de uso
-
-```mermaid
-flowchart LR
-  A["Sistema"]
-  A --> U0(["Activar IES al asignar modelo"])
-```
-
-### Secuencia (ruta feliz)
-
-```mermaid
-sequenceDiagram
-  participant G as GradingAssignments
-  participant S as IesService
-  participant DB as PostgreSQL
-  G->>S: handleGradingModelPublished
-  S->>DB: leer IES
-  S->>DB: ACTIVE y auditoria
-```
-
-### Actividad
-
-```mermaid
-flowchart TD
-  X["Modelo asignado"] --> D{"IES en DRAFT"}
-  D -- no --> F["Sin cambios"]
-  D -- si --> U["Activar y auditar"]
-```
-
-### Estados
-
-```mermaid
-stateDiagram-v2
-  DRAFT --> ACTIVE: modelo asignado
-```
 
 ## Pruebas
 

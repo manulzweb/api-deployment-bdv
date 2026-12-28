@@ -10,20 +10,7 @@ Este repositorio contiene solo el backend. No hay interfaz web ni portal de estu
 
 ## Ciclo del programa
 
-```mermaid
-flowchart LR
-  A["Configurar IES, programas y modelo"] --> B["Abrir periodo"]
-  B --> C["Fichas: cortes, asistencia, inglés"]
-  C --> D["Cierre de ficha y periodo"]
-  D --> E["Evaluación y promoción"]
-  E --> B
-  E --> F["Egresado"]
-  F --> G["Condonado"]
-  C --> H["Riesgo y alertas"]
-  I["Autorreportes y bienestar"] --> H
-  J["Plan de condonación y evidencias"] --> H
-  J --> G
-```
+Diagrama: [ciclo completo de la beca](../diagrams/alcaldia/3-ciclo-de-la-beca.md).
 
 ## Dominios
 

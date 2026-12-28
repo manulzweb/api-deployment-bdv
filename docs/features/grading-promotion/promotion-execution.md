@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- **UC:** UC-094, UC-095
 - **Dominio:** grading-promotion
 - **Estado:** Implementado (limitaciones F-GRP-004, 010, 011, 013, 020).
 
@@ -150,51 +149,6 @@ JWT + sesión, permiso, alcance (404). `registeredById` y `approvedById` salen d
 ## Persistencia
 
 Tenant: `promotions` (únicos `(beneficiary_id, period_id)` y `tracking_record_id`; CHECK de semestre y de excepción aprobada), `beneficiaries`, historial de estados, `tracking_records`, `alerts`, `tasks`, riesgo. Consultas por las vistas `public.v_promotions` y `v_beneficiaries`. Una transacción por IES; el bloqueo de la evaluación y el índice único evitan la doble ejecución.
-
-## Diagramas
-
-```mermaid
-flowchart LR
-  O["Operador IES"] --> E["UC-094 Ejecutar"]
-  A["Administrador"] --> E
-  O --> H["UC-095 Historial"]
-  A --> H
-  S["Supervisor"] --> H
-  T["Estudiante"] --> H
-```
-
-```mermaid
-sequenceDiagram
-  participant U as Usuario
-  participant S as ExecutionService
-  participant D as Tenant
-  participant R as RiskEngine
-  U->>S: POST /promotions/execute
-  S->>S: periodo, IES, candidatos, destino
-  loop por candidato en transacción de la IES
-    S->>D: bloquear evaluación y leer excepción
-    S->>D: insertar promoción
-    S->>D: semestre o graduación y seguimiento
-    S->>R: recalcular riesgo
-    S->>D: auditoría
-  end
-  S-->>U: 200
-```
-
-```mermaid
-flowchart TD
-  C["Candidato"] --> P{"Ya promovido"}
-  P -- Sí --> K["Omitir o 409"]
-  P -- No --> V{"Evaluado"}
-  V -- No --> X["409"]
-  V -- Sí --> R{"Resultado resoluble"}
-  R -- No --> X
-  R -- Sí --> M{"Promueve"}
-  M -- No --> N["NOT_PROMOTED y plan de mejora"]
-  M -- Sí --> F{"Último semestre"}
-  F -- Sí --> G["Graduar"]
-  F -- No --> A["Avanzar y crear seguimiento"]
-```
 
 ## Pruebas
 

@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- **Casos de uso:** [UC-110](../../use-cases/student-support/UC-110-view-wellbeing-frequency.md), [UC-111](../../use-cases/student-support/UC-111-configure-wellbeing-frequency.md)
 - **Dominio:** student-support (wellbeing) · **Estado:** Implementado. Sin prueba contra PostgreSQL.
 
 ## Objetivo
@@ -97,42 +96,6 @@ Capas comunes a todos los endpoints: prefijo `/api/v1` ([app.setup.ts](../../../
 ## Persistencia
 
 `wellbeing_frequencies` (PK `tracking_record_id`, CHECK 1 a 12, [migración](../../../app/prisma/tenant/migrations/20261221140000_wellbeing_frequency/migration.sql)); lectura de `tracking_records`, `public.academic_periods`, `public.period_ies_configs`, `wellbeing_indicators`; `public.audit_logs`. Transaccional.
-
-## Diagramas
-
-```mermaid
-flowchart LR
-  A["ADMIN"] --> U1(("UC-110 Consultar frecuencia"))
-  O["IES_OPERATOR"] --> U1
-  A --> U2(("UC-111 Configurar frecuencia"))
-```
-
-```mermaid
-sequenceDiagram
-  actor A as ADMIN
-  participant S as WellbeingService
-  participant DB as Esquema IES
-  A->>S: PATCH wellbeing-frequency
-  S->>DB: ficha y periodo
-  S->>DB: BEGIN, bloqueos, upsert, auditoría, COMMIT
-  S-->>A: months y cycle
-```
-
-```mermaid
-flowchart TD
-  A["PATCH"] --> B{"Ficha editable y periodo abierto"}
-  B -- no --> C["409"]
-  B -- sí --> D{"Hay indicadores"}
-  D -- sí --> C
-  D -- no --> E["Guardar y auditar"]
-```
-
-```mermaid
-stateDiagram-v2
-  [*] --> Configurable
-  Configurable --> Configurable: PATCH
-  Configurable --> Congelada: primer indicador
-```
 
 ## Pruebas
 

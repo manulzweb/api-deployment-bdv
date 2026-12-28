@@ -49,18 +49,18 @@ No hay archivos ni configuración propios de staging.
 
 ## Variables propias de Compose
 
-| Nombre                                                              | Obligatoria en Compose | Propósito                                                                                   |
-| ------------------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------- |
-| `APP_PORT`, `APP_INTERNAL_PORT`                                     | Sí                     | Puerto publicado e interno (este último se pasa como `PORT`)                                |
-| `APP_CPU_LIMIT`, `APP_MEM_LIMIT`                                    | No                     | Límites de la API (2, 1G)                                                                   |
-| `NODE_HEAP_MB`                                                      | No (1024)              | `NODE_OPTIONS --max-old-space-size`; el valor por defecto iguala el límite de memoria de 1G |
-| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`                 | Sí                     | Credenciales y base                                                                         |
-| `POSTGRES_PORT`, `POSTGRES_INTERNAL_PORT`                           | Sí                     | Puertos; dentro de los contenedores `POSTGRES_PORT` toma el interno                         |
-| `POSTGRES_HOST`                                                     | No (Compose fija `db`) | Host                                                                                        |
-| `API_POSTGRES_DB`                                                   | No                     | Base alternativa para API y migrador                                                        |
-| `DB_CPU_LIMIT`, `DB_MEM_LIMIT`                                      | No                     | Límites de la base (2, 512M)                                                                |
-| `REDIS_PORT`, `REDIS_INTERNAL_PORT`, `REDIS_PASSWORD`, `REDIS_HOST` | Sí las tres primeras   | Contenedor Redis; la API no las lee                                                         |
-| `CORS_ORIGINS`                                                      | No                     | Compose la define; el código no la lee                                                      |
+| Nombre                                                              | Obligatoria en Compose | Propósito                                                                          |
+| ------------------------------------------------------------------- | ---------------------- | ---------------------------------------------------------------------------------- |
+| `APP_PORT`, `APP_INTERNAL_PORT`                                     | Sí                     | Puerto publicado e interno (este último se pasa como `PORT`)                       |
+| `APP_CPU_LIMIT`, `APP_MEM_LIMIT`                                    | No                     | Límites de la API (2, 1G)                                                          |
+| `NODE_HEAP_MB`                                                      | No (768)               | `NODE_OPTIONS --max-old-space-size`; deja margen frente al límite de memoria de 1G |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`                 | Sí                     | Credenciales y base                                                                |
+| `POSTGRES_PORT`, `POSTGRES_INTERNAL_PORT`                           | Sí                     | Puertos; dentro de los contenedores `POSTGRES_PORT` toma el interno                |
+| `POSTGRES_HOST`                                                     | No (Compose fija `db`) | Host                                                                               |
+| `API_POSTGRES_DB`                                                   | No                     | Base alternativa para API y migrador                                               |
+| `DB_CPU_LIMIT`, `DB_MEM_LIMIT`                                      | No                     | Límites de la base (2, 512M)                                                       |
+| `REDIS_PORT`, `REDIS_INTERNAL_PORT`, `REDIS_PASSWORD`, `REDIS_HOST` | Sí las tres primeras   | Contenedor Redis; la API no las lee                                                |
+| `CORS_ORIGINS`                                                      | No                     | Compose la define; el código no la lee                                             |
 
 `env_file: ./.env` entrega a `api` todas las variables del archivo. Las de CI (`SONAR_TOKEN`, `SONAR_HOST_URL`, `GH_TOKEN`) están en [ci-cd.md](ci-cd.md).
 

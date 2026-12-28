@@ -4,7 +4,6 @@
 
 ## Identificación
 
-- Casos de uso: [UC-141](../../use-cases/monitoring/UC-141-recalculate-beneficiary-risk.md), [UC-142](../../use-cases/monitoring/UC-142-view-risk-assessments.md), [UC-143](../../use-cases/monitoring/UC-143-explain-risk-level.md)
 - Nombre: Consulta, explicación y recálculo de riesgo
 - Dominio: monitoring (risk)
 - Estado: Implementado
@@ -181,69 +180,6 @@ JWT + permiso + alcance por beneficiario (`ScopeService.assertStudentAccess`, 40
 ## Persistencia
 
 Lectura de `<ies>.risk_assessments`, `public.academic_periods`; escritura solo en el recálculo (ver motor) y en `public.audit_logs`. El historial lee filas y total en una transacción `REPEATABLE READ` ([`prisma-risk.dao.ts:285`](../../../app/src/modules/risk/dao/prisma-risk.dao.ts#L285)).
-
-## Diagramas
-
-### Casos de uso
-
-```mermaid
-flowchart LR
-  A0(["ADMIN"])
-  A1(["SUPERVISOR"])
-  A2(["IES_OPERATOR"])
-  A3(["STUDENT"])
-  UC141["UC-141 Recalcular riesgo manualmente"]
-  A0 --> UC141
-  A2 --> UC141
-  UC142["UC-142 Consultar evaluaciones de riesgo"]
-  A0 --> UC142
-  A1 --> UC142
-  A2 --> UC142
-  A3 --> UC142
-  UC143["UC-143 Consultar la explicación del riesgo"]
-  A0 --> UC143
-  A1 --> UC143
-  A2 --> UC143
-```
-
-### Secuencia de la ruta feliz
-
-```mermaid
-sequenceDiagram
-  actor U as Operador
-  participant C as RiskController
-  participant S as RiskService
-  participant Sc as ScopeService
-  participant E as RiskEngine
-  participant A as AuditLogger
-  U->>C: POST recalculate con reason
-  C->>S: recalculate
-  S->>Sc: assertStudentAccess
-  S->>E: recalculate en tx
-  E-->>S: evaluaciones
-  S->>A: record en la misma tx
-  S-->>U: 200
-```
-
-### Actividad
-
-```mermaid
-flowchart TD
-  A["POST recalculate"] --> B{"JWT, CSRF, permiso, cuerpo"}
-  B -- "falla" --> E["401, 403 o 400"]
-  B --> C{"Beneficiario en alcance?"}
-  C -- "No" --> N["404"]
-  C --> D{"Periodo existe y estado seguido?"}
-  D -- "No" --> F["404 o 409"]
-  D --> G["Calcular en transacción"]
-  G --> H{"Periodo abierto?"}
-  H -- "No" --> F
-  H --> I["Auditar y responder 200"]
-```
-
-### Estados
-
-No aplica: la funcionalidad no tiene ciclo de vida propio.
 
 ## Pruebas
 

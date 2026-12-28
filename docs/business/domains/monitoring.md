@@ -14,13 +14,11 @@ Riesgo, alertas y seguimiento, tablero y reportes.
 ## Límites conocidos
 
 - Sin reportes de promociones ni de bitácora, ni PDF.
-- Las colas viven en PostgreSQL y el proceso de la API; Redis está en Docker Compose pero el código de `app/src` no lo usa.
+- Las colas viven en PostgreSQL y el proceso de la API; Redis solo se usa para la caché y los límites de intentos, no para las colas.
 
 ## Documentación detallada
 
 - [Funcionalidades](../../features/monitoring/)
-- [Casos de uso](../../use-cases/monitoring/)
 - [API](../../api/monitoring.md)
-- [Diagrama de casos de uso](../../diagrams/use-cases/monitoring.puml)
 
 [Volver a la visión general](../overview.md)

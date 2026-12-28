@@ -4,12 +4,11 @@
 
 ## Identificación
 
-| Campo        | Valor                                              |
-| ------------ | -------------------------------------------------- |
-| Casos de uso | UC-031, UC-035                                     |
-| Nombre       | Consulta de periodos y de su configuración por IES |
-| Dominio      | institutions                                       |
-| Estado       | Implementado                                       |
+| Campo   | Valor                                              |
+| ------- | -------------------------------------------------- |
+| Nombre  | Consulta de periodos y de su configuración por IES |
+| Dominio | institutions                                       |
+| Estado  | Implementado                                       |
 
 ## Objetivo
 
@@ -147,42 +146,6 @@ Códigos: 200, 400, 401, 404, 429.
 ## Persistencia
 
 Lectura de `academic_periods`, `period_ies_configs`, `ies_grading_models` y componentes del modelo ([`prisma-academic-period.dao.ts:51`](../../../app/src/modules/academic-periods/dao/prisma-academic-period.dao.ts#L51)).
-
-## Diagramas
-
-### Casos de uso
-
-```mermaid
-flowchart LR
-  A["Usuario autenticado"]
-  A --> U0(["Listar periodos"])
-  A --> U1(["Ver periodo"])
-  A --> U2(["Ver configuraciones por IES"])
-```
-
-### Secuencia (ruta feliz)
-
-```mermaid
-sequenceDiagram
-  actor U as Usuario
-  participant S as AcademicPeriodsService
-  participant DB as PostgreSQL
-  U->>S: GET /api/v1/academic-periods/id
-  S->>DB: leer periodo
-  S->>DB: leer modelos de la IES
-  S-->>U: 200 periodo filtrado
-```
-
-### Actividad
-
-```mermaid
-flowchart TD
-  X["Consulta de periodo"] --> G{"Alcance global"}
-  G -- si --> R["Calendario completo"]
-  G -- no --> F["Cortes resueltos para su IES"]
-```
-
-Diagrama de estados: no aplica, la funcionalidad no tiene ciclo de vida propio.
 
 ## Pruebas
 
