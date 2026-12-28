@@ -109,7 +109,10 @@ export class DashboardService {
       plans: {
         total: plans.reduce((n, row) => n + Number(row.count), 0),
         inProgress: count(plans, 'IN_PROGRESS'),
-        pendingReview: count(plans, 'IN_REVIEW'),
+        // A student sees a rejected plan in review until the operator returns it.
+        pendingReview:
+          count(plans, 'IN_REVIEW') +
+          (user.scope.type === 'STUDENT' ? count(plans, 'REJECTED') : 0),
       },
       byInstitution: byInstitution.map((row) => ({
         iesId: row.iesId,

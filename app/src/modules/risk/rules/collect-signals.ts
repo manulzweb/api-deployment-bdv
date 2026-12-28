@@ -51,6 +51,9 @@ const planSeverity: Record<CondonationPlanStatus, number> = {
   IN_REVIEW: 1,
   APPROVED: 0,
   REJECTED: 3,
+  // Still a rejected plan until the Secretariat reviews it again.
+  RETURNED: 3,
+  CORRECTED: 3,
   IN_PROGRESS: 0,
   REPORT_SUBMITTED: 1,
   COMPLETED: 0,

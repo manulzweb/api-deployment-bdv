@@ -158,7 +158,8 @@ describe('Condonation plans (e2e)', () => {
       }
     });
 
-    it('answers 403 when the Secretariat tries to create a plan', async () => {
+    it('answers 403 when the Secretariat or a student tries to create a plan', async () => {
+      await student.post('/condonation-plans', planBody()).expect(403);
       await admin.post('/condonation-plans', planBody()).expect(403);
       await supervisor.post('/condonation-plans', planBody()).expect(403);
     });
@@ -234,9 +235,35 @@ describe('Condonation plans (e2e)', () => {
         reviewNotes: 'Extend the end date.',
       });
 
-      await student
-        .patch(`/condonation-plans/${plan.id}`, { endDate: '2026-12-15' })
-        .expect(403);
+      // The operator returns it to the student, who only then sees it.
+      const path = `/condonation-plans/${plan.id}`;
+      expect((await student.get(path).expect(200)).body).toMatchObject({
+        status: 'IN_REVIEW',
+        isLocked: true,
+        reviewNotes: null,
+      });
+      const note = { observations: 'Check the uploaded file.' };
+      await student.post(`${path}/return`, note).expect(403);
+      await supervisor.post(`${path}/return`, note).expect(403);
+      await otherOperator.post(`${path}/return`, note).expect(404);
+      await operator.post(`${path}/return`, {}).expect(400);
+      await student.post(`${path}/submit-correction`, note).expect(409);
+      await operator.post(`${path}/return`, note).expect(200);
+      expect((await student.get(path).expect(200)).body).toMatchObject({
+        status: 'RETURNED',
+        reviewNotes: 'Check the uploaded file.',
+      });
+      await operator.post(`${path}/submit-correction`, note).expect(403);
+      await otherStudent.post(`${path}/submit-correction`, note).expect(404);
+      const corrected = await student
+        .post(`${path}/submit-correction`, { observations: 'New file sent.' })
+        .expect(200);
+      expect(corrected.body).toMatchObject({
+        status: 'CORRECTED',
+        reviewNotes: 'New file sent.',
+      });
+
+      await student.patch(path, { endDate: '2026-12-15' }).expect(403);
       await operator
         .patch(`/condonation-plans/${plan.id}`, { endDate: '2026-12-15' })
         .expect(200);
@@ -340,6 +367,8 @@ describe('Condonation plans (e2e)', () => {
         'CREATE',
         'STATUS_CHANGE',
         'STATUS_CHANGE',
+        'STATUS_CHANGE',
+        'STATUS_CHANGE',
         'UPDATE',
         'STATUS_CHANGE',
         'STATUS_CHANGE',
@@ -400,7 +429,7 @@ describe('Condonation plans (e2e)', () => {
       await otherOperator.get(`/condonation-plans/${plan.id}`).expect(404);
       await otherStudent
         .patch(`/condonation-plans/${plan.id}`, { modality: 'Mine now' })
-        .expect(404);
+        .expect(403);
     });
 
     it('limits the list to the user scope', async () => {

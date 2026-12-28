@@ -89,10 +89,11 @@ export class InMemoryCondonationPlanDao extends CondonationPlanDao {
   }
 
   async findAll(
-    filter: PlanFilter,
+    { statuses, ...filter }: PlanFilter,
     { page, limit }: PaginationQueryDto,
   ): Promise<PageRows<CondonationPlan>> {
     const matches = [...this.store.plans.values()]
+      .filter((plan) => !statuses || statuses.includes(plan.status))
       .filter((plan) =>
         Object.entries(filter).every(
           ([key, value]) =>
