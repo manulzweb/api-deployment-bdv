@@ -46,17 +46,33 @@ Con Docker disponible, también `npm run test:integration`. Si cambian rutas o e
 
 ## Publicar una versión
 
-Usamos [versionado semántico](https://semver.org/lang/es/): `vMAYOR.MENOR.PARCHE`. La etiqueta de Git es la versión publicada.
+Usamos [versionado semántico](https://semver.org/lang/es/): `vMAYOR.MENOR.PARCHE`. El número se elige a mano según lo que cambió desde la versión anterior:
 
-1. Abre un PR de `develop` a `main` y fusiónalo con el CI en verde.
-2. Crea la etiqueta sobre `main` y súbela:
+| Parte  | Cuándo sube                       | Ejemplo           |
+| ------ | --------------------------------- | ----------------- |
+| MAYOR  | Cambio incompatible con la API    | `1.4.2` → `2.0.0` |
+| MENOR  | Funcionalidad nueva y compatible  | `1.4.2` → `1.5.0` |
+| PARCHE | Corrección de errores, compatible | `1.4.2` → `1.4.3` |
+
+La versión vive en `app/package.json`, de donde la lee Swagger, y debe coincidir con la etiqueta de Git.
+
+1. En una rama `release/x.y.z`, sube la versión y regenera el contrato. Desde `app/`:
+
+   ```sh
+   npm version x.y.z --no-git-tag-version
+   npm run build && npm run openapi:generate
+   ```
+
+2. Junta el changelog (ver `docs/changelog/README.md`).
+3. Lleva la rama a `develop`, abre un PR de `develop` a `main` y fusiónalo con el CI en verde.
+4. Crea la etiqueta sobre `main` y súbela:
 
    ```sh
    git fetch origin
-   git tag -a v0.1.0-beta.1 origin/main -m "v0.1.0-beta.1"
-   git push origin v0.1.0-beta.1
+   git tag -a vx.y.z origin/main -m "vx.y.z"
+   git push origin vx.y.z
    ```
 
-3. El workflow `Release` comprueba que la etiqueta está en `main` y crea el Release con sus notas.
+5. El workflow `Release` comprueba que la etiqueta está en `main` y coincide con `app/package.json`, y crea el Release con sus notas.
 
-Con un sufijo (`-beta.1`, `-rc.1`) se publica como pre-release. Una versión publicada no se reemplaza: si algo falla, se publica la siguiente.
+Con un sufijo (`1.1.0-beta.1`, `1.1.0-rc.1`) se publica como pre-release. Una versión publicada no se reemplaza: si algo falla, se publica la siguiente.

@@ -35328,7 +35328,7 @@
   "info": {
     "title": "Beca de tu Vida API",
     "description": "Backend API of the Beca de tu Vida platform.",
-    "version": "1.0",
+    "version": "1.0.0",
     "contact": {}
   },
   "tags": [

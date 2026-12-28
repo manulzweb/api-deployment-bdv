@@ -10,6 +10,13 @@ if [ -e .env ]; then
   exit 1
 fi
 
+# Image tag of this checkout: app/package.json is the only source of the version.
+version=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' ../app/package.json)
+if [ -z "$version" ]; then
+  echo 'No version found in app/package.json: nothing was changed.' >&2
+  exit 1
+fi
+
 temporary=$(mktemp .env.XXXXXX)
 trap 'rm -f "$temporary"' EXIT
 while IFS= read -r line; do
@@ -17,6 +24,9 @@ while IFS= read -r line; do
     POSTGRES_PASSWORD= | DB_APP_PASSWORD= | REDIS_PASSWORD= | BETTER_AUTH_SECRET= | COOKIE_SECRET=)
       key=$(openssl rand -hex 32)
       line="$line$key"
+      ;;
+    BDV_VERSION=)
+      line="${line}v$version"
       ;;
   esac
   printf '%s\n' "$line"
