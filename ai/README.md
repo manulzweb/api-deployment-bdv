@@ -2,8 +2,8 @@
 
 Todo lo que se escribe para que lo lea un agente de IA vive en esta carpeta.
 
-| Archivo                | Para qué                                                                       |
-| ---------------------- | ------------------------------------------------------------------------------ |
+| Archivo                             | Para qué                                                                       |
+| ----------------------------------- | ------------------------------------------------------------------------------ |
 | [AGENTS.md](instructions/AGENTS.md) | Reglas del repositorio para cualquier persona o agente: alcance, código y Git. |
 
 ## Cómo lo encuentra cada herramienta
