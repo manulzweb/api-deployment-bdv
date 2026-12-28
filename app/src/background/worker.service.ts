@@ -5,25 +5,25 @@ import {
   type OnModuleDestroy,
 } from '@nestjs/common';
 import { Queue, UnrecoverableError, Worker, type Job } from 'bullmq';
-import { PermanentJobError } from './common/ports/job-queue.js';
-import { describeError } from './common/utils/error-details.js';
+import { PermanentJobError } from '../common/ports/job-queue.js';
+import { describeError } from '../common/utils/error-details.js';
 import {
   JOB_POLICIES,
   JOB_SCHEDULES,
   JobName,
   QUEUE_CONCURRENCY,
   QueueName,
-} from './config/background-jobs.js';
+} from '../config/background-jobs.js';
 import {
   createQueueClient,
   jobOptions,
   queueOptions,
   type QueueClient,
-} from './database/queue/queue-connection.js';
-import { AlertSweep } from './modules/notifications/alert-sweep.service.js';
-import { ReportExportWorker } from './modules/reports/services/report-export-worker.service.js';
-import type { RiskJob } from './modules/risk/dao/risk.dao.js';
-import { RiskWorker } from './modules/risk/services/risk-worker.service.js';
+} from '../database/queue/queue-connection.js';
+import { AlertSweep } from '../modules/notifications/alert-sweep.service.js';
+import { ReportExportWorker } from '../modules/reports/services/report-export-worker.service.js';
+import type { RiskJob } from '../modules/risk/dao/risk.dao.js';
+import { RiskWorker } from '../modules/risk/services/risk-worker.service.js';
 
 /** Time a job keeps its lock without renewing it; then it counts as lost. */
 const LOCK_MS = 60_000;

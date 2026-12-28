@@ -43,7 +43,7 @@ Trabajo programado `alert-detection`, cada 15 minutos, en el proceso `worker` ([
 | Condición                | Efecto                                                                                                                  | Origen                                                                                              |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | Fallo en una IES         | Log `Alert sweep failed for IES <id>: ...` y continúa                                                                   | [`alert-sweep.service.ts`](../../../app/src/modules/notifications/alert-sweep.service.ts)           |
-| Fallo global             | Aviso `Job alert-detection failed, attempt n of 3: ...`; BullMQ reintenta                                               | [`worker.service.ts`](../../../app/src/worker.service.ts)                                           |
+| Fallo global             | Aviso `Job alert-detection failed, attempt n of 3: ...`; BullMQ reintenta                                               | [`worker.service.ts`](../../../app/src/background/worker.service.ts)                                |
 | Pasada anterior en curso | Solo coinciden si una dura más de 15 minutos; el índice único `alerts_open_cause_key` impide alertas abiertas repetidas | [`prisma-alert-sweep.dao.ts`](../../../app/src/modules/notifications/dao/prisma-alert-sweep.dao.ts) |
 
 ## Postcondiciones

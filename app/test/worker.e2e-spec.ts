@@ -4,7 +4,7 @@ import { AppModule } from '../src/app.module.js';
 import { AlertSweep } from '../src/modules/notifications/alert-sweep.service.js';
 import { ReportExportWorker } from '../src/modules/reports/services/report-export-worker.service.js';
 import { RiskWorker } from '../src/modules/risk/services/risk-worker.service.js';
-import { WorkerModule } from '../src/worker.module.js';
+import { WorkerModule } from '../src/background/worker.module.js';
 
 type ModuleRef = object & { module?: object };
 

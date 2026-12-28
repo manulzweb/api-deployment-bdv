@@ -101,6 +101,6 @@ No cubierto: expiración real tras 24 h, `failAbandoned` contra SQL, timeout de 
 | Comportamiento | Archivo                                                                                           | Clase o función    | Evidencia         |
 | -------------- | ------------------------------------------------------------------------------------------------- | ------------------ | ----------------- |
 | Arrendamiento  | [`prisma-report-export.dao.ts`](../../../app/src/modules/reports/dao/prisma-report-export.dao.ts) | `claim`            | integración       |
-| Reintento      | [`worker.service.ts`](../../../app/src/worker.service.ts)                                         | `BackgroundWorker` | integración       |
+| Reintento      | [`worker.service.ts`](../../../app/src/background/worker.service.ts)                              | `BackgroundWorker` | integración       |
 | Expiración     | [`prisma-report-export.dao.ts`](../../../app/src/modules/reports/dao/prisma-report-export.dao.ts) | `expireOldFiles`   | sin prueba de TTL |
 | Fórmulas       | [`xlsx-writer.ts:58`](../../../app/src/common/utils/xlsx-writer.ts#L58)                           | `toSafeCellText`   | spec              |
