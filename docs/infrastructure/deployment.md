@@ -23,7 +23,7 @@ La etapa `runtime` define un `HEALTHCHECK` de vida sobre `GET /health`, que no c
 
 [`.dockerignore`](../../app/.dockerignore) excluye `.env*`, pruebas, configuración de herramientas y las carpetas de archivos locales (`storage/`, `report-files/`).
 
-## Compose ([`docker-compose.yml`](../../docker-compose.yml))
+## Compose ([`docker-compose.dev.yml`](../../docker-compose.dev.yml))
 
 | Servicio          | Imagen o etapa             | Puertos                            | Volumen                      | Salud                              | Límites                          |
 | ----------------- | -------------------------- | ---------------------------------- | ---------------------------- | ---------------------------------- | -------------------------------- |

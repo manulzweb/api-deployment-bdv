@@ -25,7 +25,7 @@ está en [`plan.md`](plan.md) y el avance, con sus desviaciones, en [`tasks.md`]
 
 ## Redis
 
-PostgreSQL sigue siendo la única fuente de verdad. Hay dos instancias, sin puerto publicado, con el
+PostgreSQL sigue siendo la única fuente de verdad. Hay dos instancias, publicadas solo en `127.0.0.1` en desarrollo y sin puerto en producción, con el
 usuario `bdv` limitado a las claves `bdv:*` y sin comandos destructivos ni administrativos:
 
 | Instancia        | Política                        | Guarda                                                    |

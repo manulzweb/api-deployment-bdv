@@ -12,7 +12,7 @@
     "src/risk-policy.ts",
     // Run once by hand in a new installation.
     "src/create-admin.ts",
-    // Run by the tenant-migrator service of docker-compose.yml.
+    // Run by the tenant-migrator service of docker-compose.dev.yml.
     "scripts/watch-tenants.ts",
     "src/modules/auth/index.ts",
     // Captcha, disabled for now: see auth.config.ts.

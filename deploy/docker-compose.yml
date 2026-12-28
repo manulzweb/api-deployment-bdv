@@ -1,7 +1,7 @@
 # deploy/docker-compose.yml
 #
 # Production stack. Install, update, back up and restore: see README.md here.
-# The development stack is ../docker-compose.yml.
+# The development stack is ../docker-compose.dev.yml.
 name: bdv-prod
 
 x-logging: &logging

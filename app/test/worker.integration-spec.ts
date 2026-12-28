@@ -1,4 +1,4 @@
-// The real queue on Redis, with the user of docker-compose.yml.
+// The real queue on Redis, with the user of docker-compose.dev.yml.
 import { randomBytes } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { Queue } from 'bullmq';

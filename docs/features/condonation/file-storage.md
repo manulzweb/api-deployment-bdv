@@ -78,7 +78,7 @@ Riesgos:
 
 ## Persistencia
 
-Sistema de archivos local (volumen `evidence_data` en `/app/storage` según `docker-compose.yml`). Con varias instancias se requiere volumen compartido. No tiene tablas; `evidences.file_path` guarda `NIT/documento/uuid.ext`.
+Sistema de archivos local (volumen `evidence_data` en `/app/storage` según `docker-compose.dev.yml`). Con varias instancias se requiere volumen compartido. No tiene tablas; `evidences.file_path` guarda `NIT/documento/uuid.ext`.
 
 ## Pruebas
 
