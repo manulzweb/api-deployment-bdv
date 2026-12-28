@@ -25,27 +25,11 @@ La etapa `runtime` define un `HEALTHCHECK` de vida sobre `GET /health`, que no c
 
 ## Compose ([`docker-compose.dev.yml`](../../docker-compose.dev.yml))
 
-| Servicio          | Imagen o etapa             | Puertos                            | Volumen                      | Salud                              | Límites                          |
-| ----------------- | -------------------------- | ---------------------------------- | ---------------------------- | ---------------------------------- | -------------------------------- |
-| `api`             | `dev`                      | `APP_PORT` en todas las interfaces | `evidence_data:/app/storage` | ninguna                            | `APP_CPU_LIMIT`, `APP_MEM_LIMIT` |
-| `tenant-migrator` | `migrate` con otro comando | ninguno                            | ninguno                      | ninguna, `restart: unless-stopped` | 0.5 CPU, 256M                    |
-| `db`              | `postgres:16-alpine`       | `127.0.0.1`                        | `pgdata`                     | `pg_isready`                       | `DB_CPU_LIMIT`, `DB_MEM_LIMIT`   |
-| `redis`           | `redis:7-alpine`           | `127.0.0.1`                        | `redisdata`                  | `PING`                             | ninguno                          |
+Es solo para desarrollo: etapa `dev`, `NODE_ENV=development` por defecto y los valores públicos de `.env.example`. Servicios, puertos y cómo probarlos: [puesta en marcha](../development/setup.md).
 
-Este archivo es de desarrollo: usa la etapa `dev`, `NODE_ENV=development` por defecto y los valores públicos de `.env.example`. No debe usarse tal cual en producción.
+Al arrancar, `api` aplica las migraciones de `public` y de cada IES, da permisos al rol `bdv_app`, compila con SWC y arranca con ese rol, sin DDL. `worker` ejecuta el `dist/` que compila `api`, compartido en el volumen `dist_data`. No se cargan datos de demostración solos.
 
-### Arranque del contenedor `api`
-
-1. Construye `DATABASE_URL` con las variables `POSTGRES_*`.
-2. `npm run db:migrate` (esquema `public`).
-3. En `development`/`test`: con `SEED_PASSWORD` de 8 o más caracteres ejecuta `node prisma/seed.ts`; si no, carga los SQL de demostración sin usuarios y migra las IES. En otros entornos solo ejecuta `migrate-tenants.ts`.
-4. `npm run start:dev`.
-
-### Migrador de IES
-
-La API guarda `schema_name` al crear una IES y no ejecuta DDL (ADR-004). [`watch-tenants.ts`](../../app/scripts/watch-tenants.ts) lanza [`migrate-tenants.ts`](../../app/scripts/migrate-tenants.ts) cada `TENANT_WATCH_INTERVAL_SECONDS` (10 s). Mientras el esquema no esté migrado, `TenantPrismaService` lanza `IesSchemaNotFoundError`. Cuando hay migraciones pendientes, el script elimina las vistas `public.v_*` que leen tablas de IES y las reconstruye al final, también si una IES falla. Una pasada fallida se registra y se reintenta; `SIGTERM` espera a que termine la pasada.
-
-El comentario del script dice que el trabajo usa su propio rol de base de datos; Compose le entrega el mismo `POSTGRES_USER` que a la API.
+La API guarda `schema_name` al crear una IES y no ejecuta DDL (ADR-004). [`watch-tenants.ts`](../../app/scripts/watch-tenants.ts) lanza [`migrate-tenants.ts`](../../app/scripts/migrate-tenants.ts) cada `TENANT_WATCH_INTERVAL_SECONDS` (10 s) con el dueño de la base.
 
 ## Producción
 
