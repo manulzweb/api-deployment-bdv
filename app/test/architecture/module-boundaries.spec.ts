@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
 /** Domain files that know about persistence. */
 const KNOWN_DOMAIN_LEAKS = [
   'modules/academic-tracking/academic-tracking.types.ts -> generated/prisma/enums',
-  'modules/academic-tracking/rules/cutoff-grade-values.ts -> modules/academic-tracking/dao/tracking-record.dao',
+  'modules/academic-tracking/rules/cutoff-grade-values.ts -> modules/academic-tracking/dao/cutoff-grade.dao',
   'modules/academic-tracking/rules/grade-calculator.ts -> generated/prisma/client',
   'modules/academic-tracking/rules/tracking-detail.ts -> modules/academic-tracking/dao/tracking-record.dao',
   'modules/academic-tracking/rules/tracking-validation.rules.ts -> generated/prisma/client',

@@ -5,16 +5,16 @@ import { toPage } from '../../../common/utils/to-page.js';
 import { ScopeService } from '../../auth/index.js';
 import type { ConsolidatedTrackingItem } from '../academic-tracking.types.js';
 import {
-  TrackingRecordDao,
+  TrackingConsolidatedDao,
   type TrackingConsolidatedFilter,
-} from '../dao/tracking-record.dao.js';
+} from '../dao/tracking-consolidated.dao.js';
 import type { TrackingConsolidatedQueryDto } from '../dto/tracking-consolidated-query.dto.js';
 
 /** Consolidated academic tracking queries scoped by user role (Secretariat, IES or student). */
 @Injectable()
 export class TrackingConsolidatedService {
   constructor(
-    private readonly trackingDao: TrackingRecordDao,
+    private readonly consolidatedDao: TrackingConsolidatedDao,
     private readonly scope: ScopeService,
   ) {}
 
@@ -27,10 +27,13 @@ export class TrackingConsolidatedService {
       return toPage([], 0, { page, limit });
     }
 
-    const { data, total } = await this.trackingDao.findConsolidated(scoped, {
-      page,
-      limit,
-    });
+    const { data, total } = await this.consolidatedDao.findConsolidated(
+      scoped,
+      {
+        page,
+        limit,
+      },
+    );
     return toPage(data, total, { page, limit });
   }
 

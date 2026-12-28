@@ -4,6 +4,7 @@ import type { RiskEvaluator } from '../../src/common/ports/risk-evaluator.js';
 import type { TenantTransactionRunner } from '../../src/common/ports/tenant-transaction-runner.js';
 import type { AcademicPeriodsService } from '../../src/modules/academic-periods/services/academic-periods.service.js';
 import type { PeriodIesService } from '../../src/modules/academic-periods/services/period-ies.service.js';
+import type { CutoffGradeDao } from '../../src/modules/academic-tracking/dao/cutoff-grade.dao.js';
 import type { EffectiveGradingModelDao } from '../../src/modules/academic-tracking/dao/effective-grading-model.dao.js';
 import type { TrackingRecordDao } from '../../src/modules/academic-tracking/dao/tracking-record.dao.js';
 import { PureGradeCalculator } from '../../src/modules/academic-tracking/rules/grade-calculator.js';
@@ -21,7 +22,7 @@ import type { GradingModelsService } from '../../src/modules/grading-models/serv
 
 /** The tracking services over the given adapters, without a Nest module. */
 export function buildTrackingServices(adapters: {
-  trackingDao: TrackingRecordDao;
+  trackingDao: TrackingRecordDao & CutoffGradeDao;
   effectiveModels: EffectiveGradingModelDao;
   gradingModels: Pick<GradingModelsService, 'findVersion'>;
   periods: object;
@@ -48,7 +49,13 @@ export function buildTrackingServices(adapters: {
   const events = new TrackingEvents(adapters.events);
   const calculator = new PureGradeCalculator();
   return {
-    records: new TrackingRecordsService(trackingDao, context, models, audit),
+    records: new TrackingRecordsService(
+      trackingDao,
+      trackingDao,
+      context,
+      models,
+      audit,
+    ),
     cutoffs: new TrackingCutoffGradesService(
       trackingDao,
       context,

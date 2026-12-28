@@ -3,9 +3,13 @@ import { CommonModule } from '../../common/common.module.js';
 import { RiskModule } from '../risk/risk.module.js';
 import { AcademicPeriodsModule } from '../academic-periods/academic-periods.module.js';
 import { AcademicTrackingController } from './academic-tracking.controller.js';
+import { CutoffGradeDao } from './dao/cutoff-grade.dao.js';
 import { EffectiveGradingModelDao } from './dao/effective-grading-model.dao.js';
+import { PrismaCutoffGradeDao } from './dao/prisma-cutoff-grade.dao.js';
 import { PrismaEffectiveGradingModelDao } from './dao/prisma-effective-grading-model.dao.js';
+import { PrismaTrackingConsolidatedDao } from './dao/prisma-tracking-consolidated.dao.js';
 import { PrismaTrackingRecordDao } from './dao/prisma-tracking-record.dao.js';
+import { TrackingConsolidatedDao } from './dao/tracking-consolidated.dao.js';
 import { TrackingRecordDao } from './dao/tracking-record.dao.js';
 import { BeneficiaryEventsListener } from './listeners/beneficiary-events.listener.js';
 import { TrackingEventsListener } from './listeners/tracking-events.listener.js';
@@ -42,6 +46,11 @@ import { TrackingWorkflowService } from './services/tracking-workflow.service.js
     TrackingEventsListener,
     BeneficiaryEventsListener,
     { provide: TrackingRecordDao, useClass: PrismaTrackingRecordDao },
+    { provide: CutoffGradeDao, useClass: PrismaCutoffGradeDao },
+    {
+      provide: TrackingConsolidatedDao,
+      useClass: PrismaTrackingConsolidatedDao,
+    },
     {
       provide: EffectiveGradingModelDao,
       useClass: PrismaEffectiveGradingModelDao,

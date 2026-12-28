@@ -15,24 +15,30 @@ import type {
   EnglishRecord,
   TrackingRecord,
 } from '../../src/modules/academic-tracking/academic-tracking.types.js';
+import type {
+  CorrectCutoffGradeParams,
+  CutoffGradeDao,
+  UpsertCutoffGradeParams,
+} from '../../src/modules/academic-tracking/dao/cutoff-grade.dao.js';
 import {
   EffectiveGradingModelDao,
   pickEffectiveVersionId,
   type ActiveModelAssignment,
 } from '../../src/modules/academic-tracking/dao/effective-grading-model.dao.js';
+import type {
+  TrackingConsolidatedDao,
+  TrackingConsolidatedFilter,
+} from '../../src/modules/academic-tracking/dao/tracking-consolidated.dao.js';
 import {
   DuplicateTrackingRecordError,
   TrackingRecordDao,
   type BeneficiaryTarget,
   type ComputedTrackingUpdate,
-  type CorrectCutoffGradeParams,
   type IesSchemaTarget,
   type MetricsUpdate,
   type NewTrackingRecord,
   type StatusUpdate,
-  type TrackingConsolidatedFilter,
   type TrackingRecordBundle,
-  type UpsertCutoffGradeParams,
 } from '../../src/modules/academic-tracking/dao/tracking-record.dao.js';
 
 interface StoredEffectiveAssignment {
@@ -110,7 +116,10 @@ interface BeneficiaryMetadata extends BeneficiaryTarget {
 }
 
 /** In-memory tracking store mirroring multi-tenant constraints for unit/E2E tests. */
-export class InMemoryTrackingRecordDao extends TrackingRecordDao {
+export class InMemoryTrackingRecordDao
+  extends TrackingRecordDao
+  implements CutoffGradeDao, TrackingConsolidatedDao
+{
   private readonly beneficiaries = new Map<string, BeneficiaryMetadata>();
   private readonly iesList: IesSchemaTarget[] = [];
   private readonly periodCodes = new Map<string, string>();
