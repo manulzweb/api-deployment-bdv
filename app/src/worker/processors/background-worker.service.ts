@@ -5,32 +5,32 @@ import {
   type OnModuleDestroy,
 } from '@nestjs/common';
 import { Queue, UnrecoverableError, Worker, type Job } from 'bullmq';
-import { PermanentJobError } from '../common/ports/job-queue.js';
-import { describeError } from '../common/utils/error-details.js';
+import { PermanentJobError } from '../../common/ports/job-queue.js';
+import { describeError } from '../../common/utils/error-details.js';
 import {
   JOB_POLICIES,
-  JOB_SCHEDULES,
   JobName,
   QUEUE_CONCURRENCY,
   QueueName,
-} from '../config/background-jobs.js';
+} from '../../config/background-jobs.js';
 import {
   createQueueClient,
-  jobOptions,
   queueOptions,
   type QueueClient,
-} from '../database/queue/queue-connection.js';
-import { AlertSweep } from '../modules/notifications/alert-sweep.service.js';
-import { ReportExportWorker } from '../modules/reports/services/report-export-worker.service.js';
-import type { RiskJob } from '../modules/risk/dao/risk.dao.js';
-import { RiskWorker } from '../modules/risk/services/risk-worker.service.js';
+} from '../../database/queue/queue-connection.js';
+import { AlertSweep } from '../../modules/notifications/alert-sweep.service.js';
+import { ReportExportWorker } from '../../modules/reports/services/report-export-worker.service.js';
+import type { RiskJob } from '../../modules/risk/dao/risk.dao.js';
+import { RiskWorker } from '../../modules/risk/services/risk-worker.service.js';
+
+import { scheduleJobs } from '../schedulers/job-scheduler.js';
 
 /** Time a job keeps its lock without renewing it; then it counts as lost. */
 const LOCK_MS = 60_000;
 /** Wait before asking for jobs again after Redis fails. */
 const RECOVERY_DELAY_MS = 2_000;
 
-/** Runs the jobs of the queues and programs the ones that repeat. */
+/** Runs the jobs of the queues. */
 @Injectable()
 export class BackgroundWorker
   implements OnApplicationBootstrap, OnModuleDestroy
@@ -63,7 +63,10 @@ export class BackgroundWorker
     this.client = createQueueClient(url);
     // On every connection: BullMQ does not resume the schedules after Redis
     // restarts, and an empty Redis has lost them.
-    this.client.on('ready', () => void this.schedule());
+    this.client.on(
+      'ready',
+      () => void scheduleJobs(this.scheduler, this.logger),
+    );
     const options = queueOptions(this.client);
     this.scheduler = new Queue(QueueName.BACKGROUND, options);
     this.scheduler.on('error', () => undefined);
@@ -98,20 +101,6 @@ export class BackgroundWorker
         throw new UnrecoverableError(error.message);
       }
       throw error;
-    }
-  }
-
-  private async schedule(): Promise<void> {
-    try {
-      for (const { name, everyMs } of JOB_SCHEDULES) {
-        await this.scheduler?.upsertJobScheduler(
-          name,
-          { every: everyMs },
-          { name, opts: jobOptions(name) },
-        );
-      }
-    } catch (error) {
-      this.logger.error(`Jobs not scheduled: ${describeError(error)}`);
     }
   }
 }
