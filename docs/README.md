@@ -10,7 +10,7 @@ Punto de entrada de `docs/`. Las historias, requisitos y tareas viven en [`specs
 
 ## Arquitectura y diagramas
 
-- [Visión general](architecture/overview.md), [contexto](architecture/system-context.md), [contenedores](architecture/containers.md), [componentes](architecture/components.md), [dependencias](architecture/dependencies.md) y [decisiones](architecture/architectural-decisions.md).
+- [Visión general](architecture/overview.md), [contexto](architecture/system-context.md), [contenedores](architecture/containers.md), [componentes](architecture/components.md), [el worker](architecture/worker.md), [dependencias](architecture/dependencies.md) y [decisiones](architecture/architectural-decisions.md).
 - [ADR](adr/ADR-004-one-schema-per-ies.md): [001](adr/ADR-001-ies-ports-and-deferred-validation.md), [002](adr/ADR-002-academic-periods-ports-and-lifecycle.md), [003](adr/ADR-003-shared-ports-and-zod.md) y [004](adr/ADR-004-one-schema-per-ies.md).
 - Diagramas: [los 20 diagramas](diagrams/README.md), en dos niveles: [para la Alcaldía](diagrams/README.md#para-la-alcaldía) y [técnicos](diagrams/README.md#técnicos).
 

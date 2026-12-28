@@ -27,7 +27,7 @@ Monolito modular de NestJS: un módulo por funcionalidad, con capas controller �
 
 Diagrama: [contenedores y comunicación](docs/diagrams/tecnico/arquitectura.md#contenedores).
 
-Más detalle: [visión de arquitectura](docs/architecture/overview.md), [componentes](docs/architecture/components.md), [decisiones](docs/architecture/architectural-decisions.md) y el [mapa de diagramas](docs/diagrams/README.md).
+Más detalle: [visión de arquitectura](docs/architecture/overview.md), [el worker](docs/architecture/worker.md), [componentes](docs/architecture/components.md), [decisiones](docs/architecture/architectural-decisions.md) y el [mapa de diagramas](docs/diagrams/README.md).
 
 ## Puesta en marcha
 

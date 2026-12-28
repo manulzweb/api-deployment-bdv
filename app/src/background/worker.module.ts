@@ -1,12 +1,12 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { validateEnv } from './config/env.schema.js';
-import { JobQueueModule } from './database/queue/job-queue.module.js';
-import { PrismaModule } from './database/prisma.module.js';
-import { MailModule } from './modules/mail/mail.module.js';
-import { AlertSweepModule } from './modules/notifications/alert-sweep.module.js';
-import { ReportWorkerModule } from './modules/reports/report-worker.module.js';
-import { RiskWorkerModule } from './modules/risk/risk-worker.module.js';
+import { validateEnv } from '../config/env.schema.js';
+import { JobQueueModule } from '../database/queue/job-queue.module.js';
+import { PrismaModule } from '../database/prisma.module.js';
+import { MailModule } from '../modules/mail/mail.module.js';
+import { AlertSweepModule } from '../modules/notifications/alert-sweep.module.js';
+import { ReportWorkerModule } from '../modules/reports/report-worker.module.js';
+import { RiskWorkerModule } from '../modules/risk/risk-worker.module.js';
 import { BackgroundWorker } from './worker.service.js';
 
 /**

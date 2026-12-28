@@ -25,7 +25,7 @@ import {
 import type { AlertSweep } from '../src/modules/notifications/alert-sweep.service.js';
 import type { ReportExportWorker } from '../src/modules/reports/services/report-export-worker.service.js';
 import type { RiskWorker } from '../src/modules/risk/services/risk-worker.service.js';
-import { BackgroundWorker } from '../src/worker.service.js';
+import { BackgroundWorker } from '../src/background/worker.service.js';
 
 const password = randomBytes(16).toString('hex');
 const risk = (id: string): QueuedJob => ({
