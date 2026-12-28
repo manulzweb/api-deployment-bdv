@@ -5,11 +5,13 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import type { AuthUser } from '../../common/decorators/index.js';
 import { ScopeService } from '../auth/index.js';
 import { AuditLogger } from '../../common/ports/audit-logger.js';
 import { IesFolders } from '../../common/ports/file-storage.js';
+import { GradingModelAvailability } from '../../common/ports/grading-model-availability.js';
 import {
   iesStorageFolder,
   InvalidStorageFolderError,
@@ -21,7 +23,7 @@ import {
 import type { CreateIesDto } from './dto/create-ies.dto.js';
 import type { IesQueryDto } from './dto/ies-query.dto.js';
 import type { UpdateIesDto } from './dto/update-ies.dto.js';
-import { GradingModelAvailability } from './grading-model-availability.js';
+import { PendingGradingModelAvailability } from './pending-grading-model-availability.js';
 import type { GradingModelPublishedEvent, Ies } from './ies.types.js';
 import { IesDao, type IesFilter } from './dao/ies.dao.js';
 
@@ -33,7 +35,9 @@ export class IesService {
     private readonly iesDao: IesDao,
     private readonly transactions: TransactionRunner,
     private readonly audit: AuditLogger,
-    private readonly gradingModels: GradingModelAvailability,
+    // GradingModelsModule (global) provides it; a test may load only this module.
+    @Optional()
+    private readonly gradingModels: GradingModelAvailability = new PendingGradingModelAvailability(),
     private readonly scope: ScopeService,
     private readonly folders: IesFolders,
   ) {}

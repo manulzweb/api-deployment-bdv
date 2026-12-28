@@ -9,14 +9,6 @@ import { describe, expect, it } from 'vitest';
  * one is fixed and left in its list. The lists only shrink.
  */
 
-/** Dependencies that are part of a cycle between modules. */
-const KNOWN_CYCLE_DEPENDENCIES = [
-  'academic-periods -> ies',
-  'grading-models -> academic-periods',
-  'grading-models -> ies',
-  'ies -> grading-models',
-];
-
 /** Domain files that know about persistence. */
 const KNOWN_DOMAIN_LEAKS = [
   'modules/academic-tracking/academic-tracking.types.ts -> generated/prisma/enums',
@@ -118,10 +110,8 @@ describe('module boundaries', () => {
     expect(imports.length).toBeGreaterThan(0);
   });
 
-  it('adds no cycle between modules', () => {
-    expect(cyclicDependencies(moduleGraph(imports)).sort()).toEqual(
-      KNOWN_CYCLE_DEPENDENCIES,
-    );
+  it('has no cycle between modules', () => {
+    expect(cyclicDependencies(moduleGraph(imports))).toEqual([]);
   });
 
   it('keeps the domain files away from persistence', () => {

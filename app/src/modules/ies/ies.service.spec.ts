@@ -12,7 +12,7 @@ import { ScopeService } from '../auth/index.js';
 import { AuditLogger } from '../../common/ports/audit-logger.js';
 import { IesFolders } from '../../common/ports/file-storage.js';
 import { TransactionRunner } from '../../common/ports/transaction-runner.js';
-import { GradingModelAvailability } from './grading-model-availability.js';
+import { GradingModelAvailability } from '../../common/ports/grading-model-availability.js';
 import { IesService } from './ies.service.js';
 import { IesDao } from './dao/ies.dao.js';
 import { InMemoryIesDao } from '../../../test/fakes/in-memory-ies-periods.js';
