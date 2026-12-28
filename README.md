@@ -96,8 +96,8 @@ La auditoría vigente, con hallazgos, riesgos y plan de remediación, está en [
 | Reglas          | [reglas de negocio](docs/business/business-rules.md) y [`specs/`](specs/)                                        |
 | API             | [openapi.json](docs/api/openapi.json)                                                                            |
 | Base de datos   | [docs/database](docs/database/README.md)                                                                         |
-| Infraestructura | [docs/operations](docs/operations/README.md)                                                                 |
+| Infraestructura | [docs/operations](docs/operations/README.md)                                                                     |
 | Desarrollo      | [setup](docs/development/setup.md), [convenciones](docs/development/conventions.md)                              |
-| Decisiones      | [ADR](docs/architecture/adr/) y [changelog](docs/changelog/README.md)                                                         |
+| Decisiones      | [ADR](docs/architecture/adr/) y [changelog](docs/changelog/README.md)                                            |
 
 Cada versión se publica en [Releases](https://github.com/Beca-de-tu-vida/bdv-backend/releases); el proceso está en [CONTRIBUTING.md](.github/CONTRIBUTING.md#publicar-una-versión).
