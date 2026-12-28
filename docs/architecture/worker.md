@@ -98,7 +98,7 @@ Código: [`alert-sweep.service.ts`](../../app/src/modules/notifications/alert-sw
 
 ## Arranque, apagado y caídas
 
-- [`worker.ts`](../../app/src/worker.ts) carga [`worker.module.ts`](../../app/src/worker.module.ts), y [`worker.service.ts`](../../app/src/worker.service.ts) crea un consumidor por cola.
+- [`worker.ts`](../../app/src/worker.ts) carga [`worker.module.ts`](../../app/src/background/worker.module.ts), y [`worker.service.ts`](../../app/src/background/worker.service.ts) crea un consumidor por cola.
 - Las tareas repetitivas se programan en cada conexión con Redis, así que vuelven aunque Redis regrese vacío.
 - Al apagarse (`SIGTERM`), espera a que terminen las tareas en curso; los demás trabajos siguen en la cola. En producción Docker le da 1 minuto.
 - Si un worker muere a mitad de una tarea, BullMQ libera su bloqueo a los 60 s sin renovación.
@@ -128,7 +128,7 @@ En producción usa la misma imagen que la API con el comando `node dist/worker` 
 
 1. Declara su nombre en `JobName` y su política (cola, prioridad, intentos y espera) en `JOB_POLICIES`, en [`background-jobs.ts`](../../app/src/config/background-jobs.ts).
 2. Si se repite, añádela a `JOB_SCHEDULES`.
-3. Añade su manejador en [`worker.service.ts`](../../app/src/worker.service.ts) e importa su módulo en [`worker.module.ts`](../../app/src/worker.module.ts).
+3. Añade su manejador en [`worker.service.ts`](../../app/src/background/worker.service.ts) e importa su módulo en [`worker.module.ts`](../../app/src/background/worker.module.ts).
 4. Si la pide la API, encólala con el puerto [`JobQueue`](../../app/src/common/ports/job-queue.ts).
 
 Reglas que debe cumplir ([`ai/AGENTS.md`](../../ai/AGENTS.md#9-procesos-en-segundo-plano-y-redis)):

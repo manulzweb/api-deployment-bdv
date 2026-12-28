@@ -43,7 +43,7 @@ Middleware → guard de autenticación (JWT y sesión) → autorización (`@Requ
 
 ### Trabajo en segundo plano
 
-Las cuatro primeras tareas corren en el proceso `worker` ([`worker.service.ts`](../../app/src/worker.service.ts)), con BullMQ sobre `redis-security`; sus frecuencias, prioridades y reintentos están en [`background-jobs.ts`](../../app/src/config/background-jobs.ts). Las tres de eventos corren en la API. Detalle en [el worker](worker.md).
+Las cuatro primeras tareas corren en el proceso `worker` ([`worker.service.ts`](../../app/src/background/worker.service.ts)), con BullMQ sobre `redis-security`; sus frecuencias, prioridades y reintentos están en [`background-jobs.ts`](../../app/src/config/background-jobs.ts). Las tres de eventos corren en la API. Detalle en [el worker](worker.md).
 
 | Tarea                                       | Disparo                        | Persistencia del pendiente                                | Código                                                                                                         |
 | ------------------------------------------- | ------------------------------ | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
