@@ -44,7 +44,7 @@ La raíz solo tiene infraestructura y documentación (`deploy/compose/docker-com
 src/
 ├── common/      piezas compartidas, por tipo: decorators/, dto/, entities/, enums/,
 │                guards/, interceptors/, ports/, schemas/, utils/
-├── background/  módulo y servicio del proceso worker (arranca en src/worker.ts)
+├── worker/      proceso worker: worker.module.ts, processors/ y schedulers/
 ├── config/      configuración: swagger, throttle, csrf, password-reset…
 ├── database/    Prisma (cliente público, clientes por IES y transacciones) y Redis
 ├── modules/     un módulo por funcionalidad
@@ -176,7 +176,7 @@ return buildUser(session); // camino normal
 
 ## 9. Procesos en segundo plano y Redis
 
-- Los trabajos en segundo plano corren en otro proceso (`src/worker.ts`), con BullMQ sobre `redis-security`. Nombres, prioridades, reintentos y frecuencias están en `src/config/background-jobs.ts`; un trabajo nuevo se declara ahí y se atiende en `src/background/worker.service.ts`. No uses `setInterval` en la API.
+- Los trabajos en segundo plano corren en otro proceso (`src/worker.ts`), con BullMQ sobre `redis-security`. Nombres, prioridades, reintentos y frecuencias están en `src/config/background-jobs.ts`; un trabajo nuevo se declara ahí y se atiende en `src/worker/processors/background-worker.service.ts`. No uses `setInterval` en la API.
 - Lo pendiente se guarda primero en PostgreSQL y la cola se puede reconstruir: un trabajo debe poder repetirse sin efectos dobles.
 - Redis es opcional y tiene dos instancias: `redis-cache` (datos que se reconstruyen) y `redis-security` (contadores, intentos y cola). Si faltan las URL, la API arranca sin él y usa respaldos; el worker sí lo exige.
 - Un uso nuevo de Redis debe tener respaldo en PostgreSQL o en memoria, claves con el prefijo `bdv:` y sin datos personales.
