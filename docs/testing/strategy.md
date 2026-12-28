@@ -5,16 +5,16 @@
 | Nivel       | Comando                    | Configuración                                                                   | Dependencias                                                                                                   |
 | ----------- | -------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | Unitarias   | `npm test`                 | [`vitest.config.ts`](../../app/vitest.config.ts)                                | DAO en memoria y dobles                                                                                        |
-| E2E         | `npm run test:e2e`         | [`vitest.config.e2e.ts`](../../app/vitest.config.e2e.ts)                        | [`TestApi`](../../app/test/support/test-api.ts): módulos concretos, better-auth en memoria, login y JWT reales |
+| E2E         | `npm run test:e2e`         | [`vitest.config.e2e.ts`](../../app/vitest.config.e2e.ts)                        | [`TestApi`](../../app/test/helpers/test-api.ts): módulos concretos, better-auth en memoria, login y JWT reales |
 | Integración | `npm run test:integration` | [`vitest.config.integration.ts`](../../app/vitest.config.integration.ts), 300 s | Testcontainers, PostgreSQL 16, Docker                                                                          |
 | Cobertura   | `npm run test:cov`         | [`vitest.config.coverage.ts`](../../app/vitest.config.coverage.ts)              | Unitarias y e2e, LCOV; sin umbrales                                                                            |
 
 ## Qué no cubre cada nivel
 
-- `TestApi` no carga `AppModule` ni aplica `configureSecurity`: CSRF, CORS y Helmet se prueban aparte ([`csrf.e2e-spec.ts`](../../app/test/csrf.e2e-spec.ts), [`app.e2e-spec.ts`](../../app/test/app.e2e-spec.ts)). El `AuditInterceptor` global se registra en `AppModule`.
+- `TestApi` no carga `AppModule` ni aplica `configureSecurity`: CSRF, CORS y Helmet se prueban aparte ([`csrf.e2e-spec.ts`](../../app/test/e2e/identity/csrf.e2e-spec.ts), [`app.e2e-spec.ts`](../../app/test/e2e/infrastructure/app.e2e-spec.ts)). El `AuditInterceptor` global se registra en `AppModule`.
 - `TestApi` sustituye varios DAO y la bitácora por versiones en memoria: la persistencia solo se verifica en integración.
-- [`app.integration-spec.ts`](../../app/test/app.integration-spec.ts) construye la imagen de producción, pero no migra la base: comprueba `401` en `/api/v1/auth/me` y `404` en `/api/docs`.
-- [`health.e2e-spec.ts`](../../app/test/health.e2e-spec.ts) comprueba la respuesta pública de `/health`.
+- [`app.integration-spec.ts`](../../app/test/integration/infrastructure/app.integration-spec.ts) construye la imagen de producción, pero no migra la base: comprueba `401` en `/api/v1/auth/me` y `404` en `/api/docs`.
+- [`health.e2e-spec.ts`](../../app/test/e2e/infrastructure/health.e2e-spec.ts) comprueba la respuesta pública de `/health`.
 
 ## Datos
 

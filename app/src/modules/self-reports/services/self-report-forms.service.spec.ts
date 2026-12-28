@@ -4,13 +4,13 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { buildSelfReportServices } from '../../../../test/support/self-report-testing-module.js';
+import { buildSelfReportServices } from '../../../../test/helpers/self-report-testing-module.js';
 import {
   syntheticBands,
   syntheticBank,
   syntheticOptionScores,
 } from '../../../../test/fixtures/self-reports.js';
-import { adminUser } from '../../../../test/support/users.js';
+import { adminUser } from '../../../../test/helpers/users.js';
 import { ConcurrentSelfReportFormError } from '../dao/self-report-form.dao.js';
 import { isScoringComplete } from '../rules/trend-scoring.js';
 

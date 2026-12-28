@@ -10,13 +10,13 @@ import {
   FakeTransactionRunner,
   RecordingAuditLogger,
   RecordingEventPublisher,
-} from '../../../../test/support/recording-ports.js';
-import { adminUser, operatorOf } from '../../../../test/support/users.js';
+} from '../../../../test/fakes/recording-ports.js';
+import { adminUser, operatorOf } from '../../../../test/helpers/users.js';
 import {
   InMemoryClosedPeriodDao,
   InMemoryGradingModelAssignmentDao,
   InMemoryGradingModelDao,
-} from '../../../../test/support/in-memory-grading-models.js';
+} from '../../../../test/fakes/in-memory-grading-models.js';
 import { ClosedPeriodDao } from '../dao/closed-period.dao.js';
 import {
   GradingModelVersionStatus,

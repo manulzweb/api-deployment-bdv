@@ -76,12 +76,12 @@ Diagrama: [migraciones](../architecture/diagrams/tecnico/tenants-y-datos.md#migr
 
 ## Datos de prueba
 
-El arranque aplica las migraciones sin cargar datos de demostración. Las pruebas de integración crean sus propios datos en PostgreSQL temporal con [la configuración de pruebas](../../app/test/support/database-fixture.ts), limitada a `NODE_ENV=test`.
+El arranque aplica las migraciones sin cargar datos de demostración. Las pruebas de integración crean sus propios datos en PostgreSQL temporal con [la configuración de pruebas](../../app/test/setup/database-fixture.ts), limitada a `NODE_ENV=test`.
 
 ## Pruebas existentes
 
-| Archivo                                                                                     | Cubre                                                                                             |
-| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| [`database-schema.integration-spec.ts`](../../app/test/database-schema.integration-spec.ts) | Migraciones, 19 vistas, FK de usuario, CHECK, índice de beneficiarios, inmutabilidad de versiones |
-| [`database-rules.integration-spec.ts`](../../app/test/database-rules.integration-spec.ts)   | Reglas de modelos, notas, cierre y periodo con SQL directo                                        |
-| [`tenants.integration-spec.ts`](../../app/test/tenants.integration-spec.ts)                 | Aislamiento de clientes, rollback, trigger de índice, job y vistas ante fallos                    |
+| Archivo                                                                                                                | Cubre                                                                                             |
+| ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| [`database-schema.integration-spec.ts`](../../app/test/integration/infrastructure/database-schema.integration-spec.ts) | Migraciones, 19 vistas, FK de usuario, CHECK, índice de beneficiarios, inmutabilidad de versiones |
+| [`database-rules.integration-spec.ts`](../../app/test/integration/infrastructure/database-rules.integration-spec.ts)   | Reglas de modelos, notas, cierre y periodo con SQL directo                                        |
+| [`tenants.integration-spec.ts`](../../app/test/integration/institutions/tenants.integration-spec.ts)                   | Aislamiento de clientes, rollback, trigger de índice, job y vistas ante fallos                    |

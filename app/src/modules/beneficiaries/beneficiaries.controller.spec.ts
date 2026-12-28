@@ -2,7 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildBeneficiary } from '../../../test/fixtures/beneficiaries.js';
-import { adminUser } from '../../../test/support/users.js';
+import { adminUser } from '../../../test/helpers/users.js';
 import { BeneficiariesController } from './beneficiaries.controller.js';
 import { BeneficiariesService } from './beneficiaries.service.js';
 import { beneficiaryResponseSchema } from './schemas/beneficiary-response.schema.js';

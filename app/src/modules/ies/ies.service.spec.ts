@@ -6,8 +6,8 @@ import {
   FakeTransactionRunner,
   MemoryFileStorage,
   RecordingAuditLogger,
-} from '../../../test/support/recording-ports.js';
-import { adminUser, operatorOf } from '../../../test/support/users.js';
+} from '../../../test/fakes/recording-ports.js';
+import { adminUser, operatorOf } from '../../../test/helpers/users.js';
 import { ScopeService } from '../auth/index.js';
 import { AuditLogger } from '../../common/ports/audit-logger.js';
 import { IesFolders } from '../../common/ports/file-storage.js';
@@ -15,7 +15,7 @@ import { TransactionRunner } from '../../common/ports/transaction-runner.js';
 import { GradingModelAvailability } from './grading-model-availability.js';
 import { IesService } from './ies.service.js';
 import { IesDao } from './dao/ies.dao.js';
-import { InMemoryIesDao } from '../../../test/support/in-memory-ies-periods.js';
+import { InMemoryIesDao } from '../../../test/fakes/in-memory-ies-periods.js';
 
 const PAGE = { page: 1, limit: 20 };
 
