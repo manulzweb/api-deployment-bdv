@@ -23,7 +23,7 @@ La etapa `runtime` define un `HEALTHCHECK` de vida sobre `GET /health`, que no c
 
 [`.dockerignore`](../../app/.dockerignore) excluye `.env*`, pruebas, configuración de herramientas y las carpetas de archivos locales (`storage/`, `report-files/`).
 
-## Compose ([`docker-compose.dev.yml`](../../docker-compose.dev.yml))
+## Compose ([`deploy/compose/docker-compose.dev.yml`](../../deploy/compose/docker-compose.dev.yml))
 
 Es solo para desarrollo: etapa `dev`, `NODE_ENV=development` por defecto y los valores públicos de `.env.example`. Servicios, puertos y cómo probarlos: [puesta en marcha](../development/setup.md).
 
@@ -33,7 +33,7 @@ La API guarda `schema_name` al crear una IES y no ejecuta DDL (ADR-004). [`watch
 
 ## Producción
 
-La instalación, el primer administrador, las copias, la restauración y la actualización están en la [guía de instalación](../../deploy/README.md). Decisiones de [`deploy/docker-compose.yml`](../../deploy/docker-compose.yml):
+La instalación, el primer administrador, las copias, la restauración y la actualización están en la [guía de instalación](../../deploy/README.md). Decisiones de [`deploy/compose/docker-compose.prod.yml`](../../deploy/compose/docker-compose.prod.yml):
 
 - **Migraciones aparte:** el servicio `migrate` corre en cada `up`, con el dueño de la base, y termina. La API espera a que acabe bien y usa el rol `bdv_app`, sin DDL; nunca recibe la contraseña del dueño.
 - **Redes:** PostgreSQL, Redis y las migraciones están en una red sin salida a Internet y sin puertos publicados. Solo la API se publica, en `127.0.0.1`.

@@ -3,7 +3,7 @@
 # The database has its own script; Redis is not copied: it holds sessions and
 # queued jobs, which must not come back from the past.
 #
-#   ./backup-volumes.sh [folder]  # default: BACKUP_DIR or /var/backups/bdv
+#   ./scripts/backup/backup-volumes.sh [folder]  # default: BACKUP_DIR or /var/backups/bdv
 #
 # Writes bdv-files-<date>-<time> with evidences.tar.gz, reports.tar.gz and
 # SHA256SUMS, and deletes the file copies older than BACKUP_KEEP_DAYS (14).
@@ -18,7 +18,8 @@ if [[ ! $keep_days =~ ^[1-9][0-9]*$ ]]; then
 fi
 mkdir -p "$root"
 root=$(cd "$root" && pwd)
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/../.."
+export COMPOSE_FILE=compose/docker-compose.prod.yml
 
 name=bdv-files-$(date +%Y%m%d-%H%M%S)
 partial=$root/.$name.partial
@@ -40,4 +41,4 @@ find "$root" -mindepth 1 -maxdepth 1 -type d \
   -name 'bdv-files-[0-9]*-[0-9]*' -mtime "+$keep_days" -exec rm -rf {} +
 
 echo "Backup ready: $root/$name ($(du -sh "$root/$name" | cut -f1))"
-"./upload.sh" "$root/$name"
+"./scripts/backup/upload.sh" "$root/$name"

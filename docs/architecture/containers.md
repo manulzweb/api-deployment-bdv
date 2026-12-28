@@ -1,8 +1,8 @@
 # Contenedores (C4 nivel 2)
 
-> Verificado contra `docker-compose.dev.yml` y `app/Dockerfile` de `develop` el 23/12/2026.
+> Verificado contra `deploy/compose/docker-compose.dev.yml` y `app/Dockerfile` de `develop` el 23/12/2026.
 
-La fuente es [`docker-compose.dev.yml`](../../docker-compose.dev.yml), pensado para desarrollo (la API usa la etapa `dev` del Dockerfile). Detalle operativo en [infraestructura](../infrastructure/deployment.md).
+La fuente es [`deploy/compose/docker-compose.dev.yml`](../../deploy/compose/docker-compose.dev.yml), pensado para desarrollo (la API usa la etapa `dev` del Dockerfile). Detalle operativo en [infraestructura](../infrastructure/deployment.md).
 
 | Contenedor              | Tecnología                         | Responsabilidad                                                                                                                                                                                                   | Estado       |
 | ----------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |

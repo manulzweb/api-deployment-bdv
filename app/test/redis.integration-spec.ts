@@ -46,7 +46,7 @@ describe('Redis and its fallbacks (integration)', () => {
         )
         .start(),
       new GenericContainer('redis:7.4-alpine')
-        // The user of docker-compose.dev.yml.
+        // The user of deploy/compose/docker-compose.dev.yml.
         .withCommand([
           'redis-server',
           ...['--user', 'default', 'off'],

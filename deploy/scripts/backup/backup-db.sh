@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Copies the database while the API keeps running.
 #
-#   ./backup-db.sh [folder]     # default: BACKUP_DIR or /var/backups/bdv
+#   ./scripts/backup/backup-db.sh [folder]     # default: BACKUP_DIR or /var/backups/bdv
 #
 # Writes bdv-db-<date>-<time> with database.dump and SHA256SUMS, and deletes the
 # database copies older than BACKUP_KEEP_DAYS (14) once the new one is complete.
@@ -16,7 +16,8 @@ if [[ ! $keep_days =~ ^[1-9][0-9]*$ ]]; then
 fi
 mkdir -p "$root"
 root=$(cd "$root" && pwd)
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/../.."
+export COMPOSE_FILE=compose/docker-compose.prod.yml
 
 name=bdv-db-$(date +%Y%m%d-%H%M%S)
 partial=$root/.$name.partial
@@ -45,4 +46,4 @@ find "$root" -mindepth 1 -maxdepth 1 -type d \
   -name 'bdv-db-[0-9]*-[0-9]*' -mtime "+$keep_days" -exec rm -rf {} +
 
 echo "Backup ready: $root/$name ($(du -sh "$root/$name" | cut -f1))"
-"./upload.sh" "$root/$name"
+"./scripts/backup/upload.sh" "$root/$name"

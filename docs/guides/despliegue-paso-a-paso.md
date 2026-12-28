@@ -26,7 +26,7 @@ cd bdv-backend/deploy
 ## 2. Instalar
 
 ```sh
-./install.sh
+./scripts/lifecycle/install.sh
 ```
 
 Pregunta las dos URL de su base, las direcciones, el correo y el primer administrador:
@@ -53,7 +53,7 @@ La API solo escucha en `127.0.0.1:3000`. Usen el [ejemplo de Nginx](../../deploy
 ## 5. Copias de seguridad
 
 ```sh
-sudo ./backup.sh /var/backups/bdv
+sudo ./scripts/backup/backup.sh /var/backups/bdv
 ```
 
 Copia la base y los archivos. Prográmenlo cada noche ([ejemplo de `cron`](../../deploy/README.md#copias-de-seguridad)). Para enviarlas fuera del servidor, `sudo rclone config` y `BACKUP_REMOTE=destino:carpeta` en `.env`.
@@ -63,7 +63,7 @@ La **restauración** de la base la hace su administrador con el `database.dump` 
 ## 6. Actualizar
 
 ```sh
-sudo ./update.sh <versión que les indiquemos>
+sudo ./scripts/lifecycle/update.sh <versión que les indiquemos>
 ```
 
 ## Cuidado

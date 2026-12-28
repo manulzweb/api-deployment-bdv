@@ -47,7 +47,7 @@ flowchart TB
   rol --> api(["Arranca la API"])
 ```
 
-- Este orden es el de `docker-compose.dev.yml`. En producción los pasos 1 a 3 los debe ejecutar el despliegue.
+- Este orden es el de `deploy/compose/docker-compose.dev.yml`. En producción los pasos 1 a 3 los debe ejecutar el despliegue.
 - Mientras se migra, las vistas consolidadas no existen y los reportes que las leen fallan.
 - Una migración interrumpida queda marcada como fallida en Prisma (P3009) y hay que resolverla a mano.
 

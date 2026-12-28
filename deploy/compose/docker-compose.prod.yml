@@ -1,4 +1,4 @@
-# deploy/docker-compose.yml
+# deploy/compose/docker-compose.prod.yml
 #
 # Production stack. Install, update, back up and restore: see README.md here.
 # The development stack is ../docker-compose.dev.yml.
@@ -40,7 +40,7 @@ services:
     <<: *hardening
     image: bdv-api:${BDV_VERSION:-local}
     build:
-      context: ../app
+      context: ../../app
       target: runtime
     # Reaps child processes and forwards SIGTERM to Node.
     init: true
@@ -141,7 +141,7 @@ services:
     <<: *hardening
     image: bdv-migrate:${BDV_VERSION:-local}
     build:
-      context: ../app
+      context: ../../app
       target: migrate
     restart: 'no'
     command:

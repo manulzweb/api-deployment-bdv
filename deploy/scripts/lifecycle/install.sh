@@ -3,7 +3,8 @@
 # builds, starts and creates the first administrator. Safe to run again.
 set -euo pipefail
 umask 077
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/../.."
+export COMPOSE_FILE=compose/docker-compose.prod.yml
 
 fail() {
   echo "$1" >&2
@@ -54,7 +55,7 @@ command -v openssl >/dev/null || fail 'Install OpenSSL first.'
 docker compose version >/dev/null 2>&1 || fail 'Install Docker with Compose v2 first.'
 docker info >/dev/null 2>&1 || fail 'Docker is not running, or this user cannot use it.'
 
-[ -e .env ] || ./init-env.sh
+[ -e .env ] || ./scripts/lifecycle/init-env.sh
 
 ask DATABASE_OWNER_URL 'Database URL of the owner (postgresql://...)' '^postgres(ql)?://[^ ]+$' secret
 ask DATABASE_URL 'Database URL of the application (postgresql://bdv_app:...)' '^postgres(ql)?://bdv_app:[^@ ]+@[^ ]+$' secret
