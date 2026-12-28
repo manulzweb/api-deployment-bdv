@@ -8,14 +8,17 @@ import type {
 import type { DashboardAnalytics } from '../dashboard.schema.js';
 
 /** Turns the aggregated rows into the figures of the response. */
-export function toDashboardAnalytics(rows: DashboardRows): DashboardAnalytics {
+export function toDashboardAnalytics(
+  rows: DashboardRows,
+  { forStudent = false } = {},
+): DashboardAnalytics {
   const byStatus = toCounts(rows.statuses);
   const total = sum(byStatus);
   return {
     beneficiaries: { total, active: byStatus.ACTIVE ?? 0, byStatus },
     tracking: toTracking(rows),
     risk: toRisk(rows, total),
-    plans: toPlans(rows.plans),
+    plans: toPlans(rows.plans, forStudent),
     byInstitution: rows.byInstitution.map(toInstitution),
     byProgram: rows.byProgram.map(toProgram),
   };
@@ -56,12 +59,17 @@ function toRisk(
   };
 }
 
-function toPlans(plans: CountRow[]): DashboardAnalytics['plans'] {
+function toPlans(
+  plans: CountRow[],
+  forStudent: boolean,
+): DashboardAnalytics['plans'] {
   const byStatus = toCounts(plans);
   return {
     total: sum(byStatus),
     inProgress: byStatus.IN_PROGRESS ?? 0,
-    pendingReview: byStatus.IN_REVIEW ?? 0,
+    // A student sees a rejected plan in review until the operator returns it.
+    pendingReview:
+      (byStatus.IN_REVIEW ?? 0) + (forStudent ? (byStatus.REJECTED ?? 0) : 0),
   };
 }
 

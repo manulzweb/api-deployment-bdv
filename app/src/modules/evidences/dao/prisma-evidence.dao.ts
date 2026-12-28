@@ -58,7 +58,11 @@ export class PrismaEvidenceDao extends EvidenceDao {
     return toEvidence(iesId, row);
   }
 
-  async create(data: NewEvidence, tx: Transaction): Promise<Evidence> {
+  async create(
+    data: NewEvidence,
+    tx: Transaction,
+    byStudent = false,
+  ): Promise<Evidence> {
     const { iesId, ...fields } = data;
     const client = tx as TenantClient;
     // Serializes closure and replacements: two uploads over the same previous
@@ -93,7 +97,7 @@ export class PrismaEvidenceDao extends EvidenceDao {
         throw new NotFoundException(
           'Plan not found for this beneficiary and period.',
         );
-      assertPlanAcceptsEvidence(plan.status);
+      assertPlanAcceptsEvidence(plan.status, byStudent);
     }
     const owned = {
       beneficiaryId: fields.beneficiaryId,

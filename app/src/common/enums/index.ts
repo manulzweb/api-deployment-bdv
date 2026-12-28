@@ -266,6 +266,10 @@ export enum CondonationPlanStatus {
   DRAFT = 'DRAFT',
   IN_REVIEW = 'IN_REVIEW',
   REJECTED = 'REJECTED',
+  /** The operator asked the student to correct a rejected plan. */
+  RETURNED = 'RETURNED',
+  /** The student answered; the operator checks it before sending it again. */
+  CORRECTED = 'CORRECTED',
   APPROVED = 'APPROVED',
   IN_PROGRESS = 'IN_PROGRESS',
   REPORT_SUBMITTED = 'REPORT_SUBMITTED',

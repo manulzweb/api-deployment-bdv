@@ -19,6 +19,10 @@ import {
 import { PlanVersionDao } from '../dao/plan-version.dao.js';
 import type { AnnulPlanDto } from '../dto/closure.dto.js';
 import type { EvaluatePlanDto } from '../dto/evaluate-plan.dto.js';
+import type {
+  ReturnPlanDto,
+  SubmitCorrectionDto,
+} from '../dto/return-plan.dto.js';
 import type { ReviewPlanDto } from '../dto/review-plan.dto.js';
 import {
   assertNoOverlappingPlan,
@@ -53,7 +57,7 @@ export class PlanWorkflowService {
   ) {}
 
   /**
-   * DRAFT or REJECTED to IN_REVIEW. Locks the plan and freezes its content as
+   * DRAFT, or a rejected plan, to IN_REVIEW. Locks the plan and freezes its content as
    * a new version; a plan sent again after a rejection gets the next number.
    */
   submit(id: string, user: AuthUser): Promise<CondonationPlanDetail> {
@@ -67,8 +71,16 @@ export class PlanWorkflowService {
       assertNoOverlappingPlan(plan, otherPlans);
 
       const version =
-        plan.status === Status.REJECTED ? plan.version + 1 : plan.version;
-      const change = { from: plan.status, to: Status.IN_REVIEW, version };
+        plan.status === Status.DRAFT ? plan.version : plan.version + 1;
+      // The notes between the operator and the student stay between them.
+      const cleared =
+        plan.status === Status.RETURNED || plan.status === Status.CORRECTED;
+      const change = {
+        from: plan.status,
+        to: Status.IN_REVIEW,
+        version,
+        ...(cleared && { reviewNotes: null }),
+      };
       const updated = await this.transition({ plan, change }, user, at);
       await this.versions.create(
         {
@@ -108,6 +120,31 @@ export class PlanWorkflowService {
       );
       return updated;
     });
+  }
+
+  /**
+   * REJECTED or CORRECTED to RETURNED: the operator tells the student what to
+   * correct. The comment of the Secretariat stays in the reviewed version.
+   */
+  returnToStudent(
+    id: string,
+    { observations }: ReturnPlanDto,
+    user: AuthUser,
+  ): Promise<CondonationPlanDetail> {
+    return this.moveWithNotes(id, Status.RETURNED, observations, user);
+  }
+
+  /** RETURNED to CORRECTED: the student answers and the operator checks it. */
+  async submitCorrection(
+    id: string,
+    { observations }: SubmitCorrectionDto,
+    user: AuthUser,
+  ): Promise<CondonationPlanDetail> {
+    if (user.role !== Role.STUDENT)
+      throw new ForbiddenException(
+        'Only the student of the plan can submit its correction.',
+      );
+    return this.moveWithNotes(id, Status.CORRECTED, observations, user);
   }
 
   /** IN_PROGRESS to REPORT_SUBMITTED (F9 step 7): no more activities. */
@@ -169,6 +206,26 @@ export class PlanWorkflowService {
             reviewNotes: reason,
           },
           reason,
+        },
+        user,
+        at,
+      ),
+    );
+  }
+
+  /** A change of status whose notes replace the ones of the previous step. */
+  private moveWithNotes(
+    id: string,
+    to: Status,
+    notes: string,
+    user: AuthUser,
+  ): Promise<CondonationPlanDetail> {
+    return this.access.withPlan(id, user, (plan, at) =>
+      this.transition(
+        {
+          plan,
+          change: { from: plan.status, to, reviewNotes: notes },
+          reason: notes,
         },
         user,
         at,

@@ -36,7 +36,7 @@ export const planSummaryResponseSchema = z.strictObject({
   startDate: z.iso.date(),
   endDate: z.iso.date(),
   status: z.enum(CondonationPlanStatus),
-  /** True outside DRAFT and REJECTED: the general data cannot be edited. */
+  /** True outside DRAFT, REJECTED, RETURNED and CORRECTED: the general data cannot be edited. */
   isLocked: z.boolean(),
   reviewNotes: z.string().nullable(),
   version: z.number().int().min(1),

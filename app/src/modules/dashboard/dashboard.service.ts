@@ -48,7 +48,9 @@ export class DashboardService {
       },
       () => this.dashboard.aggregate({ ...query, iesId, studentId }),
     );
-    return toDashboardAnalytics(rows);
+    return toDashboardAnalytics(rows, {
+      forStudent: user.scope.type === 'STUDENT',
+    });
   }
 
   /** Narrows the query to what the user may see; outside it answers 404. */

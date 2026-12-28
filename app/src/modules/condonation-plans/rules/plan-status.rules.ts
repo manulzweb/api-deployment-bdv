@@ -10,14 +10,19 @@ export type EvaluationResult =
 
 /**
  * Transitions of functional design F9, in order. Phase 1 is the proposal
- * (DRAFT to APPROVED, with REJECTED reopening it); phase 2 is the execution
+ * (DRAFT to APPROVED, with REJECTED reopening it). The operator stands between
+ * the Secretariat and the student: it corrects a rejected plan or returns it
+ * (RETURNED), and checks the answer (CORRECTED) before sending it again. Phase 2 is the execution
  * and its report. The three results are final, except that the Secretariat
  * may annul a plan that did not complete, so it stops blocking the closure.
  */
 const TRANSITIONS: Record<Status, readonly Status[]> = {
   [Status.DRAFT]: [Status.IN_REVIEW, Status.ANNULLED],
   [Status.IN_REVIEW]: [Status.APPROVED, Status.REJECTED, Status.ANNULLED],
-  [Status.REJECTED]: [Status.IN_REVIEW, Status.ANNULLED],
+  [Status.REJECTED]: [Status.IN_REVIEW, Status.RETURNED, Status.ANNULLED],
+  // The operator may send it again even if the student never answers.
+  [Status.RETURNED]: [Status.CORRECTED, Status.IN_REVIEW, Status.ANNULLED],
+  [Status.CORRECTED]: [Status.IN_REVIEW, Status.RETURNED, Status.ANNULLED],
   [Status.APPROVED]: [Status.IN_PROGRESS, Status.ANNULLED],
   [Status.IN_PROGRESS]: [Status.REPORT_SUBMITTED, Status.ANNULLED],
   [Status.REPORT_SUBMITTED]: [
@@ -33,7 +38,12 @@ const TRANSITIONS: Record<Status, readonly Status[]> = {
 };
 
 /** The operator may change the general data only in these statuses. */
-const EDITABLE_STATUSES: readonly Status[] = [Status.DRAFT, Status.REJECTED];
+const EDITABLE_STATUSES: readonly Status[] = [
+  Status.DRAFT,
+  Status.REJECTED,
+  Status.RETURNED,
+  Status.CORRECTED,
+];
 
 /** A plan in these statuses blocks another plan with overlapping dates. */
 export const ACTIVE_STATUSES: readonly Status[] = [
@@ -60,7 +70,7 @@ export function isAllowedPlanTransition(from: Status, to: Status): boolean {
   return TRANSITIONS[from].includes(to);
 }
 
-/** Outside DRAFT and REJECTED the general data of the plan is locked. */
+/** Outside the draft and the correction of a rejection, the general data of the plan is locked. */
 export function isPlanLocked(status: Status): boolean {
   return !EDITABLE_STATUSES.includes(status);
 }
@@ -78,7 +88,7 @@ export function assertPlanTransition(from: Status, to: Status): void {
 export function assertPlanEditable(status: Status): void {
   if (isPlanLocked(status)) {
     throw new ConflictException(
-      `A condonation plan in ${status} cannot be edited; only DRAFT and REJECTED plans can.`,
+      `A condonation plan in ${status} cannot be edited; only DRAFT, REJECTED, RETURNED and CORRECTED plans can.`,
     );
   }
 }
