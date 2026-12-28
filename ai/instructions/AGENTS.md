@@ -159,7 +159,7 @@ return buildUser(session); // camino normal
 
 ## 7. Datos y multi-IES
 
-- PostgreSQL tiene un esquema `public` compartido y un esquema `ies_*` por institución ([ADR-004](../docs/architecture/adr/ADR-004-one-schema-per-ies.md)). Los DAO de datos de una IES toman su cliente de `TenantPrismaService`; las transacciones de una IES usan `TenantTransactionRunner`.
+- PostgreSQL tiene un esquema `public` compartido y un esquema `ies_*` por institución ([ADR-004](../../docs/architecture/adr/ADR-004-one-schema-per-ies.md)). Los DAO de datos de una IES toman su cliente de `TenantPrismaService`; las transacciones de una IES usan `TenantTransactionRunner`.
 - Migraciones: `npm run db:migrate` aplica las de `public` y `npm run db:migrate:tenants` las de cada IES. Una migración aplicada no se edita: se añade otra.
 - La API corre con un rol de base de datos **sin DDL** (`scripts/grant-app-role.ts`). Si una funcionalidad necesita crear tablas, va por migración, no por la API.
 - El beneficiario tiene cuatro estados (`ACTIVE`, `SUSPENDED`, `WITHDRAWN`, `GRADUATED`) y, salvo en `ACTIVE`, una causa (`statusCause`). Las transiciones están en `modules/beneficiaries/rules/status-transitions.ts`; cualquier estado nuevo se discute antes.
@@ -217,7 +217,7 @@ npm run build
 
 ## 13. Git
 
-El flujo completo (ramas, PR y publicación de versiones) está en [`.github/CONTRIBUTING.md`](../.github/CONTRIBUTING.md). Lo que no se negocia:
+El flujo completo (ramas, PR y publicación de versiones) está en [`CONTRIBUTING.md`](../../CONTRIBUTING.md). Lo que no se negocia:
 
 - Los PR van a `develop`; `main` es la rama de producción (SonarQube Community solo analiza `develop`). Las ramas salen de `develop`: `feature/<hu>-<descripcion>`, `fix/…`, `refactor/…`, `docs/…`, `test/…`, `chore/…`, `ci/…`.
 - Commits en inglés con Conventional Commits y scope en kebab-case, o con el prefijo `[US-123]`: `refactor(api): …`, `fix(periods): …`. Las líneas del cuerpo, de máximo 100 caracteres. El título del PR sigue el mismo formato.
@@ -228,8 +228,8 @@ El flujo completo (ramas, PR y publicación de versiones) está en [`.github/CON
 
 - Cada rama anota sus cambios en `docs/changelog/unreleased/<rama>.md` (la `/` cambiada por `-`); ver `docs/changelog/README.md`.
 - Una sola fuente de verdad por historia: requisitos y reglas en `specs/features/<funcionalidad>/spec.md`, componentes en `plan.md` y pendientes en `tasks.md`. No se crean documentos `docs/hu-XX`.
-- `docs/` se ordena por tipo; el [índice](../docs/README.md) es el punto de entrada. Las auditorías de seguridad van en `docs/audits/security/<fecha>/` (confidenciales: no se publican fuera del equipo).
-- Los diagramas se escriben en Mermaid, dentro de `docs/` (ver [`docs/diagrams/`](../docs/architecture/diagrams/README.md)).
+- `docs/` se ordena por tipo; el [índice](../../docs/README.md) es el punto de entrada. Las auditorías de seguridad van en `docs/audits/security/<fecha>/` (confidenciales: no se publican fuera del equipo).
+- Los diagramas se escriben en Mermaid, dentro de `docs/` (ver [`docs/diagrams/`](../../docs/architecture/diagrams/README.md)).
 - Todo documento para agentes de IA vive en `ai/` (ver `ai/README.md`). En la raíz solo queda `AGENTS.md`, un puntero que las herramientas buscan ahí.
 - Si cambias una regla o decisión, actualiza el spec correspondiente en `specs/` y, si contradice a fleet-core-api, añade una fila en `specs/decisions/spec-discrepancies.md`.
 - Un documento que describe el estado del código lleva la fecha y el commit contra los que se verificó. Si no puedes verificarlo, no lo afirmes.

@@ -2,7 +2,7 @@
 
 > Documentado sobre `feature/mvp-pendientes`, commit `1fb824f59b169f6f4a853d5e63c681632dc1bb45`.
 
-La fuente normativa es [`ai/AGENTS.md`](../../ai/AGENTS.md). Aquí se resume lo que se comprueba de forma automática y lo que no.
+La fuente normativa es [`ai/instructions/AGENTS.md`](../../ai/instructions/AGENTS.md). Aquí se resume lo que se comprueba de forma automática y lo que no.
 
 ## Estructura y capas
 

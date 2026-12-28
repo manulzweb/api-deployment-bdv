@@ -1,6 +1,6 @@
 # Documentación técnica
 
-Punto de entrada de `docs/`. Las historias, requisitos y tareas viven en [`specs/`](../specs/constitution.md); las reglas para personas y agentes, en [`ai/AGENTS.md`](../ai/AGENTS.md). El contrato de la API es [`openapi.json`](api/openapi.json), generado desde el código.
+Punto de entrada de `docs/`. Las historias, requisitos y tareas viven en [`specs/`](../specs/constitution.md); las reglas para personas y agentes, en [`ai/instructions/AGENTS.md`](../ai/instructions/AGENTS.md). El contrato de la API es [`openapi.json`](api/openapi.json), generado desde el código.
 
 ## Producto y negocio
 
@@ -32,7 +32,7 @@ El contrato es [`openapi.json`](api/openapi.json), generado desde el código. En
 ## Seguridad
 
 - [Auditoría vigente (2026-12-22)](audits/security/README.md): hallazgos, riesgos, matrices y plan de remediación. Es confidencial: no la publiques fuera del equipo.
-- [Informe de seguridad del equipo](security/README.md) y [política de seguridad](../.github/SECURITY.md).
+- [Informe de seguridad del equipo](security/README.md) y [política de seguridad](../SECURITY.md).
 - [Deuda técnica](audits/technical-debt/technical-debt.md).
 
 ## Cambios
