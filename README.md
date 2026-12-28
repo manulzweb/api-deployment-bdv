@@ -23,7 +23,7 @@ El becario tiene uno de estos estados: `ACTIVE`, `SUSPENDED`, `WITHDRAWN` o `GRA
 
 ## Arquitectura
 
-Monolito modular de NestJS: un módulo por funcionalidad, con capas controller → service → DAO, validación con Zod y mappers de respuesta. PostgreSQL tiene un esquema `public` compartido y un esquema `ies_*` por institución ([ADR-004](docs/adr/ADR-004-one-schema-per-ies.md)). Redis se usa en dos instancias: una de caché y otra de seguridad (límites de intentos y bloqueos). Los procesos en segundo plano (riesgo, alertas y exportaciones de reportes) corren dentro de la API.
+Monolito modular de NestJS: un módulo por funcionalidad, con capas controller → service → DAO, validación con Zod y mappers de respuesta. PostgreSQL tiene un esquema `public` compartido y un esquema `ies_*` por institución ([ADR-004](docs/adr/ADR-004-one-schema-per-ies.md)). Redis se usa en dos instancias: una de caché y otra de seguridad (límites de intentos y bloqueos), que además guarda la cola de trabajos. Riesgo, alertas y reportes corren en un proceso aparte (`src/worker.ts`), con BullMQ.
 
 Diagrama: [contenedores y comunicación](docs/diagrams/tecnico/arquitectura.md#contenedores).
 
@@ -58,7 +58,7 @@ npm run start:dev
 
 Para cargar datos de demostración usa `npm run seed:demo` (pide `SEED_PASSWORD`); el recorrido está en la [guía de demostración](docs/guides/demo-2026.md) y la configuración del generador en [specs/seeders.md](specs/seeders.md).
 
-**Producción:** `npm run build` y `npm run start:prod`, o la imagen de [`app/Dockerfile`](app/Dockerfile) (etapa `runtime`), con las migraciones aplicadas aparte. Variables, entornos y despliegue: [infraestructura](docs/infrastructure/README.md).
+**Producción:** instalación, copias y actualización en la [guía de `deploy/`](deploy/README.md). Variables y entornos: [infraestructura](docs/infrastructure/README.md).
 
 ## Estructura del repositorio
 
@@ -71,6 +71,7 @@ Para cargar datos de demostración usa `npm run seed:demo` (pide `SEED_PASSWORD`
 | `app/src/database/` | Clientes Prisma (público y por IES), transacciones y traducción de errores            |
 | `app/prisma/`       | Esquemas y migraciones (público y por IES)                                            |
 | `app/test/`         | Pruebas E2E y de integración, con sus dobles                                          |
+| `deploy/`           | Producción: Compose, copias de seguridad y [guía de instalación](deploy/README.md)    |
 | `docs/`             | Documentación técnica; [índice](docs/README.md) y [`openapi.json`](docs/openapi.json) |
 | `specs/`            | Requisitos, planes y tareas por funcionalidad                                         |
 | `ai/`               | Reglas para personas y agentes de IA                                                  |

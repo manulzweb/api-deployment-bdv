@@ -55,6 +55,7 @@ export class PrismaPolicyDao extends PolicyDao {
  LEFT JOIN public.period_ies_configs i ON i.ies_id=s.ies_id AND i.period_id=s.period_id
  WHERE p.status='OPEN' AND NOT COALESCE(i.closed,false) AND (${iesId}::text IS NULL OR s.ies_id=${iesId})
  ORDER BY s.ies_id,s.beneficiary_id,s.period_id
- ON CONFLICT (ies_id,beneficiary_id,period_id) DO UPDATE SET available_at=now(),revision=gen_random_uuid()`;
+ ON CONFLICT (ies_id,beneficiary_id,period_id) DO UPDATE SET available_at=now(),revision=gen_random_uuid(),
+   attempts=0,failed_at=NULL,last_error=NULL`;
   }
 }

@@ -6,7 +6,21 @@ import {
   trendBandsSchema,
 } from './self-report-form.schema.js';
 
+const withScore = (...scores: number[]) => ({
+  questionIds: ['srq-01'],
+  scoring: {
+    optionScores: scores.map((score) => ({ optionId: 'srq-01-yes', score })),
+    trendBands: [{ trend: 'NEUTRAL', minimum: 0 }],
+  },
+});
+
 describe('createSelfReportFormSchema', () => {
+  it.each([0, 0.07, 3.35, 999.99])('takes a score of %d', (score) => {
+    expect(createSelfReportFormSchema.safeParse(withScore(score)).success).toBe(
+      true,
+    );
+  });
+
   it('takes any number of questions of the bank', () => {
     expect(
       createSelfReportFormSchema.parse({ questionIds: ['srq-01'] }),
@@ -23,7 +37,18 @@ describe('createSelfReportFormSchema', () => {
     ['no questions', { questionIds: [] }],
     ['a repeated question', { questionIds: ['srq-01', 'srq-01'] }],
     ['a required flag', { questionIds: ['srq-01'], required: ['srq-01'] }],
-    ['scores', { questionIds: ['srq-01'], trendBands: [] }],
+    ['bands out of the scoring', { questionIds: ['srq-01'], trendBands: [] }],
+    ['a negative score', withScore(-1)],
+    ['a score the column would round', withScore(1.005)],
+    ['a score over the column', withScore(1000)],
+    ['an option scored twice', withScore(1, 2)],
+    [
+      'a scoring without bands',
+      {
+        questionIds: ['srq-01'],
+        scoring: { optionScores: [], trendBands: [] },
+      },
+    ],
     ['an empty id', { questionIds: [''] }],
   ])('rejects %s', (_case, body) => {
     expect(createSelfReportFormSchema.safeParse(body).success).toBe(false);

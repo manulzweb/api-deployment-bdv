@@ -111,7 +111,7 @@ it('exports all filtered rows with real migrations, owner isolation and audit', 
         await exports.create(owner, { reportType }),
         'created export',
       );
-      const lease = required(await exports.claimNext(), 'lease');
+      const lease = required(await exports.claim(created.id), 'lease');
       expect(lease.id).toBe(created.id);
       await runner.run(lease);
       expect(
@@ -233,15 +233,22 @@ it('exports all filtered rows with real migrations, owner isolation and audit', 
       );
     }
 
-    // A transient failure waits before the export can be taken again.
-    await exports.create(owner, { reportType: ReportType.RISK });
-    const first = required(await exports.claimNext(), 'first attempt');
+    // A released export can be taken again; one being generated cannot.
+    const retried = required(
+      await exports.create(owner, { reportType: ReportType.RISK }),
+      'retried export',
+    );
+    const first = required(await exports.claim(retried.id), 'first attempt');
     expect(first.attempts).toBe(1);
-    await exports.retryLater(first, 60_000);
-    expect(await exports.claimNext()).toBeNull();
-    await db.$executeRaw`UPDATE public.report_exports SET available_at=now() WHERE id=${first.id}`;
-    const second = required(await exports.claimNext(), 'second attempt');
+    expect(await exports.claim(retried.id)).toBeNull();
+    expect(await exports.findClaimableIds()).toEqual([]);
+    await exports.release(first);
+    expect(await exports.findClaimableIds()).toEqual([retried.id]);
+    const second = required(await exports.claim(retried.id), 'second attempt');
     expect(second).toMatchObject({ id: first.id, attempts: 2 });
+    // A crash: the lease runs out and the export is queued again.
+    await db.$executeRaw`UPDATE public.report_exports SET started_at=now()-interval '1 hour' WHERE id=${retried.id}`;
+    expect(await exports.findClaimableIds()).toEqual([retried.id]);
   } finally {
     await rm(reportRoot, { recursive: true, force: true });
     await db.$disconnect();

@@ -25,15 +25,15 @@ Sesión válida.
 ## Ruta feliz
 
 1. Seguridad común; validación estricta del query o del `id`.
-2. Lista: `restrictToScope` cruza los filtros con el alcance ([`beneficiaries.service.ts:364-373`](../../../app/src/modules/beneficiaries/beneficiaries.service.ts#L364)).
+2. Lista: `restrictToScope` cruza los filtros con el alcance ([`beneficiary-access.service.ts:44`](../../../app/src/modules/beneficiaries/services/beneficiary-access.service.ts#L44)).
 3. Si `public.v_beneficiaries` no existe, página vacía ([`prisma-beneficiary.dao.ts:176-179`](../../../app/src/modules/beneficiaries/dao/prisma-beneficiary.dao.ts#L176)).
 4. Consulta parametrizada de filas y de total sobre la vista consolidada ([`prisma-beneficiary.dao.ts:181-195`](../../../app/src/modules/beneficiaries/dao/prisma-beneficiary.dao.ts#L181)); cada fila se valida con Zod.
 5. Responde `200` con `data` y `meta`.
-6. Detalle: se localiza la IES en `beneficiary_index`, se lee del esquema y se comprueba el alcance ([`prisma-beneficiary.dao.ts:107-115`](../../../app/src/modules/beneficiaries/dao/prisma-beneficiary.dao.ts#L107), [`beneficiaries.service.ts:431-461`](../../../app/src/modules/beneficiaries/beneficiaries.service.ts#L431)).
+6. Detalle: se localiza la IES en `beneficiary_index`, se lee del esquema y se comprueba el alcance ([`prisma-beneficiary.dao.ts:107-115`](../../../app/src/modules/beneficiaries/dao/prisma-beneficiary.dao.ts#L107), [`beneficiary-access.service.ts:20`](../../../app/src/modules/beneficiaries/services/beneficiary-access.service.ts#L20)).
 
 ## Flujos alternativos
 
-- Operador que filtra por otra IES, o alcance de estudiante: página vacía sin consultar ([`beneficiaries.service.ts:369-371`](../../../app/src/modules/beneficiaries/beneficiaries.service.ts#L369)).
+- Operador que filtra por otra IES, o alcance de estudiante: página vacía sin consultar ([`beneficiary-access.service.ts:49`](../../../app/src/modules/beneficiaries/services/beneficiary-access.service.ts#L49)).
 - Usuario global con `iesId` inexistente: página vacía, no 404.
 - `status` filtra por el estado con todas sus causas: `WITHDRAWN` incluye retirados y pérdidas del beneficio, y `GRADUATED` incluye egresados y condonados. La respuesta distingue la causa en `statusCause`.
 - `inactiveOnly=true` excluye `ACTIVE`; `direction` sin `sortBy` no tiene efecto ([`prisma-beneficiary.dao.ts:305-315`](../../../app/src/modules/beneficiaries/dao/prisma-beneficiary.dao.ts#L305)).
@@ -44,7 +44,7 @@ Sesión válida.
 | --------- | ------------------------------------ | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 400       | arreglo de errores                   | query desconocido o fuera de rango; `id` con espacios | [`beneficiary-query.schema.ts:12-33`](../../../app/src/modules/beneficiaries/schemas/beneficiary-query.schema.ts#L12), [`beneficiary-id.schema.ts:3-8`](../../../app/src/modules/beneficiaries/schemas/beneficiary-id.schema.ts#L3) |
 | 401 / 403 | —                                    | sin sesión / sin `students:view`                      | [`beneficiaries.controller.ts:89`](../../../app/src/modules/beneficiaries/beneficiaries.controller.ts#L89), [`beneficiaries.controller.ts:164`](../../../app/src/modules/beneficiaries/beneficiaries.controller.ts#L164)            |
-| 404       | `Beneficiary "<id>" does not exist.` | id inexistente                                        | [`beneficiaries.service.ts:455-457`](../../../app/src/modules/beneficiaries/beneficiaries.service.ts#L455)                                                                                                                          |
+| 404       | `Beneficiary "<id>" does not exist.` | id inexistente                                        | [`beneficiary-access.service.ts:60`](../../../app/src/modules/beneficiaries/services/beneficiary-access.service.ts#L60)                                                                                                             |
 | 404       | `Not Found`                          | beneficiario de otra IES                              | [`scope.service.ts`](../../../app/src/modules/auth/services/scope.service.ts)                                                                                                                                                       |
 
 La diferencia de mensajes entre los dos 404 se recoge en F-BEN-002.
@@ -99,10 +99,10 @@ Respuesta `200`: `{data: Beneficiary[], meta: {page, limit, total, totalPages, h
 
 | ID         | Regla                                                          | Código                                                                                                                                                                                                                             |
 | ---------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| BR-BEN-011 | Los filtros del cliente solo pueden reducir el alcance         | [`beneficiaries.service.ts:364-373`](../../../app/src/modules/beneficiaries/beneficiaries.service.ts#L364)                                                                                                                         |
+| BR-BEN-011 | Los filtros del cliente solo pueden reducir el alcance         | [`beneficiary-access.service.ts:44`](../../../app/src/modules/beneficiaries/services/beneficiary-access.service.ts#L44)                                                                                                            |
 | BR-BEN-012 | Agrupación de estados en el filtro                             | [`prisma-beneficiary.dao.ts:333-339`](../../../app/src/modules/beneficiaries/dao/prisma-beneficiary.dao.ts#L333)                                                                                                                   |
 | BR-BEN-013 | Búsqueda literal y orden estable con desempate por nombre e id | [`prisma-beneficiary.dao.ts:356-359`](../../../app/src/modules/beneficiaries/dao/prisma-beneficiary.dao.ts#L356), [`prisma-beneficiary.dao.ts:305-315`](../../../app/src/modules/beneficiaries/dao/prisma-beneficiary.dao.ts#L305) |
-| BR-BEN-014 | Fuera del alcance responde 404                                 | [`beneficiaries.service.ts:450-461`](../../../app/src/modules/beneficiaries/beneficiaries.service.ts#L450)                                                                                                                         |
+| BR-BEN-014 | Fuera del alcance responde 404                                 | [`beneficiary-access.service.ts:55`](../../../app/src/modules/beneficiaries/services/beneficiary-access.service.ts#L55)                                                                                                            |
 
 ## Componentes involucrados
 
@@ -127,6 +127,6 @@ Lee `public.v_beneficiaries` (unión de todos los esquemas), `public.ies`, `publ
 
 | Comportamiento      | Archivo                                                                                                          | Clase o función      | Evidencia     |
 | ------------------- | ---------------------------------------------------------------------------------------------------------------- | -------------------- | ------------- |
-| Alcance de la lista | [`beneficiaries.service.ts:135-147`](../../../app/src/modules/beneficiaries/beneficiaries.service.ts#L135)       | `findAll`            | unitaria      |
+| Alcance de la lista | [`beneficiaries.service.ts:19`](../../../app/src/modules/beneficiaries/beneficiaries.service.ts#L19)             | `findAll`            | unitaria      |
 | Filtros y orden     | [`prisma-beneficiary.dao.ts:305-354`](../../../app/src/modules/beneficiaries/dao/prisma-beneficiary.dao.ts#L305) | `toWhere`, `orderBy` | integración   |
-| Detalle             | [`beneficiaries.service.ts:149-151`](../../../app/src/modules/beneficiaries/beneficiaries.service.ts#L149)       | `findOne`            | unitaria, e2e |
+| Detalle             | [`beneficiaries.service.ts:33`](../../../app/src/modules/beneficiaries/beneficiaries.service.ts#L33)             | `findOne`            | unitaria, e2e |

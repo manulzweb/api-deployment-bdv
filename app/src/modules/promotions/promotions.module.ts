@@ -14,9 +14,11 @@ import { PromotionDao } from './dao/promotion.dao.js';
 import { PromotionEventsListener } from './listeners/promotion-events.listener.js';
 import { PromotionsController } from './promotions.controller.js';
 import { PromotionContextService } from './services/promotion-context.service.js';
+import { PromotionEvaluationRunner } from './services/promotion-evaluation-runner.service.js';
 import { PromotionEvaluationsService } from './services/promotion-evaluations.service.js';
 import { PromotionExceptionsService } from './services/promotion-exceptions.service.js';
 import { PromotionExecutionService } from './services/promotion-execution.service.js';
+import { StudentPromotionService } from './services/student-promotion.service.js';
 
 /** Student promotion evaluations, exception approvals and semester execution (F6). */
 @Module({
@@ -33,6 +35,8 @@ import { PromotionExecutionService } from './services/promotion-execution.servic
     ImprovementService,
     ImprovementDao,
     PromotionContextService,
+    PromotionEvaluationRunner,
+    StudentPromotionService,
     PromotionEvaluationsService,
     PromotionExceptionsService,
     PromotionExecutionService,

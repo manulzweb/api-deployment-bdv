@@ -48,10 +48,13 @@ export abstract class ReportExportDao {
   abstract findReadyIds(ids: string[]): Promise<Set<string>>;
 
   /**
-   * Takes the oldest pending export whose wait is over, or one whose lease
-   * ran out with attempts left, and counts the attempt.
+   * Takes a pending export, or one whose lease ran out with attempts left, and
+   * counts the attempt. Null when it is finished or another worker holds it.
    */
-  abstract claimNext(): Promise<ReportExportLease | null>;
+  abstract claim(id: string): Promise<ReportExportLease | null>;
+
+  /** The ids of the exports `claim` would take, oldest first. */
+  abstract findClaimableIds(): Promise<string[]>;
 
   /**
    * Marks FAILED the exports whose lease ran out without attempts left (the
@@ -62,8 +65,8 @@ export abstract class ReportExportDao {
   /** Marks the export FAILED if this worker still holds it. */
   abstract markFailed(lease: ReportExportLease): Promise<void>;
 
-  /** Puts the export back in the queue, after a wait, if this worker holds it. */
-  abstract retryLater(lease: ReportExportLease, delayMs: number): Promise<void>;
+  /** Leaves the export PENDING for the next attempt if this worker holds it. */
+  abstract release(lease: ReportExportLease): Promise<void>;
 
   /** The current data of the user who asked for the export. */
   abstract findRequester(

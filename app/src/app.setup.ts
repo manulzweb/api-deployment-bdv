@@ -166,6 +166,7 @@ function corsOptions(origins: string[], production: boolean): CorsOptions {
       'Content-Type',
       'Authorization',
       'X-CSRF-Token',
+      'X-Captcha-Response',
       'X-API-Key',
       'Idempotency-Key',
     ],

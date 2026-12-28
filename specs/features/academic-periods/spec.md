@@ -31,6 +31,7 @@ Las demás se rechazan.
 - Ampliar el plazo de un periodo cerrado: `409`.
 - Fecha de ampliación no posterior al plazo vigente: `400`.
 - Aprobar o rechazar sin solicitud pendiente, solicitar dos veces o actuar sobre una IES ya cerrada: `409`.
+- Cerrar el periodo, o aprobar el cierre de una IES, con fichas sin cerrar de estudiantes `ACTIVE`: `409` con la cantidad pendiente. El cierre global no cuenta las IES que ya cerraron.
 - Un operador solo solicita el cierre de su IES y no puede aprobarlo: `403`.
 - Reabrir con una fecha límite pasada: `400`.
 - Las transiciones, ampliaciones y cierres quedan en la bitácora.

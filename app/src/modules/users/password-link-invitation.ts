@@ -32,13 +32,15 @@ export class PasswordLinkInvitation extends AccountInvitation {
     super();
   }
 
-  async send(user: InvitedUser): Promise<void> {
+  async send(user: InvitedUser): Promise<boolean> {
     try {
       const url = await this.createLink(user.id);
       await this.mail.sendAccountInvitationEmail(user.email, user.name, url);
+      return true;
     } catch (error) {
       // The email is never logged.
       this.logger.error(`Account invitation failed: ${describeError(error)}`);
+      return false;
     }
   }
 

@@ -1,12 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import type { PageRows } from '../../../common/dto/page.js';
+import type { Transaction } from '../../../common/ports/transaction-runner.js';
+import { transactionClient } from '../../../database/transaction-client.js';
 import { PrismaService } from '../../../database/prisma.service.js';
 import type {
   Prisma,
   SelfReportOption as OptionRow,
   SelfReportQuestion as QuestionRow,
 } from '../../../generated/prisma/client.js';
-import type { SelfReportQuestion } from '../self-reports.types.js';
+import type { OptionScore, SelfReportQuestion } from '../self-reports.types.js';
 import { SelfReportQuestionDao } from './self-report-question.dao.js';
 
 const WITH_OPTIONS = {
@@ -53,6 +55,16 @@ export class PrismaSelfReportQuestionDao extends SelfReportQuestionDao {
       orderBy: { displayOrder: 'asc' },
     });
     return rows.map(toQuestion);
+  }
+
+  async saveScores(scores: OptionScore[], tx: Transaction): Promise<void> {
+    const ids = scores.map(({ optionId }) => optionId);
+    const points = scores.map(({ score }) => score);
+    await transactionClient(this.prisma, tx).$executeRaw`
+      UPDATE public.self_report_options o
+         SET score = s.score::numeric, updated_at = now()
+        FROM unnest(${ids}::text[], ${points}::float8[]) AS s(id, score)
+       WHERE o.id = s.id`;
   }
 }
 

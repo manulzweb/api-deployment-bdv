@@ -55,7 +55,7 @@ Comunes a todos los endpoints de este documento ([`app.setup.ts:47`](../../../ap
 
 ## Postcondiciones
 
-Política reemplazada por completo, trabajos encolados y auditoría. Los trabajos aparcados se cuentan pero siguen aparcados (F-MON-001).
+Política reemplazada por completo, trabajos encolados y auditoría. Los trabajos aparcados se reactivan con los intentos en cero.
 
 ## Contrato de API
 
@@ -156,7 +156,7 @@ Solo ADMIN tiene `ies:configure` ([`index.ts:52`](../../../app/src/common/enums/
 
 Existentes: [`calculate-risk.spec.ts:126`](../../../app/src/modules/risk/rules/calculate-risk.spec.ts#L126) (validación), [`academic-tracking.e2e-spec.ts:551`](../../../app/test/academic-tracking.e2e-spec.ts#L551) (cambios, alcance y actor), [`academic-tracking.integration-spec.ts:516`](../../../app/test/academic-tracking.integration-spec.ts#L516) (efecto del cambio).
 
-No cubierto: CLI `risk-policy.ts`, encolado real sobre trabajos aparcados, concurrencia de dos PATCH.
+No cubierto: CLI `risk-policy.ts`, concurrencia de dos PATCH.
 
 ## Trazabilidad
 

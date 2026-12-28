@@ -86,16 +86,12 @@ describe('WellbeingService', () => {
 
     const context = new TrackingContextService(
       trackingDao,
-      {} as never,
-      {} as never,
       {
         findOne: async () => ({ code: '2027-1', status: periodStatus }),
       } as never,
       {} as never,
-      { evaluateAcademicRisk: vi.fn().mockResolvedValue(undefined) },
       scope as never,
       transactions,
-      new RecordingEventPublisher(),
     );
     service = new WellbeingService(context, indicators, audit, events);
   });

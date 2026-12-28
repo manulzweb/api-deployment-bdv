@@ -14,7 +14,7 @@ Riesgo, alertas y seguimiento, tablero y reportes.
 ## Límites conocidos
 
 - Sin reportes de promociones ni de bitácora, ni PDF.
-- Las colas viven en PostgreSQL y el proceso de la API; Redis solo se usa para la caché y los límites de intentos, no para las colas.
+- Lo pendiente se guarda en PostgreSQL. La cola que lo reparte está en Redis (BullMQ) y la atiende el proceso `worker`, no la API.
 
 ## Documentación detallada
 

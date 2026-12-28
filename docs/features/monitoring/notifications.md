@@ -22,7 +22,7 @@ Usuarios activos; servidor de correo configurado (sin él se registra el fallo).
 
 ## Disparador
 
-Temporizador de 60 s (alertas), temporizador de 15 min (recordatorios) y evento `academic-period.opened`.
+Trabajos programados del `worker` cada 60 s (alertas) y cada 15 min (recordatorios), y evento `academic-period.opened`.
 
 ## Ruta feliz
 

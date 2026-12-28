@@ -28,12 +28,10 @@ import {
   RecordingEventPublisher,
 } from '../../../../test/support/recording-ports.js';
 import { adminUser, operatorOf } from '../../../../test/support/users.js';
-import { PureGradeCalculator } from '../rules/grade-calculator.js';
-import { TrackingContextService } from './tracking-context.service.js';
-import { TrackingCutoffGradesService } from './tracking-cutoff-grades.service.js';
-import { TrackingMetricsService } from './tracking-metrics.service.js';
-import { TrackingRecordsService } from './tracking-records.service.js';
-import { TrackingWorkflowService } from './tracking-workflow.service.js';
+import type { TrackingCutoffGradesService } from './tracking-cutoff-grades.service.js';
+import type { TrackingMetricsService } from './tracking-metrics.service.js';
+import { buildTrackingServices } from '../../../../test/support/tracking-services.js';
+import type { TrackingWorkflowService } from './tracking-workflow.service.js';
 
 const now = new Date('2026-08-01T12:00:00Z');
 
@@ -131,32 +129,24 @@ describe('TrackingWorkflowService', () => {
       toPeriodId: null,
     });
 
-    const context = new TrackingContextService(
+    const services = buildTrackingServices({
       trackingDao,
       effectiveModels,
-      { findVersion: async () => ({ model, version: versionRef }) } as never,
-      { findOne: async () => period } as never,
-      { canWriteGrades: async () => true } as never,
-      { evaluateAcademicRisk: vi.fn() },
-      { assertStudentAccess: vi.fn() } as never,
+      gradingModels: {
+        findVersion: async () => ({ model, version: versionRef }),
+      },
+      periods: { findOne: async () => period },
+      periodIes: { canWriteGrades: async () => true },
+      riskEvaluator: { evaluateAcademicRisk: vi.fn() },
+      scope: { assertStudentAccess: vi.fn() },
       transactions,
       events,
-    );
-    const records = new TrackingRecordsService(trackingDao, context, audit);
-    const calculator = new PureGradeCalculator();
-    cutoffs = new TrackingCutoffGradesService(
-      trackingDao,
-      calculator,
-      context,
       audit,
-    );
-    metrics = new TrackingMetricsService(
-      trackingDao,
-      calculator,
-      context,
-      audit,
-    );
-    workflow = new TrackingWorkflowService(trackingDao, context, audit);
+    });
+    const records = services.records;
+    cutoffs = services.cutoffs;
+    metrics = services.metrics;
+    workflow = services.workflow;
 
     versionRef = version;
     const created = await records.create(

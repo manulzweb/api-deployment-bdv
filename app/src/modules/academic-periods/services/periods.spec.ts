@@ -435,6 +435,29 @@ describe('Academic period services', () => {
       await expect(extend(id, '2027-06-25')).rejects.toThrow(ConflictException);
     });
 
+    it('does not close while active students have an open tracking record', async () => {
+      const { id } = await createOpenPeriod();
+      const key = { periodId: id, iesId: 'ies-1' };
+      await periodIes.requestClosure(key, {}, operatorOf('ies-1'));
+      const saved = audit.entries.length;
+      const { pendingTracking } = periodDao as InMemoryAcademicPeriodDao;
+      pendingTracking.set(null, 3).set('ies-1', 2);
+
+      await expect(lifecycle.close(id, {}, adminUser)).rejects.toThrow(
+        '3 active student(s)',
+      );
+      await expect(
+        periodIes.approveClosure(key, {}, adminUser),
+      ).rejects.toThrow('2 active student(s)');
+      expect(audit.entries).toHaveLength(saved);
+
+      // Another IES still has pending records; this one can close.
+      pendingTracking.delete('ies-1');
+      await expect(
+        periodIes.approveClosure(key, {}, adminUser),
+      ).resolves.toMatchObject({ closed: true });
+    });
+
     it('locks the period before reading it when approving a closure', async () => {
       const { id } = await createOpenPeriod();
       const key = { periodId: id, iesId: 'ies-1' };

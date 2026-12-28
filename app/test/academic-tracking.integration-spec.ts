@@ -2,6 +2,8 @@ import { RiskDao } from '../src/modules/risk/dao/risk.dao.js';
 import { RiskService } from '../src/modules/risk/services/risk.service.js';
 import { RiskWorker } from '../src/modules/risk/services/risk-worker.service.js';
 import { RiskPolicyModule } from '../src/modules/risk/risk-policy.module.js';
+import { RiskWorkerModule } from '../src/modules/risk/risk-worker.module.js';
+import { JobQueueModule } from '../src/database/queue/job-queue.module.js';
 import { RiskPolicyService } from '../src/modules/risk/services/risk-policy.service.js';
 import { initialPolicy } from '../src/modules/risk/rules/risk-defaults.js';
 import { RiskEngine } from '../src/modules/risk/services/risk-engine.service.js';
@@ -199,12 +201,12 @@ describe('Academic tracking on Postgres (integration)', () => {
         AcademicTrackingModule,
         DashboardModule,
         RiskPolicyModule,
+        JobQueueModule,
+        RiskWorkerModule,
         RiskOverviewModule,
       ],
     }).compile();
 
-    // Drain explicitly after each write, without racing the polling timer.
-    moduleRef.get(RiskWorker).onApplicationBootstrap = () => undefined;
     app = await moduleRef.init();
     tracking = app.get(TrackingRecordsService);
     cutoffs = app.get(TrackingCutoffGradesService);
@@ -220,6 +222,16 @@ describe('Academic tracking on Postgres (integration)', () => {
     publication = app.get(GradingModelPublicationService);
     assignments = app.get(GradingModelAssignmentsService);
   }, SETUP_TIMEOUT);
+
+  /** Runs the pending evaluations here, as the worker does from the queue. */
+  async function evaluatePendingRisk() {
+    for (const job of await app.get(RiskDao).pending()) {
+      await app
+        .get(RiskWorker)
+        .evaluate(job)
+        .catch(() => undefined);
+    }
+  }
 
   afterAll(async () => {
     await app?.close();
@@ -320,7 +332,7 @@ describe('Academic tracking on Postgres (integration)', () => {
     });
 
     // Saving a draft changes neither the estimate nor the risk.
-    await app.get(RiskWorker).drain();
+    await evaluatePendingRisk();
     const riskRows = async () => {
       const { rows } = await db.query(
         `SELECT (SELECT count(*) FROM ${IES_SCHEMA}.risk_assessments) AS assessments,
@@ -337,7 +349,7 @@ describe('Academic tracking on Postgres (integration)', () => {
       operator,
     );
     expect(draft.detail.record.estimatedGrade).toBe(estimate);
-    await app.get(RiskWorker).drain();
+    await evaluatePendingRisk();
     expect(await riskRows()).toEqual(before);
 
     const c2 = await cutoffs.upsertCutoffGrade(
@@ -430,7 +442,6 @@ describe('Academic tracking on Postgres (integration)', () => {
        VALUES ('wellbeing-test', $1, 'WELLBEING', 'EMOTIONAL_SOCIAL', 'LOW', now())`,
       [recordId],
     );
-    const worker = app.get(RiskWorker);
     const riskDao = app.get(RiskDao);
     const [leased] = await riskDao.pending();
     expect(leased).toMatchObject(target);
@@ -444,7 +455,7 @@ describe('Academic tracking on Postgres (integration)', () => {
     );
     expect(pending.rows).toHaveLength(1);
     expect(pending.rows[0].revision).not.toBe(leased.revision);
-    await worker.drain();
+    await evaluatePendingRisk();
     const dashboard = app.get(DashboardService);
     const high = await dashboard.analytics({ periodId: period.id }, operator);
     expect(high.risk.high).toBe(1);
@@ -493,7 +504,7 @@ describe('Academic tracking on Postgres (integration)', () => {
     await db.query(
       `UPDATE ${IES_SCHEMA}.wellbeing_indicators SET value='LOW' WHERE id='wellbeing-test'`,
     );
-    await worker.drain();
+    await evaluatePendingRisk();
     expect((await overview.alerts(openAlerts, admin)).meta.total).toBe(0);
     const closedAlerts = await overview.alerts(
       { ...firstPage, status: FollowUpStatus.CLOSED },
@@ -505,7 +516,7 @@ describe('Academic tracking on Postgres (integration)', () => {
     await db.query(
       `UPDATE ${IES_SCHEMA}.wellbeing_indicators SET value='HIGH' WHERE id='wellbeing-test'`,
     );
-    await worker.drain();
+    await evaluatePendingRisk();
     const improved = await dashboard.analytics(
       { periodId: period.id },
       operator,
@@ -531,8 +542,23 @@ describe('Academic tracking on Postgres (integration)', () => {
         },
       ],
     };
+    // A job that gave up must run again once the rules change.
+    await db.query(
+      `INSERT INTO public.risk_jobs
+         (ies_id, beneficiary_id, period_id, attempts, failed_at, last_error)
+       VALUES ($1, $2, $3, 5, now(), 'broken source')`,
+      [IES_ID, BEN_ACTIVE_ID, period.id],
+    );
     await policies.configure(IES_ID, policy, 'Test IES override');
-    await worker.drain();
+    const { rows: requeued } = await db.query(
+      `SELECT attempts, failed_at, last_error FROM public.risk_jobs
+        WHERE ies_id=$1 AND beneficiary_id=$2 AND period_id=$3`,
+      [IES_ID, BEN_ACTIVE_ID, period.id],
+    );
+    expect(requeued).toEqual([
+      { attempts: 0, failed_at: null, last_error: null },
+    ]);
+    await evaluatePendingRisk();
     const reassessed = await dashboard.analytics(
       { periodId: period.id },
       operator,
@@ -553,7 +579,7 @@ describe('Academic tracking on Postgres (integration)', () => {
       VALUES ('risk-report',$1,$2,'risk-form','March','ON_ALERT')`,
       [BEN_ACTIVE_ID, period.id],
     );
-    await worker.drain();
+    await evaluatePendingRisk();
     const reported = await dashboard.analytics(
       { periodId: period.id },
       operator,
@@ -568,7 +594,7 @@ describe('Academic tracking on Postgres (integration)', () => {
        '2027-02-10','2027-03-10','REJECTED','Missing documentation',$3,now())`,
       [BEN_ACTIVE_ID, period.id, operator.id],
     );
-    await worker.drain();
+    await evaluatePendingRisk();
     const rejected = await dashboard.analytics(
       { periodId: period.id },
       operator,
@@ -628,7 +654,7 @@ describe('Academic tracking on Postgres (integration)', () => {
     );
     await lifecycle.close(period.id, { reason: 'End of term' }, admin);
     expect(await engine.recalculate(target)).toBeNull();
-    await worker.drain();
+    await evaluatePendingRisk();
     const final = await dashboard.analytics({ periodId: period.id }, operator);
     expect(final.risk.byDimension.WELLBEING.MINIMAL).toBe(1);
     expect(await risk.current(BEN_ACTIVE_ID, period.id, operator)).toHaveLength(
@@ -772,7 +798,7 @@ describe('Academic tracking on Postgres (integration)', () => {
       `UPDATE ${IES_SCHEMA}.alerts SET status='OPEN', closed_at=NULL, closing_reason=NULL
        WHERE closing_reason='Overall risk decreased.'`,
     );
-    await app.get(RiskWorker).drain();
+    await evaluatePendingRisk();
     const final = await app
       .get(DashboardService)
       .analytics({ periodId: progPeriod.id }, operator);
@@ -825,7 +851,7 @@ describe('Academic tracking on Postgres (integration)', () => {
           `UPDATE public.risk_jobs SET available_at=now() WHERE ${where}`,
           job,
         );
-        await app.get(RiskWorker).drain();
+        await evaluatePendingRisk();
         const { rows } = await db.query(
           `SELECT attempts, failed_at IS NOT NULL AS failed, last_error,
              round(extract(epoch FROM available_at-now())/60)::int AS minutes
@@ -983,7 +1009,9 @@ describe('Academic tracking on Postgres (integration)', () => {
       {
         versionId: published.version.id,
         fromPeriodId: period.id,
-        programId: null,
+        // An earlier test assigned a model to this program, and the program
+        // takes precedence over the IES.
+        programId: PROGRAM_ID,
         reason: 'Status effects test assignment',
       },
       admin,
@@ -1024,7 +1052,7 @@ describe('Academic tracking on Postgres (integration)', () => {
     expect(sheets[0].version_id).toBe(published.version.id);
 
     // The sheet queues the initial assessment: "no information".
-    await app.get(RiskWorker).drain();
+    await evaluatePendingRisk();
     const { rows: risk } = await db.query(
       `SELECT level FROM ${IES_SCHEMA}.risk_assessments
         WHERE beneficiary_id = $1 AND period_id = $2 AND dimension = 'OVERALL'`,

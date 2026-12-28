@@ -173,7 +173,10 @@ describe('Redis and its fallbacks (integration)', () => {
     const cache = new RedisAuthContextCache(connection, 'bdv:test:');
     const user = { id: randomUUID() } as AuthUser;
 
-    await (await cache.lookup(user.id, 's')).store(user, new Date());
+    // Well in the past: Redis compares it with its own clock, which may differ
+    // from the host's by some milliseconds.
+    const expired = new Date(Date.now() - 5_000);
+    await (await cache.lookup(user.id, 's')).store(user, expired);
 
     expect((await cache.lookup(user.id, 's')).user).toBeNull();
   });

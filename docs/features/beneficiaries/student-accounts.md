@@ -25,7 +25,7 @@ Alta, fila importada o cambio de correo/nombre.
 ## Ruta feliz
 
 1. Dentro de la transacción del alta se inserta el usuario: correo en minúsculas, rol `STUDENT`, estado activo, `emailVerified=false`, `iesId` y `studentId` = id del beneficiario; sin fila de contraseña ([`prisma-student-account.dao.ts:46-69`](../../../app/src/modules/beneficiaries/dao/prisma-student-account.dao.ts#L46)).
-2. Tras el commit, `inviteAtCurrentEmail` entra en una cola de 2 tareas simultáneas ([`beneficiaries.service.ts:56`](../../../app/src/modules/beneficiaries/beneficiaries.service.ts#L56), [`beneficiaries.service.ts:510-523`](../../../app/src/modules/beneficiaries/beneficiaries.service.ts#L510), [`task-queue.ts:17-28`](../../../app/src/modules/beneficiaries/task-queue.ts#L17)).
+2. Tras el commit, `StudentInvitations.sendAtCurrentEmail` entra en una cola de 2 tareas simultáneas ([`student-invitations.service.ts:11`](../../../app/src/modules/beneficiaries/services/student-invitations.service.ts#L11), [`student-invitations.service.ts:35`](../../../app/src/modules/beneficiaries/services/student-invitations.service.ts#L35), [`task-queue.ts:17-28`](../../../app/src/modules/beneficiaries/task-queue.ts#L17)).
 3. Bloquea la fila del usuario con `FOR SHARE` (transacción de hasta 60 s); omite si no existe, ya tiene contraseña o el correo cambió ([`prisma-student-account.dao.ts:121-141`](../../../app/src/modules/beneficiaries/dao/prisma-student-account.dao.ts#L121)).
 4. `PasswordLinkInvitation.send` guarda un token `reset-password:` válido 48 h y envía el enlace a `FRONTEND_URL` ([`password-link-invitation.ts:40-66`](../../../app/src/modules/users/password-link-invitation.ts#L40)).
 
@@ -36,10 +36,10 @@ Alta, fila importada o cambio de correo/nombre.
 
 ## Flujos de excepción
 
-| Efecto                                                  | Condición                        | Origen                                                                                                                                                                                                            |
-| ------------------------------------------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 409 `An account with this email is already registered.` | índice `user_email_key`          | [`prisma-student-account.dao.ts:152-157`](../../../app/src/modules/beneficiaries/dao/prisma-student-account.dao.ts#L152)                                                                                          |
-| Solo log `Account invitation failed: ...`               | fallo de correo, token o bloqueo | [`beneficiaries.service.ts:519-522`](../../../app/src/modules/beneficiaries/beneficiaries.service.ts#L519), [`password-link-invitation.ts:44-47`](../../../app/src/modules/users/password-link-invitation.ts#L44) |
+| Efecto                                                  | Condición                        | Origen                                                                                                                                                                                                                           |
+| ------------------------------------------------------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 409 `An account with this email is already registered.` | índice `user_email_key`          | [`prisma-student-account.dao.ts:152-157`](../../../app/src/modules/beneficiaries/dao/prisma-student-account.dao.ts#L152)                                                                                                         |
+| Solo log `Account invitation failed: ...`               | fallo de correo, token o bloqueo | [`student-invitations.service.ts:44`](../../../app/src/modules/beneficiaries/services/student-invitations.service.ts#L44), [`password-link-invitation.ts:44-47`](../../../app/src/modules/users/password-link-invitation.ts#L44) |
 
 ## Postcondiciones
 
@@ -51,10 +51,10 @@ No aplica: no expone rutas. El enlace lo consume `POST /api/v1/auth/reset-passwo
 
 ## Reglas de negocio
 
-| ID         | Regla                                                                                             | Código                                                                                                                |
-| ---------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| BR-BEN-008 | La cuenta se crea en la misma transacción, sin contraseña, con correo en minúsculas               | [`prisma-student-account.dao.ts:46-69`](../../../app/src/modules/beneficiaries/dao/prisma-student-account.dao.ts#L46) |
-| BR-BEN-009 | La invitación solo sale al correo vigente, sin contraseña previa y con un máximo de 2 en paralelo | [`beneficiaries.service.ts:510-523`](../../../app/src/modules/beneficiaries/beneficiaries.service.ts#L510)            |
+| ID         | Regla                                                                                             | Código                                                                                                                    |
+| ---------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| BR-BEN-008 | La cuenta se crea en la misma transacción, sin contraseña, con correo en minúsculas               | [`prisma-student-account.dao.ts:46-69`](../../../app/src/modules/beneficiaries/dao/prisma-student-account.dao.ts#L46)     |
+| BR-BEN-009 | La invitación solo sale al correo vigente, sin contraseña previa y con un máximo de 2 en paralelo | [`student-invitations.service.ts:35`](../../../app/src/modules/beneficiaries/services/student-invitations.service.ts#L35) |
 
 ## Componentes involucrados
 
@@ -76,8 +76,8 @@ No se maneja ninguna contraseña. El correo no se registra en logs. El enlace us
 
 ## Trazabilidad
 
-| Comportamiento          | Archivo                                                                                                               | Clase o función        | Evidencia   |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------- | ---------------------- | ----------- |
-| Alta de cuenta          | [`prisma-student-account.dao.ts:46-69`](../../../app/src/modules/beneficiaries/dao/prisma-student-account.dao.ts#L46) | `create`               | integración |
-| Invitación bajo bloqueo | [`beneficiaries.service.ts:510-523`](../../../app/src/modules/beneficiaries/beneficiaries.service.ts#L510)            | `inviteAtCurrentEmail` | integración |
-| Token de 48 h           | [`password-link-invitation.ts:50-66`](../../../app/src/modules/users/password-link-invitation.ts#L50)                 | `createLink`           | integración |
+| Comportamiento          | Archivo                                                                                                                   | Clase o función                         | Evidencia   |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- | ----------- |
+| Alta de cuenta          | [`prisma-student-account.dao.ts:46-69`](../../../app/src/modules/beneficiaries/dao/prisma-student-account.dao.ts#L46)     | `create`                                | integración |
+| Invitación bajo bloqueo | [`student-invitations.service.ts:35`](../../../app/src/modules/beneficiaries/services/student-invitations.service.ts#L35) | `StudentInvitations.sendAtCurrentEmail` | integración |
+| Token de 48 h           | [`password-link-invitation.ts:50-66`](../../../app/src/modules/users/password-link-invitation.ts#L50)                     | `createLink`                            | integración |

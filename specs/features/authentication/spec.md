@@ -6,6 +6,8 @@
 - La sesión se guarda en la base de datos; `POST /auth/refresh` emite un JWT EdDSA de 10 minutos.
 - El JWT solo lleva `sub` y `sid`; el rol se lee de la base de datos en cada petición.
 - `POST /auth/logout` revoca la sesión y el JWT deja de servir.
+- Cada usuario ve sus sesiones abiertas (`GET /auth/sessions`), cierra una (`POST /auth/sessions/:id/revoke`) o todas las demás (`POST /auth/logout-others`). La respuesta nunca incluye el token.
+- Captcha (desactivado por ahora en el código): con `CAPTCHA_SECRET_KEY`, el login y la recuperación de contraseña exigen un captcha resuelto, también en `/api/auth/*`. Las invitaciones que envía el servidor no lo necesitan.
 - `GET /auth/me` devuelve rol, alcance y permisos.
 - Roles: `ADMIN`, `SUPERVISOR`, `IES_OPERATOR`, `STUDENT`.
 - Decoradores: `@RequirePermission()`, `@Can.Anyone()`, `@Public()` y `@CurrentUser()`.
@@ -20,6 +22,8 @@
 - Credenciales correctas devuelven la cookie de sesión; incorrectas, `401`.
 - JWT ausente, falsificado, `alg: none`, HS256 o vencido: `401`.
 - Sesión cerrada con JWT aún vigente: `401`.
+- Cerrar la sesión de otra persona: `404`, y sigue abierta.
+- Captcha encendido: sin respuesta, `400`; rechazado, `403`; proveedor caído, `503`. En ningún caso se abre sesión.
 - Rol desconocido en la base de datos: `401`.
 - Rol sin permiso: `403`. Ruta sin declaración: `403`.
 - Registro de otra IES: `404`.

@@ -11,7 +11,7 @@
    - `AcademicPeriodsModule`: eventos `academic-period.closed` y `period-ies.closed` + consulta `PeriodIesService.isClosedForIes`.
    - `GradingModelsModule`: consulta `findGlobalPromotionRules`.
    - `SelfReportsModule`: exportación de `SelfReportCompletionService` y método `findSubmittedBeneficiaryIdsForPeriod`.
-   - `BeneficiariesModule`: métodos transaccionales `advanceSemesterForPromotion` y `graduateForPromotion`.
+   - `BeneficiariesModule`: métodos transaccionales `BeneficiaryPromotionService.advanceSemester` y `BeneficiaryPromotionService.graduate`.
    - `AcademicTrackingModule`: método idempotente `createForPromotion` sobre `TrackingRecordsService` (soporte opcional de transacción activa y modelo asignado).
 3. **Módulo `PromotionsModule` (`src/modules/promotions/`):**
    - Reglas puras determinísticas (`rules/promotion-evaluator.rules.ts`).

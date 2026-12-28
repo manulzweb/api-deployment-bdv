@@ -38,7 +38,7 @@ npm run build && npm run openapi:generate   # regenera docs/openapi.json
 
 ## 3. Estructura
 
-La raíz solo tiene infraestructura y documentación (`docker-compose.yml`, `.github/`, `docs/`, `specs/`, `ai/`). El proyecto Node está en `app/`: `package.json`, configuraciones, `src/`, `test/`, `prisma/` y `scripts/`.
+La raíz solo tiene infraestructura y documentación (`docker-compose.yml`, `deploy/` para producción, `.github/`, `docs/`, `specs/`, `ai/`). El proyecto Node está en `app/`: `package.json`, configuraciones, `src/`, `test/`, `prisma/` y `scripts/`.
 
 ```text
 src/
@@ -175,8 +175,9 @@ return buildUser(session); // camino normal
 
 ## 9. Procesos en segundo plano y Redis
 
-- La API ejecuta en el mismo proceso el trabajador de riesgo, el barrido de alertas y el de exportaciones. Los dos primeros toman su trabajo con arrendamientos en PostgreSQL; el barrido de alertas aún no tiene candado, así que no añadas otro `setInterval` sin uno.
-- Redis es opcional y tiene dos instancias: `redis-cache` (datos que se reconstruyen) y `redis-security` (contadores e intentos). Si faltan las URL, la API arranca sin él y usa respaldos.
+- Los trabajos en segundo plano corren en otro proceso (`src/worker.ts`), con BullMQ sobre `redis-security`. Nombres, prioridades, reintentos y frecuencias están en `src/config/background-jobs.ts`; un trabajo nuevo se declara ahí y se atiende en `src/worker.service.ts`. No uses `setInterval` en la API.
+- Lo pendiente se guarda primero en PostgreSQL y la cola se puede reconstruir: un trabajo debe poder repetirse sin efectos dobles.
+- Redis es opcional y tiene dos instancias: `redis-cache` (datos que se reconstruyen) y `redis-security` (contadores, intentos y cola). Si faltan las URL, la API arranca sin él y usa respaldos; el worker sí lo exige.
 - Un uso nuevo de Redis debe tener respaldo en PostgreSQL o en memoria, claves con el prefijo `bdv:` y sin datos personales.
 
 ## 10. Fechas

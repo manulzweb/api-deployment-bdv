@@ -24,6 +24,7 @@ import {
 } from '../dao/tracking-record.dao.js';
 import type { CreateTrackingRecordDto } from '../dto/create-tracking-record.dto.js';
 import { TrackingContextService } from './tracking-context.service.js';
+import { TrackingModelsService } from './tracking-models.service.js';
 
 /** Creates and queries student tracking records and cutoff edit history. */
 @Injectable()
@@ -31,6 +32,7 @@ export class TrackingRecordsService {
   constructor(
     private readonly trackingDao: TrackingRecordDao,
     private readonly context: TrackingContextService,
+    private readonly models: TrackingModelsService,
     private readonly audit: AuditLogger,
   ) {}
 
@@ -52,7 +54,7 @@ export class TrackingRecordsService {
     await this.context.findPeriod(dto.periodId);
     await this.context.assertWritableForIes(dto.periodId, beneficiary.iesId);
 
-    const versionId = await this.context.resolveVersionId(
+    const versionId = await this.models.resolveVersionId(
       beneficiary.iesId,
       beneficiary.programId,
       dto.periodId,
@@ -63,13 +65,13 @@ export class TrackingRecordsService {
       versionId,
       user.id,
     );
-    return this.context.enrichDetail(bundle);
+    return this.models.enrichDetail(bundle);
   }
 
   /** Returns a tracking record with its grading model structure and child rows. */
   async findOne(id: string, user: AuthUser): Promise<TrackingRecordDetail> {
     const bundle = await this.context.getAccessibleBundle(id, user);
-    return this.context.enrichDetail(bundle);
+    return this.models.enrichDetail(bundle);
   }
 
   /**
@@ -97,7 +99,7 @@ export class TrackingRecordsService {
     if (existing) {
       const current = await this.alignSemester(existing, params, tx);
       return {
-        detail: await this.context.enrichDetail(current),
+        detail: await this.models.enrichDetail(current),
         created: false,
       };
     }
@@ -107,7 +109,7 @@ export class TrackingRecordsService {
 
     let versionId: string;
     try {
-      versionId = await this.context.resolveVersionId(
+      versionId = await this.models.resolveVersionId(
         params.iesId,
         params.programId,
         params.periodId,
@@ -135,7 +137,7 @@ export class TrackingRecordsService {
       params.userId,
       tx,
     );
-    return { detail: await this.context.enrichDetail(bundle), created: true };
+    return { detail: await this.models.enrichDetail(bundle), created: true };
   }
 
   /** Returns the tracking record for `(beneficiaryId, periodId)`; never creates one. */
@@ -158,7 +160,7 @@ export class TrackingRecordsService {
         `Tracking record for beneficiary "${beneficiaryId}" in period "${periodId}" does not exist.`,
       );
     }
-    return this.context.enrichDetail(existing);
+    return this.models.enrichDetail(existing);
   }
 
   /** Returns chronological audit history for one cutoff grade of a record. */

@@ -6,7 +6,7 @@ import {
 } from 'better-auth';
 import { createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
 import { SessionChangeHooks } from './session-change-hooks.js';
-import { jwt, openAPI } from 'better-auth/plugins';
+import { captcha, jwt, openAPI } from 'better-auth/plugins';
 import { CLIENT_IP_HEADER } from '../../../common/utils/client-ip.js';
 import { LoginThrottle, type LoginAttempt } from './login-throttle.js';
 import pg from 'pg';
@@ -139,6 +139,9 @@ export function createBetterAuth(
           definePayload: ({ session }) => ({ sid: session.id }),
         },
       }),
+      // Sign-in and password recovery through /api/auth/*. CaptchaVerifier
+      // covers the same actions on /api/v1/auth.
+      ...(config.captcha ? [captcha(config.captcha)] : []),
       // /api/auth/reference documents the auth routes: not in production.
       ...(process.env.NODE_ENV === 'production' ? [] : [openAPI()]),
     ],

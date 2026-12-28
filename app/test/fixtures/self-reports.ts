@@ -99,12 +99,18 @@ export const syntheticBank = (
   }));
 
 /** SYNTHETIC bands on the 0–4 scale of the synthetic bank. */
-const syntheticBands = (): TrendBand[] => [
+export const syntheticBands = (): TrendBand[] => [
   { trend: 'ON_ALERT', minimum: 0 },
   { trend: 'NEUTRAL', minimum: 1.5 },
   { trend: 'POSITIVE', minimum: 2.5 },
   { trend: 'VERY_POSITIVE', minimum: 3.5 },
 ];
+
+/** The points of every option of the synthetic bank, as the API takes them. */
+export const syntheticOptionScores = () =>
+  syntheticBank().flatMap(({ options }) =>
+    options.map(({ id, score }) => ({ optionId: id, score: score ?? 0 })),
+  );
 
 /** A stored version enabling every synthetic question, with its copy of them. */
 export const syntheticForm = (

@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import type { AuthUser } from '../../common/decorators/index.js';
 import { BeneficiariesService } from './beneficiaries.service.js';
+import { BeneficiaryRegistrationService } from './services/beneficiary-registration.service.js';
 import {
   DuplicateDocumentNumberException,
   EmailInUseException,
@@ -40,7 +41,7 @@ const { ALREADY_REGISTERED, EMAIL_IN_USE, INVALID_ROW, NOT_FOUND } =
 
 /**
  * Bulk import of beneficiaries (HU-06). Each valid row is registered through
- * {@link BeneficiariesService.create}, so it follows the same scope, IES,
+ * {@link BeneficiaryRegistrationService.create}, so it follows the same scope, IES,
  * program, duplicate and audit rules as a single registration, in its own
  * transaction: a rejected row does not undo the others. A duplicate document,
  * a missing or unavailable IES or program, or a semester beyond the program
@@ -51,6 +52,7 @@ const { ALREADY_REGISTERED, EMAIL_IN_USE, INVALID_ROW, NOT_FOUND } =
 export class BeneficiaryImportService {
   constructor(
     private readonly beneficiaries: BeneficiariesService,
+    private readonly registration: BeneficiaryRegistrationService,
     private readonly institutions: IesService,
     private readonly programs: ProgramsService,
   ) {}
@@ -100,7 +102,7 @@ export class BeneficiaryImportService {
 
     for (const { row, data } of validation.validRows) {
       try {
-        await this.beneficiaries.validateRegistration(data, user);
+        await this.registration.validateRegistration(data, user);
       } catch (error) {
         const rejection = toRejection(row, error);
         if (!rejection) throw error;
@@ -191,7 +193,7 @@ export class BeneficiaryImportService {
     user: AuthUser,
   ): Promise<{ row: number; beneficiary: Beneficiary } | ImportRejectionDto> {
     try {
-      return { row, beneficiary: await this.beneficiaries.create(data, user) };
+      return { row, beneficiary: await this.registration.create(data, user) };
     } catch (error) {
       const rejection = toRejection(row, error);
       if (!rejection) throw error;

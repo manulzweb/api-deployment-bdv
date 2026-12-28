@@ -63,12 +63,15 @@ Aplica a toda ruta salvo las públicas: JWT `Authorization: Bearer` y sesión vi
 
 ### auth
 
-| #   | Método | Ruta                   | Permiso               | Roles efectivos | Alcance       | CSRF       | Límite           | Notas |
-| --- | ------ | ---------------------- | --------------------- | --------------- | ------------- | ---------- | ---------------- | ----- |
-| 30  | POST   | `/api/v1/auth/login`   | público               | público         | Sin identidad | **Exenta** | 100/s por IP     |       |
-| 31  | POST   | `/api/v1/auth/logout`  | público               | público         | Sin identidad | **Exenta** | 100/s por IP     |       |
-| 32  | GET    | `/api/v1/auth/me`      | cualquier autenticado | A S O E         | Propia cuenta | No aplica  | 100/s por cuenta |       |
-| 33  | POST   | `/api/v1/auth/refresh` | público               | público         | Sin identidad | **Exenta** | 100/s por IP     |       |
+| #   | Método | Ruta                                | Permiso               | Roles efectivos | Alcance       | CSRF       | Límite           | Notas                    |
+| --- | ------ | ----------------------------------- | --------------------- | --------------- | ------------- | ---------- | ---------------- | ------------------------ |
+| 30  | POST   | `/api/v1/auth/login`                | público               | público         | Sin identidad | **Exenta** | 100/s por IP     |                          |
+| 31  | POST   | `/api/v1/auth/logout`               | público               | público         | Sin identidad | **Exenta** | 100/s por IP     |                          |
+| 32  | GET    | `/api/v1/auth/me`                   | cualquier autenticado | A S O E         | Propia cuenta | No aplica  | 100/s por cuenta |                          |
+| 33  | POST   | `/api/v1/auth/refresh`              | público               | público         | Sin identidad | **Exenta** | 100/s por IP     |                          |
+| —   | GET    | `/api/v1/auth/sessions`             | cualquier autenticado | A S O E         | Propia cuenta | No aplica  | 100/s por cuenta |                          |
+| —   | POST   | `/api/v1/auth/sessions/{id}/revoke` | cualquier autenticado | A S O E         | Propia cuenta | Exigido    | 100/s por cuenta | Ajena o inexistente: 404 |
+| —   | POST   | `/api/v1/auth/logout-others`        | cualquier autenticado | A S O E         | Propia cuenta | Exigido    | 100/s por cuenta |                          |
 
 ### beneficiaries
 

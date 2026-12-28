@@ -5,7 +5,7 @@
 ## Identificación
 
 - **Dominio:** grading-promotion
-- **Estado:** Implementado (limitaciones F-GRP-002, 003, 011, 013, 015).
+- **Estado:** Implementado (limitaciones F-GRP-003, 011, 013, 015).
 
 ## Objetivo
 
@@ -29,7 +29,7 @@ Periodo cerrado globalmente o para la IES; esquema tenant con `promotion_evaluat
 2. Se carga el periodo (404) y las IES objetivo: operador, la suya (404 si pide otra); global, la pedida o todas con esquema.
 3. Con IES concreta se exige cierre (409). Sin ella se evalúan solo las cerradas; 409 si ninguna.
 4. Se leen reglas globales (`versionId` nulo) y, por IES, beneficiarios `ACTIVE`, su seguimiento del periodo, programa, autorreportes enviados y reglas de las versiones usadas.
-5. Una transacción por IES: omitir ya promovidos; calcular; bloquear/actualizar o crear la evaluación; auditar `CREATE`/`UPDATE`.
+5. Una transacción por cada 100 estudiantes de la IES: omitir ya promovidos; calcular; bloquear/actualizar o crear la evaluación; auditar `CREATE`/`UPDATE`.
 6. Se vuelve a leer la vista consolidada y se calculan los contadores sobre lo leído.
 7. 200 con contadores y evaluaciones.
 
@@ -38,7 +38,7 @@ Periodo cerrado globalmente o para la IES; esquema tenant con `promotion_evaluat
 1. Seguimiento ausente o no `CLOSED` → `NOT_ELIGIBLE`.
 2. Reglas del modelo de la versión; si no hay, reglas globales.
 3. Sin reglas: `PASSED` → `ELIGIBLE`, `AT_RISK` → `REQUIRES_DECISION`, resto → `NOT_ELIGIBLE`.
-4. Con reglas: falla bloqueante → `NOT_ELIGIBLE`; falla informativa o `AT_RISK` → `REQUIRES_DECISION`; resto → `ELIGIBLE`. Un estado `FAILED` no se considera aquí (F-GRP-002).
+4. Con reglas: estado `FAILED` o falla bloqueante → `NOT_ELIGIBLE`; falla informativa o `AT_RISK` → `REQUIRES_DECISION`; resto → `ELIGIBLE`.
 
 Indicadores admitidos (camelCase o snake_case): `finalGrade`, `normalizedGrade`, `failedSubjects`, `attendancePct`, `englishPassed` (1/0), `selfReportSubmitted` (1/0). Un indicador desconocido o sin dato cuenta como regla no cumplida. `selfReportSubmitted` es cierto con cualquier autorreporte del periodo.
 
@@ -58,7 +58,7 @@ Indicadores admitidos (camelCase o snake_case): `finalGrade`, `normalizedGrade`,
 | 404  | `Not Found`                                                                     | IES ajena o estudiante                                                           | [`promotion-context.service.ts`](../../../app/src/modules/promotions/services/promotion-context.service.ts#L94) |
 | 404  | `IES "{id}" does not exist or has no tenant schema.`                            | IES sin esquema                                                                  | `:114`                                                                                                          |
 | 404  | `Promotion evaluation "{id}" does not exist.`                                   | id desconocido                                                                   | `:133`                                                                                                          |
-| 409  | `Academic period "{code}" must be CLOSED for the IES before running promotion.` | no cerrado                                                                       | [`promotion-evaluator.rules.ts`](../../../app/src/modules/promotions/rules/promotion-evaluator.rules.ts#L312)   |
+| 409  | `Academic period "{code}" must be CLOSED for the IES before running promotion.` | no cerrado                                                                       | [`promotion-evaluator.rules.ts`](../../../app/src/modules/promotions/rules/promotion-evaluator.rules.ts#L328)   |
 | 409  | `Cannot adjust classification because promotion has already been executed…`     | ya ejecutada                                                                     | `:322`                                                                                                          |
 | 409  | `An ineligible student requires an approved promotion exception.`               | ajuste de no elegible                                                            | `promotion-evaluations.service.ts:134`                                                                          |
 | 409  | mensaje de la regla de BD                                                       | CHECK o disparador                                                               | `database-rule-conflict.ts`                                                                                     |
@@ -145,9 +145,9 @@ Tenant: `promotion_evaluations` (único `(beneficiary_id, period_id)` y `trackin
 
 ## Trazabilidad
 
-| Comportamiento | Archivo                                                                                                                  | Clase o función           | Evidencia           |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------- | ------------------- |
-| Orquestación   | [`promotion-evaluations.service.ts`](../../../app/src/modules/promotions/services/promotion-evaluations.service.ts#L174) | `runEvaluationForIesList` | transacción por IES |
-| Clasificación  | [`promotion-evaluator.rules.ts`](../../../app/src/modules/promotions/rules/promotion-evaluator.rules.ts#L234)            | `evaluatePromotionRules`  | orden de evaluación |
-| Ajuste         | [`promotion-evaluations.service.ts`](../../../app/src/modules/promotions/services/promotion-evaluations.service.ts#L100) | `adjustManually`          | bloqueo y auditoría |
-| Eventos        | [`promotion-events.listener.ts`](../../../app/src/modules/promotions/listeners/promotion-events.listener.ts)             | `onModuleInit`            | suscripciones       |
+| Comportamiento | Archivo                                                                                                                             | Clase o función                 | Evidencia           |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- | ------------------- |
+| Orquestación   | [`promotion-evaluation-runner.service.ts`](../../../app/src/modules/promotions/services/promotion-evaluation-runner.service.ts#L56) | `PromotionEvaluationRunner.run` | transacción por IES |
+| Clasificación  | [`promotion-evaluator.rules.ts`](../../../app/src/modules/promotions/rules/promotion-evaluator.rules.ts#L239)                       | `evaluatePromotionRules`        | orden de evaluación |
+| Ajuste         | [`promotion-evaluations.service.ts`](../../../app/src/modules/promotions/services/promotion-evaluations.service.ts#L93)             | `adjustManually`                | bloqueo y auditoría |
+| Eventos        | [`promotion-events.listener.ts`](../../../app/src/modules/promotions/listeners/promotion-events.listener.ts)                        | `onModuleInit`                  | suscripciones       |

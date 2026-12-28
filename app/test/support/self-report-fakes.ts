@@ -13,8 +13,10 @@ import {
   type SelfReportFilters,
   type SelfReportWindowKey,
 } from '../../src/modules/self-reports/dao/self-report.dao.js';
+import { applyOptionScores } from '../../src/modules/self-reports/rules/form-configuration.js';
 import type {
   NewSelfReport,
+  OptionScore,
   SelfReport,
   SelfReportAnswer,
   SelfReportBeneficiary,
@@ -64,6 +66,10 @@ export class FakeSelfReportQuestionDao extends SelfReportQuestionDao {
 
   async findAll(): Promise<SelfReportQuestion[]> {
     return [...this.bank];
+  }
+
+  async saveScores(scores: OptionScore[]): Promise<void> {
+    this.bank = applyOptionScores(this.bank, scores);
   }
 }
 

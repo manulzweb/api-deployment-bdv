@@ -17,6 +17,7 @@ import { JwtSignatureProvider } from './providers/jwt-signature.provider.js';
 import { SessionDao } from './dao/session.dao.js';
 import { UserDao } from './dao/user.dao.js';
 import { AuthenticatedUserService } from './services/authenticated-user.service.js';
+import { CaptchaVerifier } from './services/captcha-verifier.service.js';
 import { ScopeService } from './services/scope.service.js';
 
 export interface AuthModuleOptions {
@@ -76,6 +77,7 @@ export class AuthModule {
         { provide: LoginThrottle, useValue: loginThrottle },
         { provide: SessionChangeHooks, useValue: sessionChanges },
         AuthRedisWiring,
+        CaptchaVerifier,
         // Data layer
         SessionDao,
         UserDao,
@@ -91,6 +93,7 @@ export class AuthModule {
         BETTER_AUTH,
         PasswordResetHooks,
         LoginThrottle,
+        CaptchaVerifier,
         AccessPolicy,
         ScopeService,
       ],

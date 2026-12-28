@@ -7,10 +7,8 @@ import { ReportExportDao } from './dao/report-export.dao.js';
 import { ReportsController } from './reports.controller.js';
 import { ReportExportQueryService } from './services/report-export-query.service.js';
 import { ReportExportRequestService } from './services/report-export-request.service.js';
-import { ReportExportRunner } from './services/report-export-runner.service.js';
-import { ReportExportWorker } from './services/report-export-worker.service.js';
 
-/** Institutional report exports generated in the background (BDV-020). */
+/** Requests and downloads of the report exports; the worker generates them (BDV-020). */
 @Module({
   imports: [StorageModule],
   controllers: [ReportsController],
@@ -19,8 +17,6 @@ import { ReportExportWorker } from './services/report-export-worker.service.js';
     { provide: ReportDataDao, useClass: PrismaReportDataDao },
     ReportExportRequestService,
     ReportExportQueryService,
-    ReportExportRunner,
-    ReportExportWorker,
   ],
 })
 export class ReportsModule {}

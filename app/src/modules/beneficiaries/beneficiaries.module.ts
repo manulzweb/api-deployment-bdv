@@ -10,6 +10,8 @@ import { ProgramsModule } from '../programs/programs.module.js';
 import { UsersModule } from '../users/users.module.js';
 import { BeneficiariesController } from './beneficiaries.controller.js';
 import { BeneficiariesService } from './beneficiaries.service.js';
+import { BENEFICIARY_SERVICES } from './beneficiary-services.js';
+import { BeneficiaryPromotionService } from './services/beneficiary-promotion.service.js';
 import { BeneficiaryImportController } from './beneficiary-import.controller.js';
 import { BeneficiaryImportService } from './beneficiary-import.service.js';
 import { BeneficiaryDao } from './dao/beneficiary.dao.js';
@@ -29,7 +31,7 @@ import {
   providers: [
     ImportIdempotencyService,
     { provide: ImportOperationDao, useClass: PrismaImportOperationDao },
-    BeneficiariesService,
+    ...BENEFICIARY_SERVICES,
     BeneficiaryImportService,
     { provide: BeneficiaryDao, useClass: PrismaBeneficiaryDao },
     { provide: StudentAccountDao, useClass: PrismaStudentAccountDao },
@@ -40,6 +42,10 @@ import {
     { provide: IesDirectory, useClass: IesServiceDirectory },
     { provide: ProgramDirectory, useClass: ProgramsServiceDirectory },
   ],
-  exports: [BeneficiaryImportService, BeneficiariesService],
+  exports: [
+    BeneficiaryImportService,
+    BeneficiariesService,
+    BeneficiaryPromotionService,
+  ],
 })
 export class BeneficiariesModule {}

@@ -1,6 +1,3 @@
-/** How often the worker looks for a pending report export. */
-export const REPORT_POLL_INTERVAL_MS = 5_000;
-
 /** Rows read from the database per batch while a report is written. */
 export const REPORT_READ_BATCH_SIZE = 500;
 

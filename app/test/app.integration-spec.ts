@@ -1,9 +1,18 @@
+import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { promisify } from 'node:util';
 import { GenericContainer, Network, Wait } from 'testcontainers';
-import { expect, it } from 'vitest';
+import { afterAll, expect, it } from 'vitest';
+
+const IMAGE = `bdv-api-test:${randomBytes(4).toString('hex')}`;
+const docker = (...args: string[]) => promisify(execFile)('docker', args);
+
+afterAll(() => docker('image', 'rm', '--force', IMAGE));
 
 it('serves the API from the production image', async () => {
-  const image = await GenericContainer.fromDockerfile('.').build();
+  // The Dockerfile uses cache mounts, which need BuildKit. The CLI uses it by
+  // default; the build of Testcontainers does not, and hangs when asked to.
+  await docker('build', '--tag', IMAGE, '.');
   await using network = await new Network().start();
   const password = randomBytes(16).toString('hex');
   await using database = await new GenericContainer('postgres:16-alpine')
@@ -14,7 +23,7 @@ it('serves the API from the production image', async () => {
     )
     .start();
 
-  await using app = await image
+  await using app = await new GenericContainer(IMAGE)
     .withNetwork(network)
     .withEnvironment({
       PORT: '3000',

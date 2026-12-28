@@ -616,4 +616,88 @@ describe('Promotions on Postgres (integration)', () => {
       reason: 'Interview held',
     });
   });
+
+  it('blocks the closure with open records and promotes a large IES in batches', async () => {
+    const total = 350;
+    const { rows: versions } = await db.query<{ id: string }>(
+      `SELECT v.id FROM public.grading_model_versions v
+         JOIN public.grading_models m ON m.id = v.grading_model_id
+        WHERE m.code = 'PRM_INT_M1' AND v.status = 'PUBLISHED'`,
+    );
+    const period = await periods.create(
+      {
+        code: 'PRM-INT-2028-1',
+        startDate: new Date('2028-01-15T05:00:00Z'),
+        endDate: new Date('2028-06-30T23:59:59-05:00'),
+        gradeDeadline: new Date('2028-07-15T23:59:59-05:00'),
+        gradeCutoffWindows: [],
+        selfReportWindows: [],
+      },
+      admin,
+    );
+    await db.query(
+      `UPDATE ${IES_SCHEMA}.beneficiaries
+          SET status = 'SUSPENDED', status_cause = 'SUSPENSION'
+        WHERE status = 'ACTIVE'`,
+    );
+    await db.query(
+      `INSERT INTO ${IES_SCHEMA}.beneficiaries
+         (id, full_name, document_number, email, phone, origin_school, program_id, current_semester, admission_date, cohort_year, status, updated_at)
+       SELECT 'bulk-' || g, 'Bulk ' || g, 'BULK' || g, 'bulk' || g || '@example.com', '3001112233', 'School', $1, 1, '2026-02-01', 2026, 'ACTIVE', now()
+         FROM generate_series(1, $2::int) g`,
+      [PROGRAM_ID, total],
+    );
+    await lifecycle.open(period.id, admin);
+    await trackingListener.waitForPending();
+    await db.query(
+      `INSERT INTO ${IES_SCHEMA}.cutoff_grades
+         (id, tracking_record_id, component_id, grade, status, registered_by_id, submitted_at, updated_at)
+       SELECT gen_random_uuid(), r.id, c.id, 4.2, 'SUBMITTED', $3, now(), now()
+         FROM ${IES_SCHEMA}.tracking_records r
+         JOIN public.grading_model_components c ON c.version_id = $2
+        WHERE r.period_id = $1`,
+      [period.id, versions[0]?.id, admin.id],
+    );
+    const closeRecords = (condition: string) =>
+      db.query(
+        `UPDATE ${IES_SCHEMA}.tracking_records
+            SET status = 'CLOSED', closed_at = now(), final_grade = 4.2,
+                normalized_grade = 84, academic_status = 'PASSED'
+          WHERE period_id = $1 AND version_id = $2 AND ${condition}`,
+        [period.id, versions[0]?.id],
+      );
+
+    await closeRecords("beneficiary_id <> 'bulk-1'");
+    await expect(
+      lifecycle.close(period.id, { reason: 'Too soon' }, admin),
+    ).rejects.toThrow('1 active student(s)');
+    expect((await periods.findOne(period.id)).status).toBe('OPEN');
+
+    await closeRecords("beneficiary_id = 'bulk-1'");
+    await lifecycle.close(period.id, { reason: 'End of term' }, admin);
+    await promotionListener.waitForPending();
+    // Active again after the closure: has no record and was never evaluated.
+    await db.query(
+      `UPDATE ${IES_SCHEMA}.beneficiaries SET status = 'ACTIVE', status_cause = NULL
+        WHERE id = $1`,
+      [BEN_ADVANCE_ID],
+    );
+
+    const bulk = { periodId: period.id, iesId: IES_ID };
+    const result = await execution.execute(bulk, admin);
+    expect(result).toMatchObject({
+      executedCount: total,
+      promotedCount: total,
+      notPromotedCount: 0,
+      skippedPendingTrackingCount: 1,
+    });
+    expect(result.promotions).toHaveLength(total);
+
+    // Running it again does not promote anyone twice.
+    await expect(execution.execute(bulk, admin)).resolves.toMatchObject({
+      executedCount: 0,
+      skippedAlreadyPromotedCount: total,
+      skippedPendingTrackingCount: 1,
+    });
+  }, 90_000);
 });

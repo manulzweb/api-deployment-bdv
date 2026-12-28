@@ -54,7 +54,9 @@ export function isScoringComplete(form: SelfReportForm): boolean {
 }
 
 /** Throws {@link SelfReportScoringIncompleteError} when the version cannot score. */
-function assertScoringComplete(form: SelfReportForm): void {
+export function assertScoringComplete(
+  form: Pick<SelfReportForm, 'id' | 'questions' | 'trendBands'>,
+): void {
   const incomplete = (reason: string) =>
     new SelfReportScoringIncompleteError(form.id, reason);
 

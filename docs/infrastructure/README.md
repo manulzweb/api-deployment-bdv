@@ -20,7 +20,7 @@
 | Almacén de archivos     | Disco local (`FILE_STORAGE_DIR`), volumen `evidence_data`     | Implementado                                                                        | [`local-file-storage.ts`](../../app/src/modules/storage/local-file-storage.ts)                                                       |
 | Correo                  | SMTP; sin `SMTP_HOST` fuera de producción no se envía         | Implementado                                                                        | [`mail.module.ts`](../../app/src/modules/mail/mail.module.ts#L40)                                                                    |
 | Redis                   | Dos contenedores en Compose: `redis-cache` y `redis-security` | Implementado y opcional: caché de lectura y de autenticación, y límites de intentos | [`docker-compose.yml`](../../docker-compose.yml#L158), [`package.json`](../../app/package.json#L44)                                  |
-| Despliegue a producción | Sin flujo ni orquestación en el repositorio                   | No implementado                                                                     | [`release.yml`](../../.github/workflows/release.yml)                                                                                 |
+| Despliegue a producción | Compose propio, copias y restauración; entrega manual         | Implementado; probado en local                                                      | [`deploy/`](../../deploy/README.md)                                                                                                  |
 
 ## Arranque de la aplicación
 

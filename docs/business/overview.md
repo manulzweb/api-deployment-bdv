@@ -32,7 +32,7 @@ Ver también [actores](actors.md), [reglas transversales](business-rules.md), [g
 - Todas las rutas cuelgan de `/api/v1`, salvo `GET /health` ([`app.setup.ts`](../../app/src/app.setup.ts)); better-auth atiende además `/api/auth/*`.
 - Autorización denegada por defecto, permisos por rol ([`enums`](../../app/src/common/enums/index.ts)) y alcance por IES o estudiante ([`scope.service.ts`](../../app/src/modules/auth/services/scope.service.ts)).
 - Un esquema de PostgreSQL por IES para los datos de becarios, y `public` para lo compartido.
-- Trabajo en segundo plano dentro del propio proceso de la API: cola de riesgo y de exportaciones en PostgreSQL, barrido de alertas y avisos con temporizadores, y un bus de eventos en memoria.
+- Trabajo en segundo plano en un proceso aparte (`worker`), con BullMQ sobre Redis: riesgo, reportes, detección de alertas y avisos. La API conserva un bus de eventos en memoria.
 
 ## Pedido por el diseño funcional y ausente en el código
 

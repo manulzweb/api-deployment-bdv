@@ -15,12 +15,16 @@ import {
 } from '../dao/tracking-record.dao.js';
 import type { UpdateTrackingMetricsDto } from '../dto/update-tracking-metrics.dto.js';
 import { GradeCalculator } from '../rules/grade-calculator.js';
+import { buildTrackingDetail } from '../rules/tracking-detail.js';
 import {
   assertEnglishUpdateAllowed,
   assertMetricsAllowed,
   detectLowAttendanceWarning,
 } from '../rules/tracking-validation.rules.js';
 import { TrackingContextService } from './tracking-context.service.js';
+import { TrackingEvents } from './tracking-events.service.js';
+import { TrackingModelsService } from './tracking-models.service.js';
+import { TrackingRiskService } from './tracking-risk.service.js';
 
 /** Updates attendance, failed subjects, merits, notes and conditional English. */
 @Injectable()
@@ -29,7 +33,10 @@ export class TrackingMetricsService {
     private readonly trackingDao: TrackingRecordDao,
     private readonly gradeCalculator: GradeCalculator,
     private readonly context: TrackingContextService,
+    private readonly models: TrackingModelsService,
     private readonly audit: AuditLogger,
+    private readonly risk: TrackingRiskService,
+    private readonly events: TrackingEvents,
   ) {}
 
   /** Updates metrics and conditional English, recalculating academic status. */
@@ -43,7 +50,7 @@ export class TrackingMetricsService {
       initial.record.periodId,
       initial.record.iesId,
     );
-    const { model, version } = await this.context.findVersion(
+    const { model, version } = await this.models.findVersion(
       initial.record.versionId,
     );
     assertMetricsAllowed(version, dto);
@@ -84,14 +91,14 @@ export class TrackingMetricsService {
           user.id,
           tx,
         );
-        await this.context.evaluateRisk(
+        await this.risk.evaluate(
           updated.record,
           updated.englishRecord?.passed ?? null,
           tx,
         );
 
         return {
-          detail: this.context.buildDetail(updated, model, version),
+          detail: buildTrackingDetail(updated, { model, version }),
           warnings: detectLowAttendanceWarning(
             version,
             updated.record.attendancePct,
@@ -100,7 +107,7 @@ export class TrackingMetricsService {
       },
     );
 
-    await this.context.publishUpdatedEvent(result.detail.record, user.id);
+    await this.events.updated(result.detail.record, user.id);
     return result;
   }
 

@@ -653,6 +653,245 @@
         "tags": ["auth"]
       }
     },
+    "/api/v1/auth/sessions": {
+      "get": {
+        "description": "Newest first. `current` marks the session of this request. The session token is never returned.",
+        "operationId": "SessionsController_findOwn_v1",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of sessions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "ipAddress": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "userAgent": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "expiresAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "current": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "ipAddress",
+                          "userAgent",
+                          "createdAt",
+                          "expiresAt",
+                          "current"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "page": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        },
+                        "limit": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        },
+                        "total": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "totalPages": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "hasNext": {
+                          "type": "boolean"
+                        },
+                        "hasPrev": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "page",
+                        "limit",
+                        "total",
+                        "totalPages",
+                        "hasNext",
+                        "hasPrev"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["data", "meta"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List the open sessions of the current user",
+        "tags": ["auth"]
+      }
+    },
+    "/api/v1/auth/sessions/{id}/revoke": {
+      "post": {
+        "description": "Its access tokens stop working at once. To leave the current session use `POST /auth/logout`, which also clears the cookie.",
+        "operationId": "SessionsController_revoke_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Session closed."
+          },
+          "401": {
+            "description": "Missing, invalid or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The user has no session with that id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Close one session of the current user",
+        "tags": ["auth"]
+      }
+    },
+    "/api/v1/auth/logout-others": {
+      "post": {
+        "description": "The session of this request stays open.",
+        "operationId": "SessionsController_revokeOthers_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "How many sessions were closed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "closedCount": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": ["closedCount"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Close every other session of the current user",
+        "tags": ["auth"]
+      }
+    },
     "/api/v1/beneficiaries": {
       "post": {
         "description": "Registers an ACTIVE beneficiary in its IES.",
@@ -11034,7 +11273,7 @@
             }
           },
           "409": {
-            "description": "The period is not OPEN.",
+            "description": "The period is not OPEN, or active students still have a tracking record that is not CLOSED.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11696,7 +11935,7 @@
             }
           },
           "409": {
-            "description": "There is no pending closure request or the period is not OPEN.",
+            "description": "There is no pending closure request, the period is not OPEN, or active students of the IES still have a tracking record that is not CLOSED.",
             "content": {
               "application/json": {
                 "schema": {
@@ -26854,6 +27093,11 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "skippedPendingTrackingCount": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
                     "promotions": {
                       "type": "array",
                       "items": {
@@ -27062,6 +27306,7 @@
                     "graduatedCount",
                     "nextTrackingRecordsCreatedCount",
                     "skippedAlreadyPromotedCount",
+                    "skippedPendingTrackingCount",
                     "promotions"
                   ],
                   "additionalProperties": false
@@ -28390,7 +28635,7 @@
         "tags": ["Self-report configuration"]
       },
       "post": {
-        "description": "Any subset of the bank, at least one question. The questions keep the order and `required` of the bank. A conditional question needs the question it depends on. The new version becomes the only active one and keeps the trend bands of the previous one; earlier versions and their reports are kept. Recorded in the audit log.",
+        "description": "Any subset of the bank, at least one question. The questions keep the order and `required` of the bank. A conditional question needs the question it depends on. The new version becomes the only active one; earlier versions and their reports are kept. Optional `scoring`: the points of the options (those left out keep the score of the bank) and the trend bands, lowest minimum first. It must cover every option of the scored questions enabled. Without it, the scores of the bank and the bands of the previous version are kept; a version without complete scoring cannot be answered. Recorded in the audit log.",
         "operationId": "SelfReportFormsController_create_v1",
         "parameters": [],
         "requestBody": {
@@ -28409,6 +28654,59 @@
                       "minLength": 1,
                       "maxLength": 100
                     }
+                  },
+                  "scoring": {
+                    "type": "object",
+                    "properties": {
+                      "optionScores": {
+                        "maxItems": 2000,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "optionId": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            "score": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 999.99,
+                              "multipleOf": 0.01
+                            }
+                          },
+                          "required": ["optionId", "score"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "trendBands": {
+                        "minItems": 1,
+                        "maxItems": 4,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "trend": {
+                              "type": "string",
+                              "enum": [
+                                "VERY_POSITIVE",
+                                "POSITIVE",
+                                "NEUTRAL",
+                                "ON_ALERT"
+                              ]
+                            },
+                            "minimum": {
+                              "type": "number"
+                            }
+                          },
+                          "required": ["trend", "minimum"],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": ["optionScores", "trendBands"],
+                    "additionalProperties": false
                   }
                 },
                 "required": ["questionIds"],
@@ -28565,7 +28863,7 @@
             }
           },
           "400": {
-            "description": "Unknown or repeated questions, or a conditional question without its parent.",
+            "description": "Unknown or repeated questions or options, a conditional question without its parent, or an incomplete scoring.",
             "content": {
               "application/json": {
                 "schema": {

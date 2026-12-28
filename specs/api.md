@@ -29,12 +29,15 @@
 
 ## 2. Sesión
 
-| Método | Ruta                   | Acceso      | Descripción                                     |
-| ------ | ---------------------- | ----------- | ----------------------------------------------- |
-| POST   | `/api/v1/auth/login`   | Pública     | Inicia sesión; responde con la cookie de sesión |
-| POST   | `/api/v1/auth/refresh` | Cookie      | Emite un JWT de 10 minutos                      |
-| POST   | `/api/v1/auth/logout`  | Cookie      | Cierra la sesión; responde `204` sin cuerpo     |
-| GET    | `/api/v1/auth/me`      | Autenticado | Usuario actual con rol, alcance y permisos      |
+| Método | Ruta                                | Acceso      | Descripción                                        |
+| ------ | ----------------------------------- | ----------- | -------------------------------------------------- |
+| POST   | `/api/v1/auth/login`                | Pública     | Inicia sesión; responde con la cookie de sesión    |
+| POST   | `/api/v1/auth/refresh`              | Cookie      | Emite un JWT de 10 minutos                         |
+| POST   | `/api/v1/auth/logout`               | Cookie      | Cierra la sesión; responde `204` sin cuerpo        |
+| GET    | `/api/v1/auth/me`                   | Autenticado | Usuario actual con rol, alcance y permisos         |
+| GET    | `/api/v1/auth/sessions`             | Autenticado | Sesiones abiertas del usuario actual, sin el token |
+| POST   | `/api/v1/auth/sessions/{id}/revoke` | Autenticado | Cierra una sesión propia; responde `204`           |
+| POST   | `/api/v1/auth/logout-others`        | Autenticado | Cierra las demás sesiones propias y dice cuántas   |
 
 ### Login
 

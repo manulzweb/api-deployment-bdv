@@ -5,8 +5,14 @@ import {
 } from '@nestjs/common';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { buildSelfReportServices } from '../../../../test/support/self-report-testing-module.js';
+import {
+  syntheticBands,
+  syntheticBank,
+  syntheticOptionScores,
+} from '../../../../test/fixtures/self-reports.js';
 import { adminUser } from '../../../../test/support/users.js';
 import { ConcurrentSelfReportFormError } from '../dao/self-report-form.dao.js';
+import { isScoringComplete } from '../rules/trend-scoring.js';
 
 describe('SelfReportFormsService', () => {
   let ctx: Awaited<ReturnType<typeof buildSelfReportServices>>;
@@ -133,6 +139,96 @@ describe('SelfReportFormsService', () => {
       ).rejects.toThrow(BadRequestException);
       expect(ctx.forms.versions).toHaveLength(1);
       expect(ctx.audit.entries).toEqual([]);
+    });
+
+    describe('with the scoring', () => {
+      const questionIds = ['sq-1', 'sq-3'];
+      const scoring = () => ({
+        optionScores: syntheticOptionScores(),
+        trendBands: syntheticBands(),
+      });
+
+      // A new installation: the bank has no scores and no version has bands.
+      beforeEach(() => {
+        ctx.questions.bank = syntheticBank({ scored: false });
+        ctx.forms.versions = [];
+      });
+
+      it('publishes a version that can be answered', async () => {
+        const form = await ctx.formsService.createForm(
+          { questionIds, scoring: scoring() },
+          adminUser,
+        );
+
+        expect(isScoringComplete(form)).toBe(true);
+        expect(form.trendBands).toEqual(syntheticBands());
+        expect(ctx.audit.entries).toMatchObject([
+          { newValue: { questionIds, scoring: scoring() } },
+        ]);
+      });
+
+      it('leaves the scores in the bank for the next version', async () => {
+        await ctx.formsService.createForm(
+          { questionIds, scoring: scoring() },
+          adminUser,
+        );
+
+        const next = await ctx.formsService.createForm(
+          { questionIds: ['sq-5'] },
+          adminUser,
+        );
+
+        expect(isScoringComplete(next)).toBe(true);
+      });
+
+      it.each([
+        [
+          'an enabled option without a score',
+          { ...scoring(), optionScores: [] },
+        ],
+        [
+          'an unknown option',
+          {
+            ...scoring(),
+            optionScores: [
+              ...syntheticOptionScores(),
+              { optionId: 'nope', score: 1 },
+            ],
+          },
+        ],
+        [
+          'bands out of order',
+          { ...scoring(), trendBands: syntheticBands().reverse() },
+        ],
+        [
+          'a repeated trend',
+          {
+            ...scoring(),
+            trendBands: [
+              { trend: 'NEUTRAL' as const, minimum: 0 },
+              { trend: 'NEUTRAL' as const, minimum: 2 },
+            ],
+          },
+        ],
+        [
+          'averages below the lowest band',
+          {
+            ...scoring(),
+            trendBands: [{ trend: 'NEUTRAL' as const, minimum: 1 }],
+          },
+        ],
+      ])('answers 400 for %s and changes nothing', async (_case, invalid) => {
+        await expect(
+          ctx.formsService.createForm(
+            { questionIds, scoring: invalid },
+            adminUser,
+          ),
+        ).rejects.toThrow(BadRequestException);
+
+        expect(ctx.questions.bank).toEqual(syntheticBank({ scored: false }));
+        expect(ctx.forms.versions).toEqual([]);
+        expect(ctx.audit.entries).toEqual([]);
+      });
     });
 
     it('answers 409 when another version was saved at the same time', async () => {

@@ -17,3 +17,5 @@
 - [x] AUTH-T015: Pasar roles y campos a inglés con migración (`english_roles`).
 - [x] AUTH-T016: Módulo de gestión de usuarios (alta por ADMIN).
 - [ ] AUTH-T017: Seed de usuarios iniciales.
+- [x] AUTH-T018: Listar y cerrar las sesiones propias.
+- [ ] AUTH-T019: Captcha en el login y la recuperación de contraseña. Hecho y probado, pero desactivado hasta que se decida usarlo.

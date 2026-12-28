@@ -18,16 +18,16 @@ Sistema (`ReportExportWorker`, `ReportExportRunner`).
 
 ## Precondiciones
 
-Exportación `PENDING` con `available_at` cumplido, o `RUNNING` con arrendamiento vencido.
+Exportación `PENDING`, o `RUNNING` con arrendamiento vencido.
 
 ## Disparador
 
-Temporizador de 5 s, sin solapamiento en la instancia ([`report-export-worker.service.ts:46`](../../../app/src/modules/reports/services/report-export-worker.service.ts#L46)).
+Trabajo `report-generation` en la cola `reports` de BullMQ, que la API agrega al crear la exportación. Cada 60 s, `report-maintenance` limpia archivos y vuelve a encolar lo que Redis no tenga ([`background-jobs.ts`](../../../app/src/config/background-jobs.ts)). El worker genera un reporte a la vez.
 
 ## Ruta feliz
 
-1. Expira archivos viejos y marca `FAILED` las exportaciones abandonadas sin intentos ([`report-export-worker.service.ts:71`](../../../app/src/modules/reports/services/report-export-worker.service.ts#L71)).
-2. `claimNext` toma la más antigua con `SKIP LOCKED`, asigna `lease_id` y suma un intento.
+1. El mantenimiento expira archivos viejos y marca `FAILED` las exportaciones abandonadas sin intentos.
+2. `claim` toma la exportación del trabajo, asigna `lease_id` y suma un intento.
 3. En una transacción `REPEATABLE READ` (máx. 10 min) revalida al solicitante ([`report-export-runner.service.ts:41`](../../../app/src/modules/reports/services/report-export-runner.service.ts#L41)).
 4. Lee nombres de filtros y las filas con cursor de servidor en lotes de 500 ([`prisma-report-data.dao.ts:74`](../../../app/src/modules/reports/dao/prisma-report-data.dao.ts#L74)).
 5. Escribe el libro fila a fila; `markReady` condicionado al arrendamiento; audita `REPORT_EXPORT`.
@@ -49,15 +49,15 @@ Columnas comunes: Nombre, Documento, IES, Programa, Convocatoria, Sexo, Periodo 
 
 ## Flujos de excepción
 
-| Condición                | Efecto                                | Origen                                                                                                                  |
-| ------------------------ | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Error transitorio        | `PENDING` con espera 60 s, 120 s      | [`report-export-worker.service.ts:114`](../../../app/src/modules/reports/services/report-export-worker.service.ts#L114) |
-| 3.er fallo               | `FAILED`, log y correo de fallo       | [`report-export-worker.service.ts:121`](../../../app/src/modules/reports/services/report-export-worker.service.ts#L121) |
-| `Report access changed.` | `FAILED` inmediato, sin correo        | [`report-export-runner.service.ts:45`](../../../app/src/modules/reports/services/report-export-runner.service.ts#L45)   |
-| `Report lease expired.`  | Solo aviso; otro worker decide        | [`report-export-worker.service.ts:108`](../../../app/src/modules/reports/services/report-export-worker.service.ts#L108) |
-| Celda no admitida        | `Invalid report cell.` (reintentable) | [`institutional-workbook.ts:273`](../../../app/src/common/utils/institutional-workbook.ts#L273)                         |
-| Correo fallido           | Aviso; la exportación sigue `READY`   | [`report-export-worker.service.ts:154`](../../../app/src/modules/reports/services/report-export-worker.service.ts#L154) |
-| Cola inaccesible         | `Report queue unavailable: ...`       | [`report-export-worker.service.ts:51`](../../../app/src/modules/reports/services/report-export-worker.service.ts#L51)   |
+| Condición                | Efecto                                                    | Origen                                                                                                                |
+| ------------------------ | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Error transitorio        | `PENDING`; BullMQ reintenta a los 60 s y 120 s            | `ReportExportWorker.handleFailure`                                                                                    |
+| 3.er fallo               | `FAILED`, log y correo de fallo                           | [`report-export-worker.service.ts`](../../../app/src/modules/reports/services/report-export-worker.service.ts)        |
+| `Report access changed.` | `FAILED` inmediato, sin correo                            | [`report-export-runner.service.ts:45`](../../../app/src/modules/reports/services/report-export-runner.service.ts#L45) |
+| `Report lease expired.`  | Solo aviso; otro worker decide                            | [`report-export-worker.service.ts`](../../../app/src/modules/reports/services/report-export-worker.service.ts)        |
+| Celda no admitida        | `Invalid report cell.` (reintentable)                     | [`institutional-workbook.ts:273`](../../../app/src/common/utils/institutional-workbook.ts#L273)                       |
+| Correo fallido           | Aviso; la exportación sigue `READY`                       | [`report-export-worker.service.ts`](../../../app/src/modules/reports/services/report-export-worker.service.ts)        |
+| Redis no responde        | La exportación queda `PENDING` y se encola al recuperarse | [`bull-job-queue.ts`](../../../app/src/database/queue/bull-job-queue.ts)                                              |
 
 ## Postcondiciones
 
@@ -72,15 +72,15 @@ No aplica: ver [solicitud y descarga](report-exports.md).
 | ID         | Regla                                                                                                                                         | Código                                                                                                                |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | BR-MON-055 | Antes de generar se revalida al solicitante: activo, mismo rol y, si es operador, misma IES. Si no, falla sin reintento ni correo.            | [`requester-access.ts:9`](../../../app/src/modules/reports/rules/requester-access.ts#L9)                              |
-| BR-MON-056 | Hasta 3 intentos; espera de 60 s que se duplica.                                                                                              | [`retry-policy.ts:14`](../../../app/src/modules/reports/rules/retry-policy.ts#L14)                                    |
-| BR-MON-057 | El arrendamiento dura 15 min; una ejecución caída se retoma o, agotados los intentos, pasa a `FAILED`.                                        | [`prisma-report-export.dao.ts:97`](../../../app/src/modules/reports/dao/prisma-report-export.dao.ts#L97)              |
+| BR-MON-056 | Hasta 3 intentos; espera de 60 s que se duplica.                                                                                              | [`background-jobs.ts`](../../../app/src/config/background-jobs.ts)                                                    |
+| BR-MON-057 | El arrendamiento dura 15 min; una ejecución caída se retoma o, agotados los intentos, pasa a `FAILED`.                                        | [`prisma-report-export.dao.ts`](../../../app/src/modules/reports/dao/prisma-report-export.dao.ts)                     |
 | BR-MON-058 | Lectura, almacenamiento y auditoría `REPORT_EXPORT` ocurren en una transacción `REPEATABLE READ`; se audita el número de filas, no los datos. | [`report-export-runner.service.ts:41`](../../../app/src/modules/reports/services/report-export-runner.service.ts#L41) |
 | BR-MON-059 | Los textos nunca se escriben como fórmula: celdas `inlineStr` y apóstrofo ante `= + - @ TAB CR`.                                              | [`xlsx-writer.ts:58`](../../../app/src/common/utils/xlsx-writer.ts#L58)                                               |
-| BR-MON-060 | Los archivos `READY` con más de 24 h pasan a `EXPIRED` y se borra su contenido.                                                               | [`prisma-report-export.dao.ts:91`](../../../app/src/modules/reports/dao/prisma-report-export.dao.ts#L91)              |
+| BR-MON-060 | Los archivos `READY` con más de 24 h pasan a `EXPIRED` y se borra su contenido.                                                               | [`prisma-report-export.dao.ts`](../../../app/src/modules/reports/dao/prisma-report-export.dao.ts)                     |
 
 ## Componentes involucrados
 
-[`report-export-worker.service.ts`](../../../app/src/modules/reports/services/report-export-worker.service.ts), [`report-export-runner.service.ts`](../../../app/src/modules/reports/services/report-export-runner.service.ts), [`requester-access.ts`](../../../app/src/modules/reports/rules/requester-access.ts), [`retry-policy.ts`](../../../app/src/modules/reports/rules/retry-policy.ts), [`report-query.ts`](../../../app/src/modules/reports/dao/report-query.ts), [`report-columns.ts`](../../../app/src/modules/reports/mapper/report-columns.ts), [`report-workbook.ts`](../../../app/src/modules/reports/mapper/report-workbook.ts), [`institutional-workbook.ts`](../../../app/src/common/utils/institutional-workbook.ts), [`report-exports.ts`](../../../app/src/config/report-exports.ts).
+[`report-export-worker.service.ts`](../../../app/src/modules/reports/services/report-export-worker.service.ts), [`report-export-runner.service.ts`](../../../app/src/modules/reports/services/report-export-runner.service.ts), [`requester-access.ts`](../../../app/src/modules/reports/rules/requester-access.ts), [`report-query.ts`](../../../app/src/modules/reports/dao/report-query.ts), [`report-columns.ts`](../../../app/src/modules/reports/mapper/report-columns.ts), [`report-workbook.ts`](../../../app/src/modules/reports/mapper/report-workbook.ts), [`institutional-workbook.ts`](../../../app/src/common/utils/institutional-workbook.ts), [`report-exports.ts`](../../../app/src/config/report-exports.ts).
 
 ## Seguridad
 
@@ -88,19 +88,19 @@ Revalidación de acceso al generar. Inyección de fórmulas: todo texto se escri
 
 ## Persistencia
 
-`public.report_exports` (lease, intentos), vistas `public.v_*`, catálogos públicos, `public.audit_logs`. `markReady`, `markFailed` y `retryLater` exigen `lease_id`. Arrendamiento de 15 min, superior al límite de transacción de 10 min.
+`public.report_exports` (lease, intentos), vistas `public.v_*`, catálogos públicos, `public.audit_logs`. `markReady`, `markFailed` y `release` exigen `lease_id`. Arrendamiento de 15 min, superior al límite de transacción de 10 min.
 
 ## Pruebas
 
-Existentes: [`report-export-worker.service.spec.ts`](../../../app/src/modules/reports/services/report-export-worker.service.spec.ts), [`report-export-runner.service.spec.ts`](../../../app/src/modules/reports/services/report-export-runner.service.spec.ts), [`retry-policy.spec.ts`](../../../app/src/modules/reports/rules/retry-policy.spec.ts), [`requester-access.spec.ts`](../../../app/src/modules/reports/rules/requester-access.spec.ts), [`report-workbook.spec.ts`](../../../app/src/modules/reports/mapper/report-workbook.spec.ts), [`reports.integration-spec.ts`](../../../app/test/reports.integration-spec.ts), `app/src/common/utils/xlsx-writer.spec.ts` e `institutional-workbook.spec.ts`.
+Existentes: [`report-export-worker.service.spec.ts`](../../../app/src/modules/reports/services/report-export-worker.service.spec.ts), [`report-export-runner.service.spec.ts`](../../../app/src/modules/reports/services/report-export-runner.service.spec.ts), [`worker.integration-spec.ts`](../../../app/test/worker.integration-spec.ts), [`requester-access.spec.ts`](../../../app/src/modules/reports/rules/requester-access.spec.ts), [`report-workbook.spec.ts`](../../../app/src/modules/reports/mapper/report-workbook.spec.ts), [`reports.integration-spec.ts`](../../../app/test/reports.integration-spec.ts), `app/src/common/utils/xlsx-writer.spec.ts` e `institutional-workbook.spec.ts`.
 
 No cubierto: expiración real tras 24 h, `failAbandoned` contra SQL, timeout de transacción, volumen grande, fórmula en un informe de extremo a extremo.
 
 ## Trazabilidad
 
-| Comportamiento | Archivo                                                                                                  | Clase o función  | Evidencia         |
-| -------------- | -------------------------------------------------------------------------------------------------------- | ---------------- | ----------------- |
-| Arrendamiento  | [`prisma-report-export.dao.ts:97`](../../../app/src/modules/reports/dao/prisma-report-export.dao.ts#L97) | `claimNext`      | integración       |
-| Reintento      | [`retry-policy.ts:14`](../../../app/src/modules/reports/rules/retry-policy.ts#L14)                       | `nextAttempt`    | spec              |
-| Expiración     | [`prisma-report-export.dao.ts:91`](../../../app/src/modules/reports/dao/prisma-report-export.dao.ts#L91) | `expireOldFiles` | sin prueba de TTL |
-| Fórmulas       | [`xlsx-writer.ts:58`](../../../app/src/common/utils/xlsx-writer.ts#L58)                                  | `toSafeCellText` | spec              |
+| Comportamiento | Archivo                                                                                           | Clase o función    | Evidencia         |
+| -------------- | ------------------------------------------------------------------------------------------------- | ------------------ | ----------------- |
+| Arrendamiento  | [`prisma-report-export.dao.ts`](../../../app/src/modules/reports/dao/prisma-report-export.dao.ts) | `claim`            | integración       |
+| Reintento      | [`worker.service.ts`](../../../app/src/worker.service.ts)                                         | `BackgroundWorker` | integración       |
+| Expiración     | [`prisma-report-export.dao.ts`](../../../app/src/modules/reports/dao/prisma-report-export.dao.ts) | `expireOldFiles`   | sin prueba de TTL |
+| Fórmulas       | [`xlsx-writer.ts:58`](../../../app/src/common/utils/xlsx-writer.ts#L58)                           | `toSafeCellText`   | spec              |

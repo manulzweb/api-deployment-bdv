@@ -22,11 +22,11 @@ IES con `schemaName` y estado distinto de `INACTIVE`; periodo `OPEN`.
 
 ## Disparador
 
-Temporizador de 15 minutos; la primera pasada ocurre 15 minutos después del arranque ([`alert-sweep.service.ts:34`](../../../app/src/modules/notifications/alert-sweep.service.ts#L34)).
+Trabajo programado `alert-detection`, cada 15 minutos, en el proceso `worker` ([`background-jobs.ts`](../../../app/src/config/background-jobs.ts)).
 
 ## Ruta feliz
 
-1. Obtiene hasta 100 periodos `OPEN` e IES elegibles ([`alert-sweep.service.ts:50`](../../../app/src/modules/notifications/alert-sweep.service.ts#L50)).
+1. Obtiene hasta 100 periodos `OPEN` e IES elegibles ([`alert-sweep.service.ts`](../../../app/src/modules/notifications/alert-sweep.service.ts)).
 2. Por IES y periodo: si la IES cerró el periodo, omite la detección ([`alert-detection.service.ts:15`](../../../app/src/modules/notifications/alert-detection.service.ts#L15)).
 3. Plazo efectivo = mayor entre `gradeDeadline` y `extendedDeadline`; si ya pasó, busca fichas de beneficiarios seguidos sin algún componente obligatorio `SUBMITTED` ([`prisma-alert-sweep.dao.ts:47`](../../../app/src/modules/notifications/dao/prisma-alert-sweep.dao.ts#L47)).
 4. Ventanas de autorreporte terminadas, con nombre y en mes válido; beneficiarios `ACTIVE` admitidos antes del fin que no enviaron ([`prisma-alert-sweep.dao.ts:76`](../../../app/src/modules/notifications/dao/prisma-alert-sweep.dao.ts#L76)).
@@ -37,15 +37,14 @@ Temporizador de 15 minutos; la primera pasada ocurre 15 minutos después del arr
 - Plazo no vencido: la lista de causas de corte es vacía y por tanto se cierran las abiertas de ese tipo, incluso tras conceder una prórroga (F-MON-007).
 - Cerrada por persona después de surgir la causa: no se recrea.
 - Cerrada automáticamente (`Resolved by the student record.`): puede recrearse si la causa reaparece.
-- `sweep()` ejecuta detección y avisos seguidos; solo lo usan las pruebas.
 
 ## Flujos de excepción
 
-| Condición                | Efecto                                                | Origen                                                                                           |
-| ------------------------ | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Fallo en una IES         | Log `Alert sweep failed for IES <id>: ...` y continúa | [`alert-sweep.service.ts:90`](../../../app/src/modules/notifications/alert-sweep.service.ts#L90) |
-| Fallo global             | Log `Alert detection sweep failed: ...`               | [`alert-sweep.service.ts:74`](../../../app/src/modules/notifications/alert-sweep.service.ts#L74) |
-| Pasada anterior en curso | Se omite el tick                                      | [`alert-sweep.service.ts:71`](../../../app/src/modules/notifications/alert-sweep.service.ts#L71) |
+| Condición                | Efecto                                                                                                                  | Origen                                                                                              |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Fallo en una IES         | Log `Alert sweep failed for IES <id>: ...` y continúa                                                                   | [`alert-sweep.service.ts`](../../../app/src/modules/notifications/alert-sweep.service.ts)           |
+| Fallo global             | Aviso `Job alert-detection failed, attempt n of 3: ...`; BullMQ reintenta                                               | [`worker.service.ts`](../../../app/src/worker.service.ts)                                           |
+| Pasada anterior en curso | Solo coinciden si una dura más de 15 minutos; el índice único `alerts_open_cause_key` impide alertas abiertas repetidas | [`prisma-alert-sweep.dao.ts`](../../../app/src/modules/notifications/dao/prisma-alert-sweep.dao.ts) |
 
 ## Postcondiciones
 
@@ -59,7 +58,7 @@ No aplica: sin endpoints. Las alertas se consultan con los de [alertas](alerts.m
 
 | ID         | Regla                                                                                                                                        | Código                                                                                                       |
 | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| BR-MON-031 | El barrido recorre cada 15 min las IES con esquema y no `INACTIVE`, sobre los periodos `OPEN`.                                               | [`alert-sweep.service.ts:50`](../../../app/src/modules/notifications/alert-sweep.service.ts#L50)             |
+| BR-MON-031 | El barrido recorre cada 15 min las IES con esquema y no `INACTIVE`, sobre los periodos `OPEN`.                                               | [`alert-sweep.service.ts`](../../../app/src/modules/notifications/alert-sweep.service.ts)                    |
 | BR-MON-032 | `CUTOFF_MISSING`: tras el plazo efectivo (el mayor entre `gradeDeadline` y la prórroga), ficha sin algún componente obligatorio `SUBMITTED`. | [`alert-detection.service.ts:19`](../../../app/src/modules/notifications/alert-detection.service.ts#L19)     |
 | BR-MON-033 | `SELF_REPORT_MISSING`: beneficiario `ACTIVE` sin autorreporte en una ventana ya terminada y posterior a su admisión.                         | [`prisma-alert-sweep.dao.ts:76`](../../../app/src/modules/notifications/dao/prisma-alert-sweep.dao.ts#L76)   |
 | BR-MON-034 | Si la IES cerró el periodo, sus alertas de registros faltantes no se tocan.                                                                  | [`alert-detection.service.ts:17`](../../../app/src/modules/notifications/alert-detection.service.ts#L17)     |

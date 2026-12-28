@@ -26,17 +26,17 @@ El interceptor exige usuario autenticado, valida `reason` (mínimo 5 caracteres 
 
 ## Procesos en segundo plano
 
-| Proceso                                                                                                                | Mecanismo                                                   | Consideraciones                                                                |
-| ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Riesgo ([`risk-worker.service.ts`](../../app/src/modules/risk/services/risk-worker.service.ts))                        | cada 5 s, trabajos arrendados en PostgreSQL, con reintentos | logs de fallo por intento                                                      |
-| Reportes ([`report-export-worker.service.ts`](../../app/src/modules/reports/services/report-export-worker.service.ts)) | cada 5 s, arriendo de 15 min, 3 intentos                    | correo de éxito o fallo                                                        |
-| Alertas ([`alert-sweep.service.ts`](../../app/src/modules/notifications/alert-sweep.service.ts))                       | temporizadores de detección y aviso                         | cada instancia los ejecuta; no hay elección de líder                           |
-| Eventos ([`in-process-event-publisher.ts`](../../app/src/common/ports/in-process-event-publisher.ts))                  | en proceso, en orden de registro                            | un manejador que falla se registra y no se reintenta; los eventos no persisten |
-| Migrador de IES                                                                                                        | proceso aparte                                              | imprime solo si migra o falla                                                  |
+| Proceso                                                                                                                | Mecanismo                                          | Consideraciones                                                                |
+| ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Riesgo ([`risk-worker.service.ts`](../../app/src/modules/risk/services/risk-worker.service.ts))                        | worker: busca cada 5 s; BullMQ, 5 intentos         | logs de fallo por intento                                                      |
+| Reportes ([`report-export-worker.service.ts`](../../app/src/modules/reports/services/report-export-worker.service.ts)) | worker: al pedirlo; BullMQ, 3 intentos             | correo de éxito o fallo                                                        |
+| Alertas ([`alert-sweep.service.ts`](../../app/src/modules/notifications/alert-sweep.service.ts))                       | worker: detección cada 15 min y avisos cada minuto | BullMQ entrega cada ejecución a un solo worker                                 |
+| Eventos ([`in-process-event-publisher.ts`](../../app/src/common/ports/in-process-event-publisher.ts))                  | en proceso, en orden de registro                   | un manejador que falla se registra y no se reintenta; los eventos no persisten |
+| Migrador de IES                                                                                                        | proceso aparte                                     | imprime solo si migra o falla                                                  |
 
 ## Cierre
 
-`enableShutdownHooks`: los trabajadores detienen temporizadores y esperan la pasada en curso, Prisma se desconecta y el pool se cierra.
+`enableShutdownHooks`: el worker deja de tomar trabajos y espera los que están en curso, Prisma se desconecta y el pool se cierra.
 
 ## Límites operativos
 

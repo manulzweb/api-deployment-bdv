@@ -38,7 +38,7 @@ El periodo está en el estado de origen de la transición.
 
 ## Flujos alternativos
 
-- `close` admite cuerpo vacío.
+- `close` admite cuerpo vacío. No cuenta las fichas de las IES que ya cerraron el periodo por su cuenta.
 - Los fallos de los suscriptores se registran en el log y no afectan a la respuesta ([`in-process-event-publisher.ts:28`](../../../app/src/common/ports/in-process-event-publisher.ts#L28)).
 - Reabrir no publica evento ni modifica las filas de `period_ies_configs`.
 
@@ -46,17 +46,18 @@ El periodo está en el estado de origen de la transición.
 
 El código no registra filtro de excepciones propio: el cuerpo es el de NestJS (`statusCode`, `message`, `error`).
 
-| HTTP | Mensaje                                                    | Condición y origen                                                                                                                                                                                                                                |
-| ---- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 400  | Lista de mensajes de validación Zod                        | Entrada que no cumple `identifierSchema`, `closePeriodSchema`, `reopenPeriodSchema`                                                                                                                                                               |
-| 400  | gradeDeadline must be in the future.                       | [`period-lifecycle.service.ts:103`](../../../app/src/modules/academic-periods/services/period-lifecycle.service.ts#L103)                                                                                                                          |
-| 400  | Mensajes de coherencia de calendario.                      | [`period-lifecycle.service.ts:106`](../../../app/src/modules/academic-periods/services/period-lifecycle.service.ts#L106)                                                                                                                          |
-| 401  | Unauthorized                                               | Sin token o sesión inválida                                                                                                                                                                                                                       |
-| 403  | Forbidden                                                  | El rol no tiene el permiso ([`academic-periods.controller.ts:203`](../../../app/src/modules/academic-periods/academic-periods.controller.ts#L203))                                                                                                |
-| 403  | Invalid or missing CSRF token (`code: INVALID_CSRF_TOKEN`) | Escritura sin token CSRF válido ([`csrf.ts:101`](../../../app/src/config/csrf.ts#L101))                                                                                                                                                           |
-| 404  | Academic period "…" does not exist.                        | [`academic-periods.service.ts:117`](../../../app/src/modules/academic-periods/services/academic-periods.service.ts#L117)                                                                                                                          |
-| 409  | The period must be … to become … (current status: …).      | [`period-lifecycle.service.ts:131`](../../../app/src/modules/academic-periods/services/period-lifecycle.service.ts#L131) y [`period-lifecycle.service.ts:99`](../../../app/src/modules/academic-periods/services/period-lifecycle.service.ts#L99) |
-| 429  | ThrottlerException: Too Many Requests                      | Se supera el límite de peticiones                                                                                                                                                                                                                 |
+| HTTP | Mensaje                                                                                           | Condición y origen                                                                                                                                                                                                                                |
+| ---- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 400  | Lista de mensajes de validación Zod                                                               | Entrada que no cumple `identifierSchema`, `closePeriodSchema`, `reopenPeriodSchema`                                                                                                                                                               |
+| 400  | gradeDeadline must be in the future.                                                              | [`period-lifecycle.service.ts:103`](../../../app/src/modules/academic-periods/services/period-lifecycle.service.ts#L103)                                                                                                                          |
+| 400  | Mensajes de coherencia de calendario.                                                             | [`period-lifecycle.service.ts:106`](../../../app/src/modules/academic-periods/services/period-lifecycle.service.ts#L106)                                                                                                                          |
+| 401  | Unauthorized                                                                                      | Sin token o sesión inválida                                                                                                                                                                                                                       |
+| 403  | Forbidden                                                                                         | El rol no tiene el permiso ([`academic-periods.controller.ts:203`](../../../app/src/modules/academic-periods/academic-periods.controller.ts#L203))                                                                                                |
+| 403  | Invalid or missing CSRF token (`code: INVALID_CSRF_TOKEN`)                                        | Escritura sin token CSRF válido ([`csrf.ts:101`](../../../app/src/config/csrf.ts#L101))                                                                                                                                                           |
+| 404  | Academic period "…" does not exist.                                                               | [`academic-periods.service.ts:117`](../../../app/src/modules/academic-periods/services/academic-periods.service.ts#L117)                                                                                                                          |
+| 409  | The period cannot be closed: … active student(s) still have a tracking record that is not CLOSED. | Al cerrar, con fichas pendientes de estudiantes activos (`pending-tracking.ts`)                                                                                                                                                                   |
+| 409  | The period must be … to become … (current status: …).                                             | [`period-lifecycle.service.ts:131`](../../../app/src/modules/academic-periods/services/period-lifecycle.service.ts#L131) y [`period-lifecycle.service.ts:99`](../../../app/src/modules/academic-periods/services/period-lifecycle.service.ts#L99) |
+| 429  | ThrottlerException: Too Many Requests                                                             | Se supera el límite de peticiones                                                                                                                                                                                                                 |
 
 ## Postcondiciones
 
@@ -145,8 +146,8 @@ Mismos códigos.
 
 ## Trazabilidad
 
-| Comportamiento       | Archivo                                                                                                                  | Clase o función | Evidencia           |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------ | --------------- | ------------------- |
-| Validación de estado | [`period-lifecycle.service.ts:130`](../../../app/src/modules/academic-periods/services/period-lifecycle.service.ts#L130) | `transition`    | 409                 |
-| Reapertura           | [`period-lifecycle.service.ts:102`](../../../app/src/modules/academic-periods/services/period-lifecycle.service.ts#L102) | `reopen`        | fecha futura        |
-| Evento de cierre     | [`period-lifecycle.service.ts:86`](../../../app/src/modules/academic-periods/services/period-lifecycle.service.ts#L86)   | `close`         | tras la transacción |
+| Comportamiento       | Archivo                                                                                                                  | Clase o función    | Evidencia           |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------ | ------------------- |
+| Validación de estado | [`period-lifecycle.service.ts:130`](../../../app/src/modules/academic-periods/services/period-lifecycle.service.ts#L130) | `assertTransition` | 409                 |
+| Reapertura           | [`period-lifecycle.service.ts:102`](../../../app/src/modules/academic-periods/services/period-lifecycle.service.ts#L102) | `reopen`           | fecha futura        |
+| Evento de cierre     | [`period-lifecycle.service.ts:86`](../../../app/src/modules/academic-periods/services/period-lifecycle.service.ts#L86)   | `close`            | tras la transacción |

@@ -26,10 +26,8 @@ import {
   RecordingEventPublisher,
 } from '../../../../test/support/recording-ports.js';
 import { operatorOf } from '../../../../test/support/users.js';
-import { PureGradeCalculator } from '../rules/grade-calculator.js';
-import { TrackingContextService } from './tracking-context.service.js';
-import { TrackingMetricsService } from './tracking-metrics.service.js';
-import { TrackingRecordsService } from './tracking-records.service.js';
+import type { TrackingMetricsService } from './tracking-metrics.service.js';
+import { buildTrackingServices } from '../../../../test/support/tracking-services.js';
 
 const now = new Date('2026-08-01T12:00:00Z');
 
@@ -129,26 +127,22 @@ describe('TrackingMetricsService', () => {
       toPeriodId: null,
     });
 
-    const context = new TrackingContextService(
+    const services = buildTrackingServices({
       trackingDao,
       effectiveModels,
-      {
+      gradingModels: {
         findVersion: async () => ({ model, version: currentVersion }),
-      } as never,
-      { findOne: async () => period } as never,
-      { canWriteGrades: async () => true } as never,
-      { evaluateAcademicRisk: vi.fn() },
-      { assertStudentAccess: vi.fn() } as never,
+      },
+      periods: { findOne: async () => period },
+      periodIes: { canWriteGrades: async () => true },
+      riskEvaluator: { evaluateAcademicRisk: vi.fn() },
+      scope: { assertStudentAccess: vi.fn() },
       transactions,
       events,
-    );
-    const records = new TrackingRecordsService(trackingDao, context, audit);
-    service = new TrackingMetricsService(
-      trackingDao,
-      new PureGradeCalculator(),
-      context,
       audit,
-    );
+    });
+    const records = services.records;
+    service = services.metrics;
 
     const created = await records.create(
       { beneficiaryId: 'ben-1', periodId: 'period-1' },

@@ -33,6 +33,7 @@ import {
   type PeriodIesKey,
 } from '../dao/period-ies-config.dao.js';
 import { getEffectiveDeadline } from '../rules/effective-deadline.js';
+import { assertNoPendingTracking } from '../rules/pending-tracking.js';
 import { AcademicPeriodsService } from './academic-periods.service.js';
 
 const AUDIT_ENTITY = 'period_ies_configs';
@@ -122,6 +123,7 @@ export class PeriodIesService {
    * Approves a pending closure request. The period row is locked first, as
    * the wellbeing writes do: an approval waits for the writes in progress,
    * even when the configuration of the IES did not exist when they started.
+   * Every active student must have the tracking record closed.
    */
   async approveClosure(
     key: PeriodIesKey,
@@ -138,6 +140,9 @@ export class PeriodIesService {
       }
       assertNotClosedForIes(config);
       assertPendingClosureRequest(config);
+      assertNoPendingTracking(
+        await this.periodDao.countPendingTracking(key, tx),
+      );
 
       return this.save(
         key,

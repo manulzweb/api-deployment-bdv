@@ -34,7 +34,6 @@
     "estado",
     "excepcion",
     "exportacion",
-    "fflate",
     "FISICA",
     "gitleaks",
     "hashtextextended",
@@ -80,7 +79,12 @@
     "zadd",
     "zcard",
     "zrange",
-    "zremrangebyscore"
+    "zremrangebyscore",
+    "cloudflare",
+    "hcaptcha",
+    "bullmq",
+    "unstub",
+    "flushall"
   ],
   "import": ["@cspell/dict-es-es/cspell-ext.json"],
   "ignorePaths": ["src/generated/**"]

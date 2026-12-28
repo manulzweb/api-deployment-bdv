@@ -3,24 +3,27 @@
 > Rama `feature/mvp-pendientes` · commit `1fb824f59b169f6f4a853d5e63c681632dc1bb45`.
 > Documento generado a partir de la revisión del código.
 
-132 rutas de controladores. Todas llevan el prefijo `/api/v1` salvo `/health`. Las rutas nativas de better-auth (`/api/auth/*`) no son de controladores: ver [authentication.md](authentication.md).
+139 rutas de controladores. Todas llevan el prefijo `/api/v1` salvo `/health`. Las rutas nativas de better-auth (`/api/auth/*`) no son de controladores: ver [authentication.md](authentication.md).
 
 ## Identidad y acceso
 
-| Método | Endpoint                       | Descripción            | Autenticación    | Permiso · Roles               | Documentación                                                                         |
-| ------ | ------------------------------ | ---------------------- | ---------------- | ----------------------------- | ------------------------------------------------------------------------------------- |
-| POST   | `/api/v1/auth/login`           | Iniciar sesión         | Pública          | público · cualquiera          | [ver](../features/identity-access/session-authentication.md#post-apiv1authlogin)      |
-| POST   | `/api/v1/auth/refresh`         | Emitir JWT             | Cookie de sesión | público · cualquiera          | [ver](../features/identity-access/session-authentication.md#post-apiv1authrefresh)    |
-| POST   | `/api/v1/auth/logout`          | Cerrar sesión          | Cookie de sesión | público · cualquiera          | [ver](../features/identity-access/session-authentication.md#post-apiv1authlogout)     |
-| GET    | `/api/v1/auth/me`              | Usuario actual         | JWT + sesión     | cualquier autenticado · todos | [ver](../features/identity-access/access-control.md#get-apiv1authme)                  |
-| POST   | `/api/v1/auth/forgot-password` | Solicitar recuperación | Pública          | público · cualquiera          | [ver](../features/identity-access/password-recovery.md#post-apiv1authforgot-password) |
-| POST   | `/api/v1/auth/reset-password`  | Restablecer contraseña | Pública          | público · cualquiera          | [ver](../features/identity-access/password-recovery.md#post-apiv1authreset-password)  |
-| POST   | `/api/v1/users`                | Crear usuario          | JWT + sesión     | users:manage · ADMIN          | [ver](../features/identity-access/user-management.md#post-apiv1users)                 |
-| GET    | `/api/v1/users`                | Listar usuarios        | JWT + sesión     | users:manage · ADMIN          | [ver](../features/identity-access/user-management.md#get-apiv1users)                  |
-| GET    | `/api/v1/users/{id}`           | Consultar usuario      | JWT + sesión     | users:manage · ADMIN          | [ver](../features/identity-access/user-management.md#get-apiv1usersid)                |
-| PATCH  | `/api/v1/users/{id}`           | Actualizar usuario     | JWT + sesión     | users:manage · ADMIN          | [ver](../features/identity-access/user-management.md#patch-apiv1usersid)              |
-| PATCH  | `/api/v1/users/{id}/status`    | Cambiar estado         | JWT + sesión     | users:manage · ADMIN          | [ver](../features/identity-access/user-management.md#patch-apiv1usersidstatus)        |
-| GET    | `/api/v1/audit-entries`        | Consultar bitácora     | JWT + sesión     | audit-log:view · ADMIN        | [ver](../features/identity-access/audit-log.md#get-apiv1audit-entries)                |
+| Método | Endpoint                            | Descripción                | Autenticación    | Permiso · Roles               | Documentación                                                                         |
+| ------ | ----------------------------------- | -------------------------- | ---------------- | ----------------------------- | ------------------------------------------------------------------------------------- |
+| POST   | `/api/v1/auth/login`                | Iniciar sesión             | Pública          | público · cualquiera          | [ver](../features/identity-access/session-authentication.md#post-apiv1authlogin)      |
+| POST   | `/api/v1/auth/refresh`              | Emitir JWT                 | Cookie de sesión | público · cualquiera          | [ver](../features/identity-access/session-authentication.md#post-apiv1authrefresh)    |
+| POST   | `/api/v1/auth/logout`               | Cerrar sesión              | Cookie de sesión | público · cualquiera          | [ver](../features/identity-access/session-authentication.md#post-apiv1authlogout)     |
+| GET    | `/api/v1/auth/me`                   | Usuario actual             | JWT + sesión     | cualquier autenticado · todos | [ver](../features/identity-access/access-control.md#get-apiv1authme)                  |
+| GET    | `/api/v1/auth/sessions`             | Listar mis sesiones        | JWT + sesión     | cualquier autenticado · todos | [ver](../features/identity-access/session-authentication.md#sesiones-propias)         |
+| POST   | `/api/v1/auth/sessions/{id}/revoke` | Cerrar una de mis sesiones | JWT + sesión     | cualquier autenticado · todos | [ver](../features/identity-access/session-authentication.md#sesiones-propias)         |
+| POST   | `/api/v1/auth/logout-others`        | Cerrar mis demás sesiones  | JWT + sesión     | cualquier autenticado · todos | [ver](../features/identity-access/session-authentication.md#sesiones-propias)         |
+| POST   | `/api/v1/auth/forgot-password`      | Solicitar recuperación     | Pública          | público · cualquiera          | [ver](../features/identity-access/password-recovery.md#post-apiv1authforgot-password) |
+| POST   | `/api/v1/auth/reset-password`       | Restablecer contraseña     | Pública          | público · cualquiera          | [ver](../features/identity-access/password-recovery.md#post-apiv1authreset-password)  |
+| POST   | `/api/v1/users`                     | Crear usuario              | JWT + sesión     | users:manage · ADMIN          | [ver](../features/identity-access/user-management.md#post-apiv1users)                 |
+| GET    | `/api/v1/users`                     | Listar usuarios            | JWT + sesión     | users:manage · ADMIN          | [ver](../features/identity-access/user-management.md#get-apiv1users)                  |
+| GET    | `/api/v1/users/{id}`                | Consultar usuario          | JWT + sesión     | users:manage · ADMIN          | [ver](../features/identity-access/user-management.md#get-apiv1usersid)                |
+| PATCH  | `/api/v1/users/{id}`                | Actualizar usuario         | JWT + sesión     | users:manage · ADMIN          | [ver](../features/identity-access/user-management.md#patch-apiv1usersid)              |
+| PATCH  | `/api/v1/users/{id}/status`         | Cambiar estado             | JWT + sesión     | users:manage · ADMIN          | [ver](../features/identity-access/user-management.md#patch-apiv1usersidstatus)        |
+| GET    | `/api/v1/audit-entries`             | Consultar bitácora         | JWT + sesión     | audit-log:view · ADMIN        | [ver](../features/identity-access/audit-log.md#get-apiv1audit-entries)                |
 
 ## Instituciones, programas y periodos
 

@@ -200,6 +200,11 @@ describe('Alerts of missing records (integration)', () => {
     actions = app.get(AlertActionsService);
   }, 300_000);
 
+  async function runSweep(now?: Date) {
+    await sweep.detect(now);
+    await sweep.announce();
+  }
+
   afterAll(async () => {
     await app?.close();
     await db?.end();
@@ -209,20 +214,20 @@ describe('Alerts of missing records (integration)', () => {
   it('reminds the student once when the window opens and once before it closes', async () => {
     const send = vi.spyOn(app.get(MailService), 'sendSelfReportReminderEmail');
 
-    await sweep.sweep(new Date('2027-03-10T12:00:00Z'));
-    await sweep.sweep(new Date('2027-03-11T12:00:00Z'));
+    await runSweep(new Date('2027-03-10T12:00:00Z'));
+    await runSweep(new Date('2027-03-11T12:00:00Z'));
     expect(send).toHaveBeenCalledTimes(1);
 
-    await sweep.sweep(new Date('2027-03-30T12:00:00Z'));
-    await sweep.sweep(new Date('2027-03-31T12:00:00Z'));
+    await runSweep(new Date('2027-03-30T12:00:00Z'));
+    await runSweep(new Date('2027-03-31T12:00:00Z'));
     expect(send).toHaveBeenCalledTimes(2);
   });
 
   it('opens one alert per cause across sweeps and marks it notified without SMTP', async () => {
     const now = new Date('2027-07-01T12:00:00Z');
 
-    await sweep.sweep(now);
-    await sweep.sweep(now);
+    await runSweep(now);
+    await runSweep(now);
 
     for (const type of ['CUTOFF_MISSING', 'SELF_REPORT_MISSING']) {
       const rows = await alerts(type);
@@ -283,7 +288,7 @@ describe('Alerts of missing records (integration)', () => {
          closing_reason = 'Contacted.' WHERE alert_type = 'SELF_REPORT_MISSING'`,
     );
 
-    await sweep.sweep(new Date('2027-07-02T12:00:00Z'));
+    await runSweep(new Date('2027-07-02T12:00:00Z'));
 
     expect((await alerts('CUTOFF_MISSING'))[0]).toMatchObject({
       status: 'CLOSED',
@@ -295,9 +300,8 @@ describe('Alerts of missing records (integration)', () => {
   it('asks only ACTIVE students for self-reports and closes the alert of one who stops being active', async () => {
     const setStatus = (status: string) =>
       db.query(
-        `UPDATE ${SCHEMA_A}.beneficiaries SET status = $1,
-           status_cause = CASE WHEN $1 = 'SUSPENDED' THEN 'SUSPENSION' END`,
-        [status],
+        `UPDATE ${SCHEMA_A}.beneficiaries SET status = $1, status_cause = $2`,
+        [status, status === 'SUSPENDED' ? 'SUSPENSION' : null],
       );
     const open = async (type: string) =>
       (await alerts(type)).filter((alert) => alert.status === 'OPEN');
@@ -312,12 +316,12 @@ describe('Alerts of missing records (integration)', () => {
     await fixture.query(`DELETE FROM ${SCHEMA_A}.cutoff_grades`);
     await fixture.query('RESET session_replication_role');
     fixture.release();
-    await sweep.sweep(now);
+    await runSweep(now);
     expect(await open('SELF_REPORT_MISSING')).toHaveLength(1);
 
     await setStatus('SUSPENDED');
-    await sweep.sweep(now);
-    await sweep.sweep(now);
+    await runSweep(now);
+    await runSweep(now);
 
     expect(await open('SELF_REPORT_MISSING')).toEqual([]);
     expect((await alerts('SELF_REPORT_MISSING'))[0]?.closing_reason).toBe(

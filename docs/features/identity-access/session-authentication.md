@@ -93,6 +93,32 @@ Content-Type: application/json
 
 - Cookie de sesión. Sin cuerpo. Respuestas: 204 (con `Set-Cookie` que borra la sesión), 429.
 
+### Sesiones propias
+
+Bearer obligatorio, sin permiso especial; los `POST` exigen `X-CSRF-Token`. Cada usuario solo alcanza las suyas ([`SessionsService`](../../../app/src/modules/sessions/sessions.service.ts)).
+
+| Ruta                                     | Respuesta                                                                                                                       |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/auth/sessions`              | 200 paginado: `id`, `ipAddress`, `userAgent`, `createdAt`, `expiresAt` y `current` (la sesión de esta petición). Nunca el token |
+| `POST /api/v1/auth/sessions/{id}/revoke` | 204; 404 si no existe o es de otra persona                                                                                      |
+| `POST /api/v1/auth/logout-others`        | 200 con `closedCount`; la sesión actual sigue abierta                                                                           |
+
+El JWT de una sesión cerrada deja de servir de inmediato. Cada cierre queda en la bitácora; si la bitácora falla, la sesión se cierra igual y se registra el error. Para salir de la sesión actual se usa `logout`, que además borra la cookie.
+
+### Captcha
+
+> **Desactivado por ahora.** El código está comentado en [`auth.config.ts`](../../../app/src/modules/auth/config/auth.config.ts): `CAPTCHA_SECRET_KEY` no tiene efecto. Lo que sigue describe cómo funciona al reactivarlo.
+
+Apagado mientras no exista `CAPTCHA_SECRET_KEY`. Al encenderlo, `login` y `forgot-password`, y sus equivalentes en `/api/auth/*`, exigen la cabecera `X-Captcha-Response` con la respuesta del widget. Usa el plugin `captcha` de better-auth; como ese plugin solo actúa en `/api/auth/*`, [`CaptchaVerifier`](../../../app/src/modules/auth/services/captcha-verifier.service.ts) lo aplica a las rutas de `/api/v1`.
+
+| Status | `code`                | Qué hacer en el frontend                                                               |
+| ------ | --------------------- | -------------------------------------------------------------------------------------- |
+| 400    | `MISSING_RESPONSE`    | Falta la cabecera                                                                      |
+| 403    | `VERIFICATION_FAILED` | Reiniciar el widget y pedirlo de nuevo                                                 |
+| 503    | `CAPTCHA_UNAVAILABLE` | El servidor no llega al proveedor; reintentar más tarde. En `/api/auth/*` responde 500 |
+
+Cada respuesta sirve una vez: tras un login fallido hay que reiniciar el widget. El servidor necesita salida a Internet hacia el proveedor; sin ella nadie puede iniciar sesión hasta quitar la clave y reiniciar la API.
+
 ### Rutas nativas de better-auth (`/api/auth/*`)
 
 No figuran en `docs/openapi.json`, quedan fuera del límite de Nest y de CSRF, y son accesibles para el cliente: entre otras `sign-in/email`, `sign-out`, `token`, `jwks`, `get-session`, `list-sessions`, `revoke-sessions`, `update-user`, `change-password`, `request-password-reset`, `reset-password`. `/api/auth/reference` solo existe fuera de producción. El propio rate limit de better-auth solo se activa en producción (valor por defecto de la librería).
@@ -115,7 +141,7 @@ No figuran en `docs/openapi.json`, quedan fuera del límite de Nest y de CSRF, y
 - Abuso: **no hay bloqueo por intentos fallidos ni límite específico en `/api/v1/auth/login`**; la llamada `auth.api.signInEmail` no pasa por el rate limit de better-auth (F-IAM-004).
 - `auth.api.*` no recibe `request`, así que better-auth no comprueba el `Origin`; las rutas también están exentas de CSRF (F-IAM-012).
 - La respuesta de login incluye el token de sesión en el cuerpo (F-IAM-011).
-- Auditoría: login, refresh y logout **no** se registran en la bitácora.
+- Auditoría: login, refresh y logout **no** se registran en la bitácora; cerrar otras sesiones, sí.
 
 ## Persistencia
 
@@ -124,7 +150,8 @@ Tablas `user`, `account`, `session`, `jwks` ([`schema.prisma`](../../../app/pris
 ## Pruebas
 
 - Existentes: [`auth.controller.spec.ts`](../../../app/src/modules/auth/controllers/auth.controller.spec.ts) (login, validación, refresh, me, logout), [`auth.integration.spec.ts`](../../../app/src/modules/auth/auth.integration.spec.ts), [`auth.config.spec.ts`](../../../app/src/modules/auth/config/auth.config.spec.ts), [`app.e2e-spec.ts`](../../../app/test/app.e2e-spec.ts) (prefijo y CSRF), [`users.e2e-spec.ts`](../../../app/test/users.e2e-spec.ts#L291) (cuenta inactiva).
-- No cubierto: fuerza bruta, rutas nativas `/api/auth/*`, atributos de la cookie en producción, sesión vencida.
+- [`sessions.e2e-spec.ts`](../../../app/test/sessions.e2e-spec.ts) y [`captcha.e2e-spec.ts`](../../../app/test/captcha.e2e-spec.ts) (con un proveedor simulado).
+- No cubierto: fuerza bruta, otras rutas nativas `/api/auth/*`, atributos de la cookie en producción, sesión vencida.
 - Recomendado: pruebas de límite por IP y correo en login y de bloqueo de rutas nativas.
 
 ## Trazabilidad

@@ -28,8 +28,8 @@ Existen las vistas `public.v_*` (no se comprueba, F-MON-006).
 
 1. JWT ([`dashboard.controller.ts:24`](../../../app/src/modules/dashboard/dashboard.controller.ts#L24)).
 2. Query estricta.
-3. Calcula el alcance: operador su IES; estudiante él mismo; global sin filtro o la IES pedida ([`dashboard.service.ts:33`](../../../app/src/modules/dashboard/dashboard.service.ts#L33)).
-4. Ejecuta 7 consultas agregadas en paralelo ([`dashboard.service.ts:64`](../../../app/src/modules/dashboard/dashboard.service.ts#L64)).
+3. Calcula el alcance: operador su IES; estudiante él mismo; global sin filtro o la IES pedida ([`dashboard.service.ts:43`](../../../app/src/modules/dashboard/dashboard.service.ts#L43)).
+4. Ejecuta 7 consultas agregadas en paralelo ([`prisma-dashboard.dao.ts:51`](../../../app/src/modules/dashboard/dao/prisma-dashboard.dao.ts#L51)).
 5. Convierte conteos, calcula `completionPct` (1 decimal) y `withoutData`; valida la salida con Zod.
 
 ## Flujos alternativos
@@ -46,7 +46,7 @@ Comunes a todos los endpoints de este documento ([`app.setup.ts:47`](../../../ap
 | 401  | Sin JWT válido, sesión o usuario inexistente                      | formato por defecto de Nest | [`auth.module.ts:54`](../../../app/src/modules/auth/auth.module.ts#L54)                  |
 | 400  | Zod rechaza parámetro, query o cuerpo (objetos estrictos)         | formato por defecto de Nest | [`app.setup.ts:55`](../../../app/src/app.setup.ts#L55)                                   |
 | 429  | Más de 100 peticiones por segundo por usuario o IP                | formato del throttler       | [`throttle.ts:8`](../../../app/src/config/throttle.ts#L8)                                |
-| 404  | IES ajena (operador o estudiante), o estudiante que envía `iesId` | `Not Found`                 | [`dashboard.service.ts:34`](../../../app/src/modules/dashboard/dashboard.service.ts#L34) |
+| 404  | IES ajena (operador o estudiante), o estudiante que envía `iesId` | `Not Found`                 | [`dashboard.service.ts:44`](../../../app/src/modules/dashboard/dashboard.service.ts#L44) |
 
 ## Postcondiciones
 
@@ -96,10 +96,10 @@ Headers: `Authorization: Bearer <access-token>`.
 
 ## Reglas de negocio
 
-| ID         | Regla                                                                                                          | Código                                                                                   |
-| ---------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| BR-MON-049 | El alcance del usuario acota los datos: operador a su IES, estudiante a sí mismo; pedir otra IES responde 404. | [`dashboard.service.ts:33`](../../../app/src/modules/dashboard/dashboard.service.ts#L33) |
-| BR-MON-050 | Los agregados de riesgo usan una fila vigente por estudiante y dimensión.                                      | [`dashboard.service.ts:53`](../../../app/src/modules/dashboard/dashboard.service.ts#L53) |
+| ID         | Regla                                                                                                          | Código                                                                                             |
+| ---------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| BR-MON-049 | El alcance del usuario acota los datos: operador a su IES, estudiante a sí mismo; pedir otra IES responde 404. | [`dashboard.service.ts:43`](../../../app/src/modules/dashboard/dashboard.service.ts#L43)           |
+| BR-MON-050 | Los agregados de riesgo usan una fila vigente por estudiante y dimensión.                                      | [`prisma-dashboard.dao.ts:32`](../../../app/src/modules/dashboard/dao/prisma-dashboard.dao.ts#L32) |
 
 ## Componentes involucrados
 
@@ -121,7 +121,7 @@ No cubierto: ninguna prueba HTTP, alcance de estudiante, IES ajena, base sin vis
 
 ## Trazabilidad
 
-| Comportamiento | Archivo                                                                                  | Clase o función | Evidencia              |
-| -------------- | ---------------------------------------------------------------------------------------- | --------------- | ---------------------- |
-| Alcance        | [`dashboard.service.ts:33`](../../../app/src/modules/dashboard/dashboard.service.ts#L33) | `analytics`     | integración (operador) |
-| Riesgo vigente | [`dashboard.service.ts:53`](../../../app/src/modules/dashboard/dashboard.service.ts#L53) | `latestRisk`    | DISTINCT ON            |
+| Comportamiento | Archivo                                                                                            | Clase o función | Evidencia              |
+| -------------- | -------------------------------------------------------------------------------------------------- | --------------- | ---------------------- |
+| Alcance        | [`dashboard.service.ts:43`](../../../app/src/modules/dashboard/dashboard.service.ts#L43)           | `analytics`     | integración (operador) |
+| Riesgo vigente | [`prisma-dashboard.dao.ts:32`](../../../app/src/modules/dashboard/dao/prisma-dashboard.dao.ts#L32) | `latestRisk`    | DISTINCT ON            |

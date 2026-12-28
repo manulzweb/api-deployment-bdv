@@ -101,6 +101,69 @@ services:
     networks:
       - backend
 
+  # Background jobs: risk, reports, alerts. It takes them from redis-security.
+  worker:
+    init: true
+    build:
+      context: ./app
+      dockerfile: Dockerfile
+      target: dev
+    volumes:
+      - report_data:${REPORT_STORAGE_DIR:-/app/report-files}
+    develop:
+      watch:
+        - action: sync
+          path: ./app/src
+          target: /app/src
+          ignore:
+            - generated/
+        - action: rebuild
+          path: ./app/package-lock.json
+    command:
+      - sh
+      - -ec
+      - |
+        DATABASE_URL=$$(node -e '
+          const env = process.env;
+          const url = new URL("postgresql://db");
+          url.port = env.POSTGRES_PORT;
+          url.username = encodeURIComponent(env.DB_APP_USER);
+          url.password = encodeURIComponent(env.DB_APP_PASSWORD);
+          url.pathname = encodeURIComponent(env.POSTGRES_DB);
+          console.log(url.href);
+        ')
+        export DATABASE_URL
+        exec npm run start:worker
+    depends_on:
+      # The API applies the migrations and creates the role, on its start.
+      api:
+        condition: service_started
+      redis-security:
+        condition: service_healthy
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      NODE_OPTIONS: --max-old-space-size=${NODE_HEAP_MB:-768}
+      REPORT_STORAGE_DIR: ${REPORT_STORAGE_DIR:-/app/report-files}
+      POSTGRES_PORT: ${POSTGRES_INTERNAL_PORT:?}
+      POSTGRES_DB: ${API_POSTGRES_DB:-${POSTGRES_DB:?}}
+      DB_APP_USER: ${DB_APP_USER:-bdv_app}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:-bdv_app_dev_password}
+      REDIS_SECURITY_URL: redis://bdv:${REDIS_PASSWORD:?}@redis-security:6379
+      FRONTEND_URL: ${FRONTEND_URL:?}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: ${APP_MEM_LIMIT:-1G}
+    networks:
+      - backend
+
   # Creates the schema of an IES registered while the stack runs (ADR-004: the
   # API never runs DDL).
   tenant-migrator:

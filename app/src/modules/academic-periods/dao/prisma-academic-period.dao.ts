@@ -6,7 +6,7 @@ import type { Transaction } from '../../../common/ports/transaction-runner.js';
 import { PrismaService } from '../../../database/prisma.service.js';
 import { transactionClient } from '../../../database/transaction-client.js';
 import { conflictOnDuplicate } from '../../../database/unique-conflict.js';
-import type { Prisma } from '../../../generated/prisma/client.js';
+import { Prisma } from '../../../generated/prisma/client.js';
 import type { AcademicPeriod, DateWindow } from '../academic-periods.types.js';
 import {
   AcademicPeriodDao,
@@ -127,17 +127,43 @@ export class PrismaAcademicPeriodDao extends AcademicPeriodDao {
   }
 
   async answeredSelfReportWindows(periodId: string, tx: Transaction) {
-    const client = transactionClient(this.prisma, tx);
-    // The view only exists once some IES has its schema.
-    const [view] = await client.$queryRaw<
-      { exists: boolean }[]
-    >`SELECT to_regclass('public.v_self_reports') IS NOT NULL AS exists`;
-    if (!view?.exists) return [];
-    const rows = await client.$queryRaw<
+    if (!(await this.viewExists('v_self_reports', tx))) return [];
+    const rows = await transactionClient(this.prisma, tx).$queryRaw<
       { name: string }[]
     >`SELECT DISTINCT window_name AS name FROM public.v_self_reports
       WHERE period_id = ${periodId}`;
     return rows.map(({ name }) => name);
+  }
+
+  async countPendingTracking(
+    { periodId, iesId }: { periodId: string; iesId?: string },
+    tx: Transaction,
+  ): Promise<number> {
+    if (!(await this.viewExists('v_tracking_records', tx))) return 0;
+    const inScope = iesId
+      ? Prisma.sql`t.ies_id = ${iesId}`
+      : Prisma.sql`NOT EXISTS (
+          SELECT 1 FROM public.period_ies_configs c
+           WHERE c.period_id = t.period_id AND c.ies_id = t.ies_id AND c.closed)`;
+    const [row] = await transactionClient(this.prisma, tx).$queryRaw<
+      { pending: number }[]
+    >`SELECT COUNT(*)::int AS pending
+         FROM public.v_tracking_records t
+         JOIN public.v_beneficiaries b
+           ON b.id = t.beneficiary_id AND b.ies_id = t.ies_id
+        WHERE t.period_id = ${periodId}
+          AND t.status::text <> 'CLOSED'
+          AND b.status::text = 'ACTIVE'
+          AND ${inScope}`;
+    return row?.pending ?? 0;
+  }
+
+  /** The consolidated views only exist once some IES has its schema. */
+  private async viewExists(name: string, tx: Transaction): Promise<boolean> {
+    const [view] = await transactionClient(this.prisma, tx).$queryRaw<
+      { exists: boolean }[]
+    >`SELECT to_regclass(${`public.${name}`}) IS NOT NULL AS exists`;
+    return view?.exists === true;
   }
 
   async update(

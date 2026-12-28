@@ -8,6 +8,7 @@ import { AuditLogger } from '../../../common/ports/audit-logger.js';
 import { EventSubscriber } from '../../../common/ports/event-subscriber.js';
 import { TenantTransactionRunner } from '../../../common/ports/tenant-transaction-runner.js';
 import { describeError } from '../../../common/utils/error-details.js';
+import { splitIntoBatches } from '../../../common/utils/split-into-batches.js';
 import { AuditAction } from '../../../generated/prisma/enums.js';
 import {
   ACADEMIC_PERIOD_OPENED_EVENT,
@@ -164,12 +165,4 @@ export class TrackingEventsListener implements OnModuleInit, OnModuleDestroy {
       return created.length;
     });
   }
-}
-
-function splitIntoBatches<T>(items: readonly T[], size: number): T[][] {
-  const batches: T[][] = [];
-  for (let i = 0; i < items.length; i += size) {
-    batches.push(items.slice(i, i + size));
-  }
-  return batches;
 }

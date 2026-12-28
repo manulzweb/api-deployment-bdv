@@ -50,6 +50,12 @@ export interface SelfReportQuestion {
   options: SelfReportOption[];
 }
 
+/** The points of one option. */
+export interface OptionScore {
+  optionId: string;
+  score: number;
+}
+
 /** A trend and the lowest average that gets it. */
 export interface TrendBand {
   trend: SelfReportTrend;

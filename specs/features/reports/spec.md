@@ -120,15 +120,15 @@ PENDING ──worker lo toma──▶ RUNNING ──▶ READY ──descarga─�
 
 ## Segundo plano
 
-- **Deuda técnica (no implementado):** cola `report-exports` en **BullMQ** sobre el Redis que ya define `docker-compose.yml` (`REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`). El trabajo solo lleva el id de la exportación; los filtros y el usuario se leen de la base.
-- **Vigente hoy:** `ReportExportWorker`, un worker propio que sondea PostgreSQL cada 5 s y reclama las exportaciones con arrendamiento. **Deuda técnica:** concurrencia configurable con `REPORT_WORKER_CONCURRENCY`; se puede separar después sin cambiar el contrato.
-- Reintentos: `REPORT_JOB_ATTEMPTS` con espera exponencial. Al agotarlos, `FAILED`, y el archivo parcial se borra.
+- **Cola:** `reports` en **BullMQ**, sobre `redis-security`. El trabajo solo lleva el id de la exportación; los filtros y el usuario se leen de la base.
+- **Worker:** proceso aparte de la API (`src/worker.ts`), con un reporte a la vez. Si Redis no tiene una exportación pendiente, el mantenimiento la encola de nuevo cada minuto.
+- Reintentos: 3 (`REPORT_MAX_ATTEMPTS`) con espera exponencial. Al agotarlos, `FAILED`, y el archivo parcial se borra.
 - **Antes de generar**, el worker vuelve a leer al usuario de la base: si ya no está `ACTIVE`, perdió el permiso `export` o cambió su IES, la exportación pasa a `FAILED` sin generar nada.
 - **Archivo (vigente):** el libro se escribe en una carpeta privada del servidor (`REPORT_STORAGE_DIR`, por defecto `report-files`; volumen `report_data` en Docker), detrás del puerto `ReportFileStorage` (`LocalReportFileStorage`). Se escribe a un archivo temporal y se renombra al terminar; el nombre es el id de la exportación (nunca datos personales) y no se sirve estáticamente. Los datos de los estudiantes no quedan en PostgreSQL ni en sus respaldos. Si la escritura falla no queda `READY`; si falla el cambio de estado, se borra el archivo. Con varias réplicas el volumen debe ser compartido; si no, el archivo solo está en la réplica que lo generó.
 - **Entrega:** la descarga hace stream desde disco y, cuando la respuesta termina (evento `finish`), borra el archivo y marca la exportación `DELIVERED`. Si la conexión se corta antes, el archivo se conserva hasta la caducidad. Una segunda descarga responde `410`.
 - **Caducidad:** el archivo vive 24 h (`REPORT_FILE_TTL_HOURS`). El worker borra del disco los vencidos, marca `EXPIRED` y, al arrancar y cada hora, barre los archivos huérfanos (sin exportación `READY`, con más de 20 minutos). Un error de borrado se registra sin datos personales y no detiene al worker.
 - **Aviso:** al terminar, un correo a quien la pidió con un enlace a la plataforma (`FRONTEND_URL` + la ruta que defina el frontend), nunca el archivo adjunto ni un enlace público. Si falla, otro correo avisa que no se pudo generar. Un error al enviar el correo se registra con `Logger` y no cambia el estado de la exportación.
-- **Exportaciones a medias:** hoy, si la API se reinicia, otro worker retoma la exportación cuando vence el arrendamiento de 15 min. Con BullMQ (deuda técnica) se recuperarían los trabajos detenidos y los vuelve a ejecutar.
+- **Exportaciones a medias:** si el worker se cae, la exportación se encola de nuevo cuando vence su arrendamiento de 15 min.
 
 ## Formato institucional (§9.5)
 
