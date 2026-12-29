@@ -1,30 +1,19 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { DBTransactionAdapter, Where } from 'better-auth';
+import type { Where } from 'better-auth';
 import type { Page } from '../../../common/dto/page.js';
 import type { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
 import { Role, UserStatus } from '../../../common/enums/index.js';
 import type { Transaction } from '../../../common/ports/transaction-runner.js';
+import { PrismaService } from '../../../database/prisma.service.js';
+import { transactionClient } from '../../../database/transaction-client.js';
 import { toPage } from '../../../common/utils/to-page.js';
 import type { BetterAuth } from '../../auth/config/better-auth.config.js';
 import { BETTER_AUTH } from '../../auth/constants/auth.tokens.js';
 import type { User } from '../users.types.js';
 import { UsersDao, type NewUser, type UserFilter } from './users.dao.js';
 
-/** What the DAO uses of a better-auth adapter, plain or in a transaction. */
-type UserTables = Pick<
-  DBTransactionAdapter,
-  'findOne' | 'update' | 'count' | 'deleteMany'
->;
-
-const USER_MODEL = 'user';
-const SESSION_MODEL = 'session';
-const ACTIVE_ADMINS: Where[] = [
-  { field: 'role', value: Role.ADMIN },
-  { field: 'status', value: UserStatus.ACTIVE },
-];
-
 /** `user` row with the extra fields defined in better-auth.config.ts. */
-interface UserRow {
+export interface UserRow {
   id: string;
   email: string;
   name: string;
@@ -37,13 +26,17 @@ interface UserRow {
 }
 
 /**
- * DATA LAYER: reads and writes the `user` table through the better-auth
- * adapter, so it works the same with pg, Prisma or the in-memory adapter.
+ * DATA LAYER: creates and searches the accounts through better-auth. The
+ * changes of an account go through Prisma instead, because better-auth opens
+ * its transactions on its own pool and the audit entry could not join them.
  * It never touches the `account` table: passwords are not visible here.
  */
 @Injectable()
 export class BetterAuthUsersDao extends UsersDao {
-  constructor(@Inject(BETTER_AUTH) private readonly auth: BetterAuth) {
+  constructor(
+    @Inject(BETTER_AUTH) protected readonly auth: BetterAuth,
+    private readonly prisma: PrismaService,
+  ) {
     super();
   }
 
@@ -57,11 +50,8 @@ export class BetterAuthUsersDao extends UsersDao {
   }
 
   async findById(id: string, tx?: Transaction): Promise<User | null> {
-    const row = await (
-      await this.db(tx)
-    ).findOne<UserRow>({
-      model: USER_MODEL,
-      where: [{ field: 'id', value: id }],
+    const row = await transactionClient(this.prisma, tx).user.findUnique({
+      where: { id },
     });
     return row ? toUser(row) : null;
   }
@@ -102,57 +92,43 @@ export class BetterAuthUsersDao extends UsersDao {
     changes: Partial<Omit<NewUser, 'email' | 'studentId'>>,
     tx?: Transaction,
   ): Promise<User> {
-    const row = await (
-      await this.db(tx)
-    ).update<UserRow>({
-      model: USER_MODEL,
-      where: [{ field: 'id', value: id }],
-      update: changes,
+    const row = await transactionClient(this.prisma, tx).user.update({
+      where: { id },
+      data: changes,
     });
-    if (!row) throw new Error(`User "${id}" vanished during the update.`);
     return toUser(row);
   }
 
-  async countActiveAdmins(
-    excludedId: string,
-    tx?: Transaction,
-  ): Promise<number> {
-    return (await this.db(tx)).count({
-      model: USER_MODEL,
-      where: [
-        ...ACTIVE_ADMINS,
-        { field: 'id', operator: 'ne', value: excludedId },
-      ],
+  countActiveAdmins(excludedId: string, tx?: Transaction): Promise<number> {
+    return transactionClient(this.prisma, tx).user.count({
+      where: {
+        role: Role.ADMIN,
+        status: UserStatus.ACTIVE,
+        id: { not: excludedId },
+      },
     });
   }
 
   async revokeSessions(userId: string, tx?: Transaction): Promise<void> {
-    await (
-      await this.db(tx)
-    ).deleteMany({
-      model: SESSION_MODEL,
-      where: [{ field: 'userId', value: userId }],
+    await transactionClient(this.prisma, tx).session.deleteMany({
+      where: { userId },
     });
   }
 
-  async withAdminsLocked<T>(work: (tx: Transaction) => Promise<T>): Promise<T> {
-    const { adapter } = await this.auth.$context;
-    return adapter.transaction(async (trx) => {
-      // The adapter has no SELECT ... FOR UPDATE: rewriting the status with
-      // its own value takes the same row locks (and refreshes updatedAt).
-      await trx.updateMany({
-        model: USER_MODEL,
-        where: ACTIVE_ADMINS,
-        update: { status: UserStatus.ACTIVE },
-      });
-      return work(trx);
+  withAdminsLocked<T>(
+    id: string,
+    work: (tx: Transaction) => Promise<T>,
+  ): Promise<T> {
+    return this.prisma.$transaction(async (tx) => {
+      // Always in the same order, so two changes never wait for each other.
+      await tx.$queryRaw`
+        SELECT id FROM public."user"
+         WHERE id = ${id}
+            OR (role = ${Role.ADMIN} AND status = ${UserStatus.ACTIVE})
+         ORDER BY id
+           FOR UPDATE`;
+      return work(tx);
     });
-  }
-
-  /** The transaction adapter given by withAdminsLocked, or the plain one. */
-  private async db(tx?: Transaction): Promise<UserTables> {
-    if (tx) return tx as UserTables;
-    return (await this.auth.$context).adapter;
   }
 }
 
@@ -200,7 +176,7 @@ function toWhere({
 }
 
 /** Edge of the system: the row is trusted to hold a known role and status. */
-function toUser(row: UserRow): User {
+export function toUser(row: UserRow): User {
   return {
     id: row.id,
     email: row.email,

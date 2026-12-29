@@ -1,8 +1,11 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { RecordingAuditLogger } from '../../../test/fakes/recording-ports.js';
 import { adminUser, operatorOf } from '../../../test/helpers/users.js';
+import type { AuthUser } from '../../common/decorators/index.js';
 import { IesStatus, Role, UserStatus } from '../../common/enums/index.js';
+import { AuditLogger } from '../../common/ports/audit-logger.js';
 import { IesService } from '../ies/ies.service.js';
 import { AccountInvitation } from './account-invitation.js';
 import { InMemoryUsersDao } from './dao/in-memory-users.dao.js';
@@ -15,12 +18,16 @@ describe('UsersService', () => {
   const invitation = { send: vi.fn() };
   let dao: InMemoryUsersDao;
   let service: UsersService;
+  let audit: RecordingAuditLogger;
 
   const createOperator = (email = 'op@example.com') =>
     service.create(
       { email, name: 'Operator', role: Role.IES_OPERATOR, iesId: 'ies-1' },
       adminUser,
     );
+  const by = (actor: AuthUser) => ({ actor, sourceIp: '10.0.0.1' });
+  const setStatus = (id: string, status: UserStatus, actor = adminUser) =>
+    service.changeStatus(id, { status, reason: 'Review' }, by(actor));
   const createAdmin = (email: string) =>
     service.create({ email, name: 'Admin', role: Role.ADMIN }, adminUser);
 
@@ -30,6 +37,7 @@ describe('UsersService', () => {
       .mockResolvedValue({ id: 'ies-1', status: IesStatus.ACTIVE });
     invitation.send.mockReset().mockResolvedValue(undefined);
     dao = new InMemoryUsersDao();
+    audit = new RecordingAuditLogger();
 
     const moduleRef = await Test.createTestingModule({
       providers: [
@@ -37,6 +45,7 @@ describe('UsersService', () => {
         { provide: UsersDao, useValue: dao },
         { provide: IesService, useValue: ies },
         { provide: AccountInvitation, useValue: invitation },
+        { provide: AuditLogger, useValue: audit },
       ],
     }).compile();
     service = moduleRef.get(UsersService);
@@ -115,7 +124,7 @@ describe('UsersService', () => {
       const updated = await service.update(
         operator.id,
         { role: Role.SUPERVISOR, reason: 'Promoted to supervisor' },
-        adminUser,
+        by(adminUser),
       );
       expect(updated).toMatchObject({ role: Role.SUPERVISOR, iesId: null });
     });
@@ -127,7 +136,7 @@ describe('UsersService', () => {
       await service.update(
         operator.id,
         { name: 'Renamed', reason: 'Typo' },
-        adminUser,
+        by(adminUser),
       );
 
       expect(update.mock.calls[0]?.[1].role).toBeUndefined();
@@ -142,7 +151,7 @@ describe('UsersService', () => {
       const updated = await service.update(
         operator.id,
         { iesId: 'ies-2', reason: 'Reassigned' },
-        adminUser,
+        by(adminUser),
       );
       expect(updated.iesId).toBe('ies-2');
     });
@@ -154,7 +163,7 @@ describe('UsersService', () => {
         service.update(
           self.id,
           { role: Role.SUPERVISOR, reason: 'Stepping down' },
-          { ...adminUser, id: self.id },
+          by({ ...adminUser, id: self.id }),
         ),
       ).rejects.toMatchObject({ status: 409 });
     });
@@ -165,7 +174,7 @@ describe('UsersService', () => {
         service.update(
           last.id,
           { role: Role.SUPERVISOR, reason: 'Demotion' },
-          adminUser,
+          by(adminUser),
         ),
       ).rejects.toMatchObject({ status: 409 });
     });
@@ -180,13 +189,21 @@ describe('UsersService', () => {
         studentId: 'student-1',
       });
       await expect(
-        service.update(student.id, { name: 'X', reason: 'Rename' }, adminUser),
+        service.update(
+          student.id,
+          { name: 'X', reason: 'Rename' },
+          by(adminUser),
+        ),
       ).rejects.toMatchObject({ status: 409 });
     });
 
     it('answers 404 for an unknown user', async () => {
       await expect(
-        service.update('missing', { name: 'X', reason: 'Rename' }, adminUser),
+        service.update(
+          'missing',
+          { name: 'X', reason: 'Rename' },
+          by(adminUser),
+        ),
       ).rejects.toThrow(NotFoundException);
     });
   });
@@ -194,12 +211,16 @@ describe('UsersService', () => {
   describe('deactivate and activate', () => {
     it('deactivates an account and closes its sessions', async () => {
       const operator = await createOperator();
-      const updated = await service.deactivate(operator.id, adminUser);
+      const updated = await setStatus(
+        operator.id,
+        UserStatus.INACTIVE,
+        adminUser,
+      );
 
       expect(updated.status).toBe(UserStatus.INACTIVE);
       expect(dao.revokedSessionsOf).toEqual([operator.id]);
       await expect(
-        service.deactivate(operator.id, adminUser),
+        setStatus(operator.id, UserStatus.INACTIVE, adminUser),
       ).rejects.toMatchObject({ status: 409 });
     });
 
@@ -207,19 +228,19 @@ describe('UsersService', () => {
       const self = await createAdmin('self@example.com');
       await createAdmin('other@example.com');
       await expect(
-        service.deactivate(self.id, { ...adminUser, id: self.id }),
+        setStatus(self.id, UserStatus.INACTIVE, { ...adminUser, id: self.id }),
       ).rejects.toMatchObject({ status: 409 });
     });
 
     it('keeps at least one active administrator', async () => {
       const last = await createAdmin('last@example.com');
       await expect(
-        service.deactivate(last.id, operatorOf('ies-1')),
+        setStatus(last.id, UserStatus.INACTIVE, operatorOf('ies-1')),
       ).rejects.toMatchObject({ status: 409 });
 
       await createAdmin('second@example.com');
       await expect(
-        service.deactivate(last.id, adminUser),
+        setStatus(last.id, UserStatus.INACTIVE, adminUser),
       ).resolves.toMatchObject({ status: UserStatus.INACTIVE });
     });
 
@@ -228,11 +249,14 @@ describe('UsersService', () => {
       const second = await createAdmin('second@example.com');
 
       const results = await Promise.allSettled([
-        service.deactivate(first.id, { ...adminUser, id: second.id }),
+        setStatus(first.id, UserStatus.INACTIVE, {
+          ...adminUser,
+          id: second.id,
+        }),
         service.update(
           second.id,
           { role: Role.SUPERVISOR, reason: 'Demotion' },
-          { ...adminUser, id: first.id },
+          by({ ...adminUser, id: first.id }),
         ),
       ]);
 
@@ -249,11 +273,11 @@ describe('UsersService', () => {
     it('reactivates an inactive account and rejects an active one', async () => {
       const operator: User = await createOperator();
       await expect(
-        service.activate(operator.id, adminUser),
+        setStatus(operator.id, UserStatus.ACTIVE),
       ).rejects.toMatchObject({ status: 409 });
-      await service.deactivate(operator.id, adminUser);
+      await setStatus(operator.id, UserStatus.INACTIVE, adminUser);
       await expect(
-        service.activate(operator.id, adminUser),
+        setStatus(operator.id, UserStatus.ACTIVE),
       ).resolves.toMatchObject({ status: UserStatus.ACTIVE });
     });
 
@@ -261,25 +285,62 @@ describe('UsersService', () => {
       const operator = await createOperator();
 
       await expect(
-        service.changeStatus(operator.id, UserStatus.INACTIVE, adminUser),
+        setStatus(operator.id, UserStatus.INACTIVE),
       ).resolves.toMatchObject({ status: UserStatus.INACTIVE });
       await expect(
-        service.changeStatus(operator.id, UserStatus.ACTIVE, adminUser),
+        setStatus(operator.id, UserStatus.ACTIVE),
       ).resolves.toMatchObject({ status: UserStatus.ACTIVE });
     });
 
     it('does not reactivate an operator of an inactive IES', async () => {
       const operator = await createOperator();
-      await service.deactivate(operator.id, adminUser);
+      await setStatus(operator.id, UserStatus.INACTIVE, adminUser);
       ies.findOne.mockResolvedValueOnce({
         id: 'ies-1',
         status: IesStatus.INACTIVE,
       });
 
-      await expect(service.activate(operator.id, adminUser)).rejects.toThrow(
+      await expect(setStatus(operator.id, UserStatus.ACTIVE)).rejects.toThrow(
         BadRequestException,
       );
     });
+  });
+
+  it('audits who changed what, why and from where', async () => {
+    const operator = await createOperator();
+    await service.update(
+      operator.id,
+      { role: Role.SUPERVISOR, reason: 'Promoted' },
+      by(adminUser),
+    );
+    await setStatus(operator.id, UserStatus.INACTIVE);
+    // A refused change leaves no trace.
+    await setStatus(operator.id, UserStatus.INACTIVE).catch(() => undefined);
+
+    const common = {
+      userId: adminUser.id,
+      entity: 'User',
+      entityId: operator.id,
+      sourceIp: '10.0.0.1',
+    };
+    expect(audit.entries).toMatchObject([
+      {
+        ...common,
+        action: 'UPDATE',
+        reason: 'Promoted',
+        oldValue: { role: Role.IES_OPERATOR, iesId: 'ies-1' },
+        newValue: {
+          body: { role: Role.SUPERVISOR },
+          result: { role: Role.SUPERVISOR, iesId: null },
+        },
+      },
+      {
+        ...common,
+        action: 'STATUS_CHANGE',
+        oldValue: { status: UserStatus.ACTIVE },
+        newValue: { result: { status: UserStatus.INACTIVE } },
+      },
+    ]);
   });
 
   it('lists users by page with filters', async () => {

@@ -10,12 +10,17 @@ import {
 import type { AuthUser } from '../../common/decorators/index.js';
 import type { Page } from '../../common/dto/page.js';
 import { IesStatus, Role, UserStatus } from '../../common/enums/index.js';
+import { AuditLogger } from '../../common/ports/audit-logger.js';
 import type { Transaction } from '../../common/ports/transaction-runner.js';
+import { describeChange } from '../../common/utils/audited-request.js';
 import { IesService } from '../ies/ies.service.js';
 import { AccountInvitation } from './account-invitation.js';
 import { UsersDao, type NewUser } from './dao/users.dao.js';
 import type { CreateUserDto } from './dto/create-user.dto.js';
-import type { UpdateUserDto } from './dto/update-user.dto.js';
+import type {
+  ChangeUserStatusDto,
+  UpdateUserDto,
+} from './dto/update-user.dto.js';
 import type { UserQueryDto } from './dto/user-query.dto.js';
 import {
   assertAnotherActiveAdmin,
@@ -24,12 +29,29 @@ import {
 } from './rules/user-rules.js';
 import type { User } from './users.types.js';
 
+const AUDIT_ENTITY = 'User';
+
+/** Who asks for a change of an account, and from where. */
+export interface UserChangeAuthor {
+  actor: AuthUser;
+  sourceIp: string | null;
+}
+
+/** A change of an account, as the audit log keeps it. */
+interface UserChange {
+  action: 'UPDATE' | 'STATUS_CHANGE';
+  dto: UpdateUserDto | ChangeUserStatusDto;
+  before: User;
+  after: User;
+}
+
 @Injectable()
 export class UsersService {
   constructor(
     private readonly users: UsersDao,
     private readonly ies: IesService,
     private readonly invitation: AccountInvitation,
+    private readonly audit: AuditLogger,
     @Optional()
     private readonly sessions: AuthContextCache = new NoAuthContextCache(),
   ) {}
@@ -62,68 +84,109 @@ export class UsersService {
     return this.getById(id);
   }
 
-  /** Changes the name, the role or the IES of a Secretariat or operator account. */
-  async update(id: string, dto: UpdateUserDto, actor: AuthUser): Promise<User> {
-    await this.sessions.changing(id);
-    // Only a role change can take the last administrator away.
-    if (dto.role === undefined) return this.applyUpdate(id, dto, actor);
-    return this.users.withAdminsLocked((tx) =>
-      this.applyUpdate(id, dto, actor, tx),
-    );
-  }
-
-  /** Moves the account to `status`, with the rules of each direction. */
-  async changeStatus(
+  /**
+   * Changes the name, the role or the IES of a Secretariat or operator account.
+   * The change and its audit entry are saved together or not at all.
+   */
+  async update(
     id: string,
-    status: UserStatus,
-    actor: AuthUser,
+    dto: UpdateUserDto,
+    author: UserChangeAuthor,
   ): Promise<User> {
     await this.sessions.changing(id);
-    switch (status) {
-      case UserStatus.ACTIVE:
-        return this.activate(id, actor);
-      case UserStatus.INACTIVE:
-        return this.deactivate(id, actor);
-    }
-  }
-
-  /** Blocks the account and closes its open sessions. */
-  deactivate(id: string, actor: AuthUser): Promise<User> {
-    return this.users.withAdminsLocked(async (tx) => {
-      const current = await this.getById(id, tx);
-      assertNotSelf(actor.id, id);
-      if (current.status === UserStatus.INACTIVE) {
-        throw new ConflictException('The account is already inactive.');
-      }
-      await this.assertCanLoseAdminAccess(current, tx);
-
-      const updated = await this.users.update(
-        id,
-        { status: UserStatus.INACTIVE },
-        tx,
-      );
-      await this.users.revokeSessions(id, tx);
-      return updated;
+    return this.users.withAdminsLocked(id, async (tx) => {
+      const before = await this.getById(id, tx);
+      const after = await this.applyUpdate(before, dto, author.actor, tx);
+      await this.record({ action: 'UPDATE', dto, before, after }, author, tx);
+      return after;
     });
   }
 
+  /**
+   * Moves the account to the status of `dto`, with the rules of each
+   * direction and its audit entry in the same transaction.
+   */
+  async changeStatus(
+    id: string,
+    dto: ChangeUserStatusDto,
+    author: UserChangeAuthor,
+  ): Promise<User> {
+    await this.sessions.changing(id);
+    return this.users.withAdminsLocked(id, async (tx) => {
+      const before = await this.getById(id, tx);
+      const after =
+        dto.status === UserStatus.ACTIVE
+          ? await this.activate(before, author.actor, tx)
+          : await this.deactivate(before, author.actor, tx);
+      await this.record(
+        { action: 'STATUS_CHANGE', dto, before, after },
+        author,
+        tx,
+      );
+      return after;
+    });
+  }
+
+  /** Blocks the account and closes its open sessions. */
+  private async deactivate(
+    current: User,
+    actor: AuthUser,
+    tx: Transaction,
+  ): Promise<User> {
+    assertNotSelf(actor.id, current.id);
+    if (current.status === UserStatus.INACTIVE) {
+      throw new ConflictException('The account is already inactive.');
+    }
+    await this.assertCanLoseAdminAccess(current, tx);
+
+    const updated = await this.users.update(
+      current.id,
+      { status: UserStatus.INACTIVE },
+      tx,
+    );
+    await this.users.revokeSessions(current.id, tx);
+    return updated;
+  }
+
   /** Unblocks the account. Its IES, if it has one, must still be usable. */
-  async activate(id: string, actor: AuthUser): Promise<User> {
-    const current = await this.getById(id);
+  private async activate(
+    current: User,
+    actor: AuthUser,
+    tx: Transaction,
+  ): Promise<User> {
     if (current.status === UserStatus.ACTIVE) {
       throw new ConflictException('The account is already active.');
     }
     if (current.iesId) await this.assertIesIsUsable(current.iesId, actor);
-    return this.users.update(id, { status: UserStatus.ACTIVE });
+    return this.users.update(current.id, { status: UserStatus.ACTIVE }, tx);
+  }
+
+  private record(
+    { action, dto, before, after }: UserChange,
+    { actor, sourceIp }: UserChangeAuthor,
+    tx: Transaction,
+  ): Promise<void> {
+    return this.audit.record(
+      {
+        userId: actor.id,
+        action,
+        entity: AUDIT_ENTITY,
+        entityId: before.id,
+        oldValue: before,
+        newValue: describeChange(dto, after) ?? {},
+        reason: dto.reason,
+        sourceIp,
+      },
+      tx,
+    );
   }
 
   private async applyUpdate(
-    id: string,
+    current: User,
     dto: UpdateUserDto,
     actor: AuthUser,
-    tx?: Transaction,
+    tx: Transaction,
   ): Promise<User> {
-    const current = await this.getById(id, tx);
     if (current.role === Role.STUDENT) {
       throw new ConflictException(
         'Student accounts are managed with their beneficiary record.',
@@ -141,9 +204,11 @@ export class UsersService {
       await this.assertCanLoseAdminAccess(current, tx);
     }
 
-    // `dto.role`, not `role`: without the lock, writing back the role read
-    // above could undo a concurrent promotion.
-    return this.users.update(id, { name: dto.name, role: dto.role, iesId }, tx);
+    return this.users.update(
+      current.id,
+      { name: dto.name, role: dto.role, iesId },
+      tx,
+    );
   }
 
   /** Another request may take the email between the check and the insert. */

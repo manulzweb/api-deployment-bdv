@@ -14,6 +14,8 @@ import { AuditLogger } from '../../src/common/ports/audit-logger.js';
 import { TransactionRunner } from '../../src/common/ports/transaction-runner.js';
 import { IesDao } from '../../src/modules/ies/dao/ies.dao.js';
 import { LocalFileStorage } from '../../src/modules/storage/local-file-storage.js';
+import { UsersDao } from '../../src/modules/users/dao/users.dao.js';
+import { BetterAuthMemoryUsersDao } from '../fakes/better-auth-memory-users.dao.js';
 import { MemoryFileStorage } from '../fakes/recording-ports.js';
 import { AcademicPeriodDao } from '../../src/modules/academic-periods/dao/academic-period.dao.js';
 import { PeriodIesConfigDao } from '../../src/modules/academic-periods/dao/period-ies-config.dao.js';
@@ -78,6 +80,8 @@ export class TestApi {
         ...imports,
       ],
     })
+      .overrideProvider(UsersDao)
+      .useClass(BetterAuthMemoryUsersDao)
       .overrideProvider(IesDao)
       .useClass(InMemoryIesDao)
       .overrideProvider(AcademicPeriodDao)

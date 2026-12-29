@@ -1,14 +1,26 @@
 // HU-21 rules that only a real Postgres can show: row locks, the unique email
 // and LIKE patterns. The in-memory adapter of the e2e tests has none of them.
 import { randomBytes } from 'node:crypto';
+import { PrismaPg } from '@prisma/adapter-pg';
 import pg from 'pg';
 import {
   GenericContainer,
   Wait,
   type StartedTestContainer,
 } from 'testcontainers';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { Role, UserStatus } from '../../../src/common/enums/index.js';
+import { PrismaAuditLogger } from '../../../src/database/prisma-audit-logger.js';
+import type { PrismaService } from '../../../src/database/prisma.service.js';
+import { PrismaClient } from '../../../src/generated/prisma/client.js';
 import { createBetterAuth } from '../../../src/modules/auth/config/better-auth.config.js';
 import type { IesService } from '../../../src/modules/ies/ies.service.js';
 import { BetterAuthUsersDao } from '../../../src/modules/users/dao/better-auth-users.dao.js';
@@ -23,13 +35,19 @@ const ROUNDS = 10;
 describe('Users on Postgres (integration)', () => {
   let database: StartedTestContainer;
   let pool: pg.Pool;
+  let prisma: PrismaClient;
+  let audit: PrismaAuditLogger;
   let auth: ReturnType<typeof createBetterAuth>;
   let dao: BetterAuthUsersDao;
   let service: UsersService;
 
   const createAdmin = (email: string, name = 'Admin') =>
     service.create({ email, name, role: Role.ADMIN }, adminUser);
-  const actingAs = (id: string) => ({ ...adminUser, id });
+  const actingAs = (id: string) => ({
+    actor: { ...adminUser, id },
+    sourceIp: '10.0.0.1',
+  });
+  const admin = actingAs(adminUser.id);
 
   beforeAll(async () => {
     const password = randomBytes(16).toString('hex');
@@ -57,10 +75,15 @@ describe('Users on Postgres (integration)', () => {
       },
       pool,
     );
-    dao = new BetterAuthUsersDao(auth);
-    service = new UsersService(dao, {} as IesService, {
-      send: () => Promise.resolve(true),
-    });
+    prisma = new PrismaClient({ adapter: new PrismaPg(pool) });
+    audit = new PrismaAuditLogger(prisma as PrismaService);
+    dao = new BetterAuthUsersDao(auth, prisma as PrismaService);
+    service = new UsersService(
+      dao,
+      {} as IesService,
+      { send: () => Promise.resolve(true) },
+      audit,
+    );
   });
 
   beforeEach(async () => {
@@ -69,6 +92,7 @@ describe('Users on Postgres (integration)', () => {
   });
 
   afterAll(async () => {
+    await prisma?.$disconnect();
     await pool?.end();
     await database?.stop();
   });
@@ -118,7 +142,11 @@ describe('Users on Postgres (integration)', () => {
       const second = await createAdmin(`second.${round}@example.com`);
 
       const results = await Promise.allSettled([
-        service.deactivate(first.id, actingAs(second.id)),
+        service.changeStatus(
+          first.id,
+          { status: UserStatus.INACTIVE, reason: 'Left' },
+          actingAs(second.id),
+        ),
         service.update(
           second.id,
           { role: Role.SUPERVISOR, reason: 'Demotion' },
@@ -138,11 +166,58 @@ describe('Users on Postgres (integration)', () => {
     }
   });
 
+  it('saves a change of an account only together with its audit entry', async () => {
+    await createAdmin('keeper@example.com');
+    const { id } = await createAdmin('audited@example.com');
+    const change = { status: UserStatus.INACTIVE, reason: 'Left' };
+    const trail = async () =>
+      (
+        await pool.query(
+          `SELECT action, reason, source_ip, user_id,
+                  old_value->>'status' AS before,
+                  new_value->'result'->>'status' AS after
+             FROM public.audit_logs WHERE entity_id = $1`,
+          [id],
+        )
+      ).rows;
+
+    const failing = vi
+      .spyOn(audit, 'record')
+      .mockRejectedValue(new Error('audit log down'));
+    await expect(service.changeStatus(id, change, admin)).rejects.toThrow(
+      'audit log down',
+    );
+    await expect(
+      service.update(id, { role: Role.SUPERVISOR, reason: 'Moved' }, admin),
+    ).rejects.toThrow('audit log down');
+    failing.mockRestore();
+    expect(await dao.findById(id)).toMatchObject({
+      status: UserStatus.ACTIVE,
+      role: Role.ADMIN,
+    });
+    expect(await trail()).toEqual([]);
+
+    await service.changeStatus(id, change, admin);
+    expect(await dao.findById(id)).toMatchObject({
+      status: UserStatus.INACTIVE,
+    });
+    expect(await trail()).toEqual([
+      {
+        action: 'STATUS_CHANGE',
+        reason: 'Left',
+        source_ip: '10.0.0.1',
+        user_id: adminUser.id,
+        before: 'ACTIVE',
+        after: 'INACTIVE',
+      },
+    ]);
+  });
+
   it('keeps the role when only the name changes', async () => {
-    const admin = await createAdmin('rename@example.com');
+    const { id } = await createAdmin('rename@example.com');
 
     await expect(
-      service.update(admin.id, { name: 'Renamed', reason: 'Typo' }, adminUser),
+      service.update(id, { name: 'Renamed', reason: 'Typo' }, admin),
     ).resolves.toMatchObject({
       name: 'Renamed',
       role: Role.ADMIN,
@@ -155,9 +230,12 @@ describe('Users on Postgres (integration)', () => {
     const iesService = {
       findOne: () => Promise.resolve(activeIes),
     } as unknown as IesService;
-    const scopedService = new UsersService(dao, iesService, {
-      send: () => Promise.resolve(true),
-    });
+    const scopedService = new UsersService(
+      dao,
+      iesService,
+      { send: () => Promise.resolve(true) },
+      audit,
+    );
     const firstIes = 'audit-ies-first';
     const secondIes = 'audit-ies-second';
     await pool.query(
@@ -187,7 +265,7 @@ describe('Users on Postgres (integration)', () => {
     await scopedService.update(
       operator.id,
       { iesId: secondIes, reason: 'Reassigned to another IES' },
-      adminUser,
+      admin,
     );
 
     const { rows } = await pool.query<{

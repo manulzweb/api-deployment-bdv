@@ -76,7 +76,10 @@ export class InMemoryUsersDao extends UsersDao {
   }
 
   /** Runs one `work` at a time, as the row locks of the database do. */
-  withAdminsLocked<T>(work: (tx: Transaction) => Promise<T>): Promise<T> {
+  withAdminsLocked<T>(
+    _id: string,
+    work: (tx: Transaction) => Promise<T>,
+  ): Promise<T> {
     const run = this.adminLock.then(() => work(undefined));
     this.adminLock = run.catch(() => undefined);
     return run;

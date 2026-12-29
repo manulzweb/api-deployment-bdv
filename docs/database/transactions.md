@@ -14,8 +14,8 @@ Son transacciones interactivas de Prisma, con rollback si el callback lanza. Sal
 
 Dos excepciones en la auditoría:
 
-- [`AuditInterceptor`](../../app/src/common/interceptors/audit.interceptor.ts#L94) escribe después de la operación y solo registra el error si falla (F-DB-007).
-- `PrismaAuditLogger` no inserta `source_ip` (F-DB-006).
+- [`AuditInterceptor`](../../app/src/common/interceptors/audit.interceptor.ts#L94) escribe después de la operación y solo registra el error si falla (F-DB-007). Hoy solo cubre la creación de usuarios: los cambios de nombre, rol, IES y estado se confirman junto con su auditoría.
+- `PrismaAuditLogger` solo inserta `source_ip` si el servicio se la pasa, como hace el de usuarios (F-DB-006).
 
 ## Aislamientos y tiempos especiales
 

@@ -44,11 +44,13 @@ export abstract class UsersDao {
   /** Closes every open session of the user. */
   abstract revokeSessions(userId: string, tx?: Transaction): Promise<void>;
   /**
-   * Runs `work` in one transaction that first locks every active
-   * administrator. Two changes that could each take one away wait for each
-   * other, so the second one counts the administrators the first one left.
+   * Runs `work` in one transaction that first locks the account `id` and
+   * every active administrator. Two changes that could each take one away wait
+   * for each other, so the second one counts the administrators the first one
+   * left.
    */
   abstract withAdminsLocked<T>(
+    id: string,
     work: (tx: Transaction) => Promise<T>,
   ): Promise<T>;
 }

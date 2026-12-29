@@ -139,7 +139,7 @@ Bitácora append-only. Creada en `20261210162233_audit_logs`.
 | `old_value`  | JSONB            | sí   | —                   | —      | Valor anterior (saneado)                                         |
 | `new_value`  | JSONB            | sí   | —                   | —      | Valor nuevo (saneado)                                            |
 | `reason`     | TEXT             | sí   | —                   | —      | Motivo                                                           |
-| `source_ip`  | TEXT             | sí   | —                   | —      | IP de origen (solo la escribe el interceptor)                    |
+| `source_ip`  | TEXT             | sí   | —                   | —      | IP de origen (interceptor y cambios de usuarios)                 |
 | `created_at` | TIMESTAMP(3)     | no   | `CURRENT_TIMESTAMP` | —      | Fecha de creación                                                |
 
 Índices: `audit_logs_student_id_created_at_idx` `(student_id, created_at)`; `audit_logs_user_id_idx` `(user_id)`; `audit_logs_ies_id_idx` `(ies_id)`; `audit_logs_entity_entity_id_idx` `(entity, entity_id)`; `audit_logs_created_at_idx` `(created_at)`.
