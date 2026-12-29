@@ -1,4 +1,7 @@
-import { BeneficiaryStatus } from '../../src/common/enums/index.js';
+import {
+  BeneficiaryStatus,
+  type RiskDimension,
+} from '../../src/common/enums/index.js';
 import {
   RiskDao,
   type RiskContext,
@@ -55,13 +58,15 @@ export class InMemoryRiskDao extends RiskDao {
   async historyPage(
     { beneficiaryId }: Omit<RiskTarget, 'periodId'>,
     query: RiskHistoryQuery,
+    hidden: readonly RiskDimension[],
   ) {
     const rows = this.history
       .filter(
         (row) =>
           row.beneficiaryId === beneficiaryId &&
           (!query.periodId || row.periodId === query.periodId) &&
-          (!query.dimension || row.dimension === query.dimension),
+          (!query.dimension || row.dimension === query.dimension) &&
+          !hidden.includes(row.dimension),
       )
       .reverse();
     const offset = (query.page - 1) * query.limit;

@@ -50,7 +50,7 @@ import { PlanAccessService } from '../../../src/modules/condonation-plans/servic
 import { PlanExecutionsService } from '../../../src/modules/condonation-plans/services/plan-executions.service.js';
 import { PlanWorkflowService } from '../../../src/modules/condonation-plans/services/plan-workflow.service.js';
 import { FakePeriodDirectory } from '../../fakes/condonation-plan-fakes.js';
-import { adminUser, operatorOf } from '../../helpers/users.js';
+import { adminUser, operatorOf, studentOf } from '../../helpers/users.js';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
 const PRISMA_CLI = createRequire(import.meta.url).resolve(
@@ -279,7 +279,28 @@ describe('Condonation plans on Postgres (integration)', () => {
       admin,
     );
     await plans.update(plan.id, { endDate: '2026-12-15' }, operator);
+    // The student still sees what was sent, not the correction (HU-15).
+    const student: AuthUser = {
+      ...studentOf(IES),
+      scope: { type: 'STUDENT', studentId: beneficiaryId, iesId: IES },
+    };
+    const asSent = {
+      status: Status.IN_REVIEW,
+      endDate: '2026-11-30',
+      version: 1,
+      rejectionCount: 0,
+      reviewNotes: null,
+    };
+    expect(await plans.findOne(plan.id, student)).toMatchObject(asSent);
+    expect(
+      (await plans.findAll({ page: 1, limit: 20 }, student)).data,
+    ).toMatchObject([asSent]);
     await workflow.submit(plan.id, operator);
+    // The last of its two versions.
+    expect(await plans.findOne(plan.id, student)).toMatchObject({
+      ...asSent,
+      endDate: '2026-12-15',
+    });
     const approved = await workflow.review(
       plan.id,
       { decision: PlanReviewDecision.APPROVE },

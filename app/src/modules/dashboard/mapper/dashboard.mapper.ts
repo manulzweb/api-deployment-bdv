@@ -1,3 +1,4 @@
+import { RiskDimension } from '../../../common/enums/index.js';
 import type {
   CountRow,
   DashboardRows,
@@ -17,7 +18,7 @@ export function toDashboardAnalytics(
   return {
     beneficiaries: { total, active: byStatus.ACTIVE ?? 0, byStatus },
     tracking: toTracking(rows),
-    risk: toRisk(rows, total),
+    risk: toRisk(rows, total, forStudent),
     plans: toPlans(rows.plans, forStudent),
     byInstitution: rows.byInstitution.map(toInstitution),
     byProgram: rows.byProgram.map(toProgram),
@@ -48,6 +49,7 @@ function toTracking({
 function toRisk(
   { risks, dimensions }: DashboardRows,
   beneficiaries: number,
+  forStudent: boolean,
 ): DashboardAnalytics['risk'] {
   const byLevel = toCounts(risks);
   const noData = byLevel.NO_DATA ?? 0;
@@ -55,7 +57,14 @@ function toRisk(
     high: byLevel.HIGH ?? 0,
     withoutData: Math.max(0, beneficiaries + noData - sum(byLevel)),
     byLevel,
-    byDimension: groupByDimension(dimensions),
+    byDimension: groupByDimension(
+      // Its level would tell the student that a plan was rejected (HU-15).
+      forStudent
+        ? dimensions.filter(
+            (row) => row.dimension !== RiskDimension.CONDONATION,
+          )
+        : dimensions,
+    ),
   };
 }
 

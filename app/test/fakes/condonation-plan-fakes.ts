@@ -233,6 +233,17 @@ export class InMemoryPlanVersionDao extends PlanVersionDao {
     if (row) Object.assign(row, outcome);
   }
 
+  async findLatest(planIds: readonly string[]): Promise<PlanVersion[]> {
+    return planIds.flatMap((planId) =>
+      structuredClone(
+        this.store.versions
+          .filter((v) => v.planId === planId)
+          .sort((a, b) => b.version - a.version)
+          .slice(0, 1),
+      ),
+    );
+  }
+
   async findByPlan(
     planId: string,
     { page, limit }: PaginationQueryDto,

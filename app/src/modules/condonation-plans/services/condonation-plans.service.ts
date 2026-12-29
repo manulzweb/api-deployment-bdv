@@ -37,6 +37,8 @@ import {
 import { assertPlanEditable } from '../rules/plan-status.rules.js';
 import {
   asSeenByStudent,
+  detailAsSeenByStudent,
+  isSeenInReview,
   statusesSeenByStudent,
 } from '../rules/plan-visibility.rules.js';
 import { PlanAccessService } from './plan-access.service.js';
@@ -132,7 +134,7 @@ export class CondonationPlansService {
     if (scoped.statuses?.length === 0) return toPage([], 0, { page, limit });
 
     const { data, total } = await this.plans.findAll(scoped, { page, limit });
-    return toPage(isStudent ? data.map(asSeenByStudent) : data, total, {
+    return toPage(isStudent ? await this.asSeenByStudent(data) : data, total, {
       page,
       limit,
     });
@@ -140,9 +142,11 @@ export class CondonationPlansService {
 
   /** A plan with its activities and its consolidated hours. */
   findOne(id: string, user: AuthUser): Promise<CondonationPlanDetail> {
-    return this.access.withPlan(id, user, async (plan) =>
-      user.role === Role.STUDENT ? asSeenByStudent(plan) : plan,
-    );
+    return this.access.withPlan(id, user, async (plan, at) => {
+      if (user.role !== Role.STUDENT) return plan;
+      const [submitted] = await this.versions.findLatest([plan.id], at.tx);
+      return detailAsSeenByStudent(plan, submitted);
+    });
   }
 
   /** Corrects a draft or a rejected plan; `activities` replaces the list. */
@@ -227,6 +231,21 @@ export class CondonationPlansService {
       endDate: input.endDate,
       activities,
     };
+  }
+
+  /** Hides the rejections of a page of plans, all of the same student. */
+  private async asSeenByStudent(
+    data: CondonationPlan[],
+  ): Promise<CondonationPlan[]> {
+    const inReview = data.filter(({ status }) => isSeenInReview(status));
+    if (!inReview[0]) return data.map((plan) => asSeenByStudent(plan));
+
+    const ids = inReview.map(({ id }) => id);
+    const submitted = await this.transactions.run(inReview[0].iesId, (tx) =>
+      this.versions.findLatest(ids, tx),
+    );
+    const byPlan = new Map(submitted.map((row) => [row.planId, row]));
+    return data.map((plan) => asSeenByStudent(plan, byPlan.get(plan.id)));
   }
 
   /** Intersects the client filters with the scope of the shared policy. */

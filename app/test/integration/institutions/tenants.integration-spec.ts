@@ -384,6 +384,62 @@ describe('scripts/migrate-tenants.ts', () => {
     expect(await missingIes()).toEqual([]);
   });
 
+  it('adds the return of a plan to a schema that already has plans', async () => {
+    const name = '20261228120000_condonation_plan_return';
+    const previous = mkdtempSync(join(tmpdir(), 'bdv-before-return-'));
+    try {
+      copyProject(ROOT, previous);
+      rmSync(join(previous, 'prisma/tenant/migrations', name), {
+        recursive: true,
+      });
+      await registerIes('test-return', '900000077-1');
+      run(['node', join(ROOT, 'scripts/migrate-tenants.ts')], previous);
+      const schema = 'ies_test_return';
+      const statuses = async () =>
+        (
+          await db.query<{ status: string }>(
+            `SELECT unnest(enum_range(NULL::${schema}."CondonationPlanStatus"))::text AS status`,
+          )
+        ).rows.map((row) => row.status);
+      expect(await statuses()).not.toContain('RETURNED');
+      // Only the plan matters: replica mode spares the rows it refers to.
+      await db.query(`
+        BEGIN;
+        SET LOCAL session_replication_role = replica;
+        INSERT INTO ${schema}.condonation_plans
+          (id, beneficiary_id, period_id, modality, year, duration_value,
+           duration_unit, intensity_hours, start_date, end_date, status,
+           review_notes, rejection_count, created_by_id, updated_at)
+        VALUES ('p-return', 'any', 'any', 'Volunteering', 2026, 6, 'MONTHS',
+                80, '2026-01-01', '2026-06-30', 'REJECTED', 'Missing hours',
+                1, 'any', now());
+        COMMIT;`);
+
+      migrateTenants();
+
+      expect(await statuses()).toEqual(
+        expect.arrayContaining(['RETURNED', 'CORRECTED']),
+      );
+      const plan = `SELECT status, review_notes, rejection_count
+                      FROM public.v_condonation_plans WHERE id = 'p-return'`;
+      expect((await db.query(plan)).rows).toEqual([
+        {
+          status: 'REJECTED',
+          review_notes: 'Missing hours',
+          rejection_count: 1,
+        },
+      ]);
+      await db.query(
+        `UPDATE ${schema}.condonation_plans SET status = 'RETURNED'`,
+      );
+      expect((await db.query(plan)).rows).toMatchObject([
+        { status: 'RETURNED' },
+      ]);
+    } finally {
+      rmSync(previous, { recursive: true, force: true, maxRetries: 20 });
+    }
+  });
+
   it('restores a view that disappeared', async () => {
     await db.query('DROP VIEW public.v_tracking_records');
     await expect(pendingTracking()).rejects.toThrow('temporarily unavailable');

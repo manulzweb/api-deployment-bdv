@@ -394,6 +394,175 @@ describe('Condonation plans (e2e)', () => {
     });
   });
 
+  describe('a rejected plan', () => {
+    const NOTE = 'Secret note of the Secretariat';
+    const rejectPlan = async (year: number) => {
+      const plan = await createPlan({
+        startDate: `${year}-01-01`,
+        endDate: `${year}-06-30`,
+      });
+      const path = `/condonation-plans/${plan.id}`;
+      await operator.post(`${path}/submit`).expect(200);
+      const inReview = (await student.get(path).expect(200)).body as object;
+      await admin
+        .post(`${path}/review`, { decision: 'REJECT', observations: NOTE })
+        .expect(200);
+      return { plan, path, inReview };
+    };
+    const listed = async (session: ApiSession, id: string, query = '') =>
+      planListResponseSchema
+        .parse(
+          (
+            await session
+              .get(`/condonation-plans?limit=100${query}`)
+              .expect(200)
+          ).body,
+        )
+        .data.find((row) => row.id === id);
+
+    it('looks the same to its student, whatever the operator does with it', async () => {
+      const { plan, path, inReview } = await rejectPlan(2050);
+      expect((await student.get(path).expect(200)).body).toEqual(inReview);
+
+      const rowBefore = await listed(student, plan.id);
+      await operator
+        .patch(path, {
+          modality: 'Corrected by the operator',
+          activities: [
+            { catalogItemId: 'activity-tutoring', committedHours: 7 },
+          ],
+        })
+        .expect(200);
+      expect((await student.get(path).expect(200)).body).toEqual(inReview);
+      expect(await listed(student, plan.id)).toEqual(rowBefore);
+      expect(rowBefore).toMatchObject({ status: 'IN_REVIEW', version: 1 });
+      expect(
+        await listed(student, plan.id, '&status=REJECTED'),
+      ).toBeUndefined();
+      expect(await listed(student, plan.id, '&status=IN_REVIEW')).toBeDefined();
+
+      // Corrected without returning it: the rejection stays between them.
+      await operator.post(`${path}/submit`).expect(200);
+      const seenAfter = { status: 'IN_REVIEW', version: 1, rejectionCount: 0 };
+      expect((await student.get(path).expect(200)).body).toMatchObject(
+        seenAfter,
+      );
+      await admin.post(`${path}/review`, { decision: 'APPROVE' }).expect(200);
+      expect((await student.get(path).expect(200)).body).toMatchObject({
+        ...seenAfter,
+        status: 'APPROVED',
+      });
+      expect((await operator.get(path).expect(200)).body).toMatchObject({
+        version: 2,
+        rejectionCount: 1,
+      });
+    });
+
+    it('is not named by any answer to its student', async () => {
+      const { plan, path } = await rejectPlan(2051);
+      const answers = [
+        await student.post(`${path}/submit-correction`, {
+          observations: 'Is it back?',
+        }),
+        await student.post(`${path}/activities`, {
+          planActivityId: plan.activities[0]?.id,
+          executedOn: '2026-09-10',
+          hours: 1,
+          description: 'Too early',
+        }),
+        await student.get(`${path}/closure`),
+        await student.get(`${path}/versions`),
+      ];
+      expect(answers.map(({ status }) => status)).toEqual([409, 409, 404, 403]);
+      for (const { text } of answers) {
+        expect(text).not.toContain('REJECTED');
+        expect(text).not.toContain(NOTE);
+      }
+    });
+
+    it('opens each route only to its role and hides it outside the scope', async () => {
+      const { plan, path } = await rejectPlan(2052);
+      const otherIesStudent = await api.signInAs(
+        Role.STUDENT,
+        OTHER_IES,
+        STUDENT,
+      );
+      const note = { observations: 'Check it.' };
+      const activity = {
+        planActivityId: plan.activities[0]?.id,
+        executedOn: '2026-09-10',
+        hours: 1,
+        description: 'Session',
+      };
+      const annul = { reason: 'Not needed' };
+      const close = { reason: 'Finished', requirementsVerified: true };
+      const reject = { decision: 'REJECT', observations: 'No.' };
+      const get = (suffix: string) => (session: ApiSession) =>
+        session.get(`${path}${suffix}`);
+      const post = (suffix: string, body?: object) => (session: ApiSession) =>
+        session.post(`${path}/${suffix}`, body);
+      const edit = (session: ApiSession) =>
+        session.patch(path, { modality: 'Edited' });
+
+      // admin, supervisor, operator, student; then, outside the scope:
+      // operator of another IES, another student, student of another IES.
+      const matrix: Array<
+        [
+          string,
+          (session: ApiSession) => ReturnType<ApiSession['get']>,
+          number[],
+        ]
+      > = [
+        ['detail', get(''), [200, 200, 200, 200, 404, 404, 404]],
+        ['versions', get('/versions'), [200, 200, 200, 403, 404, 403, 403]],
+        ['closure', get('/closure'), [404, 404, 404, 404, 404, 404, 404]],
+        ['review', post('review', reject), [409, 409, 403, 403, 403, 403, 403]],
+        [
+          'evaluate',
+          post('evaluate', { result: 'COMPLETED' }),
+          [409, 409, 403, 403, 403, 403, 403],
+        ],
+        ['close', post('close', close), [409, 403, 403, 403, 403, 403, 403]],
+        [
+          'submit report',
+          post('submit-report'),
+          [403, 403, 409, 403, 404, 403, 403],
+        ],
+        [
+          'record activity',
+          post('activities', activity),
+          [403, 403, 409, 409, 404, 404, 404],
+        ],
+        [
+          'submit correction',
+          post('submit-correction', note),
+          [403, 403, 403, 409, 403, 404, 404],
+        ],
+        // These change the plan, so they go in the order of the flow.
+        ['edit', edit, [403, 403, 200, 403, 404, 403, 403]],
+        ['return', post('return', note), [403, 403, 200, 403, 404, 403, 403]],
+        ['submit', post('submit'), [403, 403, 200, 403, 404, 403, 403]],
+        ['annul', post('annul', annul), [200, 409, 403, 403, 403, 403, 403]],
+      ];
+      const sessions = [
+        admin,
+        supervisor,
+        operator,
+        student,
+        otherOperator,
+        otherStudent,
+        otherIesStudent,
+      ];
+      for (const [route, request, expected] of matrix) {
+        const statuses: number[] = [];
+        for (const session of sessions) {
+          statuses.push((await request(session)).status);
+        }
+        expect({ route, statuses }).toEqual({ route, statuses: expected });
+      }
+    });
+  });
+
   describe('scope', () => {
     it('hides the plans of other students and other IES with a 404', async () => {
       const plan = await createPlan({

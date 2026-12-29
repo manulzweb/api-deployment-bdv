@@ -58,6 +58,24 @@ describe('toDashboardAnalytics', () => {
     });
   });
 
+  it('does not tell a student that a plan was rejected', () => {
+    const rows: DashboardRows = {
+      ...EMPTY,
+      dimensions: [
+        { dimension: 'ACADEMIC', level: 'LOW', count: 1n },
+        { dimension: 'CONDONATION', level: 'HIGH', count: 1n },
+      ],
+      plans: [{ key: 'REJECTED', count: 1n }],
+    };
+
+    const seen = toDashboardAnalytics(rows, { forStudent: true });
+    expect(seen.risk.byDimension).toEqual({ ACADEMIC: { LOW: 1 } });
+    expect(seen.plans).toEqual({ total: 1, inProgress: 0, pendingReview: 1 });
+    expect(toDashboardAnalytics(rows).risk.byDimension).toHaveProperty(
+      'CONDONATION',
+    );
+  });
+
   it('rounds the completion to one decimal and splits the pending records', () => {
     const { tracking, plans, byInstitution, byProgram } = toDashboardAnalytics({
       ...EMPTY,

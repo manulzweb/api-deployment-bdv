@@ -71,7 +71,8 @@ import { GradingModelPublicationService } from '../../../src/modules/grading-mod
 import { GradingModelsService } from '../../../src/modules/grading-models/services/grading-models.service.js';
 import { IesModule } from '../../../src/modules/ies/ies.module.js';
 import { ProgramsModule } from '../../../src/modules/programs/programs.module.js';
-import { adminUser, operatorOf } from '../../helpers/users.js';
+import type { AuthUser } from '../../../src/common/decorators/index.js';
+import { adminUser, operatorOf, studentOf } from '../../helpers/users.js';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
 const PRISMA_CLI = createRequire(import.meta.url).resolve(
@@ -437,6 +438,20 @@ describe('Academic tracking on Postgres (integration)', () => {
       score: 66.67,
     });
     expect(riskHistory.meta.total).toBeGreaterThanOrEqual(1);
+    // CONDONATION would tell the student that a plan was rejected (HU-15).
+    const student: AuthUser = {
+      ...studentOf(IES_ID),
+      scope: { type: 'STUDENT', studentId: BEN_ACTIVE_ID, iesId: IES_ID },
+    };
+    const query = { page: 1, limit: 100, periodId: period.id };
+    const every = await risk.history(BEN_ACTIVE_ID, query, operator);
+    const seen = await risk.history(BEN_ACTIVE_ID, query, student);
+    const visible = every.data.filter(
+      ({ dimension }) => dimension !== RiskDimension.CONDONATION,
+    );
+    expect(visible.length).toBeLessThan(every.data.length);
+    expect(seen.data.map(({ id }) => id)).toEqual(visible.map(({ id }) => id));
+    expect(seen.meta.total).toBe(visible.length);
     expect(fresh?.map((row) => row.id).sort()).toEqual(
       snapshot?.map((row) => row.id).sort(),
     );

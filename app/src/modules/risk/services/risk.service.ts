@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { AuthUser } from '../../../common/decorators/auth-user.js';
+import { RiskDimension, Role } from '../../../common/enums/index.js';
 import { AuditLogger } from '../../../common/ports/audit-logger.js';
 import { TenantTransactionRunner } from '../../../common/ports/tenant-transaction-runner.js';
 import { toPage } from '../../../common/utils/to-page.js';
@@ -12,6 +13,14 @@ import { RiskDao } from '../dao/risk.dao.js';
 import type { RiskHistoryQuery } from '../dto/risk.dto.js';
 import { RISK_TRACKED_STATUSES } from '../rules/risk-defaults.js';
 import { RiskEngine } from './risk-engine.service.js';
+
+/**
+ * The level of CONDONATION tells whether a plan was rejected, which a student
+ * learns only from its operator (HU-15).
+ */
+const HIDDEN_FROM_STUDENTS: readonly RiskDimension[] = [
+  RiskDimension.CONDONATION,
+];
 
 @Injectable()
 export class RiskService {
@@ -49,7 +58,10 @@ export class RiskService {
   /** Reads do not create assessments or consume jobs. */
   async current(beneficiaryId: string, periodId: string, user: AuthUser) {
     const student = await this.student(beneficiaryId, user);
-    const rows = await this.dao.current({ ...student, periodId });
+    const hidden = hiddenDimensions(user);
+    const rows = (await this.dao.current({ ...student, periodId })).filter(
+      ({ dimension }) => !hidden.includes(dimension),
+    );
     if (!rows.length) throw new NotFoundException('Assessment not found.');
     return rows;
   }
@@ -61,7 +73,11 @@ export class RiskService {
     user: AuthUser,
   ) {
     const student = await this.student(beneficiaryId, user);
-    const { data, total } = await this.dao.historyPage(student, query);
+    const { data, total } = await this.dao.historyPage(
+      student,
+      query,
+      hiddenDimensions(user),
+    );
     return toPage(data, total, query);
   }
 
@@ -98,4 +114,8 @@ export class RiskService {
       return rows;
     });
   }
+}
+
+function hiddenDimensions(user: AuthUser): readonly RiskDimension[] {
+  return user.role === Role.STUDENT ? HIDDEN_FROM_STUDENTS : [];
 }

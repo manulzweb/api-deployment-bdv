@@ -43,6 +43,18 @@ export class PrismaPlanVersionDao extends PlanVersionDao {
     });
   }
 
+  async findLatest(
+    planIds: readonly string[],
+    tx: Transaction,
+  ): Promise<PlanVersion[]> {
+    const rows = await (tx as TenantClient).condonationPlanVersion.findMany({
+      where: { planId: { in: [...planIds] } },
+      orderBy: { version: 'desc' },
+      distinct: ['planId'],
+    });
+    return rows.map(toVersion);
+  }
+
   async findByPlan(
     planId: string,
     { page, limit }: PaginationQueryDto,

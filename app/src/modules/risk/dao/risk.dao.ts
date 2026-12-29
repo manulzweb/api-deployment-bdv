@@ -1,5 +1,8 @@
 import type { Transaction } from '../../../common/ports/transaction-runner.js';
-import type { BeneficiaryStatus } from '../../../common/enums/index.js';
+import type {
+  BeneficiaryStatus,
+  RiskDimension,
+} from '../../../common/enums/index.js';
 import type { PageRows } from '../../../common/dto/page.js';
 import type { RiskHistoryQuery } from '../dto/risk.dto.js';
 import type {
@@ -26,9 +29,11 @@ export abstract class RiskDao {
   abstract institutionOf(beneficiaryId: string): Promise<string | null>;
   abstract periodExists(periodId: string): Promise<boolean>;
   abstract current(target: RiskTarget): Promise<StoredAssessment[]>;
+  /** `hidden` dimensions are left out of the page and of its total. */
   abstract historyPage(
     student: Omit<RiskTarget, 'periodId'>,
     query: RiskHistoryQuery,
+    hidden: readonly RiskDimension[],
   ): Promise<PageRows<StoredAssessment>>;
   /** Current status of the beneficiary, to tell who is still followed up. */
   abstract statusOf(

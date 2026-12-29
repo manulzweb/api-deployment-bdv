@@ -519,7 +519,22 @@ describe('Academic tracking (e2e)', () => {
       ]),
     });
     const own = await studentSession.get(current).expect(200);
-    expect(own.body).toEqual(first.body);
+    // Condonation would tell the student that a plan was rejected (HU-15).
+    type Assessments = { assessments: { dimension: string }[] };
+    const { assessments, ...head } = first.body as Assessments;
+    expect(own.body).toEqual({
+      ...head,
+      assessments: assessments.filter((row) => row.dimension !== 'CONDONATION'),
+    });
+    const hidden = `${history}?dimension=CONDONATION`;
+    expect((await studentSession.get(hidden).expect(200)).body).toMatchObject({
+      data: [],
+      meta: { total: 0 },
+    });
+    expect(
+      ((await operatorA.get(hidden).expect(200)).body as { data: unknown[] })
+        .data.length,
+    ).toBeGreaterThan(0);
     const explanation = `/beneficiaries/${studentAId}/risk-explanations?periodId=${periodId}`;
     const explained = await operatorA.get(explanation).expect(200);
     expect(explained.body).toMatchObject({
@@ -576,7 +591,7 @@ describe('Academic tracking (e2e)', () => {
     expect(isolated.body).toMatchObject({ data: [], meta: { total: 0 } });
     const rows = (own.body as { assessments: { appliedRules: unknown }[] })
       .assessments;
-    expect(rows).toHaveLength(5);
+    expect(rows).toHaveLength(4);
     expect(rows.every((row) => row.appliedRules === null)).toBe(true);
     const page = await studentSession
       .get(`${history}?periodId=${periodId}&dimension=OVERALL&page=1&limit=1`)

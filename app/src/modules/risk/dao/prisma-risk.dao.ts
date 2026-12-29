@@ -266,12 +266,14 @@ export class PrismaRiskDao extends RiskDao {
   async historyPage(
     { iesId, beneficiaryId }: Omit<RiskTarget, 'periodId'>,
     query: RiskHistoryQuery,
+    hidden: readonly RiskDimension[],
   ) {
     const client = await this.tenants.forIes(iesId);
     const where = {
       beneficiaryId,
       periodId: query.periodId,
       dimension: query.dimension,
+      NOT: { dimension: { in: [...hidden] } },
     };
     const [rows, total] = await client.$transaction(
       [

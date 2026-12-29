@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
 } from '@nestjs/common';
@@ -130,7 +131,13 @@ export class PlanWorkflowService {
     { observations }: ReturnPlanDto,
     user: AuthUser,
   ): Promise<CondonationPlanDetail> {
-    return this.moveWithNotes(id, Status.RETURNED, observations, user);
+    return this.access.withLockedPlan(id, user, (plan, at) =>
+      this.moveWithNotes(
+        { plan, to: Status.RETURNED, notes: observations },
+        user,
+        at,
+      ),
+    );
   }
 
   /** RETURNED to CORRECTED: the student answers and the operator checks it. */
@@ -143,7 +150,18 @@ export class PlanWorkflowService {
       throw new ForbiddenException(
         'Only the student of the plan can submit its correction.',
       );
-    return this.moveWithNotes(id, Status.CORRECTED, observations, user);
+    return this.access.withLockedPlan(id, user, (plan, at) => {
+      // It does not name the status, so a rejection stays hidden.
+      if (plan.status !== Status.RETURNED)
+        throw new ConflictException(
+          'The condonation plan is not waiting for a correction.',
+        );
+      return this.moveWithNotes(
+        { plan, to: Status.CORRECTED, notes: observations },
+        user,
+        at,
+      );
+    });
   }
 
   /** IN_PROGRESS to REPORT_SUBMITTED (F9 step 7): no more activities. */
@@ -214,21 +232,26 @@ export class PlanWorkflowService {
 
   /** A change of status whose notes replace the ones of the previous step. */
   private moveWithNotes(
-    id: string,
-    to: Status,
-    notes: string,
+    {
+      plan,
+      to,
+      notes,
+    }: {
+      plan: CondonationPlanDetail;
+      to: Status;
+      notes: string;
+    },
     user: AuthUser,
+    at: IesTransaction,
   ): Promise<CondonationPlanDetail> {
-    return this.access.withLockedPlan(id, user, (plan, at) =>
-      this.transition(
-        {
-          plan,
-          change: { from: plan.status, to, reviewNotes: notes },
-          reason: notes,
-        },
-        user,
-        at,
-      ),
+    return this.transition(
+      {
+        plan,
+        change: { from: plan.status, to, reviewNotes: notes },
+        reason: notes,
+      },
+      user,
+      at,
     );
   }
 

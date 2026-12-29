@@ -1,6 +1,9 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type { AuthUser } from '../../../common/decorators/index.js';
-import { CondonationPlanStatus as Status } from '../../../common/enums/index.js';
+import {
+  CondonationPlanStatus as Status,
+  Role,
+} from '../../../common/enums/index.js';
 import { AuditLogger } from '../../../common/ports/audit-logger.js';
 import type {
   CondonationPlanDetail,
@@ -35,7 +38,7 @@ export class PlanExecutionsService {
     user: AuthUser,
   ): Promise<ExecutionRecord> {
     return this.access.withLockedPlan(planId, user, async (plan, at) => {
-      assertPlanInExecution(plan.status);
+      assertPlanInExecution(plan.status, user.role === Role.STUDENT);
       assertCommittedActivity(plan, dto.planActivityId);
 
       const execution = await this.executions.create(dto, at.tx);

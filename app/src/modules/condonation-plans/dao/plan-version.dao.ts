@@ -28,6 +28,11 @@ export abstract class PlanVersionDao {
     outcome: PlanVersionOutcome,
     tx: Transaction,
   ): Promise<void>;
+  /** The last version sent to review of each plan that has one. */
+  abstract findLatest(
+    planIds: readonly string[],
+    tx: Transaction,
+  ): Promise<PlanVersion[]>;
   /** Versions of the plan, newest first. */
   abstract findByPlan(
     planId: string,
