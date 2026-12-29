@@ -40,11 +40,10 @@ Fuente: [`package.json`](../../app/package.json).
 | `helmet, cookie-parser, csrf-csrf`              | Cabeceras, cookies y CSRF                                                                   |
 | `fflate`                                        | Compresión ZIP de los libros XLSX                                                           |
 | `rxjs, reflect-metadata`                        | Requisitos de NestJS                                                                        |
-| `@fastify/static`                               | Sin `import` en `app/src`; la API usa Express. Conviene confirmar si sigue siendo necesario |
 
 ## Herramientas de desarrollo
 
-Nest CLI, TypeScript, Prisma CLI, Vitest, Supertest, Testcontainers, oxlint, ESLint, Prettier, knip, cspell, Spectral, husky, lint-staged y commitlint. Se describen en [desarrollo](../development/contributing.md) y [pruebas](../testing/README.md).
+Nest CLI, TypeScript, Prisma CLI, Vitest, Supertest, Testcontainers, oxlint, ESLint, Prettier, knip, cspell, Spectral, husky, lint-staged y commitlint. Se describen en [cómo contribuir](../../CONTRIBUTING.md) y [pruebas](../testing/README.md).
 
 ## Servicios en ejecución
 

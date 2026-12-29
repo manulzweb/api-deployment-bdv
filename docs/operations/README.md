@@ -51,7 +51,5 @@ Versiones resueltas en `package-lock.json` (archivo generado, no revisado línea
 | `effect: ^3.22.6`                                          | 3.22.6                                                  |
 | `glob: 14.0.9`                                             | 14.0.9                                                  |
 | `minimatch@>=7: 11.0.19`                                   | 11.0.19 (las ramas 3.x y 5.x quedan fuera del override) |
-| `tmp: 0.2.7`                                               | 0.2.7                                                   |
-| `undici@6: ^6.29.1`                                        | 6.29.2                                                  |
 
-El repositorio no documenta el motivo de cada override. `allowScripts` autoriza scripts de instalación de `@prisma/engines`, `@scarf/scarf` y `prisma`. `@nestjs/mau` y el script `deploy` (`nest deploy`) no los usa ningún flujo del repositorio; Knip los ignora de forma explícita ([`knip.jsonc`](../../app/knip.jsonc#L19)). `@types/node` es 24 y el runtime es Node 22.
+El repositorio no documenta el motivo de cada override. `allowScripts` autoriza scripts de instalación de `@prisma/engines`, `@scarf/scarf` y `prisma`. `@types/node` es 24 y el runtime es Node 22.
