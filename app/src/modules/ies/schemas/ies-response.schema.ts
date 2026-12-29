@@ -17,3 +17,8 @@ export const iesResponseSchema = createIesSchema.extend({
 });
 
 export const iesListResponseSchema = pageResponseSchema(iesResponseSchema);
+
+export const ownIesResponseSchema = iesResponseSchema.pick({
+  id: true,
+  name: true,
+});

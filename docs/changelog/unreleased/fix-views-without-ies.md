@@ -1,0 +1,1 @@
+- El panel y las consultas consolidadas responden vacíos, sin error, en una instalación sin universidades.

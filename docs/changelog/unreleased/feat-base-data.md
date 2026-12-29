@@ -1,0 +1,1 @@
+- El despliegue carga las cuatro universidades del programa y sus programas académicos si no existen (`docs/database/base-data.md`).

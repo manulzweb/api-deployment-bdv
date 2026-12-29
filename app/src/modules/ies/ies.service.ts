@@ -93,6 +93,17 @@ export class IesService {
     return this.getById(id);
   }
 
+  /**
+   * The name of the user's own IES. A student may not read the record itself,
+   * which holds the NIT and contact data.
+   */
+  async findOwn(user: AuthUser): Promise<{ id: string; name: string }> {
+    const iesId = user.scope.type === 'GLOBAL' ? null : user.scope.iesId;
+    if (!iesId) throw new NotFoundException('IES not found.');
+    const { id, name } = await this.getById(iesId);
+    return { id, name };
+  }
+
   /** Internal lookup for scoped storage operations. */
   findById(id: string) {
     return this.iesDao.findById(id);

@@ -34,6 +34,8 @@ config({ path: ['.env', '../.env'], quiet: true });
 const SCHEMA_NAME = /^ies_[a-z0-9_]{2,40}$/;
 // Relative to the working directory, like prisma.tenant.config.ts.
 const MIGRATIONS_DIR = 'prisma/tenant/migrations';
+/** Holds no rows: it gives the views their columns while there is no IES. */
+const TEMPLATE_SCHEMA = 'bdv_template';
 const LOCK_TIMEOUT = '3s';
 const TURN_LOCK = 'bdv:migrate-tenants';
 const TURN_RETRY_MS = 500;
@@ -131,6 +133,9 @@ async function migrateTenants(db: pg.Pool): Promise<void> {
   await setAside(db, [...pending, ...stuck]);
   const migrationError = errorOf(() => migrateEvery(pending, states));
   await bringBackMigrated(db, known, migrationError);
+  if (onlySchema === undefined && migrationError === undefined) {
+    await keepViewsWithoutIes(db);
+  }
   if (migrationError !== undefined || stuck.length > 0) {
     if (migrationError !== undefined) console.error(migrationError);
     log('error', 'Some IES schemas could not be migrated.', {
@@ -144,6 +149,56 @@ async function migrateTenants(db: pg.Pool): Promise<void> {
     'info',
     `${known.length} IES schema(s) up to date; ${pending.length} migrated.`,
   );
+}
+
+/**
+ * Migrates the template and creates the views that are missing, so an
+ * installation with no IES answers with empty figures.
+ */
+async function keepViewsWithoutIes(db: pg.Pool): Promise<void> {
+  const states = await readStates(db, [TEMPLATE_SCHEMA]);
+  const state = states.get(TEMPLATE_SCHEMA);
+  if (state?.ahead) return;
+  if (state?.pending) {
+    await dropViewsOfTemplate(db);
+    migrateSchema(TEMPLATE_SCHEMA, state.interrupted);
+  }
+  await rebuildViews(db, async (client) => {
+    const { rows } = await client.query<{ missing: boolean }>(
+      `SELECT EXISTS (
+         SELECT 1 FROM unnest(public.bdv_consolidated_tables()) AS t(name)
+         WHERE to_regclass('public.v_' || t.name) IS NULL
+       ) AS missing`,
+    );
+    return rows[0]?.missing === true;
+  });
+}
+
+/**
+ * Postgres refuses to retype a column that a view reads. Views read the template
+ * only when there is no IES, so dropping them hides no data.
+ */
+async function dropViewsOfTemplate(db: pg.Pool): Promise<void> {
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(`SET LOCAL lock_timeout = '${LOCK_TIMEOUT}'`);
+    if (await areReadByViews(client, [TEMPLATE_SCHEMA])) {
+      await client.query(`DO $$
+        DECLARE name text;
+        BEGIN
+          FOREACH name IN ARRAY public.bdv_consolidated_tables() LOOP
+            EXECUTE format('DROP VIEW IF EXISTS public.%I', 'v_' || name);
+          END LOOP;
+        END $$`);
+    }
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 /** Tries every schema before failing: one that fails must not stop the next. */

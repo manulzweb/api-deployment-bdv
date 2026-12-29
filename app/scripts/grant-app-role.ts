@@ -42,7 +42,7 @@ try {
 
   const schemas = await client.query<{ name: string }>(
     String.raw`SELECT nspname AS name FROM pg_namespace
-      WHERE nspname = 'public' OR nspname LIKE 'ies\_%'`,
+      WHERE nspname IN ('public', 'bdv_template') OR nspname LIKE 'ies\_%'`,
   );
   for (const { name } of schemas.rows) {
     const schema = client.escapeIdentifier(name);

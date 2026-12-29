@@ -1,0 +1,1 @@
+- `GET /ies/mine`: el estudiante y el operador obtienen el `id` y el nombre de su propia institución. El estudiante sigue sin poder leer la ficha, que incluye el NIT y los datos de contacto.
