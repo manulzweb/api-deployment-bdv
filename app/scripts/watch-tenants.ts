@@ -23,6 +23,7 @@ config({ path: ['.env', '../.env'], quiet: true });
 
 const DEFAULT_INTERVAL_SECONDS = 60;
 const CHANNEL = 'bdv_ies_schema';
+const CONNECT_TIMEOUT_MS = 10_000;
 /** Touched after each pass that succeeds; the container healthcheck reads it. */
 const HEARTBEAT = join(tmpdir(), 'bdv-tenant-migrator.ok');
 const MS_PER_SECOND = 1000;
@@ -61,6 +62,9 @@ async function listen(): Promise<void> {
   if (listener) return;
   const client = new pg.Client({
     connectionString: process.env['DATABASE_URL'],
+    // A silent or unreachable database must not freeze the loop.
+    connectionTimeoutMillis: CONNECT_TIMEOUT_MS,
+    keepAlive: true,
   });
   client.on('notification', () => {
     requested = true;
@@ -75,7 +79,10 @@ async function listen(): Promise<void> {
     await client.query(`LISTEN ${CHANNEL}`);
     listener = client;
   } catch (error) {
-    // The next pass tries again.
+    // The next pass tries again; this client is not reused.
+    void client.end().catch((endError: unknown) => {
+      log('warn', `Could not close the listener: ${String(endError)}`);
+    });
     log('warn', `Cannot listen for new IES: ${String(error)}`);
   }
 }

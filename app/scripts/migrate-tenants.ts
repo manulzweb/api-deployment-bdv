@@ -59,6 +59,8 @@ if (onlySchema !== undefined && !SCHEMA_NAME.test(onlySchema)) {
   throw new Error(`Invalid schema name: ${onlySchema}`);
 }
 
+/** Set when the connection that holds the lock drops: another run may start. */
+let turnLost = false;
 const pool = new pg.Pool({ connectionString: databaseUrl });
 try {
   const turn = await takeTurn(pool);
@@ -81,6 +83,7 @@ async function takeTurn(db: pg.Pool): Promise<pg.PoolClient> {
   const client = await db.connect();
   // Idle while the migrations run: a lost connection must not end the process.
   client.on('error', (error) => {
+    turnLost = true;
     log('error', `Migration lock connection lost: ${error.message}`);
   });
   for (;;) {
@@ -114,13 +117,20 @@ async function migrateTenants(db: pg.Pool): Promise<void> {
   }
   const known = schemas.filter((schema) => !ahead.includes(schema));
   const pending = known.filter((schema) => states.get(schema)?.pending);
+  // Neither this image nor its API can work with these.
+  const stuck = ahead.filter((schema) => states.get(schema)?.pending);
   await setAside(db, pending);
   const migrationError = errorOf(() => migrateEvery(pending, states));
   await bringBackMigrated(db, known, migrationError);
   if (migrationError !== undefined) throw migrationError;
+  if (stuck.length > 0) {
+    throw new Error(
+      `Schemas of a newer version that lack migrations of this one: ${stuck.join(', ')}.`,
+    );
+  }
   log(
     'info',
-    `${rows.length} IES schema(s) up to date; ${pending.length} migrated.`,
+    `${known.length} IES schema(s) up to date; ${pending.length} migrated.`,
   );
 }
 
@@ -138,6 +148,7 @@ function migrateEvery(
 }
 
 function migrateSchema(schema: string, interrupted: string[] = []): void {
+  if (turnLost) throw new Error('The migration lock was lost; run again.');
   // The lock is ours, so nobody is running these migrations any more.
   for (const name of interrupted) {
     log(

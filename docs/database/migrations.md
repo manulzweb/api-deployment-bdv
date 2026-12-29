@@ -73,11 +73,11 @@ Diagrama: [migraciones](../architecture/diagrams/tecnico/tenants-y-datos.md#migr
 - **Una migración nueva de IES afecta a todas a la vez:** las vistas desaparecen hasta que el script termina, y los listados, el panel y los reportes fallan en ese rato.
 - **En producción, una sola IES que falle detiene el despliegue:** el script termina con error, `grant-app-role.ts` no se ejecuta y la API, el worker y `tenant-migrator` no arrancan. Hay que reparar esa IES y volver a lanzarlo.
 - Las vistas se cambian en una sola transacción, con `lock_timeout` de 3 s. Si una consulta larga las ocupa, el script desiste con `lock timeout` y el vigilante lo repite en la siguiente pasada. En un despliegue, el paso `migrate` falla y hay que volver a lanzarlo.
-- Una migración interrumpida queda marcada como fallida (P3009) y requiere intervención manual.
+- En `public`, una migración interrumpida queda marcada como fallida (P3009) y requiere intervención manual.
 - [`watch-tenants.ts`](../../app/scripts/watch-tenants.ts) ejecuta el job en el servicio `tenant-migrator` de compose: al arrancar, cuando PostgreSQL avisa de una IES nueva (`NOTIFY bdv_ies_schema`) y cada `TENANT_WATCH_INTERVAL_SECONDS` (60 s) como respaldo.
 - Solo corre un migrador a la vez (bloqueo de aviso de PostgreSQL). Un esquema con migraciones que la imagen no conoce es de una versión más nueva y no se toca.
 - La API usa una IES solo cuando su esquema tiene todas las migraciones (`public.ies.schema_provisioned_at`).
-- Una migración interrumpida (sin fin ni error registrado) se marca como revertida y se aplica de nuevo. Una que falló con error se queda así (P3009) hasta que alguien la repare.
+- Una migración interrumpida (sin fin ni error registrado) se marca como revertida y se aplica de nuevo. PostgreSQL pudo haberla confirmado antes del corte, así que **cada migración por IES debe poder repetirse o ir entre `BEGIN` y `COMMIT`**; una que cambie datos sin esa protección podría ejecutarse dos veces. Una que falló con error se queda así (P3009) hasta que alguien la repare.
 - El healthcheck del servicio falla si ninguna pasada ha terminado bien en unos 3 minutos. Una sola IES con una migración fallida lo deja en rojo: el log dice cuál.
 - La etapa `migrate` del [`Dockerfile`](../../app/Dockerfile#L23) ejecuta `migrate deploy` y luego el job. En compose de desarrollo, el contenedor `api` también migra al arrancar.
 

@@ -13,7 +13,9 @@ BEGIN
   LOOP
     CONTINUE WHEN to_regclass(format('%I._prisma_migrations', candidate.schema_name)) IS NULL;
     EXECUTE format(
-      'SELECT EXISTS (SELECT 1 FROM %I._prisma_migrations WHERE finished_at IS NOT NULL)',
+      'SELECT EXISTS (SELECT 1 FROM %1$I._prisma_migrations WHERE finished_at IS NOT NULL)
+          AND NOT EXISTS (SELECT 1 FROM %1$I._prisma_migrations
+                           WHERE finished_at IS NULL AND rolled_back_at IS NULL)',
       candidate.schema_name
     ) INTO finished;
     IF finished THEN

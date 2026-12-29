@@ -1,8 +1,10 @@
 // cspell:words regnamespace relkind relname relnamespace
-import { execFile, execFileSync, spawn } from 'node:child_process';
+import { execFile, execFileSync, spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { randomBytes } from 'node:crypto';
 import {
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   rmSync,
@@ -447,6 +449,25 @@ describe('scripts/migrate-tenants.ts', () => {
     }
   });
 
+  /** Both streams of a run that succeeds: warnings go to stderr. */
+  const migrationLog = () => {
+    const result = spawnSync(
+      'node',
+      [join(ROOT, 'scripts/migrate-tenants.ts')],
+      {
+        cwd: project,
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          DATABASE_URL: databaseUrl,
+          CHECKPOINT_DISABLE: '1',
+        },
+      },
+    );
+    expect(result.status, result.stderr).toBe(0);
+    return result.stdout + result.stderr;
+  };
+
   const provisioned = async (iesId: string) =>
     (await count(
       'SELECT count(*)::int AS n FROM public.ies WHERE id = $1 AND schema_provisioned_at IS NOT NULL',
@@ -464,7 +485,7 @@ describe('scripts/migrate-tenants.ts', () => {
       [NORTH],
     );
     try {
-      expect(migrateTenants()).toContain('newer version');
+      expect(migrationLog()).toContain('newer version');
       expect(
         await count(
           'SELECT count(*)::int AS n FROM public.ies WHERE id = $1 AND schema_unavailable_since IS NOT NULL',
@@ -494,7 +515,7 @@ describe('scripts/migrate-tenants.ts', () => {
       [name],
     );
 
-    expect(migrateTenants()).toContain('interrupted migration');
+    expect(migrationLog()).toContain('interrupted migration');
 
     expect(await viewColumns()).toContain('slogan');
     expect(await missingIes()).toEqual([]);
@@ -502,6 +523,8 @@ describe('scripts/migrate-tenants.ts', () => {
 
   it('provisions a new IES as soon as it is registered', async () => {
     // The interval is far longer than the test: only the notice can wake it.
+    const heartbeat = join(tmpdir(), 'bdv-tenant-migrator.ok');
+    rmSync(heartbeat, { force: true });
     const watcher = spawn('node', [join(ROOT, 'scripts/watch-tenants.ts')], {
       cwd: project,
       env: {
@@ -512,7 +535,12 @@ describe('scripts/migrate-tenants.ts', () => {
       },
       stdio: 'ignore',
     });
+    const exited = once(watcher, 'exit');
     try {
+      // The first pass is over: from here on only the notice starts another.
+      await expect
+        .poll(() => existsSync(heartbeat), { timeout: 60_000, interval: 200 })
+        .toBe(true);
       await db.query(
         `INSERT INTO public.ies (id, name, tax_id, schema_name, updated_at)
          VALUES ('ies-notice', 'Notice', '900000006', 'ies_test_notice', now())`,
@@ -530,6 +558,7 @@ describe('scripts/migrate-tenants.ts', () => {
       await expect(tenants.forIes('ies-notice')).resolves.toBeDefined();
     } finally {
       watcher.kill();
+      await exited;
     }
   });
 

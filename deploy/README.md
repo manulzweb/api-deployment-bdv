@@ -182,7 +182,7 @@ Con un solo comando, que hace la copia, trae la versión y reinicia: `sudo ./scr
 - **Nunca use `docker compose down -v`: borra la base y los archivos.**
 - Conviene vigilar `GET /health/ready` y el espacio en disco.
 - `worker` calcula el riesgo, genera los reportes y envía las alertas. Si está detenido, la API sigue respondiendo y el trabajo espera hasta que vuelva: vigile que esté en ejecución.
-- Al registrar una universidad, `tenant-migrator` crea su esquema en unos 10 segundos.
+- Al registrar una universidad, `tenant-migrator` crea su esquema en pocos segundos.
 
 ## Servidor sin Internet
 
