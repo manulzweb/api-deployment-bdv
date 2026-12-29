@@ -147,7 +147,9 @@ Para hacerla cada noche a las 2:00, en `/etc/cron.d/bdv-backup`, con la ruta rea
 
 - **Cada noche hay que llevar la copia a otro equipo.** El script no lo hace, y si se daña el disco se pierden las dos.
 - Las copias tienen datos personales y no van cifradas. El destino debe estar cifrado y con acceso restringido.
-- Alguien debe revisar que la copia de cada día exista: el script no avisa si falla.
+- Si una de las dos copias falla, la otra se hace igual y el script termina con error. Para recibir el aviso, poner en `.env` `BACKUP_ALERT_COMMAND=/ruta/a/un/programa`, que recibe el mensaje como argumento (correo, chat u otro).
+- `check.sh` avisa si la copia más reciente tiene más de 26 horas (`BACKUP_MAX_AGE_HOURS`), también cuando el cron nunca corrió. Prográmelo aparte, por ejemplo `0 8 * * * root /opt/bdv-backend/deploy/scripts/backup/check.sh /var/backups/bdv`.
+- **Ensaye la restauración** cada mes: `sudo ./scripts/recovery/verify-backup.sh /var/backups/bdv/bdv-db-<fecha>` carga la copia en un PostgreSQL temporal, sin tocar la base instalada.
 - Con una copia diaria se puede perder hasta un día de trabajo. Si no es aceptable, programe más de una.
 
 ## Restaurar

@@ -11,7 +11,7 @@ cd "$(dirname "$0")/../.."
 [ -f "$copy/database.dump" ] || { echo "No database.dump in $copy." >&2; exit 1; }
 (cd "$copy" && sha256sum --check --quiet SHA256SUMS)
 
-version=${PG_VERSION:-$(sed -n 's/^PG_VERSION=//p' .env 2>/dev/null | tail -n 1)}
+version=${PG_VERSION:-$(sed -n 's/^PG_VERSION=//p' .env 2>/dev/null | tail -n 1 || true)}
 name=bdv-restore-check-$$
 trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
 # No port is published and no volume is kept.
@@ -30,5 +30,5 @@ docker exec -i "$name" pg_restore -h 127.0.0.1 -U postgres -d postgres \
 
 ies=$(query 'SELECT count(*) FROM public.ies')
 schemas=$(query "SELECT count(*) FROM pg_namespace WHERE nspname LIKE 'ies\_%'")
-users=$(query 'SELECT count(*) FROM public.users')
+users=$(query 'SELECT count(*) FROM public."user"')
 echo "Restore OK: $ies IES, $schemas IES schemas, $users users."
