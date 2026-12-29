@@ -345,6 +345,56 @@ describe('scripts/migrate-tenants.ts', () => {
     );
   };
 
+  it('gives an installation without IES empty views until its first one', async () => {
+    await db.query('CREATE DATABASE empty_install');
+    const url = new URL(databaseUrl);
+    url.pathname = '/empty_install';
+    const env = {
+      ...process.env,
+      DATABASE_URL: url.toString(),
+      CHECKPOINT_DISABLE: '1',
+    };
+    const empty = new pg.Pool({ connectionString: url.toString() });
+    const migrate = () =>
+      execFileSync(process.execPath, ['scripts/migrate-tenants.ts'], {
+        cwd: ROOT,
+        env,
+        stdio: 'pipe',
+      });
+    const views = async () =>
+      (
+        await empty.query<{ n: number }>(
+          `SELECT count(*)::int AS n FROM information_schema.views
+           WHERE table_schema = 'public' AND table_name LIKE 'v\\_%'`,
+        )
+      ).rows[0]?.n;
+    try {
+      runPrismaCli(['migrate', 'deploy'], { cwd: ROOT, env });
+      migrate();
+
+      expect(await views()).toBe(19);
+      const none = await empty.query(
+        'SELECT ies_id, status FROM public.v_beneficiaries',
+      );
+      expect(none.rows).toEqual([]);
+
+      await empty.query(
+        `INSERT INTO public.ies (id, name, tax_id, schema_name, updated_at)
+         VALUES ('ies-first', 'First', '900000009', 'ies_test_first', now())`,
+      );
+      migrate();
+
+      expect(await views()).toBe(19);
+      const definition = await empty.query<{ sql: string }>(
+        "SELECT pg_get_viewdef('public.v_beneficiaries') AS sql",
+      );
+      expect(definition.rows[0]?.sql).toContain('ies_test_first');
+      expect(definition.rows[0]?.sql).not.toContain('bdv_template');
+    } finally {
+      await empty.end();
+    }
+  });
+
   it('leaves the views alone when no migration is pending', async () => {
     // The first run creates the schema of the IES registered by a test above.
     expect(migrateTenants()).toContain('Migrating ies_test_pending...');

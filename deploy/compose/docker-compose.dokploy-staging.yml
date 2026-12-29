@@ -162,6 +162,8 @@ services:
       - -ec
       - |
         npx --no-install prisma migrate deploy
+        # The universities of the programme, only the ones still missing.
+        node scripts/load-base-data.ts
         # 3: only some IES failed. The others start; check-tenants reports it.
         node scripts/migrate-tenants.ts || [ $$? -eq 3 ]
         node scripts/grant-app-role.ts

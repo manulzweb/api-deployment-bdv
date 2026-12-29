@@ -10,6 +10,7 @@
     // Executed by Node when docker compose starts.
     "scripts/check-tenants.ts",
     "scripts/grant-app-role.ts",
+    "scripts/load-base-data.ts",
     "src/risk-policy.ts",
     // Run once by hand in a new installation.
     "src/create-admin.ts",

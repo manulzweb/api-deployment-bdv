@@ -73,6 +73,17 @@ describe('IES (e2e)', () => {
     await operator.patch(`/ies/${own}`, { name: 'Hack' }).expect(403);
   });
 
+  it('gives a student the name of their IES and nothing else', async () => {
+    const own = await createIes('Named', '900777888-4');
+    const student = await api.signInAsStudent('student-of-named', own);
+
+    const mine = await student.get('/ies/mine').expect(200);
+    expect(mine.body).toStrictEqual({ id: own, name: 'Named' });
+    await student.get(`/ies/${own}`).expect(404);
+    await admin.get('/ies/mine').expect(404);
+    await api.anonymous().get('/ies/mine').expect(401);
+  });
+
   it('lets only an administrator edit the grading model delegation', async () => {
     const own = await createIes('Delegating', '900555666-3');
     const operator = await api.signInAs(Role.IES_OPERATOR, own);

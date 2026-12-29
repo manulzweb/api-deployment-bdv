@@ -3011,6 +3011,75 @@
         "tags": ["IES"]
       }
     },
+    "/api/v1/ies/mine": {
+      "get": {
+        "description": "For operators and students: only the id and the name of their IES.",
+        "operationId": "IesController_findOwn_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Id and name of the IES of the user.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200,
+                      "example": "Universidad del Atlántico"
+                    }
+                  },
+                  "required": ["id", "name"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The user belongs to no IES.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get the name of the own IES",
+        "tags": ["IES"]
+      }
+    },
     "/api/v1/ies/{id}": {
       "get": {
         "description": "Answers 404 when the IES is outside the scope of the user.",
