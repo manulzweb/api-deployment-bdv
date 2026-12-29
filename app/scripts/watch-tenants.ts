@@ -60,10 +60,11 @@ while (!stopping) {
   const dropsBefore = drops;
   await migrateOnce();
   if (stopping) break;
-  if (drops === dropsBefore) drops = 0;
   const intervalMs = intervalSeconds * MS_PER_SECOND;
   if (!requested) await sleep(intervalMs);
-  else if (drops > 0) {
+  // Only a connection that lasted a whole pass and wait starts over.
+  if (drops === dropsBefore) drops = 0;
+  else if (!stopping) {
     await sleep(Math.min(MS_PER_SECOND * 2 ** (drops - 1), intervalMs));
   }
 }

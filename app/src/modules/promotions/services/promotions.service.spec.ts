@@ -248,6 +248,7 @@ describe('Promotions services & event listener (unit)', () => {
       new PromotionEvaluationRunner(
         dao,
         context,
+        dao,
         gradingModels as never,
         selfReports as never,
         audit,

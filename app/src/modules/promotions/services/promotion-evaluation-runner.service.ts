@@ -22,10 +22,14 @@ import {
   type PromotionRuleMetrics,
 } from '../rules/promotion-evaluator.rules.js';
 import { tallyClassifications } from '../rules/promotion-tally.js';
+import { PromotionDao } from '../dao/promotion.dao.js';
 import { PromotionContextService } from './promotion-context.service.js';
 
-/** Far below the 5 seconds a transaction may take. */
-const STUDENTS_PER_BATCH = 100;
+/**
+ * Small: another run waits for a whole batch, and that wait counts against the
+ * 5 seconds its transaction may take.
+ */
+const STUDENTS_PER_BATCH = 25;
 
 /** Which students a run covers; without `beneficiaryIds`, all the active ones. */
 export interface EvaluationRun {
@@ -52,6 +56,7 @@ export class PromotionEvaluationRunner {
   constructor(
     private readonly evaluationDao: PromotionEvaluationDao,
     private readonly context: PromotionContextService,
+    private readonly promotionDao: PromotionDao,
     private readonly gradingModels: GradingModelsService,
     private readonly selfReports: SelfReportCompletionService,
     private readonly audit: AuditLogger,
@@ -80,16 +85,17 @@ export class PromotionEvaluationRunner {
 
       const pending = candidates.filter((item) => !item.promotionResult);
       skippedExecutedCount += candidates.length - pending.length;
-      evaluatedIds.push(
-        ...(await this.evaluateInIes(pending, {
-          iesId,
-          periodId: run.period.id,
-          userId: run.userId,
-          globalRules,
-          rulesByVersion,
-          submittedSelfReports,
-        })),
-      );
+      const saved = await this.evaluateInIes(pending, {
+        iesId,
+        periodId: run.period.id,
+        userId: run.userId,
+        globalRules,
+        rulesByVersion,
+        submittedSelfReports,
+      });
+      // Promoted by someone else while this run was waiting.
+      skippedExecutedCount += pending.length - saved.length;
+      evaluatedIds.push(...saved);
     }
 
     const evaluations = await this.findEvaluated(
@@ -141,7 +147,8 @@ export class PromotionEvaluationRunner {
         );
         const batchIds: string[] = [];
         for (const candidate of batch) {
-          batchIds.push(await this.evaluateStudent(candidate, ies, tx));
+          const id = await this.evaluateStudent(candidate, ies, tx);
+          if (id) batchIds.push(id);
         }
         return batchIds;
       });
@@ -154,7 +161,7 @@ export class PromotionEvaluationRunner {
     candidate: PromotionCandidateData,
     ies: IesEvaluation,
     tx: Transaction,
-  ): Promise<string> {
+  ): Promise<string | null> {
     const { beneficiaryId, tracking } = candidate;
     const decision = evaluatePromotionRules({
       metrics: toMetrics(candidate, ies.submittedSelfReports),
@@ -171,6 +178,15 @@ export class PromotionEvaluationRunner {
         ies.periodId,
         tx,
       );
+    // Read again under the locks: the candidates are older than the wait.
+    const promoted =
+      await this.promotionDao.findPromotionByBeneficiaryAndPeriod(
+        ies.iesId,
+        beneficiaryId,
+        ies.periodId,
+        tx,
+      );
+    if (promoted) return null;
     const saved = await this.evaluationDao.upsertEvaluationInIes(
       ies.iesId,
       {

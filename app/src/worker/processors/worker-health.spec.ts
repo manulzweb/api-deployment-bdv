@@ -52,10 +52,8 @@ describe('WorkerHealth', () => {
     await health.beat(() => Promise.reject(new Error('Redis is down')));
     expect(existsSync(file)).toBe(false);
 
-    vi.useFakeTimers();
-    vi.advanceTimersByTime(60_000);
-    vi.useRealTimers();
-    health = new WorkerHealth(file);
+    // A minute later the same instance beats again.
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 60_000);
     await health.beat(() => Promise.resolve(true));
     expect(existsSync(file)).toBe(true);
   });
