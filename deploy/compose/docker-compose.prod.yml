@@ -106,7 +106,7 @@ services:
         - CMD
         - node
         - -e
-        - process.exit(Date.now() - require('node:fs').statSync('/tmp/bdv-worker.ok').mtimeMs < 120000 ? 0 : 1)
+        - process.exit(Date.now() - require('node:fs').statSync('/tmp/bdv-worker.ok').mtimeMs < 120000 ? 0: 1)
       interval: 30s
       timeout: 5s
       retries: 3

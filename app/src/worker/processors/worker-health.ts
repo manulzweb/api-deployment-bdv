@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describeError } from '../../common/utils/error-details.js';
 
-/** Touched while the worker can take jobs; the container healthcheck reads it. */
-export const WORKER_HEARTBEAT = join(tmpdir(), 'bdv-worker.ok');
+/** Touched while the worker can take jobs; the container health check reads it. */
+const WORKER_HEARTBEAT = join(tmpdir(), 'bdv-worker.ok');
 const BEAT_MS = 30_000;
 /** A failing queue repeats its error on every attempt: one line per minute. */
 const REPEAT_AFTER_MS = 60_000;
@@ -43,7 +43,7 @@ export class WorkerHealth {
     try {
       if (await alive()) await writeFile(this.file, new Date().toISOString());
     } catch (error) {
-      // No beat: the healthcheck fails once the file is old.
+      // No beat: the health check fails once the file is old.
       this.report('health', error);
     }
   }

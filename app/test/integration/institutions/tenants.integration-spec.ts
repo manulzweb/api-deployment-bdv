@@ -590,9 +590,9 @@ describe('scripts/migrate-tenants.ts', () => {
       );
       await expect.poll(listeners, { timeout: 30_000 }).toBe(1);
 
-      await registerIes('ies-relisten', '900000007');
+      await registerIes('ies-reconnect', '900000007');
 
-      await expectProvisioned('ies-relisten');
+      await expectProvisioned('ies-reconnect');
     });
   });
 
