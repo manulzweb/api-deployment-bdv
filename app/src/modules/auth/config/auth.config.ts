@@ -1,3 +1,5 @@
+import type { CaptchaConfig } from './captcha.config.js';
+// CAPTCHA: import { readCaptchaConfig } from './captcha.config.js';
 import { LOCAL_DEV_ORIGIN_PATTERNS } from '../../../config/dev-origins.js';
 
 /**
@@ -18,6 +20,8 @@ export interface AuthConfig {
   jwtIssuer: string;
   /** JWT audience (`aud` claim). Defaults to baseURL. */
   jwtAudience: string;
+  /** Undefined turns the captcha off. */
+  captcha?: CaptchaConfig;
 }
 
 export function readAuthConfig(
@@ -56,6 +60,9 @@ export function readAuthConfig(
         : [...configured, ...LOCAL_DEV_ORIGIN_PATTERNS],
     jwtIssuer: env.JWT_ISSUER ?? baseURL,
     jwtAudience: env.JWT_AUDIENCE ?? baseURL,
+    // Captcha disabled for now. To enable it, uncomment this line, its import
+    // and every other line marked CAPTCHA.
+    // captcha: readCaptchaConfig(env),
   };
 }
 

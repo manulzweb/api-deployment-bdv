@@ -27,6 +27,7 @@ const LEASE = Prisma.sql`make_interval(mins => ${REPORT_LEASE_MINUTES}::int)`;
 const LEASE_FIELDS = Prisma.sql`${FIELDS},owner_id AS "ownerId",owner_role AS "ownerRole",lease_id AS "leaseId",attempts`;
 /** A running export whose worker stopped renewing it: it crashed. */
 const LEASE_EXPIRED = Prisma.sql`status='RUNNING' AND started_at<now()-${LEASE}`;
+const CLAIMABLE = Prisma.sql`(status='PENDING' OR (${LEASE_EXPIRED} AND attempts<${REPORT_MAX_ATTEMPTS}))`;
 
 /** Only the same user, with the same role and IES, sees an export. */
 function ownedBy(owner: ReportOwner) {
@@ -109,16 +110,20 @@ export class PrismaReportExportDao extends ReportExportDao {
     return new Set(ready.map(({ id }) => id));
   }
 
-  async claimNext(): Promise<ReportExportLease | null> {
+  async claim(id: string): Promise<ReportExportLease | null> {
     const [lease] = await this.db.$queryRaw<ReportExportLease[]>`
       UPDATE public.report_exports
       SET status='RUNNING',started_at=now(),lease_id=${randomUUID()},attempts=attempts+1
-      WHERE id=(SELECT id FROM public.report_exports
-        WHERE (status='PENDING' AND available_at<=now())
-          OR (${LEASE_EXPIRED} AND attempts<${REPORT_MAX_ATTEMPTS})
-        ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1)
+      WHERE id=${id} AND ${CLAIMABLE}
       RETURNING ${LEASE_FIELDS}`;
     return lease ?? null;
+  }
+
+  async findClaimableIds(): Promise<string[]> {
+    const rows = await this.db.$queryRaw<{ id: string }[]>`
+      SELECT id FROM public.report_exports WHERE ${CLAIMABLE}
+      ORDER BY created_at`;
+    return rows.map(({ id }) => id);
   }
 
   failAbandoned(): Promise<ReportExportLease[]> {
@@ -128,11 +133,14 @@ export class PrismaReportExportDao extends ReportExportDao {
       RETURNING ${LEASE_FIELDS}`;
   }
 
-  async retryLater(lease: ReportExportLease, delayMs: number): Promise<void> {
+  async release(
+    lease: ReportExportLease,
+    { refundAttempt } = { refundAttempt: false },
+  ): Promise<void> {
     await this.db.$executeRaw`
       UPDATE public.report_exports
       SET status='PENDING',started_at=NULL,lease_id=NULL,
-        available_at=now()+make_interval(secs => ${delayMs / 1_000}::float8)
+        attempts=attempts - ${refundAttempt ? 1 : 0}::int
       WHERE id=${lease.id} AND lease_id=${lease.leaseId} AND status='RUNNING'`;
   }
 

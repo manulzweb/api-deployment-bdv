@@ -2,20 +2,20 @@
 
 > Documentado sobre `feature/mvp-pendientes`, commit `1fb824f59b169f6f4a853d5e63c681632dc1bb45`.
 
-Los casos funcionales de cada dominio están en los documentos de `docs/features/`. Aquí solo los transversales.
+Las reglas de cada dominio están en [reglas de negocio](../business/business-rules.md). Aquí solo los transversales.
 
 ## Existentes
 
 | Área                 | Archivo                                                                                                            | Qué cubre                                                                  |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
-| CSRF                 | [`csrf.e2e-spec.ts`](../../app/test/csrf.e2e-spec.ts)                                                              | token válido, ausente, de otro navegador y alterado                        |
-| CORS y arranque      | [`app.e2e-spec.ts`](../../app/test/app.e2e-spec.ts)                                                                | sesión sin CSRF, CSP fuera de producción, orígenes locales y de producción |
-| Límite de peticiones | [`throttle.e2e-spec.ts`](../../app/test/throttle.e2e-spec.ts)                                                      | cuentas separadas, petición 101 rechazada, recuperación de cuota           |
-| Health               | [`health.e2e-spec.ts`](../../app/test/health.e2e-spec.ts)                                                          | `200` sin autenticación                                                    |
-| Imagen               | [`app.integration-spec.ts`](../../app/test/app.integration-spec.ts)                                                | arranque en producción sin Swagger                                         |
+| CSRF                 | [`csrf.e2e-spec.ts`](../../app/test/e2e/identity/csrf.e2e-spec.ts)                                                 | token válido, ausente, de otro navegador y alterado                        |
+| CORS y arranque      | [`app.e2e-spec.ts`](../../app/test/e2e/infrastructure/app.e2e-spec.ts)                                             | sesión sin CSRF, CSP fuera de producción, orígenes locales y de producción |
+| Límite de peticiones | [`throttle.e2e-spec.ts`](../../app/test/e2e/identity/throttle.e2e-spec.ts)                                         | cuentas separadas, petición 101 rechazada, recuperación de cuota           |
+| Health               | [`health.e2e-spec.ts`](../../app/test/e2e/infrastructure/health.e2e-spec.ts)                                       | `200` sin autenticación                                                    |
+| Imagen               | [`app.integration-spec.ts`](../../app/test/integration/infrastructure/app.integration-spec.ts)                     | arranque en producción sin Swagger                                         |
 | Concurrencia         | [`concurrency-limit.interceptor.spec.ts`](../../app/src/common/interceptors/concurrency-limit.interceptor.spec.ts) | 429, liberación de permisos, configuración inválida                        |
 | Utilidades           | specs de `app/src/common/`                                                                                         | `Location`, eventos, fechas, auditoría, errores, XLSX, ZIP, paginación     |
-| Migraciones          | [`tenants.integration-spec.ts`](../../app/test/tenants.integration-spec.ts)                                        | esquemas de IES y `migrate-tenants.ts`                                     |
+| Migraciones          | [`tenants.integration-spec.ts`](../../app/test/integration/institutions/tenants.integration-spec.ts)               | esquemas de IES y `migrate-tenants.ts`                                     |
 
 ## Recomendados
 

@@ -31,10 +31,11 @@ Fuente: diseño funcional, flujo F9 y sección 11. Las evidencias documentales (
 | 7    | `POST /:id/submit-report`                               | `IES_OPERATOR`        | `IN_PROGRESS` → `REPORT_SUBMITTED`                         | No admite más ejecuciones.                                                      |
 | 8    | `POST /:id/evaluate`                                    | `ADMIN`, `SUPERVISOR` | `REPORT_SUBMITTED` → `COMPLETED`/`PARTIAL`/`NOT_COMPLETED` | Semáforo `GREEN`/`YELLOW`/`RED`. Estados finales.                               |
 
+- Cada cambio del plan espera el turno del beneficiario y vuelve a leer el plan antes de validarlo: dos cambios a la vez se aplican uno tras otro y el segundo valida el estado que dejó el primero (`409` si ya no corresponde).
 - El operador es el intermediario de un rechazo (28-12-2026):
   - `POST /:id/return` `{ observations }` (`IES_OPERATOR`): `REJECTED`/`CORRECTED` → `RETURNED`, con lo que el estudiante debe corregir.
   - `POST /:id/submit-correction` `{ observations }` (`STUDENT`): `RETURNED` → `CORRECTED`, con su respuesta para el operador.
-  - Hasta que el operador lo devuelve, el estudiante ve el plan rechazado como `IN_REVIEW` y sin observaciones, también en los filtros y en el panel. En `REJECTED` y `CORRECTED` no puede subir evidencias.
+  - Hasta que el operador lo devuelve, el estudiante ve el plan rechazado como `IN_REVIEW` y sin observaciones, también en los filtros y en el panel. Ve el contenido, las actividades y la fecha de la última versión enviada, no lo que el operador corrige entretanto. Fuera de `RETURNED` y `CORRECTED` recibe `version: 1` y `rejectionCount: 0`, porque el operador puede corregir y reenviar sin devolver el plan. Los `409` que recibe no nombran el estado, y su riesgo no incluye la dimensión `CONDONATION`. En `REJECTED` y `CORRECTED` no puede subir evidencias.
   - Si el estudiante no responde, el operador puede corregir y reenviar el plan desde `RETURNED`.
 - El estudiante no crea planes ni corrige sus datos generales.
 - La versión guarda el contenido enviado; la revisión escribe una sola vez su resultado (`APPROVED` o `REJECTED`) y su comentario en esa misma versión.

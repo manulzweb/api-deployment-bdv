@@ -1,9 +1,12 @@
 import { Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { Prisma } from '../generated/prisma/client.js';
 import { PrismaClient as TenantPrismaClient } from '../generated/prisma-tenant/client.js';
 import { DatabasePool } from './database-pool.js';
+import { IesDataUnavailableException } from '../common/exceptions/ies-data-unavailable.exception.js';
+import { ConsolidatedDataStatus } from '../common/ports/consolidated-data-status.js';
+import type { Transaction } from '../common/ports/transaction-runner.js';
 import { PrismaService } from './prisma.service.js';
+import { transactionClient } from './transaction-client.js';
 
 export { TenantPrismaClient };
 
@@ -39,10 +42,15 @@ export class TenantPrismaService implements OnModuleDestroy {
   constructor(
     private readonly prisma: PrismaService,
     private readonly pool: DatabasePool,
+    private readonly dataStatus: ConsolidatedDataStatus,
   ) {}
 
   /** Client bound to the schema of the IES; throws {@link IesSchemaNotFoundError}. */
   async forIes(iesId: string): Promise<TenantPrismaClient> {
+    // Its tables may be halfway through a migration.
+    if ((await this.dataStatus.missingIes()).includes(iesId)) {
+      throw new IesDataUnavailableException([iesId]);
+    }
     // schema_name never changes once the schema exists: skip the lookup.
     const known = this.schemaByIes.get(iesId);
     const hit = known && this.clients.get(known);
@@ -56,8 +64,8 @@ export class TenantPrismaService implements OnModuleDestroy {
       return cached;
     }
     // The API stores schema_name; the migration job creates the schema later
-    // (ADR-004). Until its first migration finishes, the tables may be missing.
-    if (!(await this.isMigrated(schemaName))) {
+    // (ADR-004). Until it has every migration, tables or rules may be missing.
+    if (!(await this.isProvisioned(schemaName))) {
       throw new IesSchemaNotFoundError(iesId, 'has no schema yet');
     }
 
@@ -89,8 +97,22 @@ export class TenantPrismaService implements OnModuleDestroy {
     return ies.schemaName;
   }
 
-  /** IES of a beneficiary, from public.beneficiary_index; null if unknown. */
-  async findIesIdOfBeneficiary(beneficiaryId: string): Promise<string | null> {
+  /**
+   * IES of a beneficiary, from public.beneficiary_index; null if unknown.
+   * Inside a transaction pass `tx`: a second connection could wait for ever
+   * when every one of the pool is held by a transaction asking for another.
+   */
+  async findIesIdOfBeneficiary(
+    beneficiaryId: string,
+    tx?: Transaction,
+  ): Promise<string | null> {
+    if (tx) {
+      const rows = await transactionClient(this.prisma, tx).$queryRaw<
+        { iesId: string }[]
+      >`SELECT ies_id AS "iesId" FROM public.beneficiary_index
+         WHERE beneficiary_id = ${beneficiaryId}`;
+      return rows[0]?.iesId ?? null;
+    }
     const entry = await this.prisma.beneficiaryIndex.findUnique({
       where: { beneficiaryId },
       select: { iesId: true },
@@ -104,19 +126,13 @@ export class TenantPrismaService implements OnModuleDestroy {
     );
   }
 
-  /** True once the migration job has finished the first migration of the schema. */
-  private async isMigrated(schema: string): Promise<boolean> {
-    // The name already matched TENANT_SCHEMA_NAME, so it is safe as an identifier.
-    const table = `"${schema}"._prisma_migrations`;
-    const [created] = await this.prisma.$queryRaw<{ found: boolean }[]>`
-      SELECT to_regclass(${table}) IS NOT NULL AS found`;
-    if (created?.found !== true) return false;
-
-    const [finished] = await this.prisma.$queryRaw<{ found: boolean }[]>`
-      SELECT EXISTS (
-        SELECT 1 FROM ${Prisma.raw(table)} WHERE finished_at IS NOT NULL
-      ) AS found`;
-    return finished?.found === true;
+  /** True once the migration job has applied every migration to the schema. */
+  private async isProvisioned(schemaName: string): Promise<boolean> {
+    const ies = await this.prisma.ies.findUnique({
+      where: { schemaName },
+      select: { schemaProvisionedAt: true },
+    });
+    return Boolean(ies?.schemaProvisionedAt);
   }
 
   // No await between the lookup and the insert, so concurrent first calls

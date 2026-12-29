@@ -47,7 +47,7 @@ La escritura de bienestar bloquea con `FOR SHARE` el periodo y la fila de `perio
 
 Si los dos ocurrían mientras duraba una escritura de bienestar, la escritura podía confirmarse después del cierre.
 
-**Aplicado (opción A, autorizada para HU-05):** `PeriodIesService.approveClosure` bloquea la fila del periodo (`AcademicPeriodDao.lockForClosure`, `SELECT … FOR NO KEY UPDATE`) dentro de su transacción, antes de leer el periodo y la configuración.
+**Aplicado (opción A, autorizada para HU-05):** `PeriodIesService.approveClosure` bloquea la fila del periodo (`AcademicPeriodDao.lockForChange`, `SELECT … FOR NO KEY UPDATE`) dentro de su transacción, antes de leer el periodo y la configuración.
 
 - Choca con el `FOR SHARE` de las escrituras de bienestar: la aprobación espera a las escrituras en curso, y las que empiezan durante la aprobación esperan y luego responden `409`.
 - No choca con `FOR KEY SHARE`: las claves foráneas hacia el periodo y las escrituras de notas (HU-08) siguen sin esperar.

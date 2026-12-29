@@ -46,6 +46,16 @@ export const dashboardAnalyticsSchema = z.object({
       pendingTracking: z.number(),
     }),
   ),
+  byProgram: z.array(
+    z.object({
+      programId: z.string(),
+      name: z.string(),
+      beneficiaries: z.number(),
+      highRisk: z.number(),
+      riskByLevel: z.record(z.string(), z.number()),
+      pendingTracking: z.number(),
+    }),
+  ),
 });
 
 export type DashboardQuery = z.infer<typeof dashboardQuerySchema>;

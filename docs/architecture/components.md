@@ -2,7 +2,7 @@
 
 > Rama documentada: `feature/mvp-pendientes` · Commit: `1fb824f59b169f6f4a853d5e63c681632dc1bb45`
 
-Diagramas: [c4-components.md](../diagrams/architecture/c4-components.md) y [class-diagram.md](../diagrams/architecture/class-diagram.md). El comportamiento de cada funcionalidad está en `docs/features/`.
+Las reglas de cada funcionalidad están en [reglas de negocio](../business/business-rules.md) y sus requisitos en `specs/features/`.
 
 ## Infraestructura compartida
 
@@ -46,3 +46,7 @@ Diagramas: [c4-components.md](../diagrams/architecture/c4-components.md) y [clas
 ## Persistencia real
 
 Todos los módulos enlazan implementaciones sobre base de datos; ningún `*.module.ts` usa un DAO en memoria. `InMemoryUsersDao` existe solo para pruebas. `SessionDao`, `UserDao`, `ClosureDao` e `ImprovementDao` son clases concretas sin abstracción, a diferencia del resto.
+
+## Diagrama
+
+Diagrama: [módulos y capas](diagrams/tecnico/arquitectura.md#módulos).

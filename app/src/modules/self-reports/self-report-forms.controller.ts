@@ -88,7 +88,7 @@ export class SelfReportFormsController {
   @ApiOperation({
     summary: 'Enable questions of the bank as a new form version',
     description:
-      'Any subset of the bank, at least one question. The questions keep the order and `required` of the bank. A conditional question needs the question it depends on. The new version becomes the only active one and keeps the trend bands of the previous one; earlier versions and their reports are kept. Recorded in the audit log.',
+      'Any subset of the bank, at least one question. The questions keep the order and `required` of the bank. A conditional question needs the question it depends on. The new version becomes the only active one; earlier versions and their reports are kept. Optional `scoring`: the points of the options (those left out keep the score of the bank) and the trend bands, lowest minimum first. It must cover every option of the scored questions enabled. Without it, the scores of the bank and the bands of the previous version are kept; a version without complete scoring cannot be answered. Recorded in the audit log.',
   })
   @ApiCreatedResponse({
     description: 'Form version created.',
@@ -96,7 +96,7 @@ export class SelfReportFormsController {
   })
   @ApiBadRequestResponse({
     description:
-      'Unknown or repeated questions, or a conditional question without its parent.',
+      'Unknown or repeated questions or options, a conditional question without its parent, or an incomplete scoring.',
   })
   @ApiConflictResponse({
     description: 'Another version was saved at the same time.',

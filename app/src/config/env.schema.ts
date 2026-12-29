@@ -7,6 +7,10 @@ const PUBLIC_VALUES = [
   'bdv_app_dev_password',
   'redis_dev_password',
   'Password123!',
+  // Test keys of the captcha providers: they accept any answer.
+  '1x0000000000000000000000000000000AA',
+  '6LeIxAcT',
+  '0x0000000000000000000000000000000000000000',
 ];
 const SECRETS = [
   'BETTER_AUTH_SECRET',
@@ -17,6 +21,7 @@ const SECRETS = [
   'REDIS_CACHE_URL',
   'REDIS_SECURITY_URL',
   'SMTP_PASS',
+  'CAPTCHA_SECRET_KEY',
 ] as const;
 
 const positive = z.coerce.number().int().positive().optional();
@@ -49,7 +54,7 @@ const envSchema = z
     for (const name of SECRETS) {
       const value = String(env[name] ?? '');
       if (PUBLIC_VALUES.some((known) => value.includes(known))) {
-        reject(name, 'uses a value published in .env.example');
+        reject(name, 'uses a value that is public');
       }
     }
   });

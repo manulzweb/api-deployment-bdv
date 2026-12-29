@@ -143,6 +143,8 @@ export class ProgramsService {
     { reason, ...changes }: UpdateProgramDto,
     user: AuthUser,
   ): Promise<ProgramWithStats> {
+    // Before writing: answering 503 after the commit would look like a failure.
+    const beneficiaryCount = await this.countOf(id);
     const updated = await this.transactions.run(async (tx) => {
       const current = await this.getById(id, tx);
       await this.assertKeyIsAvailable(
@@ -163,7 +165,7 @@ export class ProgramsService {
       );
       return result;
     });
-    return this.findOneWithStats(updated);
+    return { ...updated, beneficiaryCount };
   }
 
   /**
@@ -175,6 +177,8 @@ export class ProgramsService {
     { active, reason }: UpdateProgramStatusDto,
     user: AuthUser,
   ): Promise<ProgramWithStats> {
+    // Before writing: answering 503 after the commit would look like a failure.
+    const beneficiaryCount = await this.countOf(id);
     const updated = await this.transactions.run(async (tx) => {
       const current = await this.getById(id, tx);
       if (current.active === active) {
@@ -191,7 +195,14 @@ export class ProgramsService {
       );
       return result;
     });
-    return this.findOneWithStats(updated);
+    return { ...updated, beneficiaryCount };
+  }
+
+  private async countOf(id: string): Promise<number> {
+    const { beneficiaryCount } = await this.findOneWithStats(
+      await this.getById(id),
+    );
+    return beneficiaryCount;
   }
 
   private async findOneWithStats(program: Program): Promise<ProgramWithStats> {

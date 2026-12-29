@@ -14,13 +14,10 @@ Riesgo, alertas y seguimiento, tablero y reportes.
 ## Límites conocidos
 
 - Sin reportes de promociones ni de bitácora, ni PDF.
-- Las colas viven en PostgreSQL y el proceso de la API; Redis está en Docker Compose pero el código de `app/src` no lo usa.
+- Lo pendiente se guarda en PostgreSQL. La cola que lo reparte está en Redis (BullMQ) y la atiende el proceso `worker`, no la API.
 
 ## Documentación detallada
 
-- [Funcionalidades](../../features/monitoring/)
-- [Casos de uso](../../use-cases/monitoring/)
-- [API](../../api/monitoring.md)
-- [Diagrama de casos de uso](../../diagrams/use-cases/monitoring.puml)
+- [Reglas de negocio](../business-rules.md)
 
 [Volver a la visión general](../overview.md)

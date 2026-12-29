@@ -12,14 +12,22 @@ Ficha por becario y periodo con cortes, asistencia, inglés y observaciones.
 
 ## Límites conocidos
 
+- **Un periodo reabierto no recibe fichas nuevas.** Se reabre para corregir lo que ya tenía; una ficha de alguien que entró después impediría volver a cerrarlo. Si hace falta, se crea con `POST /api/v1/tracking-records`.
 - Sin registro por asignaturas (modelo M5).
 - El diseño pide exportar notas desde la ficha; la exportación existente es el reporte `GRADES` del dominio de monitoreo.
 
+### Cómo se crean las fichas de un periodo
+
+1. Al abrirlo, la API crea las fichas de cada IES en lotes de 200 estudiantes, y cada lote se guarda por separado.
+2. Cada 5 minutos, la tarea `tracking-generation` del worker busca estudiantes activos sin ficha en los periodos abiertos y crea las que falten. Cubre una caída a mitad, una IES que falló y un modelo de calificación asignado tarde.
+3. Mientras se guarda un lote, el periodo no se puede cerrar.
+
+Repetir el proceso no duplica fichas. Si a un estudiante no le corresponde ningún modelo, se queda sin ficha y el log dice `… active students of IES … have no sheet in period …`; al asignar el modelo, la siguiente revisión la crea.
+
+Probado el 28/12/2026 con 4000 estudiantes en una IES, PostgreSQL 16 en un contenedor local y una caída simulada tras el primer lote: la siguiente revisión creó las que faltaban, sin duplicados. Antes, con 4000 no se creaba ninguna.
+
 ## Documentación detallada
 
-- [Funcionalidades](../../features/academic-tracking/)
-- [Casos de uso](../../use-cases/academic-tracking/)
-- [API](../../api/academic-tracking.md)
-- [Diagrama de casos de uso](../../diagrams/use-cases/academic-tracking.puml)
+- [Reglas de negocio](../business-rules.md)
 
 [Volver a la visión general](../overview.md)

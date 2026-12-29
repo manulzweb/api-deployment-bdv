@@ -4,7 +4,7 @@ import { emailOfLength } from '../../../../test/fixtures/beneficiaries.js';
 import {
   buildXlsx,
   type CellInput,
-} from '../../../../test/support/xlsx-builder.js';
+} from '../../../../test/factories/xlsx-builder.js';
 import { validateWorksheet } from './beneficiary-import.validator.js';
 import {
   IMPORT_COLUMNS,

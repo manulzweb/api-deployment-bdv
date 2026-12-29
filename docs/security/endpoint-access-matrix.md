@@ -2,7 +2,7 @@
 
 > Rama documentada: `feature/mvp-pendientes` · commit `1fb824f59b169f6f4a853d5e63c681632dc1bb45`
 
-132 operaciones, las mismas que [openapi.json](../openapi.json) (contrastadas por script: ninguna falta ni sobra, y las 6 públicas coinciden con las operaciones sin `security`). La tabla se genera leyendo los decoradores de los controladores y la [matriz de permisos](roles-permissions.md); el alcance y las notas se revisaron en los servicios.
+132 operaciones, las mismas que [openapi.json](../api/openapi.json) (contrastadas por script: ninguna falta ni sobra, y las 6 públicas coinciden con las operaciones sin `security`). La tabla se genera leyendo los decoradores de los controladores y la [matriz de permisos](roles-permissions.md); el alcance y las notas se revisaron en los servicios.
 
 Claves: **A** ADMIN · **S** SUPERVISOR · **O** IES_OPERATOR · **E** STUDENT. «Roles efectivos» combina el permiso de la ruta con las restricciones por rol del servicio que cierran toda la operación; las parciales van en «Notas».
 
@@ -63,12 +63,15 @@ Aplica a toda ruta salvo las públicas: JWT `Authorization: Bearer` y sesión vi
 
 ### auth
 
-| #   | Método | Ruta                   | Permiso               | Roles efectivos | Alcance       | CSRF       | Límite           | Notas |
-| --- | ------ | ---------------------- | --------------------- | --------------- | ------------- | ---------- | ---------------- | ----- |
-| 30  | POST   | `/api/v1/auth/login`   | público               | público         | Sin identidad | **Exenta** | 100/s por IP     |       |
-| 31  | POST   | `/api/v1/auth/logout`  | público               | público         | Sin identidad | **Exenta** | 100/s por IP     |       |
-| 32  | GET    | `/api/v1/auth/me`      | cualquier autenticado | A S O E         | Propia cuenta | No aplica  | 100/s por cuenta |       |
-| 33  | POST   | `/api/v1/auth/refresh` | público               | público         | Sin identidad | **Exenta** | 100/s por IP     |       |
+| #   | Método | Ruta                                | Permiso               | Roles efectivos | Alcance       | CSRF       | Límite           | Notas                    |
+| --- | ------ | ----------------------------------- | --------------------- | --------------- | ------------- | ---------- | ---------------- | ------------------------ |
+| 30  | POST   | `/api/v1/auth/login`                | público               | público         | Sin identidad | **Exenta** | 100/s por IP     |                          |
+| 31  | POST   | `/api/v1/auth/logout`               | público               | público         | Sin identidad | **Exenta** | 100/s por IP     |                          |
+| 32  | GET    | `/api/v1/auth/me`                   | cualquier autenticado | A S O E         | Propia cuenta | No aplica  | 100/s por cuenta |                          |
+| 33  | POST   | `/api/v1/auth/refresh`              | público               | público         | Sin identidad | **Exenta** | 100/s por IP     |                          |
+| —   | GET    | `/api/v1/auth/sessions`             | cualquier autenticado | A S O E         | Propia cuenta | No aplica  | 100/s por cuenta |                          |
+| —   | POST   | `/api/v1/auth/sessions/{id}/revoke` | cualquier autenticado | A S O E         | Propia cuenta | Exigido    | 100/s por cuenta | Ajena o inexistente: 404 |
+| —   | POST   | `/api/v1/auth/logout-others`        | cualquier autenticado | A S O E         | Propia cuenta | Exigido    | 100/s por cuenta |                          |
 
 ### beneficiaries
 
@@ -196,18 +199,18 @@ Aplica a toda ruta salvo las públicas: JWT `Authorization: Bearer` y sesión vi
 
 ### risk
 
-| #   | Método | Ruta                                                                            | Permiso           | Roles efectivos | Alcance                       | CSRF      | Límite           | Notas                     |
-| --- | ------ | ------------------------------------------------------------------------------- | ----------------- | --------------- | ----------------------------- | --------- | ---------------- | ------------------------- |
-| 101 | GET    | `/api/v1/alerts`                                                                | `students:view`   | A S O           | Filtro por IES                | No aplica | 100/s por cuenta |                           |
-| 102 | POST   | `/api/v1/alerts/{id}/close`                                                     | `students:manage` | A O             | IES de la alerta (404)        | Sí        | 100/s por cuenta |                           |
-| 103 | GET    | `/api/v1/alerts/{id}/history`                                                   | `students:view`   | A S O           | IES de la alerta (404)        | No aplica | 100/s por cuenta |                           |
-| 104 | GET    | `/api/v1/beneficiaries/{beneficiaryId}/risk-assessments`                        | `reports:view`    | A S O E         | Beneficiario en alcance (404) | No aplica | 100/s por cuenta | `appliedRules` solo ADMIN |
-| 105 | GET    | `/api/v1/beneficiaries/{beneficiaryId}/risk-assessments/{periodId}`             | `reports:view`    | A S O E         | Beneficiario en alcance (404) | No aplica | 100/s por cuenta | `appliedRules` solo ADMIN |
-| 106 | POST   | `/api/v1/beneficiaries/{beneficiaryId}/risk-assessments/{periodId}/recalculate` | `students:manage` | A O             | Beneficiario en alcance (404) | Sí        | 100/s por cuenta |                           |
-| 107 | GET    | `/api/v1/beneficiaries/{beneficiaryId}/risk-explanations`                       | `students:view`   | A S O           | Beneficiario en alcance (404) | No aplica | 100/s por cuenta |                           |
-| 108 | GET    | `/api/v1/dashboard/students`                                                    | `students:view`   | A S O           | Filtro por IES                | No aplica | 100/s por cuenta |                           |
-| 109 | GET    | `/api/v1/risk-policies/{scope}`                                                 | `ies:configure`   | A               | Global                        | No aplica | 100/s por cuenta |                           |
-| 110 | PATCH  | `/api/v1/risk-policies/{scope}`                                                 | `ies:configure`   | A               | Global                        | Sí        | 100/s por cuenta |                           |
+| #   | Método | Ruta                                                                            | Permiso           | Roles efectivos | Alcance                       | CSRF      | Límite           | Notas                                          |
+| --- | ------ | ------------------------------------------------------------------------------- | ----------------- | --------------- | ----------------------------- | --------- | ---------------- | ---------------------------------------------- |
+| 101 | GET    | `/api/v1/alerts`                                                                | `students:view`   | A S O           | Filtro por IES                | No aplica | 100/s por cuenta |                                                |
+| 102 | POST   | `/api/v1/alerts/{id}/close`                                                     | `students:manage` | A O             | IES de la alerta (404)        | Sí        | 100/s por cuenta |                                                |
+| 103 | GET    | `/api/v1/alerts/{id}/history`                                                   | `students:view`   | A S O           | IES de la alerta (404)        | No aplica | 100/s por cuenta |                                                |
+| 104 | GET    | `/api/v1/beneficiaries/{beneficiaryId}/risk-assessments`                        | `reports:view`    | A S O E         | Beneficiario en alcance (404) | No aplica | 100/s por cuenta | `appliedRules` solo ADMIN; E no ve CONDONATION |
+| 105 | GET    | `/api/v1/beneficiaries/{beneficiaryId}/risk-assessments/{periodId}`             | `reports:view`    | A S O E         | Beneficiario en alcance (404) | No aplica | 100/s por cuenta | `appliedRules` solo ADMIN; E no ve CONDONATION |
+| 106 | POST   | `/api/v1/beneficiaries/{beneficiaryId}/risk-assessments/{periodId}/recalculate` | `students:manage` | A O             | Beneficiario en alcance (404) | Sí        | 100/s por cuenta |                                                |
+| 107 | GET    | `/api/v1/beneficiaries/{beneficiaryId}/risk-explanations`                       | `students:view`   | A S O           | Beneficiario en alcance (404) | No aplica | 100/s por cuenta |                                                |
+| 108 | GET    | `/api/v1/dashboard/students`                                                    | `students:view`   | A S O           | Filtro por IES                | No aplica | 100/s por cuenta |                                                |
+| 109 | GET    | `/api/v1/risk-policies/{scope}`                                                 | `ies:configure`   | A               | Global                        | No aplica | 100/s por cuenta |                                                |
+| 110 | PATCH  | `/api/v1/risk-policies/{scope}`                                                 | `ies:configure`   | A               | Global                        | Sí        | 100/s por cuenta |                                                |
 
 ### self-reports
 

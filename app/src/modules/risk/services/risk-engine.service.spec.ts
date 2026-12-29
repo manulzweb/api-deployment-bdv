@@ -3,7 +3,9 @@ import { Logger } from '@nestjs/common';
 import type { RiskContext, RiskDao } from '../dao/risk.dao.js';
 import { RiskEngine } from './risk-engine.service.js';
 import { RiskWorker } from './risk-worker.service.js';
-import { MAX_JOB_ATTEMPTS } from '../dao/risk.dao.js';
+import { PermanentJobError } from '../../../common/ports/job-queue.js';
+import { RISK_MAX_ATTEMPTS } from '../../../config/background-jobs.js';
+import { RecordingJobQueue } from '../../../../test/fakes/recording-ports.js';
 import {
   RiskAggregation,
   RiskDimension,
@@ -149,7 +151,7 @@ describe('RiskEngine', () => {
     expect(dao.append).not.toHaveBeenCalled();
     expect(dao.finish).toHaveBeenCalledWith(job, tx);
   });
-  it('leaves failed jobs for retry and continues processing later jobs', async () => {
+  it('queues each pending job under its revision and throws the failed ones', async () => {
     const { dao, engine } = setup();
     dao.append.mockRejectedValueOnce(new Error('failed insert'));
     const next = { ...job, revision: 'v2' };
@@ -158,10 +160,19 @@ describe('RiskEngine', () => {
       .spyOn(Logger.prototype, 'warn')
       .mockImplementation(() => undefined);
     try {
-      await new RiskWorker(dao, engine).drain();
+      const queue = new RecordingJobQueue();
+      const worker = new RiskWorker(dao, engine, queue);
+      await worker.dispatch();
+      expect(queue.jobs).toEqual([
+        { name: 'risk-evaluation', id: 'v1', data: job },
+        { name: 'risk-evaluation', id: 'v2', data: next },
+      ]);
+      dao.fail.mockResolvedValueOnce(1);
+      await expect(worker.evaluate(job)).rejects.toThrow('failed insert');
+      await worker.evaluate(next);
       expect(dao.finish).toHaveBeenCalledExactlyOnceWith(next, tx);
       expect(dao.fail).toHaveBeenCalledExactlyOnceWith(job, expect.any(String));
-      expect(logger).toHaveBeenCalledOnce();
+      expect(logger).not.toHaveBeenCalled();
     } finally {
       logger.mockRestore();
     }
@@ -176,13 +187,15 @@ describe('RiskEngine', () => {
       .spyOn(Logger.prototype, 'error')
       .mockImplementation(() => undefined);
     try {
-      const worker = new RiskWorker(dao, engine);
-      dao.fail.mockResolvedValueOnce(MAX_JOB_ATTEMPTS - 1);
-      await worker.drain();
+      const worker = new RiskWorker(dao, engine, new RecordingJobQueue());
+      dao.fail.mockResolvedValueOnce(null);
+      await worker.evaluate(job);
       expect(warn).toHaveBeenCalledOnce();
+      dao.fail.mockResolvedValueOnce(RISK_MAX_ATTEMPTS - 1);
+      await expect(worker.evaluate(job)).rejects.toThrow('broken source');
       expect(error).not.toHaveBeenCalled();
-      dao.fail.mockResolvedValueOnce(MAX_JOB_ATTEMPTS);
-      await worker.drain();
+      dao.fail.mockResolvedValueOnce(RISK_MAX_ATTEMPTS);
+      await expect(worker.evaluate(job)).rejects.toThrow(PermanentJobError);
       expect(error).toHaveBeenCalledExactlyOnceWith(
         expect.stringContaining('attempt 5 of 5'),
       );

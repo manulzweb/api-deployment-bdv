@@ -5,13 +5,18 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   FakeTransactionRunner,
   RecordingAuditLogger,
   RecordingEventPublisher,
-} from '../../../../test/support/recording-ports.js';
-import { adminUser, operatorOf } from '../../../../test/support/users.js';
+} from '../../../../test/fakes/recording-ports.js';
+import {
+  BEFORE_2027_PERIODS,
+  startClockAt,
+  stopClock,
+} from '../../../../test/helpers/program-clock.js';
+import { adminUser, operatorOf } from '../../../../test/helpers/users.js';
 import { ScopeService } from '../../auth/index.js';
 import { AuditLogger } from '../../../common/ports/audit-logger.js';
 import { EventPublisher } from '../../../common/ports/event-publisher.js';
@@ -21,7 +26,7 @@ import { AcademicPeriodDao } from '../dao/academic-period.dao.js';
 import {
   InMemoryAcademicPeriodDao,
   InMemoryPeriodIesConfigDao,
-} from '../../../../test/support/in-memory-ies-periods.js';
+} from '../../../../test/fakes/in-memory-ies-periods.js';
 import { PeriodIesConfigDao } from '../dao/period-ies-config.dao.js';
 import { AcademicPeriodsService } from './academic-periods.service.js';
 import { createPeriodSchema } from '../schemas/create-period.schema.js';
@@ -51,6 +56,7 @@ describe('Academic period services', () => {
     lifecycle.open((await createPeriod()).id, adminUser);
 
   beforeEach(async () => {
+    startClockAt(BEFORE_2027_PERIODS);
     ies.exists.mockReset().mockResolvedValue(true);
     scope.assertIesAccess.mockReset().mockResolvedValue(undefined);
     audit = new RecordingAuditLogger();
@@ -80,6 +86,10 @@ describe('Academic period services', () => {
     periods = moduleRef.get(AcademicPeriodsService);
     lifecycle = moduleRef.get(PeriodLifecycleService);
     periodIes = moduleRef.get(PeriodIesService);
+  });
+
+  afterEach(() => {
+    stopClock();
   });
 
   describe('registration and editing', () => {
@@ -435,12 +445,35 @@ describe('Academic period services', () => {
       await expect(extend(id, '2027-06-25')).rejects.toThrow(ConflictException);
     });
 
+    it('does not close while active students have an open tracking record', async () => {
+      const { id } = await createOpenPeriod();
+      const key = { periodId: id, iesId: 'ies-1' };
+      await periodIes.requestClosure(key, {}, operatorOf('ies-1'));
+      const saved = audit.entries.length;
+      const { pendingTracking } = periodDao as InMemoryAcademicPeriodDao;
+      pendingTracking.set(null, 3).set('ies-1', 2);
+
+      await expect(lifecycle.close(id, {}, adminUser)).rejects.toThrow(
+        '3 active student(s)',
+      );
+      await expect(
+        periodIes.approveClosure(key, {}, adminUser),
+      ).rejects.toThrow('2 active student(s)');
+      expect(audit.entries).toHaveLength(saved);
+
+      // Another IES still has pending records; this one can close.
+      pendingTracking.delete('ies-1');
+      await expect(
+        periodIes.approveClosure(key, {}, adminUser),
+      ).resolves.toMatchObject({ closed: true });
+    });
+
     it('locks the period before reading it when approving a closure', async () => {
       const { id } = await createOpenPeriod();
       const key = { periodId: id, iesId: 'ies-1' };
       await periodIes.requestClosure(key, {}, operatorOf('ies-1'));
       const calls: string[] = [];
-      vi.spyOn(periodDao, 'lockForClosure').mockImplementationOnce(
+      vi.spyOn(periodDao, 'lockForChange').mockImplementationOnce(
         async (periodId) => {
           calls.push(`lock ${periodId}`);
         },

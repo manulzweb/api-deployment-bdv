@@ -9,5 +9,10 @@ export type CreateSelfReportFormDto = z.infer<
   typeof createSelfReportFormSchema
 >;
 
+/** The approved scoring sent with a new version. */
+export type SelfReportFormScoringDto = NonNullable<
+  CreateSelfReportFormDto['scoring']
+>;
+
 /** Pagination and the `active` filter of the version list. */
 export type SelfReportFormQueryDto = z.infer<typeof selfReportFormQuerySchema>;

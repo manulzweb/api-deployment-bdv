@@ -5,41 +5,74 @@ import {
 } from '@nestjs/common';
 import type { AuthUser } from '../../../common/decorators/index.js';
 import type { Page } from '../../../common/dto/page.js';
-import { PromotionResult } from '../../../common/enums/index.js';
-import { AuditLogger } from '../../../common/ports/audit-logger.js';
-import { PromotionRiskEvaluator } from '../../../common/ports/promotion-risk-evaluator.js';
-import { todayColombiaCalendarDate } from '../../../common/utils/local-calendar-date.js';
+import { PeriodStatus } from '../../../common/enums/index.js';
+import type { Transaction } from '../../../common/ports/transaction-runner.js';
+import { splitIntoBatches } from '../../../common/utils/split-into-batches.js';
 import { toPage } from '../../../common/utils/to-page.js';
-import { AuditAction } from '../../../generated/prisma/enums.js';
-import { TrackingRecordsService } from '../../academic-tracking/services/tracking-records.service.js';
-import { BeneficiariesService } from '../../beneficiaries/beneficiaries.service.js';
-import { DuplicatePromotionError, PromotionDao } from '../dao/promotion.dao.js';
+import type { AcademicPeriod } from '../../academic-periods/academic-periods.types.js';
+import {
+  PromotionEvaluationDao,
+  type PromotionCandidateData,
+} from '../dao/promotion-evaluation.dao.js';
+import { PromotionDao } from '../dao/promotion.dao.js';
 import type {
   ExecutePromotionsDto,
   PromotionDecisionEntryDto,
 } from '../dto/promotion-input.dto.js';
 import type { PromotionQueryDto } from '../dto/promotion-query.dto.js';
-import {
-  PROMOTION_AUDIT_ENTITY,
-  type PromotionBatchExecutionResult,
-  type PromotionItem,
+import type {
+  PromotionBatchExecutionResult,
+  PromotionEvaluationItem,
+  PromotionItem,
 } from '../promotions.types.js';
-import { resolvePromotionOutcome } from '../rules/promotion-evaluator.rules.js';
+import { assertPeriodClosedForPromotion } from '../rules/promotion-evaluator.rules.js';
 import {
-  PromotionContextService,
-  type ResolvedTargetOpenPeriod,
-} from './promotion-context.service.js';
+  assertCanSkip,
+  pendingExceptionError,
+  selectPromotable,
+  type PromotionRequest,
+  type PromotionSelection,
+} from '../rules/promotion-selection.js';
+import {
+  tallyPromotions,
+  type AppliedPromotion,
+} from '../rules/promotion-tally.js';
+import { PromotionContextService } from './promotion-context.service.js';
+import {
+  StudentPromotionService,
+  type PromotionBatch,
+} from './student-promotion.service.js';
 
-/** Executes individual and bulk semester promotions, graduations, and next-period records (F6 #2-#3). */
+/** Far below the 5 seconds a transaction may take. */
+const STUDENTS_PER_TRANSACTION = 25;
+const EVALUATIONS_PER_PAGE = 500;
+
+/** The students of one IES, checked and ready to be promoted. */
+interface IesPromotionBatch extends PromotionBatch {
+  selection: PromotionSelection;
+  /** The one student asked for: an earlier promotion is an error. */
+  requested: ReadonlySet<string>;
+}
+
+interface IesPromotionResult {
+  applied: AppliedPromotion[];
+  alreadyPromoted: number;
+  pendingTracking: number;
+  pendingException: number;
+}
+
+/**
+ * Runs individual and bulk promotions (F6 #2-#3). Conflicts are found before
+ * writing; then each group of students is saved in its own transaction, and
+ * running it again continues with whoever is missing.
+ */
 @Injectable()
 export class PromotionExecutionService {
   constructor(
     private readonly promotionDao: PromotionDao,
+    private readonly evaluationDao: PromotionEvaluationDao,
     private readonly context: PromotionContextService,
-    private readonly beneficiaries: BeneficiariesService,
-    private readonly trackingRecords: TrackingRecordsService,
-    private readonly riskEvaluator: PromotionRiskEvaluator,
-    private readonly audit: AuditLogger,
+    private readonly students: StudentPromotionService,
   ) {}
 
   async execute(
@@ -47,282 +80,29 @@ export class PromotionExecutionService {
     user: AuthUser,
   ): Promise<PromotionBatchExecutionResult> {
     const period = await this.context.findPeriod(dto.periodId);
-    const targetIesIds = await this.context.resolveTargetIesIds(
-      user,
-      dto.iesId,
-    );
-    const decisionsByBeneficiary = indexDecisions(dto.decisions);
+    const batches = await this.prepareBatches(dto, period, user);
 
-    const closedIesIds = await this.context.resolveClosedIesIds(
-      period,
-      targetIesIds,
-      dto.iesId !== undefined || user.scope.type === 'IES',
-    );
+    const results: IesPromotionResult[] = [];
+    for (const batch of batches) results.push(await this.runBatch(batch));
 
-    const candidatesByIes = new Map(
-      await Promise.all(
-        closedIesIds.map(
-          async (iesId) =>
-            [
-              iesId,
-              await this.promotionDao.findEvaluationCandidatesInIes(
-                iesId,
-                period.id,
-                dto.beneficiaryIds,
-              ),
-            ] as const,
-        ),
-      ),
-    );
-    if (dto.beneficiaryIds && dto.beneficiaryIds.length > 0) {
-      const foundIds = new Set(
-        [...candidatesByIes.values()].flat().map((item) => item.beneficiaryId),
-      );
-      const missingId = dto.beneficiaryIds.find((id) => !foundIds.has(id));
-      if (missingId) {
-        throw new NotFoundException(
-          `Active beneficiary "${missingId}" does not exist within scope for promotion execution.`,
-        );
-      }
-    }
-
-    const targetPeriodByIes = new Map<
-      string,
-      ResolvedTargetOpenPeriod | null
-    >();
-    for (const iesId of closedIesIds) {
-      targetPeriodByIes.set(
-        iesId,
-        await this.context.resolveTargetOpenPeriod(
-          period,
-          iesId,
-          dto.targetPeriodId,
-        ),
-      );
-    }
-
-    const createdIds: string[] = [];
-    let promotedCount = 0;
-    let notPromotedCount = 0;
-    let exceptionApprovedCount = 0;
-    let graduatedCount = 0;
-    let nextTrackingRecordsCreatedCount = 0;
-    let skippedAlreadyPromotedCount = 0;
-
-    const singleExplicitTarget = dto.beneficiaryIds?.length === 1;
-
-    for (const iesId of closedIesIds) {
-      const candidates = candidatesByIes.get(iesId) ?? [];
-      if (candidates.length === 0) continue;
-
-      const targetPeriod = targetPeriodByIes.get(iesId) ?? null;
-
-      await this.context.runInIes(iesId, async (tx) => {
-        for (const candidate of candidates) {
-          const existingPromotion =
-            await this.promotionDao.findPromotionByBeneficiaryAndPeriod(
-              iesId,
-              candidate.beneficiaryId,
-              period.id,
-              tx,
-            );
-          if (existingPromotion) {
-            if (
-              singleExplicitTarget ||
-              decisionsByBeneficiary.has(candidate.beneficiaryId)
-            ) {
-              throw new ConflictException(
-                new DuplicatePromotionError(candidate.beneficiaryId, period.id)
-                  .message,
-              );
-            }
-            skippedAlreadyPromotedCount += 1;
-            continue;
-          }
-
-          const evaluation =
-            await this.promotionDao.findEvaluationByBeneficiaryAndPeriodForUpdate(
-              iesId,
-              candidate.beneficiaryId,
-              period.id,
-              tx,
-            );
-          if (!evaluation) {
-            throw new ConflictException(
-              `Beneficiary "${candidate.beneficiaryName}" has not been evaluated for period "${period.code}" yet.`,
-            );
-          }
-
-          const exception =
-            await this.promotionDao.findExceptionByBeneficiaryAndPeriod(
-              iesId,
-              candidate.beneficiaryId,
-              period.id,
-              tx,
-            );
-          const decisionEntry = decisionsByBeneficiary.get(
-            candidate.beneficiaryId,
-          );
-          const outcome = resolvePromotionOutcome({
-            evaluation,
-            exception,
-            explicitDecision: decisionEntry?.decision ?? null,
-          });
-
-          const promotionNotes = decisionEntry?.notes ?? dto.notes ?? null;
-          let promotion;
-          try {
-            promotion = await this.promotionDao.createPromotionInIes(
-              iesId,
-              {
-                beneficiaryId: candidate.beneficiaryId,
-                periodId: period.id,
-                trackingRecordId: evaluation.trackingRecordId,
-                previousSemester: outcome.previousSemester,
-                newSemester: outcome.newSemester,
-                result: outcome.result,
-                evaluatedRules: evaluation.evaluatedRules,
-                notes: promotionNotes,
-                registeredById: user.id,
-                approvedById: outcome.approvedById,
-              },
-              tx,
-            );
-          } catch (error) {
-            if (error instanceof DuplicatePromotionError) {
-              throw new ConflictException(error.message);
-            }
-            throw error;
-          }
-
-          const lifecycleReason =
-            promotionNotes ??
-            `Promotion (${outcome.result}) for period ${period.code}.`;
-
-          if (outcome.graduated) {
-            await this.beneficiaries.graduateForPromotion(
-              {
-                beneficiaryId: candidate.beneficiaryId,
-                reason: lifecycleReason,
-                effectiveDate: todayColombiaCalendarDate(),
-                role: user.role,
-                userId: user.id,
-              },
-              tx,
-            );
-            graduatedCount += 1;
-          } else if (outcome.newSemester > outcome.previousSemester) {
-            await this.beneficiaries.advanceSemesterForPromotion(
-              {
-                beneficiaryId: candidate.beneficiaryId,
-                newSemester: outcome.newSemester,
-                reason: lifecycleReason,
-                userId: user.id,
-              },
-              tx,
-            );
-          }
-
-          if (!outcome.graduated && targetPeriod) {
-            const nextTracking = await this.trackingRecords.createForPromotion(
-              {
-                iesId,
-                beneficiaryId: candidate.beneficiaryId,
-                periodId: targetPeriod.periodId,
-                programId: candidate.programId,
-                semester: outcome.newSemester,
-                userId: user.id,
-                requireAssignedModel: targetPeriod.explicit,
-              },
-              tx,
-            );
-            if (nextTracking?.created) {
-              nextTrackingRecordsCreatedCount += 1;
-            }
-          }
-
-          await this.riskEvaluator.evaluatePromotionRisk(
-            {
-              iesId,
-              beneficiaryId: candidate.beneficiaryId,
-              periodId: period.id,
-              promotionId: promotion.id,
-              trackingRecordId: evaluation.trackingRecordId,
-              result: outcome.result,
-              previousSemester: outcome.previousSemester,
-              newSemester: outcome.newSemester,
-            },
-            tx,
-          );
-
-          await this.audit.record(
-            {
-              userId: user.id,
-              action: AuditAction.PROMOTION,
-              entity: PROMOTION_AUDIT_ENTITY,
-              entityId: promotion.id,
-              iesId,
-              studentId: candidate.beneficiaryId,
-              newValue: {
-                periodId: promotion.periodId,
-                previousSemester: promotion.previousSemester,
-                newSemester: promotion.newSemester,
-                result: promotion.result,
-                ...(promotion.result === PromotionResult.NOT_PROMOTED && {
-                  improvementPlanId: promotion.id,
-                  alertId: promotion.id,
-                }),
-                graduated: outcome.graduated,
-                approvedById: promotion.approvedById,
-              },
-              ...(promotionNotes !== null && { reason: promotionNotes }),
-            },
-            tx,
-          );
-
-          createdIds.push(promotion.id);
-          if (outcome.result === PromotionResult.PROMOTED) {
-            promotedCount += 1;
-          } else if (outcome.result === PromotionResult.EXCEPTION_APPROVED) {
-            exceptionApprovedCount += 1;
-          } else {
-            notPromotedCount += 1;
-          }
-        }
-      });
-    }
-
-    const singleIesId = closedIesIds.length === 1 ? closedIesIds[0] : null;
-    const promotions: PromotionItem[] = [];
-    if (createdIds.length > 0) {
-      const { data } = await this.promotionDao.findPromotionsConsolidated(
-        {
-          periodId: period.id,
-          ...(singleIesId !== null && { iesId: singleIesId }),
-        },
-        {
-          page: 1,
-          limit: Math.max(createdIds.length + skippedAlreadyPromotedCount, 100),
-        },
-      );
-      const createdSet = new Set(createdIds);
-      promotions.push(
-        ...data.filter((item) => createdSet.has(item.promotion.id)),
-      );
-    }
-
+    const applied = results.flatMap((result) => result.applied);
+    const total = (
+      count: 'alreadyPromoted' | 'pendingTracking' | 'pendingException',
+    ) => results.reduce((sum, result) => sum + result[count], 0);
+    const iesId = batches.length === 1 ? (batches[0]?.iesId ?? null) : null;
     return {
       periodId: period.id,
-      iesId: singleIesId ?? null,
+      iesId,
       targetPeriodId: dto.targetPeriodId ?? null,
-      executedCount: createdIds.length,
-      promotedCount,
-      notPromotedCount,
-      exceptionApprovedCount,
-      graduatedCount,
-      nextTrackingRecordsCreatedCount,
-      skippedAlreadyPromotedCount,
-      promotions,
+      ...tallyPromotions(applied),
+      skippedAlreadyPromotedCount: total('alreadyPromoted'),
+      skippedPendingTrackingCount: total('pendingTracking'),
+      skippedPendingExceptionCount: total('pendingException'),
+      promotions: await this.findApplied(
+        { periodId: period.id, ...(iesId !== null && { iesId }) },
+        applied,
+        total('alreadyPromoted'),
+      ),
     };
   }
 
@@ -344,13 +124,221 @@ export class PromotionExecutionService {
   findOne(id: string, user: AuthUser): Promise<PromotionItem> {
     return this.context.getAccessiblePromotion(id, user);
   }
+
+  /** Reads and checks everything before the first transaction opens. */
+  private async prepareBatches(
+    dto: ExecutePromotionsDto,
+    period: AcademicPeriod,
+    user: AuthUser,
+  ): Promise<IesPromotionBatch[]> {
+    const targetIesIds = await this.context.resolveTargetIesIds(
+      user,
+      dto.iesId,
+    );
+    const decisions = indexDecisions(dto.decisions);
+    const iesIds = await this.context.resolveClosedIesIds(
+      period,
+      targetIesIds,
+      dto.iesId !== undefined || user.scope.type === 'IES',
+    );
+    const candidates = await Promise.all(
+      iesIds.map((iesId) =>
+        this.evaluationDao.findEvaluationCandidatesInIes(
+          iesId,
+          period.id,
+          dto.beneficiaryIds,
+        ),
+      ),
+    );
+    assertAllFound(dto.beneficiaryIds, candidates.flat());
+
+    const [onlyId, ...others] = dto.beneficiaryIds ?? [];
+    const requested = new Set(
+      onlyId !== undefined && others.length === 0 ? [onlyId] : [],
+    );
+
+    const batches: IesPromotionBatch[] = [];
+    for (const [index, iesId] of iesIds.entries()) {
+      const requests = (candidates[index] ?? []).map((candidate) =>
+        toRequest(candidate, decisions, dto.notes),
+      );
+      batches.push({
+        iesId,
+        period,
+        user,
+        requested,
+        targetPeriod: await this.context.resolveTargetOpenPeriod(
+          period,
+          iesId,
+          dto.targetPeriodId,
+        ),
+        selection: selectPromotable({
+          requests,
+          requested,
+          evaluations: await this.findEvaluations(period.id, iesId),
+          period,
+        }),
+      });
+    }
+    return batches;
+  }
+
+  private async findEvaluations(
+    periodId: string,
+    iesId: string,
+  ): Promise<Map<string, PromotionEvaluationItem>> {
+    const found = new Map<string, PromotionEvaluationItem>();
+    for (let page = 1, last = 1; page <= last; page += 1) {
+      const { data, total } =
+        await this.evaluationDao.findEvaluationsConsolidated(
+          { periodId, iesId },
+          { page, limit: EVALUATIONS_PER_PAGE },
+        );
+      for (const item of data) found.set(item.evaluation.beneficiaryId, item);
+      last = Math.ceil(total / EVALUATIONS_PER_PAGE);
+    }
+    return found;
+  }
+
+  private async runBatch(
+    batch: IesPromotionBatch,
+  ): Promise<IesPromotionResult> {
+    const { ready, alreadyPromoted, ...waiting } = batch.selection;
+    const applied: AppliedPromotion[] = [];
+    let held = 0;
+    for (const requests of splitIntoBatches(ready, STUDENTS_PER_TRANSACTION)) {
+      const group = await this.promoteTogether(requests, batch);
+      applied.push(...group.applied);
+      held += group.held;
+    }
+    return {
+      applied,
+      // Someone else may have promoted a student since the selection.
+      alreadyPromoted: alreadyPromoted + ready.length - applied.length - held,
+      pendingTracking: waiting.pendingTracking,
+      pendingException: waiting.pendingException + held,
+    };
+  }
+
+  private promoteTogether(
+    requests: readonly PromotionRequest[],
+    batch: IesPromotionBatch,
+  ): Promise<{ applied: AppliedPromotion[]; held: number }> {
+    return this.context.runInIes(batch.iesId, async (tx) => {
+      await this.holdPeriods(batch, tx);
+      const sheets = await this.findSheets(requests, batch, tx);
+      const applied: AppliedPromotion[] = [];
+      let held = 0;
+      for (const request of requests) {
+        const { beneficiaryId } = request.candidate;
+        const saved = await this.students.savedResult(beneficiaryId, batch, tx);
+        if (saved === null) {
+          const tracking = sheets.get(beneficiaryId) ?? null;
+          const current = {
+            ...request,
+            candidate: { ...request.candidate, tracking },
+          };
+          const done = await this.students.promote(current, batch, tx);
+          if (done) applied.push(done);
+          else if (batch.requested.has(beneficiaryId)) {
+            throw pendingExceptionError(request.candidate);
+          } else held += 1;
+        } else {
+          assertCanSkip(request, saved, batch.requested, batch.period.id);
+        }
+      }
+      return { applied, held };
+    });
+  }
+
+  /**
+   * Holds the evaluated period, which must still be closed, and the next one,
+   * before locking any student: closures and sheets take the periods first too.
+   */
+  private async holdPeriods(
+    { iesId, period, targetPeriod }: IesPromotionBatch,
+    tx: Transaction,
+  ): Promise<void> {
+    const { status, closedForIes } = await this.evaluationDao.holdPeriod(
+      { iesId, periodId: period.id },
+      tx,
+    );
+    assertPeriodClosedForPromotion({
+      periodCode: period.code,
+      periodStatus: status === PeriodStatus.CLOSED ? status : PeriodStatus.OPEN,
+      iesClosed: closedForIes,
+    });
+    if (!targetPeriod) return;
+    await this.evaluationDao.holdPeriod(
+      { iesId, periodId: targetPeriod.periodId },
+      tx,
+    );
+  }
+
+  /** Sheets of the evaluated period as they are now, by student. */
+  private async findSheets(
+    requests: readonly PromotionRequest[],
+    { iesId, period }: IesPromotionBatch,
+    tx: Transaction,
+  ): Promise<Map<string, PromotionCandidateData['tracking']>> {
+    const candidates = await this.evaluationDao.findEvaluationCandidatesInIes(
+      iesId,
+      period.id,
+      requests.map(({ candidate }) => candidate.beneficiaryId),
+      tx,
+    );
+    return new Map(
+      candidates.map((item) => [item.beneficiaryId, item.tracking]),
+    );
+  }
+
+  private async findApplied(
+    filter: { periodId: string; iesId?: string },
+    applied: readonly AppliedPromotion[],
+    skipped: number,
+  ): Promise<PromotionItem[]> {
+    if (applied.length === 0) return [];
+    const { data } = await this.promotionDao.findPromotionsConsolidated(
+      filter,
+      { page: 1, limit: Math.max(applied.length + skipped, 100) },
+    );
+    const ids = new Set(applied.map((item) => item.promotionId));
+    return data.filter((item) => ids.has(item.promotion.id));
+  }
+}
+
+function toRequest(
+  candidate: PromotionCandidateData,
+  decisions: ReadonlyMap<string, PromotionDecisionEntryDto>,
+  defaultNotes: string | undefined,
+): PromotionRequest {
+  const decision = decisions.get(candidate.beneficiaryId) ?? null;
+  return {
+    candidate,
+    decision,
+    notes: decision?.notes ?? defaultNotes ?? null,
+    // Known once its evaluation is read.
+    selfReportSubmitted: false,
+  };
+}
+
+function assertAllFound(
+  requestedIds: readonly string[] | undefined,
+  candidates: readonly PromotionCandidateData[],
+): void {
+  const foundIds = new Set(candidates.map((item) => item.beneficiaryId));
+  const missingId = requestedIds?.find((id) => !foundIds.has(id));
+  if (missingId) {
+    throw new NotFoundException(
+      `Active beneficiary "${missingId}" does not exist within scope for promotion execution.`,
+    );
+  }
 }
 
 function indexDecisions(
-  decisions?: PromotionDecisionEntryDto[],
+  decisions: readonly PromotionDecisionEntryDto[] = [],
 ): Map<string, PromotionDecisionEntryDto> {
   const map = new Map<string, PromotionDecisionEntryDto>();
-  if (!decisions) return map;
   for (const entry of decisions) {
     if (map.has(entry.beneficiaryId)) {
       throw new ConflictException(

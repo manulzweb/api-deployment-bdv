@@ -10,20 +10,7 @@ Este repositorio contiene solo el backend. No hay interfaz web ni portal de estu
 
 ## Ciclo del programa
 
-```mermaid
-flowchart LR
-  A["Configurar IES, programas y modelo"] --> B["Abrir periodo"]
-  B --> C["Fichas: cortes, asistencia, inglés"]
-  C --> D["Cierre de ficha y periodo"]
-  D --> E["Evaluación y promoción"]
-  E --> B
-  E --> F["Egresado"]
-  F --> G["Condonado"]
-  C --> H["Riesgo y alertas"]
-  I["Autorreportes y bienestar"] --> H
-  J["Plan de condonación y evidencias"] --> H
-  J --> G
-```
+Diagrama: [ciclo completo de la beca](../architecture/diagrams/alcaldia/3-ciclo-de-la-beca.md).
 
 ## Dominios
 
@@ -45,7 +32,7 @@ Ver también [actores](actors.md), [reglas transversales](business-rules.md), [g
 - Todas las rutas cuelgan de `/api/v1`, salvo `GET /health` ([`app.setup.ts`](../../app/src/app.setup.ts)); better-auth atiende además `/api/auth/*`.
 - Autorización denegada por defecto, permisos por rol ([`enums`](../../app/src/common/enums/index.ts)) y alcance por IES o estudiante ([`scope.service.ts`](../../app/src/modules/auth/services/scope.service.ts)).
 - Un esquema de PostgreSQL por IES para los datos de becarios, y `public` para lo compartido.
-- Trabajo en segundo plano dentro del propio proceso de la API: cola de riesgo y de exportaciones en PostgreSQL, barrido de alertas y avisos con temporizadores, y un bus de eventos en memoria.
+- Trabajo en segundo plano en un proceso aparte (`worker`), con BullMQ sobre Redis: riesgo, reportes, detección de alertas y avisos. La API conserva un bus de eventos en memoria.
 
 ## Pedido por el diseño funcional y ausente en el código
 
@@ -69,7 +56,7 @@ Ninguno de estos puntos debe leerse como funcionalidad existente. "Fase" indica 
 | 14  | Evidencia obligatoria configurable por modalidad (F10.5)                                                                         | No implementado                       | El cierre exige al menos una evidencia aceptada y ninguna pendiente, igual para todos ([`closure.service.ts`](../../app/src/modules/condonation-plans/services/closure.service.ts)).                           |
 | 15  | Analítica predictiva, app móvil, integración con sistemas de las IES, firmas digitales, georreferenciación, API pública (Fase 3) | No implementado                       | Sin módulos correspondientes en `app/src/modules`.                                                                                                                                                             |
 
-Los huecos de detalle de cada funcionalidad se documentan en las carpetas de `docs/features/`.
+Los huecos de detalle de cada funcionalidad se documentan en [reglas de negocio](business-rules.md).
 
 ## Documentación previa
 

@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import type {
+  OptionScore,
   SelfReportFormQuestion,
   SelfReportQuestion,
 } from '../self-reports.types.js';
@@ -42,6 +43,38 @@ function assertConditionsSelected(
     ];
   });
   if (missing.length > 0) throw new BadRequestException(missing);
+}
+
+/**
+ * The bank with those points in its options. Answers 400 for an option that is
+ * not in the bank or belongs to a question that does not score.
+ */
+export function applyOptionScores(
+  bank: SelfReportQuestion[],
+  scores: OptionScore[],
+): SelfReportQuestion[] {
+  const invalid = scores.filter(
+    ({ optionId }) => !questionOfOption(bank, optionId)?.scored,
+  );
+  if (invalid.length > 0) {
+    throw new BadRequestException(
+      invalid.map(
+        ({ optionId }) =>
+          `scoring.optionScores: "${optionId}" is not an option of a scored question.`,
+      ),
+    );
+  }
+
+  const byOption = new Map(
+    scores.map(({ optionId, score }) => [optionId, score]),
+  );
+  return bank.map((question) => ({
+    ...question,
+    options: question.options.map((option) => ({
+      ...option,
+      score: byOption.get(option.id) ?? option.score,
+    })),
+  }));
 }
 
 /** The question an option belongs to. */

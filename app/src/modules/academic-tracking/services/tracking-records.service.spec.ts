@@ -20,17 +20,16 @@ import type {
 import {
   InMemoryEffectiveGradingModelDao,
   InMemoryTrackingRecordDao,
-} from '../../../../test/support/in-memory-tracking.js';
+} from '../../../../test/fakes/in-memory-tracking.js';
 import {
   FakeTenantTransactionRunner,
   RecordingAuditLogger,
   RecordingEventPublisher,
-} from '../../../../test/support/recording-ports.js';
-import { operatorOf } from '../../../../test/support/users.js';
-import { PureGradeCalculator } from '../rules/grade-calculator.js';
-import { TrackingContextService } from './tracking-context.service.js';
-import { TrackingCutoffGradesService } from './tracking-cutoff-grades.service.js';
-import { TrackingRecordsService } from './tracking-records.service.js';
+} from '../../../../test/fakes/recording-ports.js';
+import { operatorOf } from '../../../../test/helpers/users.js';
+import type { TrackingCutoffGradesService } from './tracking-cutoff-grades.service.js';
+import { buildTrackingServices } from '../../../../test/helpers/tracking-services.js';
+import type { TrackingRecordsService } from './tracking-records.service.js';
 
 const now = new Date('2026-08-01T12:00:00Z');
 
@@ -151,24 +150,20 @@ describe('TrackingRecordsService', () => {
         },
       ),
     };
-    const context = new TrackingContextService(
+    const services = buildTrackingServices({
       trackingDao,
       effectiveModels,
-      { findVersion: async () => ({ model, version }) } as never,
-      { findOne: async () => period } as never,
-      { canWriteGrades } as never,
-      { evaluateAcademicRisk: vi.fn() },
-      scope as never,
+      gradingModels: { findVersion: async () => ({ model, version }) },
+      periods: { findOne: async () => period },
+      periodIes: { canWriteGrades },
+      riskEvaluator: { evaluateAcademicRisk: vi.fn() },
+      scope,
       transactions,
       events,
-    );
-    service = new TrackingRecordsService(trackingDao, context, audit);
-    cutoffs = new TrackingCutoffGradesService(
-      trackingDao,
-      new PureGradeCalculator(),
-      context,
       audit,
-    );
+    });
+    service = services.records;
+    cutoffs = services.cutoffs;
   });
 
   it('creates a tracking record for an ACTIVE beneficiary and audits CREATE', async () => {
@@ -239,7 +234,7 @@ describe('TrackingRecordsService', () => {
     });
 
     expect(result?.created).toBe(false);
-    expect(result?.detail.record).toMatchObject({ id: record.id, semester: 3 });
+    expect(result?.record).toMatchObject({ id: record.id, semester: 3 });
     expect(audit.entries.at(-1)).toMatchObject({
       action: AuditAction.UPDATE,
       oldValue: { semester: 2 },

@@ -6,7 +6,7 @@ import {
   InMemoryReportFileStorage,
   RecordingAuditLogger,
   requesterOf,
-} from '../../../../test/support/report-export-fakes.js';
+} from '../../../../test/fakes/report-export-fakes.js';
 import { REPORT_MAX_ROWS } from '../../../config/report-exports.js';
 import { REPORT_COLUMNS } from '../mapper/report-columns.js';
 import type { ReportExportLease } from '../reports.types.js';
@@ -37,11 +37,11 @@ describe('ReportExportRunner', () => {
   });
 
   async function claimed(): Promise<ReportExportLease> {
-    await exports.create(OWNER, {
+    const created = await exports.create(OWNER, {
       reportType: ReportType.GRADES,
       iesId: 'ies-a',
     });
-    const lease = await exports.claimNext();
+    const lease = created && (await exports.claim(created.id));
     if (!lease) throw new Error('Nothing to claim.');
     return lease;
   }

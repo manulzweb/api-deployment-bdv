@@ -1,0 +1,3 @@
+- Las pruebas con periodos de 2027 ya no dependen de la fecha en que se ejecutan.
+- El migrador de IES espera más antes de dar por fallida una universidad con el servidor ocupado.
+- El almacenamiento de archivos rechaza enlaces simbólicos también en Windows.

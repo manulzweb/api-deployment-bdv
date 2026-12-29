@@ -93,9 +93,17 @@ export function assertPlanEditable(status: Status): void {
   }
 }
 
-/** Throws 409 unless the plan is APPROVED or IN_PROGRESS. */
-export function assertPlanInExecution(status: Status): void {
+/**
+ * Throws 409 unless the plan is APPROVED or IN_PROGRESS. The status is left
+ * out for a student, who must not learn of a rejection.
+ */
+export function assertPlanInExecution(status: Status, byStudent = false): void {
   if (!EXECUTION_STATUSES.includes(status)) {
+    if (byStudent) {
+      throw new ConflictException(
+        'Executed activities are recorded only in APPROVED or IN_PROGRESS plans.',
+      );
+    }
     throw new ConflictException(
       `Executed activities are recorded only in APPROVED or IN_PROGRESS plans; this one is ${status}.`,
     );

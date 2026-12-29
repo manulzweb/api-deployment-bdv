@@ -50,6 +50,25 @@ export class PlanAccessService {
     });
   }
 
+  /**
+   * The same for an operation that changes the plan. It holds the lock of the
+   * beneficiary, which every writer of its plans, evidences and closure takes
+   * first, and hands over the plan as it is once the lock is granted: the
+   * status and the content it checks cannot change before the commit.
+   */
+  withLockedPlan<T>(
+    planId: string,
+    user: AuthUser,
+    work: (plan: CondonationPlanDetail, at: IesTransaction) => Promise<T>,
+  ): Promise<T> {
+    return this.withPlan(planId, user, async ({ beneficiaryId }, at) => {
+      await this.plans.lockBeneficiary(beneficiaryId, at);
+      const plan = await this.plans.findById(planId, at);
+      if (!plan) throw planNotFound(planId);
+      return work(plan, at);
+    });
+  }
+
   /** Saves a status change; one made meanwhile by another request is a 409. */
   async changeStatus(
     planId: string,

@@ -15,9 +15,6 @@ Define cómo califica cada IES o programa y decide el paso de semestre.
 
 ## Documentación detallada
 
-- [Funcionalidades](../../features/grading-promotion/)
-- [Casos de uso](../../use-cases/grading-promotion/)
-- [API](../../api/grading-promotion.md)
-- [Diagrama de casos de uso](../../diagrams/use-cases/grading-promotion.puml)
+- [Reglas de negocio](../business-rules.md)
 
 [Volver a la visión general](../overview.md)

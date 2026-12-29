@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -20,8 +21,16 @@ import {
 import type {
   CreateSelfReportFormDto,
   SelfReportFormQueryDto,
+  SelfReportFormScoringDto,
 } from '../dto/self-report-form.dto.js';
-import { selectFormQuestions } from '../rules/form-configuration.js';
+import {
+  applyOptionScores,
+  selectFormQuestions,
+} from '../rules/form-configuration.js';
+import {
+  assertScoringComplete,
+  SelfReportScoringIncompleteError,
+} from '../rules/trend-scoring.js';
 import {
   SELF_REPORT_FORM_AUDIT_ENTITY,
   type SelfReportForm,
@@ -29,6 +38,11 @@ import {
   type SelfReportQuestion,
 } from '../self-reports.types.js';
 import { SelfReportFormCatalog } from './self-report-form-catalog.service.js';
+
+interface VersionToSave {
+  questions: SelfReportFormQuestion[];
+  scoring: SelfReportFormScoringDto | undefined;
+}
 
 /**
  * The questionnaire as the administrator configures it: the bank of preset
@@ -77,20 +91,24 @@ export class SelfReportFormsService {
    * Saves the questions enabled as the next version, the only active one.
    * The version keeps a copy of those questions as the bank has them now
    * (options and scores included), so a later change to the bank does not
-   * alter it, and the trend bands of the version it replaces: the scoring
-   * is not configured here, it is approved separately.
+   * alter it. With `scoring`, its points are saved in the bank first, so the
+   * next versions start from them; without it, the version keeps the trend
+   * bands of the one it replaces.
    */
   async createForm(
     dto: CreateSelfReportFormDto,
     user: AuthUser,
   ): Promise<SelfReportForm> {
+    const { scoring } = dto;
+    const bank = await this.questions.findAll();
     const questions = selectFormQuestions(
       dto.questionIds,
-      await this.questions.findAll(),
+      scoring ? applyOptionScores(bank, scoring.optionScores) : bank,
     );
+    if (scoring) assertUsableScoring(questions, scoring);
     try {
       const id = await this.transactions.run((tx) =>
-        this.saveVersion(questions, user, tx),
+        this.saveVersion({ questions, scoring }, user, tx),
       );
       return await this.findForm(id);
     } catch (error) {
@@ -101,17 +119,16 @@ export class SelfReportFormsService {
     }
   }
 
-  /** The version and its audit row commit together. */
+  /** The scores of the bank, the version and its audit row commit together. */
   private async saveVersion(
-    questions: SelfReportFormQuestion[],
+    { questions, scoring }: VersionToSave,
     user: AuthUser,
     tx: Transaction,
   ): Promise<string> {
+    if (scoring) await this.questions.saveScores(scoring.optionScores, tx);
     const previous = await this.forms.findCurrent(tx);
-    const created = await this.forms.create(
-      { questions, trendBands: previous?.trendBands ?? null },
-      tx,
-    );
+    const trendBands = scoring?.trendBands ?? previous?.trendBands ?? null;
+    const created = await this.forms.create({ questions, trendBands }, tx);
     await this.audit.record(
       {
         userId: user.id,
@@ -124,10 +141,24 @@ export class SelfReportFormsService {
         newValue: {
           version: created.version,
           questionIds: questions.map(({ id }) => id),
+          ...(scoring && { scoring }),
         },
       },
       tx,
     );
     return created.id;
+  }
+}
+
+/** A scoring sent by the administrator must leave the version ready to answer. */
+function assertUsableScoring(
+  questions: SelfReportFormQuestion[],
+  { trendBands }: SelfReportFormScoringDto,
+): void {
+  try {
+    assertScoringComplete({ id: 'new', questions, trendBands });
+  } catch (error) {
+    if (!(error instanceof SelfReportScoringIncompleteError)) throw error;
+    throw new BadRequestException([`scoring: ${error.reason}`]);
   }
 }

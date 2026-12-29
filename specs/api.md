@@ -7,7 +7,7 @@
 - better-auth expone sus rutas propias en `/api/auth/*` (login, token, jwks).
 - Tipo de contenido: `application/json`.
 - Autenticación: `Authorization: Bearer <jwt>`.
-- Documentación: Swagger en `/api/docs`; contrato en `docs/openapi.json`, que CI regenera y compara.
+- Documentación: Swagger en `/api/docs`; contrato en `docs/api/openapi.json`, que CI regenera y compara.
 - Paginación: parámetros `page` (por defecto 1) y `limit` (por defecto 20, máximo 100).
 - Toda lista responde `{ data, meta }`, con `meta` = `{ page, limit, total, totalPages, hasNext, hasPrev }` (`pageResponseSchema` de `common/schemas/page.schema.ts`). También `/ies` y `/academic-periods`, que antes devolvían un arreglo.
 - Campos desconocidos en el cuerpo: `400`.
@@ -29,12 +29,15 @@
 
 ## 2. Sesión
 
-| Método | Ruta                   | Acceso      | Descripción                                     |
-| ------ | ---------------------- | ----------- | ----------------------------------------------- |
-| POST   | `/api/v1/auth/login`   | Pública     | Inicia sesión; responde con la cookie de sesión |
-| POST   | `/api/v1/auth/refresh` | Cookie      | Emite un JWT de 10 minutos                      |
-| POST   | `/api/v1/auth/logout`  | Cookie      | Cierra la sesión; responde `204` sin cuerpo     |
-| GET    | `/api/v1/auth/me`      | Autenticado | Usuario actual con rol, alcance y permisos      |
+| Método | Ruta                                | Acceso      | Descripción                                        |
+| ------ | ----------------------------------- | ----------- | -------------------------------------------------- |
+| POST   | `/api/v1/auth/login`                | Pública     | Inicia sesión; responde con la cookie de sesión    |
+| POST   | `/api/v1/auth/refresh`              | Cookie      | Emite un JWT de 10 minutos                         |
+| POST   | `/api/v1/auth/logout`               | Cookie      | Cierra la sesión; responde `204` sin cuerpo        |
+| GET    | `/api/v1/auth/me`                   | Autenticado | Usuario actual con rol, alcance y permisos         |
+| GET    | `/api/v1/auth/sessions`             | Autenticado | Sesiones abiertas del usuario actual, sin el token |
+| POST   | `/api/v1/auth/sessions/{id}/revoke` | Autenticado | Cierra una sesión propia; responde `204`           |
+| POST   | `/api/v1/auth/logout-others`        | Autenticado | Cierra las demás sesiones propias y dice cuántas   |
 
 ### Login
 
@@ -225,20 +228,20 @@ Detalle en `specs/features/wellbeing/spec.md`.
 
 ## 10. Promoción estudiantil
 
-| Método | Ruta                                    | Permiso                                                         | Descripción                                                                                                       |
-| ------ | --------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| POST   | `/promotion-evaluations`                | `promotion:run`                                                 | Evalúa reglas de promoción de un periodo/IES cerrado (`409` si sigue abierto)                                     |
-| GET    | `/promotion-evaluations`                | `promotion:run`, `promotion:approve-exception` o `reports:view` | Lista paginada de evaluaciones dentro del alcance institucional                                                   |
-| GET    | `/promotion-evaluations/:id`            | `promotion:run`, `promotion:approve-exception` o `reports:view` | Detalle de evaluación con reglas evaluadas y contexto académico                                                   |
-| PATCH  | `/promotion-evaluations/:id/adjustment` | `promotion:run`                                                 | Ajuste manual de `effectiveClassification` con `reason` obligatorio antes de ejecutar (`409` si ya fue promovido) |
-| POST   | `/promotion-exceptions`                 | `promotion:run`                                                 | Crea solicitud de excepción en `PENDING` para evaluaciones no `ELIGIBLE` (`201`)                                  |
-| GET    | `/promotion-exceptions`                 | `promotion:run`, `promotion:approve-exception` o `reports:view` | Lista paginada de excepciones dentro del alcance institucional                                                    |
-| GET    | `/promotion-exceptions/:id`             | `promotion:run`, `promotion:approve-exception` o `reports:view` | Detalle de solicitud de excepción                                                                                 |
-| POST   | `/promotion-exceptions/:id/approve`     | `promotion:approve-exception` (`ADMIN`)                         | Aprueba excepción `PENDING` → `APPROVED`                                                                          |
-| POST   | `/promotion-exceptions/:id/reject`      | `promotion:approve-exception` (`ADMIN`)                         | Rechaza excepción `PENDING` → `REJECTED` con `reason` obligatorio                                                 |
-| POST   | `/promotions/execute`                   | `promotion:run`                                                 | Ejecuta promoción individual o masiva, avanza semestre o gradúa y abre ficha siguiente si hay periodo `OPEN`      |
-| GET    | `/promotions`                           | `promotion:run`, `promotion:approve-exception` o `reports:view` | Historial paginado de promociones ejecutadas (el estudiante ve únicamente su propio historial)                    |
-| GET    | `/promotions/:id`                       | `promotion:run`, `promotion:approve-exception` o `reports:view` | Detalle de promoción ejecutada                                                                                    |
+| Método | Ruta                                    | Permiso                                                         | Descripción                                                                                                                                                   |
+| ------ | --------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/promotion-evaluations`                | `promotion:run`                                                 | Evalúa reglas de promoción de un periodo/IES cerrado (`409` si sigue abierto)                                                                                 |
+| GET    | `/promotion-evaluations`                | `promotion:run`, `promotion:approve-exception` o `reports:view` | Lista paginada de evaluaciones dentro del alcance institucional                                                                                               |
+| GET    | `/promotion-evaluations/:id`            | `promotion:run`, `promotion:approve-exception` o `reports:view` | Detalle de evaluación con reglas evaluadas y contexto académico                                                                                               |
+| PATCH  | `/promotion-evaluations/:id/adjustment` | `promotion:run`                                                 | Ajuste manual de `effectiveClassification` con `reason` obligatorio antes de ejecutar (`409` si ya fue promovido)                                             |
+| POST   | `/promotion-exceptions`                 | `promotion:run`                                                 | Crea solicitud de excepción en `PENDING` para evaluaciones no `ELIGIBLE` (`201`)                                                                              |
+| GET    | `/promotion-exceptions`                 | `promotion:run`, `promotion:approve-exception` o `reports:view` | Lista paginada de excepciones dentro del alcance institucional                                                                                                |
+| GET    | `/promotion-exceptions/:id`             | `promotion:run`, `promotion:approve-exception` o `reports:view` | Detalle de solicitud de excepción                                                                                                                             |
+| POST   | `/promotion-exceptions/:id/approve`     | `promotion:approve-exception` (`ADMIN`)                         | Aprueba excepción `PENDING` → `APPROVED`                                                                                                                      |
+| POST   | `/promotion-exceptions/:id/reject`      | `promotion:approve-exception` (`ADMIN`)                         | Rechaza excepción `PENDING` → `REJECTED` con `reason` obligatorio                                                                                             |
+| POST   | `/promotions/execute`                   | `promotion:run`                                                 | Ejecuta promoción individual o masiva, avanza semestre o gradúa y abre ficha siguiente si hay periodo `OPEN`; `409` si el semestre cambió desde la evaluación |
+| GET    | `/promotions`                           | `promotion:run`, `promotion:approve-exception` o `reports:view` | Historial paginado de promociones ejecutadas (el estudiante ve únicamente su propio historial)                                                                |
+| GET    | `/promotions/:id`                       | `promotion:run`, `promotion:approve-exception` o `reports:view` | Detalle de promoción ejecutada                                                                                                                                |
 
 ## 11. Bitácora
 
@@ -254,4 +257,4 @@ Filtros: `userId`, `iesId`, `action`, `entity`, `entityId`, `studentId`, `dateFr
 | ------ | --------- | ------- | ----------------------------------------------------- |
 | GET    | `/health` | Pública | `200` con `{ "status": "ok" }` si el proceso responde |
 
-No consulta PostgreSQL ni Redis, para que una caída de la base no haga reiniciar una API sana. Para comprobar la base, usa `pg_isready`, como el healthcheck de `db` en `docker-compose.yml`.
+No consulta PostgreSQL ni Redis, para que una caída de la base no haga reiniciar una API sana. Para comprobar la base, usa `pg_isready`, como el healthcheck de `db` en `deploy/compose/docker-compose.dev.yml`.

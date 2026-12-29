@@ -38,7 +38,7 @@ export class RedisReadCache extends ReadCache {
     // Concurrent misses of one instance share the query.
     const running = this.loading.get(key);
     if (running) return running as Promise<T>;
-    const loaded = this.loadAndStore(key, entry.ttlSeconds, load).finally(() =>
+    const loaded = this.loadAndStore(key, entry, load).finally(() =>
       this.loading.delete(key),
     );
     this.loading.set(key, loaded);
@@ -56,10 +56,11 @@ export class RedisReadCache extends ReadCache {
 
   private async loadAndStore<T>(
     key: string,
-    ttlSeconds: number,
+    { ttlSeconds, keep }: CacheEntry,
     load: () => Promise<T>,
   ): Promise<T> {
     const value = await load();
+    if (keep && !(await keep())) return value;
     const ttl = Math.ceil(ttlSeconds * 1_000 * (1 - Math.random() * JITTER));
     await this.redis
       .run((client) =>

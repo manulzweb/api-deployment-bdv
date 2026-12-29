@@ -3,11 +3,19 @@ import type { PageRows } from '../../../common/dto/page.js';
 import type { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
 import { GradingModelType, PeriodStatus } from '../../../common/enums/index.js';
 import type { Transaction } from '../../../common/ports/transaction-runner.js';
+import {
+  assertDataIsAvailable,
+  iesMissingFromViews,
+} from '../../../database/consolidated-views.js';
 import { PrismaService } from '../../../database/prisma.service.js';
 import { transactionClient } from '../../../database/transaction-client.js';
 import { conflictOnDuplicate } from '../../../database/unique-conflict.js';
-import type { Prisma } from '../../../generated/prisma/client.js';
-import type { AcademicPeriod, DateWindow } from '../academic-periods.types.js';
+import { Prisma } from '../../../generated/prisma/client.js';
+import {
+  PERIOD_AUDIT_ENTITY,
+  type AcademicPeriod,
+  type DateWindow,
+} from '../academic-periods.types.js';
 import {
   AcademicPeriodDao,
   type NewPeriod,
@@ -43,7 +51,7 @@ export class PrismaAcademicPeriodDao extends AcademicPeriodDao {
     return iesCount === iesIds.length;
   }
 
-  async lockForClosure(id: string, tx: Transaction): Promise<void> {
+  async lockForChange(id: string, tx: Transaction): Promise<void> {
     await transactionClient(this.prisma, tx).$queryRaw`
       SELECT id FROM public.academic_periods WHERE id = ${id} FOR NO KEY UPDATE`;
   }
@@ -127,17 +135,90 @@ export class PrismaAcademicPeriodDao extends AcademicPeriodDao {
   }
 
   async answeredSelfReportWindows(periodId: string, tx: Transaction) {
-    const client = transactionClient(this.prisma, tx);
-    // The view only exists once some IES has its schema.
-    const [view] = await client.$queryRaw<
-      { exists: boolean }[]
-    >`SELECT to_regclass('public.v_self_reports') IS NOT NULL AS exists`;
-    if (!view?.exists) return [];
-    const rows = await client.$queryRaw<
-      { name: string }[]
-    >`SELECT DISTINCT window_name AS name FROM public.v_self_reports
-      WHERE period_id = ${periodId}`;
+    const rows = (await this.viewExists('v_self_reports', tx))
+      ? await transactionClient(this.prisma, tx).$queryRaw<{ name: string }[]>`
+          SELECT DISTINCT window_name AS name FROM public.v_self_reports
+           WHERE period_id = ${periodId}`
+      : [];
+    // After reading: the view stays locked, so no IES can leave it meanwhile.
+    assertDataIsAvailable(await iesMissingFromViews(this.prisma, tx));
     return rows.map(({ name }) => name);
+  }
+
+  async countPendingTracking(
+    { periodId, iesId }: { periodId: string; iesId?: string },
+    tx: Transaction,
+  ): Promise<number> {
+    const pending = (await this.viewExists('v_tracking_records', tx))
+      ? await this.countOpenSheets(periodId, iesId, tx)
+      : 0;
+    // After counting: the views stay locked, so no IES can leave them meanwhile.
+    await this.assertTrackingIsComplete(periodId, iesId, tx);
+    return pending;
+  }
+
+  private async countOpenSheets(
+    periodId: string,
+    iesId: string | undefined,
+    tx: Transaction,
+  ): Promise<number> {
+    const inScope = iesId
+      ? Prisma.sql`b.ies_id = ${iesId}`
+      : Prisma.sql`c.closed IS NOT TRUE`;
+    // A sheet is owed to whoever registered before the grade deadline. A
+    // reopened period does not get new sheets, so none is owed there.
+    const owesSheet = Prisma.sql`t.id IS NULL
+      AND b.created_at <= GREATEST(p.grade_deadline, c.extended_deadline)
+      AND NOT EXISTS (
+            SELECT 1 FROM public.audit_logs a
+             WHERE a.entity = ${PERIOD_AUDIT_ENTITY}
+               AND a.entity_id = p.id
+               AND a.action = 'PERIOD_REOPEN')`;
+    const [row] = await transactionClient(this.prisma, tx).$queryRaw<
+      { pending: number }[]
+    >`SELECT COUNT(*)::int AS pending
+         FROM public.v_beneficiaries b
+         JOIN public.academic_periods p ON p.id = ${periodId}
+         LEFT JOIN public.period_ies_configs c
+           ON c.period_id = p.id AND c.ies_id = b.ies_id
+         LEFT JOIN public.v_tracking_records t
+           ON t.beneficiary_id = b.id AND t.ies_id = b.ies_id
+          AND t.period_id = p.id
+        WHERE b.status::text = 'ACTIVE'
+          AND (t.status::text <> 'CLOSED' OR (${owesSheet}))
+          AND ${inScope}`;
+    return row?.pending ?? 0;
+  }
+
+  /** An IES that the views leave out may still have students to track. */
+  private async assertTrackingIsComplete(
+    periodId: string,
+    iesId: string | undefined,
+    tx: Transaction,
+  ): Promise<void> {
+    const missing = await iesMissingFromViews(this.prisma, tx);
+    if (iesId) {
+      assertDataIsAvailable(missing.filter((id) => id === iesId));
+      return;
+    }
+    if (!missing.length) return;
+    const closed = await transactionClient(
+      this.prisma,
+      tx,
+    ).periodIesConfig.findMany({
+      where: { periodId, iesId: { in: missing }, closed: true },
+      select: { iesId: true },
+    });
+    const closedIds = new Set(closed.map((config) => config.iesId));
+    assertDataIsAvailable(missing.filter((id) => !closedIds.has(id)));
+  }
+
+  /** The consolidated views only exist once some IES has its schema. */
+  private async viewExists(name: string, tx: Transaction): Promise<boolean> {
+    const [view] = await transactionClient(this.prisma, tx).$queryRaw<
+      { exists: boolean }[]
+    >`SELECT to_regclass(${`public.${name}`}) IS NOT NULL AS exists`;
+    return view?.exists === true;
   }
 
   async update(

@@ -1,3 +1,4 @@
+import { ConsolidatedRead } from '../../common/decorators/consolidated-read.decorator.js';
 import { Body, Controller, Param, Post } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -24,6 +25,7 @@ import { PlanExecutionsService } from './services/plan-executions.service.js';
 /** Execution of an approved plan: the activities carried out (F9 step 6). */
 @ApiTags('Condonation plans')
 @ApiBearerAuth()
+@ConsolidatedRead('record')
 @Controller('condonation-plans')
 export class PlanExecutionController {
   constructor(private readonly executions: PlanExecutionsService) {}

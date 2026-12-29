@@ -3,7 +3,7 @@ export const FILE_STORAGE_DIR_ENV = 'FILE_STORAGE_DIR';
 
 /**
  * Root folder when the variable is missing, relative to the working folder.
- * docker-compose.yml mounts a volume at /app/storage, which is this folder
+ * deploy/compose/docker-compose.dev.yml mounts a volume at /app/storage, which is this folder
  * inside the container.
  */
 export const DEFAULT_FILE_STORAGE_DIR = 'storage';

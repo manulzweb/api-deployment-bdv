@@ -76,8 +76,8 @@ jobs:
           BETTER_AUTH_SECRET: openapi-generation-placeholder-secret
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
       - run: npm run openapi:lint
-      - run: git diff --exit-code -- ../docs/openapi.json
-      - run: git ls-files --error-unmatch ../docs/openapi.json
+      - run: git diff --exit-code -- ../docs/api/openapi.json
+      - run: git ls-files --error-unmatch ../docs/api/openapi.json
   quality-gate:
     name: Quality Gate
     # A cancelled run has been replaced by a newer one, which reports the result.

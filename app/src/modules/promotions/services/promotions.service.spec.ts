@@ -20,14 +20,16 @@ import {
 import { PromotionEventsListener } from '../listeners/promotion-events.listener.js';
 import type { PromotionEvaluationItem } from '../promotions.types.js';
 import { PromotionContextService } from './promotion-context.service.js';
+import { PromotionEvaluationRunner } from './promotion-evaluation-runner.service.js';
 import { PromotionEvaluationsService } from './promotion-evaluations.service.js';
 import { PromotionExceptionsService } from './promotion-exceptions.service.js';
 import { PromotionExecutionService } from './promotion-execution.service.js';
-import { InMemoryPromotionDao } from '../../../../test/support/in-memory-promotions.js';
+import { StudentPromotionService } from './student-promotion.service.js';
+import { InMemoryPromotionDao } from '../../../../test/fakes/in-memory-promotions.js';
 import {
   FakeTenantTransactionRunner,
   RecordingAuditLogger,
-} from '../../../../test/support/recording-ports.js';
+} from '../../../../test/fakes/recording-ports.js';
 
 function makeAdmin(): AuthUser {
   return {
@@ -218,6 +220,8 @@ describe('Promotions services & event listener (unit)', () => {
 
     const context = new PromotionContextService(
       dao,
+      dao,
+      dao,
       periodsService as never,
       periodIesService as never,
       scope as never,
@@ -239,12 +243,21 @@ describe('Promotions services & event listener (unit)', () => {
 
     const evaluationsService = new PromotionEvaluationsService(
       dao,
+      dao,
       context,
-      gradingModels as never,
-      selfReports as never,
+      new PromotionEvaluationRunner(
+        dao,
+        context,
+        dao,
+        gradingModels as never,
+        selfReports as never,
+        audit,
+      ),
       audit,
     );
     const exceptionsService = new PromotionExceptionsService(
+      dao,
+      dao,
       dao,
       context,
       audit,
@@ -258,7 +271,7 @@ describe('Promotions services & event listener (unit)', () => {
       status: BeneficiaryStatus.GRADUATED,
     });
     const createForPromotion = vi.fn().mockResolvedValue({
-      detail: { record: { id: 'next-tr' } },
+      record: { id: 'next-tr' },
       created: true,
     });
     const evaluatePromotionRisk = vi.fn().mockResolvedValue(undefined);
@@ -268,14 +281,25 @@ describe('Promotions services & event listener (unit)', () => {
 
     const executionService = new PromotionExecutionService(
       dao,
+      dao,
       context,
-      {
-        advanceSemesterForPromotion,
-        graduateForPromotion,
-      } as never,
-      { createForPromotion } as never,
-      riskEvaluator,
-      audit,
+      new StudentPromotionService(
+        dao,
+        dao,
+        dao,
+        {
+          lockPlacement: async (id: string) => ({
+            currentSemester: id === 'ben-grad' ? 4 : 2,
+            programId: 'prog-1',
+            status: BeneficiaryStatus.ACTIVE,
+          }),
+          advanceSemester: advanceSemesterForPromotion,
+          graduate: graduateForPromotion,
+        } as never,
+        { createForPromotion } as never,
+        riskEvaluator,
+        audit,
+      ),
     );
 
     const evalRun = await evaluationsService.evaluate(
@@ -284,6 +308,22 @@ describe('Promotions services & event listener (unit)', () => {
     );
     expect(evalRun.evaluatedCount).toBe(2);
     expect(evalRun.eligibleCount).toBe(2);
+
+    // Filed after the selection: only the read under the lock sees it.
+    const filedMidRun = vi
+      .spyOn(dao, 'findExceptionByBeneficiaryAndPeriod')
+      .mockResolvedValue({ status: PromotionExceptionStatus.PENDING } as never);
+    await expect(
+      executionService.execute(
+        { periodId: 'p-closed', iesId: 'ies-1' },
+        makeAdmin(),
+      ),
+    ).resolves.toMatchObject({
+      executedCount: 0,
+      skippedAlreadyPromotedCount: 0,
+      skippedPendingExceptionCount: 2,
+    });
+    filedMidRun.mockRestore();
 
     const execResult = await executionService.execute(
       { periodId: 'p-closed', iesId: 'ies-1', targetPeriodId: 'p-open' },

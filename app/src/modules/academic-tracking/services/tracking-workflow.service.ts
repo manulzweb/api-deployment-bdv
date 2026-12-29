@@ -24,7 +24,11 @@ import {
   assertObservationsForRiskOrFailure,
   assertTrackingStatusTransition,
 } from '../rules/tracking-validation.rules.js';
+import { buildTrackingDetail } from '../rules/tracking-detail.js';
 import { TrackingContextService } from './tracking-context.service.js';
+import { TrackingEvents } from './tracking-events.service.js';
+import { TrackingModelsService } from './tracking-models.service.js';
+import { TrackingRiskService } from './tracking-risk.service.js';
 
 interface StatusTransitionCommand {
   current: TrackingRecordBundle;
@@ -42,7 +46,10 @@ export class TrackingWorkflowService {
   constructor(
     private readonly trackingDao: TrackingRecordDao,
     private readonly context: TrackingContextService,
+    private readonly models: TrackingModelsService,
     private readonly audit: AuditLogger,
+    private readonly risk: TrackingRiskService,
+    private readonly events: TrackingEvents,
   ) {}
 
   /** Submits a tracking record for Secretariat closure review (`CLOSURE_REQUESTED`). */
@@ -103,20 +110,18 @@ export class TrackingWorkflowService {
   private async transitionStatus(
     cmd: StatusTransitionCommand,
   ): Promise<TrackingRecordDetail> {
-    const { model, version } = await this.context.findVersion(
+    const { model, version } = await this.models.findVersion(
       cmd.current.record.versionId,
     );
 
-    const updated = await this.context.runInIes(
-      cmd.current.record.iesId,
-      (tx) => this.applyTransition(cmd, model, version, tx),
+    const updated = await this.context.writeInPeriod(cmd.current.record, (tx) =>
+      this.applyTransition(cmd, model, version, tx),
     );
-    await this.context.publishStatusChangedEvent(
-      updated.record,
-      cmd.current.record.status,
-      cmd.reason,
-      cmd.userId,
-    );
+    await this.events.statusChanged(updated.record, {
+      previousStatus: cmd.current.record.status,
+      reason: cmd.reason,
+      userId: cmd.userId,
+    });
     return updated;
   }
 
@@ -164,17 +169,9 @@ export class TrackingWorkflowService {
       cmd.userId,
       tx,
     );
-    await this.context.evaluateRisk(
-      next,
-      bundle.englishRecord?.passed ?? null,
-      tx,
-    );
+    await this.risk.evaluate(next, bundle.englishRecord?.passed ?? null, tx);
 
-    return this.context.buildDetail(
-      { ...bundle, record: next },
-      model,
-      version,
-    );
+    return buildTrackingDetail({ ...bundle, record: next }, { model, version });
   }
 
   private recordStatusAudit(

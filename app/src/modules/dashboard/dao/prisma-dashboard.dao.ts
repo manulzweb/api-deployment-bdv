@@ -1,14 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../../generated/prisma/client.js';
 import { PrismaService } from '../../../database/prisma.service.js';
-import {
-  DashboardDao,
-  type CountRow,
-  type DashboardFilter,
-  type DimensionRow,
-  type InstitutionRow,
-  type DashboardRows,
-} from './dashboard.dao.js';
+import type {
+  CountRow,
+  DashboardFilter,
+  DimensionRow,
+  InstitutionRow,
+  ProgramRow,
+  DashboardRows,
+} from '../dashboard.types.js';
+import { DashboardDao } from './dashboard.dao.js';
 
 @Injectable()
 export class PrismaDashboardDao extends DashboardDao {
@@ -48,6 +49,7 @@ export class PrismaDashboardDao extends DashboardDao {
       dimensions,
       plans,
       byInstitution,
+      byProgram,
     ] = await Promise.all([
       this.prisma.$queryRaw<CountRow[]>(Prisma.sql`
         SELECT b.status::text AS key, COUNT(*)::bigint AS count
@@ -98,6 +100,20 @@ export class PrismaDashboardDao extends DashboardDao {
         FROM selected b JOIN public.ies i ON i.id = b.ies_id
         JOIN totals ON totals.ies_id = i.id LEFT JOIN pending ON pending.ies_id = i.id
         GROUP BY i.id, i.name, totals.counts, pending.n ORDER BY i.name`),
+      this.prisma.$queryRaw<ProgramRow[]>(Prisma.sql`
+        WITH selected AS (SELECT * FROM public.v_beneficiaries b ${beneficiaryFilter}),
+        levels AS (SELECT b.program_id, COALESCE(r.level::text,'NO_DATA') AS level, COUNT(*) AS n
+          FROM selected b LEFT JOIN ${latestRisk} r ON b.id = r.beneficiary_id AND b.ies_id = r.ies_id
+          AND r.dimension = 'OVERALL' GROUP BY b.program_id, COALESCE(r.level::text,'NO_DATA')),
+        totals AS (SELECT program_id, jsonb_object_agg(level,n) AS counts FROM levels GROUP BY program_id),
+        pending AS (SELECT b.program_id, COUNT(*)::bigint AS n FROM public.v_tracking_records t
+          JOIN selected b ON b.id = t.beneficiary_id AND b.ies_id = t.ies_id
+          WHERE t.status <> 'CLOSED' ${periodFilter} GROUP BY b.program_id)
+        SELECT p.id AS "programId", p.name, COUNT(b.id)::bigint AS beneficiaries,
+          totals.counts AS "riskByLevel", COALESCE(pending.n,0)::bigint AS "pendingTracking"
+        FROM selected b JOIN public.programs p ON p.id = b.program_id AND p.ies_id = b.ies_id
+        JOIN totals ON totals.program_id = p.id LEFT JOIN pending ON pending.program_id = p.id
+        GROUP BY p.id, p.name, totals.counts, pending.n ORDER BY p.name`),
     ]);
     return {
       statuses,
@@ -107,6 +123,7 @@ export class PrismaDashboardDao extends DashboardDao {
       dimensions,
       plans,
       byInstitution,
+      byProgram,
     };
   }
 }

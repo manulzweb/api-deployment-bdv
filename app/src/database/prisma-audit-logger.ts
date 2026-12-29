@@ -18,7 +18,7 @@ export class PrismaAuditLogger extends AuditLogger {
     await client.$executeRaw`
       INSERT INTO public.audit_logs
         (id, user_id, user_role, ies_id, action, entity, entity_id,
-         student_id, old_value, new_value, reason)
+         student_id, old_value, new_value, reason, source_ip)
       VALUES (
         ${randomUUID()},
         ${entry.userId ?? 'system'},
@@ -30,7 +30,8 @@ export class PrismaAuditLogger extends AuditLogger {
         ${entry.studentId ?? null},
         ${toAuditJson(entry.oldValue) ?? null}::jsonb,
         ${toAuditJson(entry.newValue) ?? null}::jsonb,
-        ${entry.reason ?? null}
+        ${entry.reason ?? null},
+        ${entry.sourceIp ?? null}
       )
     `;
   }

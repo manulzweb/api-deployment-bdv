@@ -14,13 +14,10 @@ Autentica usuarios, controla permisos y alcance, gestiona cuentas, correo y bit�
 ## Límites conocidos
 
 - No existe el rol de solo lectura del diseño.
-- Ningún script crea el primer administrador en producción (el seed es de desarrollo y pruebas).
+- El primer administrador se crea con un comando en el servidor ([despliegue](../../../deploy/README.md#primer-administrador)).
 
 ## Documentación detallada
 
-- [Funcionalidades](../../features/identity-access/)
-- [Casos de uso](../../use-cases/identity-access/)
-- [API](../../api/identity-access.md)
-- [Diagrama de casos de uso](../../diagrams/use-cases/identity-access.puml)
+- [Reglas de negocio](../business-rules.md)
 
 [Volver a la visión general](../overview.md)

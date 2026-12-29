@@ -69,6 +69,7 @@ import { reviewEvidenceSchema } from './schemas/review-evidence.schema.js';
 import { uploadEvidenceSchema } from './schemas/upload-evidence.schema.js';
 import type { ReviewEvidenceDto } from './dto/review-evidence.dto.js';
 
+import { ConsolidatedRead } from '../../common/decorators/consolidated-read.decorator.js';
 /** The part of a multer upload the service needs (memory storage). */
 interface UploadedEvidence {
   buffer: Buffer;
@@ -107,6 +108,7 @@ const READ_PERMISSIONS: [Permission, ...Permission[]] = [
 @Throttle({ default: { limit: FILE_REQUESTS_PER_MINUTE, ttl: 60_000 } })
 @ApiTags('Evidences')
 @ApiBearerAuth()
+@ConsolidatedRead('record')
 @Controller('beneficiaries/:beneficiaryId/evidences')
 @ApiParam({ name: 'beneficiaryId', type: String })
 @ApiNotFoundResponse({
@@ -229,6 +231,7 @@ export class EvidencesController {
     return EvidenceMapper.toResponse(evidence);
   }
 
+  @ConsolidatedRead('record')
   @Get()
   @RequirePermission(...READ_PERMISSIONS)
   @ApiOperation({
@@ -261,6 +264,7 @@ export class EvidencesController {
     );
   }
 
+  @ConsolidatedRead('record')
   @Get(':evidenceId')
   @RequirePermission(...READ_PERMISSIONS)
   @ApiOperation({
@@ -284,6 +288,7 @@ export class EvidencesController {
     );
   }
 
+  @ConsolidatedRead('record')
   @Get(':evidenceId/file')
   @RequirePermission(...READ_PERMISSIONS)
   // The file is never cached, never sniffed and never run as a page.

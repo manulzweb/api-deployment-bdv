@@ -8,6 +8,7 @@ import {
   RiskLevel,
   RiskTrend,
 } from '../../../common/enums/index.js';
+import { RISK_MAX_ATTEMPTS } from '../../../config/background-jobs.js';
 import { PrismaService } from '../../../database/prisma.service.js';
 import { TenantPrismaService } from '../../../database/tenant-prisma.service.js';
 import {
@@ -16,7 +17,7 @@ import {
 } from '../../../generated/prisma-tenant/client.js';
 import { z } from 'zod';
 import type { RiskTarget, StoredAssessment } from '../risk.types.js';
-import { MAX_JOB_ATTEMPTS, RiskDao, type RiskJob } from './risk.dao.js';
+import { RiskDao, type RiskJob } from './risk.dao.js';
 import { readSources } from './risk-sources.js';
 import { latestOfPeriod } from '../rules/calculate-risk.js';
 import type { RiskHistoryQuery } from '../dto/risk.dto.js';
@@ -265,12 +266,14 @@ export class PrismaRiskDao extends RiskDao {
   async historyPage(
     { iesId, beneficiaryId }: Omit<RiskTarget, 'periodId'>,
     query: RiskHistoryQuery,
+    hidden: readonly RiskDimension[],
   ) {
     const client = await this.tenants.forIes(iesId);
     const where = {
       beneficiaryId,
       periodId: query.periodId,
       dimension: query.dimension,
+      NOT: { dimension: { in: [...hidden] } },
     };
     const [rows, total] = await client.$transaction(
       [
@@ -360,8 +363,10 @@ export class PrismaRiskDao extends RiskDao {
   }
   async pending(): Promise<RiskJob[]> {
     return this.prisma.$queryRaw<RiskJob[]>`WITH ready AS (
- SELECT ies_id,beneficiary_id,period_id FROM public.risk_jobs
+ SELECT ies_id,beneficiary_id,period_id FROM public.risk_jobs r
  WHERE available_at<=now() AND failed_at IS NULL
+ AND NOT EXISTS (SELECT 1 FROM public.ies u
+   WHERE u.id=r.ies_id AND u.schema_unavailable_since IS NOT NULL)
  ORDER BY available_at LIMIT ${JOB_BATCH_SIZE} FOR UPDATE SKIP LOCKED
  ) UPDATE public.risk_jobs j SET available_at=now()+make_interval(
  secs=>LEAST(${RETRY_SECONDS}::int*power(2,j.attempts),${MAX_BACKOFF_SECONDS}::int))
@@ -371,7 +376,7 @@ export class PrismaRiskDao extends RiskDao {
   async fail(job: RiskJob, error: string) {
     const [row] = await this.prisma.$queryRaw<{ attempts: number }[]>`
  UPDATE public.risk_jobs SET attempts=attempts+1, last_error=${error},
- failed_at=CASE WHEN attempts+1>=${MAX_JOB_ATTEMPTS}::int THEN now() END
+ failed_at=CASE WHEN attempts+1>=${RISK_MAX_ATTEMPTS}::int THEN now() END
  WHERE ies_id=${job.iesId} AND beneficiary_id=${job.beneficiaryId}
  AND period_id=${job.periodId} AND revision=${job.revision}::uuid
  RETURNING attempts`;

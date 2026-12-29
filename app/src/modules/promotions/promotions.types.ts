@@ -179,5 +179,7 @@ export interface PromotionBatchExecutionResult {
   graduatedCount: number;
   nextTrackingRecordsCreatedCount: number;
   skippedAlreadyPromotedCount: number;
+  skippedPendingTrackingCount: number;
+  skippedPendingExceptionCount: number;
   promotions: PromotionItem[];
 }

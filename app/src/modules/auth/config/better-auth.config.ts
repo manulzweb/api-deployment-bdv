@@ -6,11 +6,9 @@ import {
 } from 'better-auth';
 import { createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
 import { SessionChangeHooks } from './session-change-hooks.js';
-import { jwt, openAPI } from 'better-auth/plugins';
+import { captcha, jwt, openAPI } from 'better-auth/plugins';
 import { CLIENT_IP_HEADER } from '../../../common/utils/client-ip.js';
 import { LoginThrottle, type LoginAttempt } from './login-throttle.js';
-import pg from 'pg';
-import { poolLimits } from '../../../database/database-pool.js';
 import { Role, UserStatus } from '../../../common/enums/index.js';
 import type { AuthConfig } from './auth.config.js';
 import { PasswordResetHooks, toResetUser } from './password-reset-hooks.js';
@@ -30,12 +28,12 @@ import { RESET_LINK_TTL_MINUTES } from '../../../config/password-reset.js';
  *
  * It does NOT decide who can do what: the provider and the module policy do.
  *
- * @param database  Optional. Tests pass an in-memory database.
+ * @param database  The pool of AuthModule. Tests pass an in-memory database.
  * @param passwordReset  Receives the reset emails and the completed resets.
  */
 export function createBetterAuth(
   config: AuthConfig,
-  database?: BetterAuthOptions['database'],
+  database: NonNullable<BetterAuthOptions['database']>,
   passwordReset = new PasswordResetHooks(),
   loginThrottle = new LoginThrottle(config.secret),
   sessionChanges = new SessionChangeHooks(),
@@ -44,12 +42,7 @@ export function createBetterAuth(
     baseURL: config.baseURL,
     basePath: '/api/auth',
     secret: config.secret,
-    database:
-      database ??
-      new pg.Pool({
-        connectionString: config.databaseUrl,
-        ...poolLimits(process.env.AUTH_DB_POOL_MAX),
-      }),
+    database,
     trustedOrigins: config.trustedOrigins,
 
     emailAndPassword: {
@@ -139,6 +132,9 @@ export function createBetterAuth(
           definePayload: ({ session }) => ({ sid: session.id }),
         },
       }),
+      // Sign-in and password recovery through /api/auth/*. CaptchaVerifier
+      // covers the same actions on /api/v1/auth.
+      ...(config.captcha ? [captcha(config.captcha)] : []),
       // /api/auth/reference documents the auth routes: not in production.
       ...(process.env.NODE_ENV === 'production' ? [] : [openAPI()]),
     ],

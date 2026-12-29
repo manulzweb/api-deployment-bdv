@@ -29,6 +29,9 @@ import {
   type AuthUser,
 } from '../../common/decorators/index.js';
 import { BeneficiariesService } from './beneficiaries.service.js';
+import { BeneficiaryRegistrationService } from './services/beneficiary-registration.service.js';
+import { BeneficiaryStatusService } from './services/beneficiary-status.service.js';
+import { BeneficiaryUpdateService } from './services/beneficiary-update.service.js';
 import { BeneficiaryMapper } from './mapper/beneficiary.mapper.js';
 
 import { createBeneficiarySchema } from './schemas/create-beneficiary.schema.js';
@@ -49,8 +52,10 @@ import type { UpdateBeneficiaryStatusDto } from './dto/update-beneficiary-status
 import type { BeneficiaryResponseDto } from './dto/beneficiary-response.dto.js';
 import type { BeneficiaryListResponseDto } from './dto/beneficiary-list-response.dto.js';
 
+import { ConsolidatedRead } from '../../common/decorators/consolidated-read.decorator.js';
 @ApiTags('Beneficiaries')
 @ApiBearerAuth()
+@ConsolidatedRead('record')
 @Controller('beneficiaries')
 @ApiBadRequestResponse({
   description: 'Invalid beneficiary data.',
@@ -61,7 +66,12 @@ import type { BeneficiaryListResponseDto } from './dto/beneficiary-list-response
     'The beneficiary, IES or program does not exist or is outside the user scope.',
 })
 export class BeneficiariesController {
-  constructor(private readonly beneficiariesService: BeneficiariesService) {}
+  constructor(
+    private readonly beneficiariesService: BeneficiariesService,
+    private readonly registration: BeneficiaryRegistrationService,
+    private readonly updates: BeneficiaryUpdateService,
+    private readonly statuses: BeneficiaryStatusService,
+  ) {}
 
   @RequirePermission(Permission.STUDENTS_MANAGE)
   @Post()
@@ -82,11 +92,12 @@ export class BeneficiariesController {
     @CurrentUser() user: AuthUser,
   ): Promise<BeneficiaryResponseDto> {
     return BeneficiaryMapper.toResponse(
-      await this.beneficiariesService.create(dto, user),
+      await this.registration.create(dto, user),
     );
   }
 
   @RequirePermission(Permission.STUDENTS_VIEW)
+  @ConsolidatedRead()
   @Get()
   @ApiOperation({
     summary: 'List beneficiaries',
@@ -162,6 +173,7 @@ export class BeneficiariesController {
   }
 
   @RequirePermission(Permission.STUDENTS_VIEW)
+  @ConsolidatedRead('record')
   @Get(':id')
   @ApiOperation({
     summary: 'Get a beneficiary by ID',
@@ -210,7 +222,7 @@ export class BeneficiariesController {
     @CurrentUser() user: AuthUser,
   ): Promise<BeneficiaryResponseDto> {
     return BeneficiaryMapper.toResponse(
-      await this.beneficiariesService.update(id, dto, user),
+      await this.updates.update(id, dto, user),
     );
   }
 
@@ -243,7 +255,7 @@ export class BeneficiariesController {
     @CurrentUser() user: AuthUser,
   ): Promise<BeneficiaryResponseDto> {
     return BeneficiaryMapper.toResponse(
-      await this.beneficiariesService.updateStatus(id, dto, user),
+      await this.statuses.updateStatus(id, dto, user),
     );
   }
 }

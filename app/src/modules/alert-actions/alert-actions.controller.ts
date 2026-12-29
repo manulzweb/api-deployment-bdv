@@ -42,14 +42,17 @@ import {
   updateAlertActionSchema,
 } from './schemas/alert-action.schema.js';
 
+import { ConsolidatedRead } from '../../common/decorators/consolidated-read.decorator.js';
 @ApiTags('Alert actions')
 @ApiBearerAuth()
 @ApiBadRequestResponse({ description: 'Invalid request.' })
 @ApiNotFoundResponse({ description: 'Record not found in scope.' })
+@ConsolidatedRead('record')
 @Controller()
 export class AlertActionsController {
   constructor(private readonly actions: AlertActionsService) {}
 
+  @ConsolidatedRead('record')
   @Get('alerts/:id/actions')
   @RequirePermission(Permission.STUDENTS_VIEW)
   @ApiParam({ name: 'id', type: String })
@@ -118,6 +121,7 @@ export class AlertActionsController {
     );
   }
 
+  @ConsolidatedRead()
   @Get('alert-actions')
   @RequirePermission(Permission.STUDENTS_VIEW)
   @ApiOperation({

@@ -27,31 +27,7 @@ Anónimo de Internet; estudiante; operador de IES; supervisor; administrador; at
 
 ## Límites de confianza y flujo de datos
 
-```mermaid
-flowchart LR
-  U["Navegador (no confiable)"]
-  P["Proxy o balanceador (supuesto, fuera del repo)"]
-  subgraph APP["Proceso API"]
-    BA["better-auth /api/auth/*"]
-    NEST["Nest /api/v1: guards, Zod, servicios"]
-    W["Trabajos: riesgo, informes, barrido de alertas"]
-  end
-  DB[("PostgreSQL: public y un esquema por IES")]
-  FS[("Volumen de evidencias")]
-  SMTP["Servidor SMTP"]
-  M["Migrador de IES"]
-  U -->|"TB1: HTTPS"| P
-  P --> BA
-  P --> NEST
-  NEST -->|"TB2: mismo rol de base"| DB
-  BA --> DB
-  W --> DB
-  M -->|"DDL"| DB
-  NEST -->|"TB3"| FS
-  NEST -->|"TB4: TLS"| SMTP
-  W --> SMTP
-  SMTP -->|"enlaces con token"| U
-```
+Diagrama: [límites de confianza](../architecture/diagrams/tecnico/seguridad.md#límites-de-confianza).
 
 ## STRIDE
 
@@ -62,7 +38,7 @@ flowchart LR
 | T03 | Suplantación | Operador toma la cuenta de un estudiante               | auditoría del cambio                     | F-SEC-04                                           |
 | T04 | Suplantación | CSRF de inicio de sesión                               | SameSite Lax, CORS                       | F-IAM-012                                          |
 | T05 | Manipulación | Archivo con contenido activo entregado a la Secretaría | tipo, análisis, adjunto                  | F-CON-01, F-CON-02, F-SEC-01                       |
-| T06 | Manipulación | Carreras sobre planes, periodos o notas                | bloqueos parciales, disparadores         | F-CON-04, F-INS-06, F-DB-003                       |
+| T06 | Manipulación | Carreras sobre planes, periodos o notas                | bloqueos parciales, disparadores         | F-CON-04, F-INS-06                                 |
 | T07 | Manipulación | Horas de condonación autodeclaradas                    | revisión y cierre por ADMIN              | F-CON-06                                           |
 | T08 | Manipulación | Acceso directo a la base                               | bitácora de solo inserción               | F-DB-001                                           |
 | T09 | Repudio      | Cambio sin rastro                                      | auditoría transaccional en la mayoría    | F-IAM-008, F-SEC-03                                |

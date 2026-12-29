@@ -33,7 +33,7 @@ Fuente: diseño funcional, F10 y secciones 7, 11 y 14.4.
 
 - Si una evidencia sin plan puede cargarse después de la condonación (hoy sí).
 - Tiempo de conservación de los archivos y política de protección de datos (sección 16).
-- Copia de seguridad del volumen `evidence_data` y almacenamiento compartido si hay más de una réplica de la API.
+- Almacenamiento compartido si hay más de una réplica de la API.
 - Evidencia obligatoria por modalidad (F10.5): no se puede configurar.
 - Semáforo del plan con las evidencias (F10.5): hoy solo lo calcula el motor de riesgo.
 - Evidencias del plan de mejora (no promoción): la tabla `evidences` no tiene columna para él. La ejecución de actividad (`activity_execution_id`) tiene columna, pero la API no la expone.

@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import { Readable } from 'node:stream';
 import type { Response } from 'express';
 import { describe, expect, it, vi } from 'vitest';
-import { adminUser } from '../../../test/support/users.js';
+import { adminUser } from '../../../test/helpers/users.js';
 import { ReportsController } from './reports.controller.js';
 import type { ReportExportQueryService } from './services/report-export-query.service.js';
 

@@ -6,6 +6,7 @@ import {
   WellbeingScale,
 } from '../../../common/enums/index.js';
 import type { Transaction } from '../../../common/ports/transaction-runner.js';
+import { holdPeriod } from '../../../database/hold-period.js';
 import { TenantPrismaService } from '../../../database/tenant-prisma.service.js';
 import { conflictOnDuplicate } from '../../../database/unique-conflict.js';
 import {
@@ -120,21 +121,8 @@ export class PrismaWellbeingIndicatorDao extends WellbeingIndicatorDao {
     periodId: string,
     tx: Transaction,
   ): Promise<PeriodWriteState> {
-    const client = asTenant(tx);
-    // Always the period first and then its configuration: the closures
-    // update one row each and never lock the tracking records.
-    const periods = await client.$queryRaw<{ status: string }[]>(
-      TenantPrisma.sql`SELECT status::text AS status FROM public.academic_periods
-        WHERE id = ${periodId} FOR SHARE`,
-    );
-    const configs = await client.$queryRaw<{ closed: boolean }[]>(
-      TenantPrisma.sql`SELECT closed FROM public.period_ies_configs
-        WHERE period_id = ${periodId} AND ies_id = ${iesId} FOR SHARE`,
-    );
-    return {
-      globallyClosed: periods[0]?.status === CLOSED_STATUS,
-      closedForIes: configs[0]?.closed === true,
-    };
+    const { status, closedForIes } = await holdPeriod({ iesId, periodId }, tx);
+    return { globallyClosed: status === CLOSED_STATUS, closedForIes };
   }
 
   async findInRecord(

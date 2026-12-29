@@ -29,6 +29,8 @@ export abstract class NoticeDao {
   ): Promise<PendingNotice[]>;
   /** Marks the alert as notified; false when someone else already did. */
   abstract claimAlert(iesId: string, alertId: string): Promise<boolean>;
+  /** Leaves the alert pending again: its email reached nobody. */
+  abstract releaseAlert(iesId: string, alertId: string): Promise<void>;
   /** Active operators of the IES and active administrators. */
   abstract alertRecipients(iesId: string): Promise<Recipient[]>;
   /**
@@ -36,7 +38,7 @@ export abstract class NoticeDao {
    * have not received this reminder.
    */
   abstract reminderRecipients(key: ReminderKey): Promise<ReminderRecipient[]>;
-  /** Records the reminder; false when it was already recorded. */
+  /** Records a reminder once sent; false when it was already recorded. */
   abstract claimReminder(
     key: ReminderKey,
     beneficiaryId: string,

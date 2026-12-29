@@ -1,4 +1,4 @@
-import { Module, type DynamicModule } from '@nestjs/common';
+import { Module, type DynamicModule, type Provider } from '@nestjs/common';
 import { AuthenticationModule } from '@nestjs/authentication';
 import { AuthorizationModule } from '@nestjs/authorization';
 import { AuthController } from './controllers/auth.controller.js';
@@ -11,12 +11,18 @@ import { PasswordResetHooks } from './config/password-reset-hooks.js';
 import { LoginThrottle } from './config/login-throttle.js';
 import { SessionChangeHooks } from './config/session-change-hooks.js';
 import { AuthRedisWiring } from './services/auth-redis-wiring.js';
-import { AUTH_CONFIG, BETTER_AUTH } from './constants/auth.tokens.js';
+import {
+  AUTH_CONFIG,
+  AUTH_DATABASE_POOL,
+  BETTER_AUTH,
+} from './constants/auth.tokens.js';
+import { poolLimits, ResilientPool } from '../../database/database-pool.js';
 import { AccessPolicy } from '../../common/guards/access.policy.js';
 import { JwtSignatureProvider } from './providers/jwt-signature.provider.js';
 import { SessionDao } from './dao/session.dao.js';
 import { UserDao } from './dao/user.dao.js';
 import { AuthenticatedUserService } from './services/authenticated-user.service.js';
+import { CaptchaVerifier } from './services/captcha-verifier.service.js';
 import { ScopeService } from './services/scope.service.js';
 
 export interface AuthModuleOptions {
@@ -48,15 +54,31 @@ export class AuthModule {
       options.passwordResetHooks ?? new PasswordResetHooks();
     const loginThrottle = new LoginThrottle(config.secret);
     const sessionChanges = new SessionChangeHooks();
-    const auth =
-      options.auth ??
-      createBetterAuth(
-        config,
-        undefined,
-        passwordResetHooks,
-        loginThrottle,
-        sessionChanges,
-      );
+    // Built with the container, so each application opens and closes its own.
+    const authProviders: Provider[] = options.auth
+      ? [{ provide: BETTER_AUTH, useValue: options.auth }]
+      : [
+          {
+            provide: AUTH_DATABASE_POOL,
+            useFactory: () =>
+              new ResilientPool('AuthDatabasePool', {
+                connectionString: config.databaseUrl,
+                ...poolLimits(process.env.AUTH_DB_POOL_MAX),
+              }),
+          },
+          {
+            provide: BETTER_AUTH,
+            inject: [AUTH_DATABASE_POOL],
+            useFactory: (pool: ResilientPool) =>
+              createBetterAuth(
+                config,
+                pool,
+                passwordResetHooks,
+                loginThrottle,
+                sessionChanges,
+              ),
+          },
+        ];
 
     return {
       module: AuthModule,
@@ -71,11 +93,12 @@ export class AuthModule {
       providers: [
         // Configuration
         { provide: AUTH_CONFIG, useValue: config },
-        { provide: BETTER_AUTH, useValue: auth },
+        ...authProviders,
         { provide: PasswordResetHooks, useValue: passwordResetHooks },
         { provide: LoginThrottle, useValue: loginThrottle },
         { provide: SessionChangeHooks, useValue: sessionChanges },
         AuthRedisWiring,
+        CaptchaVerifier,
         // Data layer
         SessionDao,
         UserDao,
@@ -91,6 +114,7 @@ export class AuthModule {
         BETTER_AUTH,
         PasswordResetHooks,
         LoginThrottle,
+        CaptchaVerifier,
         AccessPolicy,
         ScopeService,
       ],

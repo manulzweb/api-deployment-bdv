@@ -15,6 +15,13 @@ import { StoredFileNotFoundError } from '../../common/ports/file-storage.js';
 import { FILE_STORAGE_DIR_ENV } from '../../config/file-storage.js';
 import { LocalFileStorage } from './local-file-storage.js';
 
+/**
+ * Windows keeps no permission bits: Node always reports 0666 for something
+ * writable. Everywhere else, the real mode of the file is checked.
+ */
+const reportedMode = (mode: number) =>
+  process.platform === 'win32' ? 0o666 : mode;
+
 describe('LocalFileStorage', () => {
   let root: string;
   let storage: LocalFileStorage;
@@ -37,7 +44,7 @@ describe('LocalFileStorage', () => {
 
     const folder = await stat(join(root, 'SIM-900001'));
     expect(folder.isDirectory()).toBe(true);
-    expect(folder.mode & 0o777).toBe(0o700);
+    expect(folder.mode & 0o777).toBe(reportedMode(0o700));
     await expect(storage.hasFiles('SIM-900001')).resolves.toBe(false);
   });
 
@@ -46,7 +53,7 @@ describe('LocalFileStorage', () => {
     await storage.write(file, Buffer.from('%PDF-1.7'));
 
     expect((await stat(join(root, 'SIM-900001', 'a.pdf'))).mode & 0o777).toBe(
-      0o600,
+      reportedMode(0o600),
     );
     await expect(text(await storage.open(file))).resolves.toBe('%PDF-1.7');
     await expect(storage.hasFiles('SIM-900001')).resolves.toBe(true);

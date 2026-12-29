@@ -25,11 +25,9 @@ Fuente: enum `Role` y matriz de permisos en [`common/enums/index.ts`](../../app/
 
 | Actor                       | Qué hace                                                                                                                                                                                    |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Trabajador de riesgo        | Procesa periódicamente la cola de recálculo ([`risk-worker.service.ts`](../../app/src/modules/risk/services/risk-worker.service.ts)).                                                       |
+| Trabajador de riesgo        | Recalcula, desde el proceso `worker`, los riesgos pendientes ([`risk-worker.service.ts`](../../app/src/modules/risk/services/risk-worker.service.ts)).                                      |
 | Barrido de alertas          | Detecta cortes o autorreportes faltantes cada 15 minutos y envía avisos cada minuto ([`alert-sweep.service.ts`](../../app/src/modules/notifications/alert-sweep.service.ts)).               |
 | Trabajador de exportaciones | Genera los reportes encolados ([`report-export-worker.service.ts`](../../app/src/modules/reports/services/report-export-worker.service.ts)).                                                |
 | Manejadores de eventos      | Generan fichas al abrir periodos, evalúan promociones al cerrarlos y notifican fechas límite ([`in-process-event-publisher.ts`](../../app/src/common/ports/in-process-event-publisher.ts)). |
 | Migrador de IES             | Proceso aparte que crea y migra el esquema de cada IES (servicio `tenant-migrator` de Docker Compose).                                                                                      |
 | Servidor SMTP               | Entrega invitaciones, recuperación de contraseña y avisos.                                                                                                                                  |
-
-El diagrama de casos de uso de cada dominio está en `docs/diagrams/use-cases/`, enlazado desde los [resúmenes de dominio](domains/).

@@ -26,10 +26,10 @@ import type { ClosePeriodDto } from '../dto/close-period.dto.js';
 import type { ReopenPeriodDto } from '../dto/reopen-period.dto.js';
 import { AcademicPeriodDao } from '../dao/academic-period.dao.js';
 import { AcademicPeriodsService } from './academic-periods.service.js';
+import { assertNoPendingTracking } from '../rules/pending-tracking.js';
 import { assertCoherentCalendar } from '../rules/period-calendar.js';
 
 interface Transition {
-  from: PeriodStatus;
   to: PeriodStatus;
   action: AuditedAction;
   reason?: string | null;
@@ -48,10 +48,16 @@ export class PeriodLifecycleService {
   ) {}
 
   async open(id: string, user: AuthUser): Promise<AcademicPeriod> {
-    const opened = await this.transition(id, user, {
-      from: PeriodStatus.SCHEDULED,
-      to: PeriodStatus.OPEN,
-      action: 'STATUS_CHANGE',
+    const opened = await this.transactions.run(async (tx) => {
+      const current = await this.lock(id, tx);
+      assertTransition(current, PeriodStatus.SCHEDULED, PeriodStatus.OPEN);
+      return this.saveTransition(
+        id,
+        user,
+        current,
+        { to: PeriodStatus.OPEN, action: 'STATUS_CHANGE' },
+        tx,
+      );
     });
 
     // Published once the transaction has finished.
@@ -65,16 +71,25 @@ export class PeriodLifecycleService {
     return opened;
   }
 
+  /** Closes the period once every active student has the record closed. */
   async close(
     id: string,
     { reason }: ClosePeriodDto,
     user: AuthUser,
   ): Promise<AcademicPeriod> {
-    const closed = await this.transition(id, user, {
-      from: PeriodStatus.OPEN,
-      to: PeriodStatus.CLOSED,
-      action: 'STATUS_CHANGE',
-      reason: reason,
+    const closed = await this.transactions.run(async (tx) => {
+      const current = await this.lock(id, tx);
+      assertTransition(current, PeriodStatus.OPEN, PeriodStatus.CLOSED);
+      assertNoPendingTracking(
+        await this.periodDao.countPendingTracking({ periodId: id }, tx),
+      );
+      return this.saveTransition(
+        id,
+        user,
+        current,
+        { to: PeriodStatus.CLOSED, action: 'STATUS_CHANGE', reason },
+        tx,
+      );
     });
 
     const event: AcademicPeriodClosedEvent = {
@@ -93,12 +108,8 @@ export class PeriodLifecycleService {
     user: AuthUser,
   ): Promise<AcademicPeriod> {
     return this.transactions.run(async (tx) => {
-      const current = await this.periods.findOne(id, tx);
-      if (current.status !== PeriodStatus.CLOSED) {
-        throw new ConflictException(
-          `The period must be ${PeriodStatus.CLOSED} to become ${PeriodStatus.OPEN} (current status: ${current.status}).`,
-        );
-      }
+      const current = await this.lock(id, tx);
+      assertTransition(current, PeriodStatus.CLOSED, PeriodStatus.OPEN);
       if (gradeDeadline <= new Date()) {
         throw new BadRequestException('gradeDeadline must be in the future.');
       }
@@ -109,7 +120,6 @@ export class PeriodLifecycleService {
         user,
         current,
         {
-          from: PeriodStatus.CLOSED,
           to: PeriodStatus.OPEN,
           action: 'PERIOD_REOPEN',
           reason: reason,
@@ -120,27 +130,9 @@ export class PeriodLifecycleService {
     });
   }
 
-  private transition(
-    id: string,
-    user: AuthUser,
-    { from, to, action, reason, changes }: Transition,
-  ): Promise<AcademicPeriod> {
-    return this.transactions.run(async (tx) => {
-      const current = await this.periods.findOne(id, tx);
-      if (current.status !== from) {
-        throw new ConflictException(
-          `The period must be ${from} to become ${to} (current status: ${current.status}).`,
-        );
-      }
-
-      return this.saveTransition(
-        id,
-        user,
-        current,
-        { from, to, action, reason, changes },
-        tx,
-      );
-    });
+  private async lock(id: string, tx: Transaction): Promise<AcademicPeriod> {
+    await this.periodDao.lockForChange(id, tx);
+    return this.periods.findOne(id, tx);
   }
 
   private async saveTransition(
@@ -168,5 +160,17 @@ export class PeriodLifecycleService {
       tx,
     );
     return updated;
+  }
+}
+
+function assertTransition(
+  { status }: AcademicPeriod,
+  from: PeriodStatus,
+  to: PeriodStatus,
+): void {
+  if (status !== from) {
+    throw new ConflictException(
+      `The period must be ${from} to become ${to} (current status: ${status}).`,
+    );
   }
 }

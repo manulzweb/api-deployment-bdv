@@ -14,8 +14,8 @@ Son transacciones interactivas de Prisma, con rollback si el callback lanza. Sal
 
 Dos excepciones en la auditoría:
 
-- [`AuditInterceptor`](../../app/src/common/interceptors/audit.interceptor.ts#L94) escribe después de la operación y solo registra el error si falla (F-DB-007).
-- `PrismaAuditLogger` no inserta `source_ip` (F-DB-006).
+- [`AuditInterceptor`](../../app/src/common/interceptors/audit.interceptor.ts#L94) escribe después de la operación y solo registra el error si falla (F-DB-007). Hoy solo cubre la creación de usuarios: los cambios de nombre, rol, IES y estado se confirman junto con su auditoría.
+- `PrismaAuditLogger` solo inserta `source_ip` si el servicio se la pasa, como hace el de usuarios (F-DB-006).
 
 ## Aislamientos y tiempos especiales
 
@@ -29,18 +29,34 @@ Cada sentencia del pool compartido está limitada a 15 s.
 
 ## Bloqueos explícitos
 
-| Recurso                                                  | Mecanismo                                                            | Para qué                                                                       |
-| -------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Fila de periodo                                          | `FOR NO KEY UPDATE` en la aprobación de cierre por IES               | Espera a escritores con `FOR SHARE`                                            |
-| Periodo y configuración IES                              | `FOR SHARE` (bienestar); `FOR SHARE OF p` (riesgo)                   | No escribir sobre un cierre en curso                                           |
-| Ficha, beneficiario, evaluación y excepción de promoción | `FOR UPDATE`                                                         | Serializar cambios                                                             |
-| Fichas al reasignar modelo                               | `FOR UPDATE OF t ORDER BY t.id` y relectura de notas                 | Evitar cambiar fichas calificadas                                              |
-| Cuenta de estudiante                                     | CTE con `FOR UPDATE`                                                 | Cambiar correo de forma atómica                                                |
-| Planes y evidencias de un beneficiario                   | `pg_advisory_xact_lock(15, hashtext(beneficiaryId))`                 | Planes simultáneos y versiones de evidencia (solo con plan o versión anterior) |
-| Riesgo de un beneficiario                                | `pg_advisory_xact_lock(hashtextextended(["iesId","beneficiaryId"]))` | Serializar worker y escrituras                                                 |
-| Plan al subir evidencia                                  | `FOR SHARE`                                                          | El estado no cambia hasta el commit                                            |
-| Administradores activos                                  | `UPDATE` sobre las filas ACTIVE (el adaptador no tiene `FOR UPDATE`) | No quedarse sin administradores                                                |
-| Triggers                                                 | `FOR SHARE` sobre versión del modelo y ficha                         | Publicación y cierre concurrentes                                              |
+| Recurso                                    | Mecanismo                                                                                                                                                                         | Para qué                                                                          |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Fila de periodo                            | `FOR NO KEY UPDATE` en todo cambio del periodo o de su configuración por IES (`lockForChange`): abrir, cerrar, reabrir, editar, ampliar y solicitar, aprobar o rechazar el cierre | Dos cambios van uno tras otro, y esperan a las escrituras con `FOR SHARE`         |
+| Periodo y configuración IES                | `FOR SHARE` con [`holdPeriod`](../../app/src/database/hold-period.ts) (fichas, notas, bienestar, generación y promociones); `FOR SHARE OF p` (riesgo)                             | No escribir sobre un cierre en curso                                              |
+| Ficha, evaluación y excepción de promoción | `FOR UPDATE`                                                                                                                                                                      | Serializar cambios                                                                |
+| Beneficiario                               | `FOR NO KEY UPDATE`                                                                                                                                                               | Serializar cambios sin frenar las filas que solo lo referencian (alertas, riesgo) |
+| Fichas al reasignar modelo                 | `FOR UPDATE OF t ORDER BY t.id` y relectura de notas                                                                                                                              | Evitar cambiar fichas calificadas                                                 |
+| Cuenta de estudiante                       | CTE con `FOR UPDATE`                                                                                                                                                              | Cambiar correo de forma atómica                                                   |
+| Planes y evidencias de un beneficiario     | `pg_advisory_xact_lock(15, hashtext(beneficiaryId))`                                                                                                                              | Planes simultáneos y versiones de evidencia (solo con plan o versión anterior)    |
+| Riesgo de un beneficiario                  | `pg_advisory_xact_lock(hashtextextended(["iesId","beneficiaryId"]))`                                                                                                              | Serializar worker y escrituras                                                    |
+| Plan al subir evidencia                    | `FOR SHARE`                                                                                                                                                                       | El estado no cambia hasta el commit                                               |
+| Administradores activos                    | `UPDATE` sobre las filas ACTIVE (el adaptador no tiene `FOR UPDATE`)                                                                                                              | No quedarse sin administradores                                                   |
+| Triggers                                   | `FOR SHARE` sobre versión del modelo y ficha                                                                                                                                      | Publicación y cierre concurrentes                                                 |
+
+### Orden de los bloqueos
+
+Todas las escrituras académicas bloquean en este orden, para que no haya interbloqueos:
+
+1. Periodo y después su configuración por IES. Una promoción toma primero el periodo evaluado y luego el siguiente.
+2. Evaluación, y después su excepción o el beneficiario.
+3. Ficha.
+4. Riesgo del beneficiario.
+
+Un cierre bloquea un solo periodo y ninguna ficha. Se usa `FOR NO KEY UPDATE` y no `FOR UPDATE`: también espera a los `FOR SHARE`, pero no frena a las filas que referencian el periodo.
+
+### Una sola conexión por transacción
+
+Lo que se lee dentro de una transacción usa su `tx`, también las tablas de `public` desde una transacción de inquilino (con SQL y el esquema escrito). Pedir otra conexión al pool con una ocupada puede dejar a todas esperándose. `period-closure.integration-spec.ts` recorre las escrituras críticas con `DB_POOL_MAX=1`.
 
 ## Compare-and-set e idempotencia
 
@@ -51,30 +67,15 @@ Cada sentencia del pool compartido está limitada a 15 s.
 
 ## Colas en la base de datos
 
-```mermaid
-sequenceDiagram
-    participant S as Trigger_fuente
-    participant Q as risk_jobs
-    participant W as Worker
-    S->>Q: upsert con nueva revision
-    W->>Q: toma hasta 25 con FOR UPDATE SKIP LOCKED y aplaza available_at
-    W->>W: calcula en transaccion de la IES
-    alt exito
-        W->>Q: borra si la revision no cambio
-    else fallo
-        W->>Q: attempts mas 1, failed_at al quinto
-    end
-```
+Diagrama: [eventos, colas y workers](../architecture/diagrams/tecnico/arquitectura.md#eventos-colas-y-workers).
 
 El aplazamiento es exponencial (60 s por 2^intentos, máximo 3600 s). `report_exports` usa un patrón parecido: `SKIP LOCKED`, arriendo de 15 min, 3 intentos y expiración del archivo a las 24 h.
 
 ## Riesgos de concurrencia
 
-| Id       | Riesgo                                                                                                                                                          | Certeza   |
-| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
-| F-DB-003 | El seguimiento y las notas no bloquean el periodo; el trigger lee su estado sin `FOR SHARE`, así que una escritura concurrente puede confirmarse tras el cierre | potencial |
-| F-DB-011 | Las transiciones de periodo leen sin bloqueo y actualizan solo por `id`: dos concurrentes podrían tener éxito                                                   | potencial |
-| F-DB-012 | `upsertEvaluationInIes` hace `FOR UPDATE` sobre una fila que puede no existir; dos creaciones simultáneas darían P2002 sin traducir                             | potencial |
-| F-DB-014 | El archivo se escribe antes de la transacción de evidencia: se descarta si falla, pero una caída del proceso deja un huérfano                                   | potencial |
+| Id       | Riesgo                                                                                                                              | Certeza   |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| F-DB-012 | `upsertEvaluationInIes` hace `FOR UPDATE` sobre una fila que puede no existir; dos creaciones simultáneas darían P2002 sin traducir | potencial |
+| F-DB-014 | El archivo se escribe antes de la transacción de evidencia: se descarta si falla, pero una caída del proceso deja un huérfano       | potencial |
 
 Ninguno se reprodujo en ejecución.

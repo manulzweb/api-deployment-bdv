@@ -9,8 +9,8 @@ import type { AuditLogger } from '../../common/ports/audit-logger.js';
 import {
   FakeTenantTransactionRunner,
   RecordingAuditLogger,
-} from '../../../test/support/recording-ports.js';
-import { adminUser } from '../../../test/support/users.js';
+} from '../../../test/fakes/recording-ports.js';
+import { adminUser } from '../../../test/helpers/users.js';
 import type { ScopeService } from '../auth/index.js';
 import { AlertActionsService } from './alert-actions.service.js';
 import type { AlertAction, AlertRef } from './alert-actions.types.js';

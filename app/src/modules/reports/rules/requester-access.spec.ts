@@ -5,7 +5,7 @@ import {
   Role,
   UserStatus,
 } from '../../../common/enums/index.js';
-import { requesterOf } from '../../../../test/support/report-export-fakes.js';
+import { requesterOf } from '../../../../test/fakes/report-export-fakes.js';
 import type { ReportExportLease } from '../reports.types.js';
 import { canStillReceiveExport } from './requester-access.js';
 

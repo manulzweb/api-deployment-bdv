@@ -43,16 +43,27 @@ export abstract class AcademicPeriodDao {
     changes: Partial<NewPeriod>,
     tx?: Transaction,
   ): Promise<AcademicPeriod>;
-  /**
-   * Locks the period row (`FOR NO KEY UPDATE`) until `tx` ends. Writes that
-   * hold the period with `FOR SHARE` finish first, and those that start later
-   * wait and then see the closure. Foreign keys to the period still work.
-   */
   /** Names of the self-report windows of a period that already have reports. */
   abstract answeredSelfReportWindows(
     periodId: string,
     tx: Transaction,
   ): Promise<string[]>;
 
-  abstract lockForClosure(id: string, tx: Transaction): Promise<void>;
+  /**
+   * Active students whose tracking record of the period is not CLOSED, in one
+   * IES or in all those that have not closed the period on their own.
+   */
+  abstract countPendingTracking(
+    target: { periodId: string; iesId?: string },
+    tx: Transaction,
+  ): Promise<number>;
+
+  /**
+   * Locks the period row (`FOR NO KEY UPDATE`) until `tx` ends. Every change
+   * of the period or of its IES configurations calls it before reading them,
+   * so two of them run one after the other. Writes that
+   * hold the period with `FOR SHARE` finish first, and those that start later
+   * wait and then see the closure. Foreign keys to the period still work.
+   */
+  abstract lockForChange(id: string, tx: Transaction): Promise<void>;
 }

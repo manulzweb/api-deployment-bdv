@@ -4,7 +4,7 @@ import {
   studentUser,
   supervisorUser,
 } from '../../../../test/fixtures/self-reports.js';
-import { adminUser, operatorOf } from '../../../../test/support/users.js';
+import { adminUser, operatorOf } from '../../../../test/helpers/users.js';
 import type { SelfReport } from '../self-reports.types.js';
 import {
   canExportAnswers,

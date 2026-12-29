@@ -16,15 +16,15 @@ import {
 import {
   buildSelfReportServices,
   periodPage,
-} from '../../../../test/support/self-report-testing-module.js';
-import { adminUser } from '../../../../test/support/users.js';
+} from '../../../../test/helpers/self-report-testing-module.js';
+import { adminUser } from '../../../../test/helpers/users.js';
 import {
   BeneficiaryStatus,
   PeriodStatus,
 } from '../../../common/enums/index.js';
 import { toPage } from '../../../common/utils/to-page.js';
 import type { AcademicPeriod } from '../../academic-periods/academic-periods.types.js';
-import { FakeSelfReportBeneficiaryLookup } from '../../../../test/support/self-report-fakes.js';
+import { FakeSelfReportBeneficiaryLookup } from '../../../../test/fakes/self-report-fakes.js';
 import { InvalidSelfReportFormError } from '../dao/self-report-form.dao.js';
 import { SELF_REPORT_SUBMITTED_EVENT } from '../self-reports.types.js';
 

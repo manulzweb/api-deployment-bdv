@@ -37,17 +37,6 @@ export class PrismaActivityExecutionDao extends ActivityExecutionDao {
     return toExecution(row);
   }
 
-  async findById(
-    id: string,
-    tx: Transaction,
-  ): Promise<ActivityExecution | null> {
-    const row = await (tx as TenantClient).activityExecution.findUnique({
-      where: { id },
-      include: WITH_PLAN,
-    });
-    return row ? toExecution(row) : null;
-  }
-
   async sumHoursOfPlan(planId: string, tx: Transaction): Promise<number> {
     const { _sum } = await (tx as TenantClient).activityExecution.aggregate({
       where: { planActivity: { planId } },

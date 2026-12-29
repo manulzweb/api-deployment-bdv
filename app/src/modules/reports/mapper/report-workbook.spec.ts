@@ -15,6 +15,7 @@ const NO_NAMES: ReportFilterNames = {
   ies: null,
   program: null,
   beneficiary: null,
+  missingIes: [],
 };
 
 function sheetOf(filters: ReportFilters, row: unknown[]): string {
