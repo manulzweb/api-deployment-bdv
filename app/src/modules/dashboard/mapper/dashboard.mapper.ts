@@ -3,6 +3,7 @@ import type {
   DashboardRows,
   DimensionRow,
   InstitutionRow,
+  ProgramRow,
 } from '../dashboard.types.js';
 import type { DashboardAnalytics } from '../dashboard.schema.js';
 
@@ -16,6 +17,7 @@ export function toDashboardAnalytics(rows: DashboardRows): DashboardAnalytics {
     risk: toRisk(rows, total),
     plans: toPlans(rows.plans),
     byInstitution: rows.byInstitution.map(toInstitution),
+    byProgram: rows.byProgram.map(toProgram),
   };
 }
 
@@ -68,6 +70,17 @@ function toInstitution(
 ): DashboardAnalytics['byInstitution'][number] {
   return {
     iesId: row.iesId,
+    name: row.name,
+    beneficiaries: Number(row.beneficiaries),
+    highRisk: row.riskByLevel.HIGH ?? 0,
+    riskByLevel: row.riskByLevel,
+    pendingTracking: Number(row.pendingTracking),
+  };
+}
+
+function toProgram(row: ProgramRow): DashboardAnalytics['byProgram'][number] {
+  return {
+    programId: row.programId,
     name: row.name,
     beneficiaries: Number(row.beneficiaries),
     highRisk: row.riskByLevel.HIGH ?? 0,

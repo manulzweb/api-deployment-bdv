@@ -32881,6 +32881,44 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "byProgram": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "programId": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "beneficiaries": {
+                            "type": "number"
+                          },
+                          "highRisk": {
+                            "type": "number"
+                          },
+                          "riskByLevel": {
+                            "type": "object",
+                            "additionalProperties": {
+                              "type": "number"
+                            }
+                          },
+                          "pendingTracking": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "programId",
+                          "name",
+                          "beneficiaries",
+                          "highRisk",
+                          "riskByLevel",
+                          "pendingTracking"
+                        ],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": [
@@ -32888,7 +32926,8 @@
                     "tracking",
                     "risk",
                     "plans",
-                    "byInstitution"
+                    "byInstitution",
+                    "byProgram"
                   ],
                   "additionalProperties": false
                 }

@@ -460,6 +460,15 @@ describe('Academic tracking on Postgres (integration)', () => {
     const high = await dashboard.analytics({ periodId: period.id }, operator);
     expect(high.risk.high).toBe(1);
     expect(high.byInstitution[0].highRisk).toBe(1);
+    expect(high.byProgram).toEqual([
+      expect.objectContaining({
+        programId: PROGRAM_ID,
+        name: 'Systems Engineering',
+        beneficiaries: 2,
+        highRisk: 1,
+        pendingTracking: expect.any(Number),
+      }),
+    ]);
 
     const overview = app.get(RiskOverviewService);
     const firstPage = { page: 1, limit: 20 };
@@ -523,6 +532,7 @@ describe('Academic tracking on Postgres (integration)', () => {
     );
     expect(improved.risk.high).toBe(0);
     expect(improved.byInstitution[0].highRisk).toBe(0);
+    expect(improved.byProgram[0].highRisk).toBe(0);
     expect(
       (await engine.recalculate(target))?.find((r) => r.dimension === 'OVERALL')
         ?.trend,
