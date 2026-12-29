@@ -5,12 +5,17 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   FakeTransactionRunner,
   RecordingAuditLogger,
   RecordingEventPublisher,
 } from '../../../../test/fakes/recording-ports.js';
+import {
+  BEFORE_2027_PERIODS,
+  startClockAt,
+  stopClock,
+} from '../../../../test/helpers/program-clock.js';
 import { adminUser, operatorOf } from '../../../../test/helpers/users.js';
 import { ScopeService } from '../../auth/index.js';
 import { AuditLogger } from '../../../common/ports/audit-logger.js';
@@ -51,6 +56,7 @@ describe('Academic period services', () => {
     lifecycle.open((await createPeriod()).id, adminUser);
 
   beforeEach(async () => {
+    startClockAt(BEFORE_2027_PERIODS);
     ies.exists.mockReset().mockResolvedValue(true);
     scope.assertIesAccess.mockReset().mockResolvedValue(undefined);
     audit = new RecordingAuditLogger();
@@ -80,6 +86,10 @@ describe('Academic period services', () => {
     periods = moduleRef.get(AcademicPeriodsService);
     lifecycle = moduleRef.get(PeriodLifecycleService);
     periodIes = moduleRef.get(PeriodIesService);
+  });
+
+  afterEach(() => {
+    stopClock();
   });
 
   describe('registration and editing', () => {

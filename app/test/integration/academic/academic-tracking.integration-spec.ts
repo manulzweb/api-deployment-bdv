@@ -73,6 +73,11 @@ import { IesModule } from '../../../src/modules/ies/ies.module.js';
 import { ProgramsModule } from '../../../src/modules/programs/programs.module.js';
 import type { AuthUser } from '../../../src/common/decorators/index.js';
 import { adminUser, operatorOf, studentOf } from '../../helpers/users.js';
+import {
+  BEFORE_2027_PERIODS,
+  startClockAt,
+  stopClock,
+} from '../../helpers/program-clock.js';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
 const PRISMA_CLI = createRequire(import.meta.url).resolve(
@@ -117,6 +122,7 @@ describe('Academic tracking on Postgres (integration)', () => {
   }
 
   beforeAll(async () => {
+    startClockAt(BEFORE_2027_PERIODS);
     const password = randomBytes(16).toString('hex');
     container = await new GenericContainer('postgres:16-alpine')
       .withEnvironment({ POSTGRES_PASSWORD: password })
@@ -239,6 +245,7 @@ describe('Academic tracking on Postgres (integration)', () => {
   }
 
   afterAll(async () => {
+    stopClock();
     await app?.close();
     await db?.end();
     await container?.stop();
