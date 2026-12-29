@@ -34,7 +34,6 @@ COPY package*.json ./
 RUN --mount=type=cache,target=/root/.npm \
   npm ci --omit=dev --ignore-scripts --no-audit --no-fund \
   && rm -rf node_modules/vitest node_modules/@vitest node_modules/typescript \
-    node_modules/@commitlint node_modules/@cspell node_modules/@eslint \
     node_modules/vite node_modules/rolldown node_modules/@rolldown \
     node_modules/lightningcss node_modules/lightningcss-*
 # Install scripts were skipped; fetch the Prisma engines now, while root may
@@ -54,29 +53,15 @@ WORKDIR /app
 ENV NODE_ENV=production
 COPY package*.json ./
 # Package managers are not needed at runtime and bring their own CVEs.
-# vitest and typescript arrive as optional peers of better-auth and
-# @nestjs/swagger; the compiled app never loads them.
-# So does the whole Prisma CLI chain (prisma, its studio and dev server, effect,
-# pglite) and vite with rolldown and lightningcss: npm keeps them with
-# --omit=dev because prisma and vite are devDependencies that a runtime
-# dependency lists as optional peers. The app only needs @prisma/client,
-# @prisma/adapter-pg and @prisma/client-runtime-utils, which stay.
-# --omit=optional is not an option: @css-inline (mailer) ships its native
-# binary as an optional dependency.
+# Both --omit flags are needed: npm marks prisma, vite, vitest and typescript as
+# dev and optional at once, because runtime dependencies list them as optional
+# peers, and only drops them when both kinds are omitted. The app needs no
+# optional package: @css-inline serves the template adapters of the mailer,
+# which src/modules/mail does not use, and msgpackr falls back to JavaScript.
+# Never add --omit=peer: nodemailer is a required peer of the mailer.
 # The npm cache is a cache mount, so it never lands in the image layer.
 RUN --mount=type=cache,target=/root/.npm \
-  npm ci --omit=dev --ignore-scripts --no-audit --no-fund \
-  && rm -rf node_modules/vitest node_modules/@vitest node_modules/typescript \
-    node_modules/@commitlint node_modules/@cspell node_modules/@eslint \
-  && rm -rf node_modules/prisma node_modules/effect node_modules/fast-check \
-    node_modules/elkjs node_modules/remeda node_modules/@electric-sql \
-    node_modules/@prisma/config node_modules/@prisma/dev \
-    node_modules/@prisma/engines node_modules/@prisma/engines-version \
-    node_modules/@prisma/fetch-engine node_modules/@prisma/get-platform \
-    node_modules/@prisma/query-plan-executor node_modules/@prisma/streams-local \
-    node_modules/@prisma/studio-core \
-    node_modules/vite node_modules/rolldown node_modules/@rolldown \
-    node_modules/lightningcss node_modules/lightningcss-* \
+  npm ci --omit=dev --omit=optional --ignore-scripts --no-audit --no-fund \
   && rm -rf /usr/local/lib/node_modules /opt/yarn-* \
     /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/yarn \
     /usr/local/bin/yarnpkg /usr/local/bin/corepack
