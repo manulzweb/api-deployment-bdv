@@ -43,6 +43,8 @@ COPY prisma.config.ts prisma.tenant.config.ts ./
 COPY prisma/schema.prisma ./prisma/
 COPY prisma/migrations ./prisma/migrations
 COPY prisma/tenant ./prisma/tenant
+# The self-report form that load-base-data.ts loads.
+COPY prisma/seeds/form.sql ./prisma/seeds/
 COPY scripts/check-tenants.ts scripts/migrate-tenants.ts scripts/watch-tenants.ts scripts/grant-app-role.ts scripts/load-base-data.ts ./scripts/
 USER node
 CMD ["sh", "-c", "npx --no-install prisma migrate deploy && node scripts/migrate-tenants.ts || [ $? -eq 3 ]"]
