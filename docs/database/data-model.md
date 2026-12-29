@@ -6,7 +6,7 @@
 
 - PostgreSQL. Las pruebas de integración y `deploy/compose/docker-compose.dev.yml` usan la imagen `postgres:16-alpine`. El índice `NULLS NOT DISTINCT` exige PostgreSQL 15 o posterior.
 - Cliente público: [`PrismaService`](../../app/src/database/prisma.service.ts). Clientes por IES: [`TenantPrismaService`](../../app/src/database/tenant-prisma.service.ts).
-- Un solo pool para todos los clientes Prisma ([`database-pool.ts`](../../app/src/database/database-pool.ts#L15)): `max` = `DB_POOL_MAX` o 10, espera de conexión 5 s, `idleTimeoutMillis` 30 s, `statement_timeout` 15 s. better-auth usa un pool aparte (`AUTH_DB_POOL_MAX`, [`better-auth.config.ts`](../../app/src/modules/auth/config/better-auth.config.ts#L41)).
+- Un solo pool para todos los clientes Prisma ([`database-pool.ts`](../../app/src/database/database-pool.ts#L15)): `max` = `DB_POOL_MAX` o 10, espera de conexión 5 s, `idleTimeoutMillis` 30 s, `statement_timeout` 15 s. better-auth usa un pool aparte (`AUTH_DB_POOL_MAX`, [`auth.module.ts`](../../app/src/modules/auth/auth.module.ts)).
 
 ## Multi-tenancy: un esquema por IES
 

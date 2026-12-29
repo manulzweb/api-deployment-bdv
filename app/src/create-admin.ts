@@ -68,7 +68,7 @@ async function createAdmin(): Promise<string> {
 
 try {
   process.stdout.write(`${await createAdmin()}\n`);
-  // The SMTP and better-auth pools would keep the process open.
+  // The SMTP pool would keep the process open.
   process.exit(0);
 } catch (error) {
   process.stderr.write(
