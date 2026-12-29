@@ -32,6 +32,9 @@ import {
 import { iesMissingFromViews } from '../../../src/database/consolidated-views.js';
 import { PrismaService } from '../../../src/database/prisma.service.js';
 import type { Prisma } from '../../../src/generated/prisma-tenant/client.js';
+import { ReportType } from '../../../src/common/enums/index.js';
+import { PrismaPolicyDao } from '../../../src/modules/risk/dao/prisma-policy.dao.js';
+import { PrismaReportDataDao } from '../../../src/modules/reports/dao/prisma-report-data.dao.js';
 import { PrismaAcademicPeriodDao } from '../../../src/modules/academic-periods/dao/prisma-academic-period.dao.js';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
@@ -430,6 +433,22 @@ describe('scripts/migrate-tenants.ts', () => {
     await expect(pendingTracking(SOUTH)).rejects.toThrow(SOUTH);
     await expect(pendingTracking()).rejects.toThrow(SOUTH);
     await expect(pendingTracking(NORTH)).resolves.toBe(0);
+
+    // The risks of the failed one cannot be queued, and reports name it.
+    const prisma = app.get(PrismaService);
+    const queueRisks = (iesId: string | null) =>
+      prisma.$transaction((tx) =>
+        new PrismaPolicyDao(prisma).enqueue(iesId, tx),
+      );
+    await expect(queueRisks(null)).rejects.toThrow(SOUTH);
+    await expect(queueRisks(NORTH)).resolves.toBe(0);
+    const names = await prisma.$transaction((tx) =>
+      new PrismaReportDataDao(prisma).filterNames(
+        { reportType: ReportType.GRADES },
+        tx,
+      ),
+    );
+    expect(names.missingIes).toHaveLength(1);
 
     // Retrying the failed one does not touch the views of the rest.
     const before = await viewIds();

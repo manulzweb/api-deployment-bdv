@@ -23779,6 +23779,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "The data of an institution in this scope is temporarily unavailable, so its risks cannot be queued. Nothing is saved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         },
         "security": [

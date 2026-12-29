@@ -25,7 +25,7 @@ export class DashboardService {
     user: AuthUser,
   ): Promise<DashboardAnalytics> {
     const { iesId, studentId } = await this.resolveScope(query, user);
-    const missing = await this.dataStatus.missingIes();
+    const missing = await this.dataStatus.missingIes({ fresh: true });
     const rows = await this.cache.getOrLoad(
       {
         namespace: 'dashboard',

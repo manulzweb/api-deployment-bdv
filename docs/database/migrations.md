@@ -70,6 +70,8 @@ Diagrama: [migraciones](../architecture/diagrams/tecnico/tenants-y-datos.md#migr
 
 - Intenta todos los esquemas antes de fallar. Sin pendientes y con las vistas completas, no cambia nada.
 - Una IES con pendientes se marca en `ies.schema_unavailable_since` y sale de las vistas mientras migra; las demás no se enteran. Si falla, queda fuera y el script escribe `Left out of the views: …`. Vuelve sola en la primera pasada en la que ya no tenga pendientes.
+- **Una migración nueva de IES afecta a todas a la vez:** las vistas desaparecen hasta que el script termina, y los listados, el panel y los reportes fallan en ese rato.
+- **En producción, una sola IES que falle detiene el despliegue:** el script termina con error, `grant-app-role.ts` no se ejecuta y la API, el worker y `tenant-migrator` no arrancan. Hay que reparar esa IES y volver a lanzarlo.
 - Las vistas se cambian en una sola transacción, con `lock_timeout` de 3 s. Si una consulta larga las ocupa, el script desiste con `lock timeout` y el vigilante lo repite en la siguiente pasada. En un despliegue, el paso `migrate` falla y hay que volver a lanzarlo.
 - Una migración interrumpida queda marcada como fallida (P3009) y requiere intervención manual.
 - [`watch-tenants.ts`](../../app/scripts/watch-tenants.ts) repite el job cada `TENANT_WATCH_INTERVAL_SECONDS` (10 s) en el servicio `tenant-migrator` de compose.

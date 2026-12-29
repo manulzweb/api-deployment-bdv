@@ -30,5 +30,6 @@ Una IES está apartada cuando sus tablas existen y las vistas consolidadas no la
 | Reportes                            | El encabezado del Excel dice «DATOS INCOMPLETOS, faltan: …»                                    |
 | Cierre del periodo                  | `409` para esa IES, y para el cierre general si esa IES aún no lo cerró                        |
 | Cambiar el calendario de un periodo | `409`: no se sabe qué ventanas de autorreporte ya tienen respuestas                            |
+| Cambiar la política de riesgo       | `409` si falta una IES a la que se aplica: sus riesgos no se podrían recalcular                |
 
 La cabecera se calcula como mucho cada 5 s, así que puede tardar ese tiempo en aparecer o desaparecer.

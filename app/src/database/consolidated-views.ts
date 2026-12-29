@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { ConsolidatedDataStatus } from '../common/ports/consolidated-data-status.js';
 import type { Transaction } from '../common/ports/transaction-runner.js';
 import { PrismaService } from './prisma.service.js';
@@ -22,6 +22,15 @@ export async function iesMissingFromViews(
   return rows.map(({ id }) => id);
 }
 
+/** Stops a write that would pass over the IES that are left out. */
+export function assertDataIsAvailable(missingIesIds: string[]): void {
+  if (missingIesIds.length) {
+    throw new ConflictException(
+      `The data of these IES is temporarily unavailable: ${missingIesIds.join(', ')}. Try again later.`,
+    );
+  }
+}
+
 @Injectable()
 export class PrismaConsolidatedDataStatus extends ConsolidatedDataStatus {
   private missing: Promise<string[]> | undefined;
@@ -31,8 +40,8 @@ export class PrismaConsolidatedDataStatus extends ConsolidatedDataStatus {
     super();
   }
 
-  missingIes(): Promise<string[]> {
-    if (!this.missing || Date.now() >= this.expiresAt) {
+  missingIes({ fresh = false } = {}): Promise<string[]> {
+    if (fresh || !this.missing || Date.now() >= this.expiresAt) {
       const missing = iesMissingFromViews(this.prisma);
       this.missing = missing;
       this.expiresAt = Date.now() + STATUS_TTL_MS;

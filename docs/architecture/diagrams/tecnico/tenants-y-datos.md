@@ -24,9 +24,8 @@ sequenceDiagram
   loop cada 10 s (TENANT_WATCH_INTERVAL_SECONDS)
     M->>P: ¿hay esquemas con migraciones pendientes?
   end
-  M->>P: elimina las vistas consolidadas
   M->>T: crea el esquema y aplica sus migraciones
-  M->>P: reconstruye las vistas consolidadas
+  M->>P: añade la IES a las vistas consolidadas
   Note over API,T: Hasta que termina, la API no puede registrar beneficiarios en esa IES
 ```
 
@@ -37,10 +36,10 @@ flowchart TB
   ini(["Arranque o despliegue"]) --> pub["1. prisma migrate deploy<br/>esquema public"]
   pub --> lee["2. migrate-tenants.ts<br/>lee schema_name de public.ies"]
   lee --> pen{"¿Alguna IES tiene<br/>migraciones pendientes?"}
-  pen -->|"sí"| drop["Elimina las vistas public.v_*<br/>que leen tablas de las IES"]
+  pen -->|"sí"| drop["Saca esas IES de las vistas public.v_*"]
   drop --> mig["Migra una IES tras otra.<br/>Si una falla, sigue con las demás"]
-  mig --> vis["Reconstruye las vistas"]
-  pen -->|"no"| vis
+  mig --> vis["Completa las vistas,<br/>sin las IES que fallaron"]
+  pen -->|"no"| rol
   vis --> err{"¿Falló alguna?"}
   err -->|"sí"| mal["Termina con error.<br/>tenant-migrator reintenta"]
   err -->|"no"| rol["3. grant-app-role.ts<br/>la API queda sin DDL"]
@@ -48,7 +47,7 @@ flowchart TB
 ```
 
 - Este orden es el de `deploy/compose/docker-compose.dev.yml`. En producción los pasos 1 a 3 los debe ejecutar el despliegue.
-- Mientras se migra, las vistas consolidadas no existen y los reportes que las leen fallan.
+- Una IES que migra o falla no aparece en las vistas consolidadas. Si migran todas a la vez, las vistas no existen hasta el final y las consultas que las leen fallan.
 - Una migración interrumpida queda marcada como fallida en Prisma (P3009) y hay que resolverla a mano.
 
 ## Entidades principales

@@ -13,7 +13,7 @@
 - **Alternativa descartada:** un solo esquema con `ies_id` en cada tabla y row-level security. Tiene ventajas reales: las migraciones se aplican una vez y los reportes entre IES son consultas normales. Se descarta porque el aislamiento dependería de fijar en cada transacción una variable de sesión que lean las políticas; con una pool compartida, una consulta que la olvide o la herede de otra petición ve los datos de todas las IES sin que nada falle. Con un esquema por IES, una consulta mal dirigida no encuentra filas de otra IES, y una IES se puede respaldar, restaurar o retirar sola.
 - **Consecuencias:**
   - El job aplica las migraciones de IES una vez por esquema: su duración crece con el número de IES.
-  - Si el job tiene migraciones de IES pendientes, borra las vistas `public.v_*` mientras migra (ver `specs/database.md`, sección 4), así que los reportes consolidados fallan durante ese despliegue. Sin migraciones pendientes, las vistas no se tocan.
+  - Si el job tiene migraciones de IES pendientes, saca de las vistas `public.v_*` a las IES que migran (ver `specs/database.md`, sección 4). Si migran todas, como con una migración nueva, las vistas no existen durante ese despliegue y las consultas consolidadas fallan. Sin migraciones pendientes, las vistas no se tocan.
   - La unicidad del número de documento entre IES depende de `public.beneficiary_index`, no de un índice de tabla.
   - La API mantiene en memoria un cliente de Prisma por esquema, acotado por el número de IES.
   - Hasta que el despliegue separe los roles, la API y el job usan la misma `DATABASE_URL`; el punto 3 permite separarlos, pero no lo impone.

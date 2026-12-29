@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import type { Transaction } from '../../../common/ports/transaction-runner.js';
+import {
+  assertDataIsAvailable,
+  iesMissingFromViews,
+} from '../../../database/consolidated-views.js';
 import { transactionClient } from '../../../database/transaction-client.js';
 import { PrismaService } from '../../../database/prisma.service.js';
 import type { RiskPolicy } from '../risk.types.js';
@@ -43,7 +47,17 @@ export class PrismaPolicyDao extends PolicyDao {
     const [views] = await client.$queryRaw<
       { ready: boolean }[]
     >`SELECT to_regclass('public.v_tracking_records') IS NOT NULL AS ready`;
-    if (!views.ready) return 0;
+    const queued = views.ready ? await this.enqueueOpen(iesId, client) : 0;
+    // After reading: the views stay locked, so no IES can leave them meanwhile.
+    const missing = await iesMissingFromViews(this.prisma, tx);
+    assertDataIsAvailable(missing.filter((id) => !iesId || id === iesId));
+    return queued;
+  }
+
+  private enqueueOpen(
+    iesId: string | null,
+    client: ReturnType<typeof transactionClient>,
+  ) {
     return client.$executeRaw`
  INSERT INTO public.risk_jobs (ies_id,beneficiary_id,period_id)
  SELECT s.ies_id,s.beneficiary_id,s.period_id FROM (
