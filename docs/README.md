@@ -35,6 +35,7 @@ El contrato es [`openapi.json`](api/openapi.json), generado desde el código. En
 - [Informe de seguridad del equipo](security/README.md) y [política de seguridad](../SECURITY.md).
 - [Auditoría de arquitectura (2026-12-28)](audits/architecture/README.md): puntuación, hallazgos y plan de mejora. Es confidencial: no la publiques fuera del equipo.
 - [Deuda técnica](audits/technical-debt/technical-debt.md).
+- [Requisitos, estructura y SOLID (2026-12-23)](audits/23-12-2026-requisitos-y-solid.md): foto de `fix/production-blockers` en `6d6d507`; parte de sus hallazgos ya está corregida.
 
 ## Cambios
 

@@ -20,13 +20,13 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthModule } from '../src/modules/auth/index.js';
-import type { BetterAuth } from '../src/modules/auth/config/better-auth.config.js';
+import { AuthModule } from '../../../src/modules/auth/index.js';
+import type { BetterAuth } from '../../../src/modules/auth/config/better-auth.config.js';
 import {
   AUTH_DATABASE_POOL,
   BETTER_AUTH,
-} from '../src/modules/auth/constants/auth.tokens.js';
-import { runPrismaCli } from './support/prisma-cli.js';
+} from '../../../src/modules/auth/constants/auth.tokens.js';
+import { runPrismaCli } from '../../helpers/prisma-cli.js';
 
 const APPLICATION = 'auth-pool-test';
 
