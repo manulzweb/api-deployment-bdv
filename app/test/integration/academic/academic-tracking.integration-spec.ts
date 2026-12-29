@@ -1166,10 +1166,25 @@ describe('Academic tracking on Postgres (integration)', () => {
     expect(done.sheets).toBe(done.students);
     expect(done.audited).toBe(done.students);
 
-    // Whoever joins later has a sheet too, unless the period was reopened.
+    // Whoever joins later has a sheet too. While another transaction changes
+    // the student, the review neither waits for it nor creates the sheet.
     await addStudents('late-', 1);
+    const other = await db.connect();
+    try {
+      await other.query('BEGIN');
+      await other.query(
+        `SELECT 1 FROM ${IES_SCHEMA}.beneficiaries WHERE id = 'late-1' FOR UPDATE`,
+      );
+      await sweep.generateMissing();
+      expect((await sheets()).sheets).toBe(done.students);
+    } finally {
+      await other.query('ROLLBACK');
+      other.release();
+    }
     await sweep.generateMissing();
     expect((await sheets()).sheets).toBe(done.students + 1);
+
+    // A reopened period only corrects the sheets it had.
     await db.query(
       `INSERT INTO public.audit_logs (id, user_id, user_role, action, entity, entity_id)
        VALUES (gen_random_uuid(), $1, 'ADMIN', 'PERIOD_REOPEN', 'academic_periods', $2)`,

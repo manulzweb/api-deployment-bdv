@@ -29,7 +29,10 @@ export abstract class TrackingGenerationDao {
     tx: Transaction,
   ): Promise<boolean>;
 
-  /** ACTIVE students without a sheet in the period, ordered by id. */
+  /**
+   * ACTIVE students without a sheet in the period, ordered by id. They are held
+   * until `tx` ends; the ones another transaction is changing are left out.
+   */
   abstract findStudentsWithoutRecord(
     target: GenerationTarget,
     page: { afterId?: string; take: number },

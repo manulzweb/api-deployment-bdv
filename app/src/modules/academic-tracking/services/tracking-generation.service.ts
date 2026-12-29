@@ -44,13 +44,14 @@ export class TrackingGenerationService {
     target: GenerationTarget,
     userId: string | null,
   ): Promise<number> {
-    const assignments =
-      await this.effectiveModels.findEffectiveAssignmentsForIes(target);
     let created = 0;
     let withoutModel = 0;
     let afterId: string | undefined;
     let students: StudentWithoutRecord[];
     do {
+      // Read again on each batch: a new version may be assigned meanwhile.
+      const assignments =
+        await this.effectiveModels.findEffectiveAssignmentsForIes(target);
       let saved = 0;
       let skipped = 0;
       students = await this.transactions.run(target.iesId, async (tx) => {
