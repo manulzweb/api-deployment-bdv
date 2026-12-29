@@ -308,6 +308,22 @@ describe('Promotions services & event listener (unit)', () => {
     expect(evalRun.evaluatedCount).toBe(2);
     expect(evalRun.eligibleCount).toBe(2);
 
+    // Filed after the selection: only the read under the lock sees it.
+    const filedMidRun = vi
+      .spyOn(dao, 'findExceptionByBeneficiaryAndPeriod')
+      .mockResolvedValue({ status: PromotionExceptionStatus.PENDING } as never);
+    await expect(
+      executionService.execute(
+        { periodId: 'p-closed', iesId: 'ies-1' },
+        makeAdmin(),
+      ),
+    ).resolves.toMatchObject({
+      executedCount: 0,
+      skippedAlreadyPromotedCount: 0,
+      skippedPendingExceptionCount: 2,
+    });
+    filedMidRun.mockRestore();
+
     const execResult = await executionService.execute(
       { periodId: 'p-closed', iesId: 'ies-1', targetPeriodId: 'p-open' },
       makeAdmin(),

@@ -21,6 +21,7 @@ Fuente: Diseño funcional v1.0 (secciones 4.5, 6 F6, 11, 13, 14.2) y análisis i
 - **Ejecución individual y masiva (`POST /promotions/execute`):**
   - Revisa a todos los estudiantes antes de escribir y guarda en grupos, con una transacción por grupo; volver a ejecutar continúa con quienes faltan.
   - Quien no tiene la ficha `CLOSED`, ni decisión explícita ni excepción aprobada, queda fuera (`skippedPendingTrackingCount`); nunca se registra como `NOT_PROMOTED` por eso.
+  - Quien tiene una excepción `PENDING` y no lleva decisión explícita queda fuera (`skippedPendingExceptionCount`); pedido individualmente responde `409`.
   - Bloquea con `409` evaluaciones en `REQUIRES_DECISION` sin decisión explícita ni excepción aprobada, así como re-ejecuciones sobre un beneficiario ya promovido en el periodo cuando se solicita explícitamente.
   - Repetir una ejecución masiva omite a los ya promovidos; responde `409` si la decisión enviada contradice el resultado guardado, o si el semestre o el programa cambiaron después de evaluar.
   - Si el beneficiario `ACTIVE` es promovido (`PROMOTED` o `EXCEPTION_APPROVED`) y `currentSemester < programDurationSemesters`, avanza a `currentSemester + 1` vía `BeneficiaryPromotionService.advanceSemester`.

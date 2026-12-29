@@ -72,6 +72,28 @@ const select = (
 const { CLOSED, OPEN } = TrackingRecordStatus;
 
 describe('selectPromotable', () => {
+  it('leaves out and counts students whose exception is still pending', () => {
+    const pending = evaluation(
+      'waiting',
+      NOT_ELIGIBLE,
+      PromotionExceptionStatus.PENDING,
+    );
+
+    const bulk = select([request('waiting', CLOSED)], [pending]);
+    expect(bulk.ready).toEqual([]);
+    expect(bulk).toMatchObject({ pendingException: 1, pendingTracking: 0 });
+
+    expect(() =>
+      select([request('waiting', CLOSED)], [pending], ['waiting']),
+    ).toThrow('pending');
+
+    const decided = select(
+      [request('waiting', CLOSED, { decision: 'NOT_PROMOTE' })],
+      [pending],
+    );
+    expect(decided.ready).toHaveLength(1);
+  });
+
   it('leaves out students without a closed record instead of holding them back', () => {
     const selection = select(
       [

@@ -11,7 +11,11 @@ import { PrismaService } from '../../../database/prisma.service.js';
 import { transactionClient } from '../../../database/transaction-client.js';
 import { conflictOnDuplicate } from '../../../database/unique-conflict.js';
 import { Prisma } from '../../../generated/prisma/client.js';
-import type { AcademicPeriod, DateWindow } from '../academic-periods.types.js';
+import {
+  PERIOD_AUDIT_ENTITY,
+  type AcademicPeriod,
+  type DateWindow,
+} from '../academic-periods.types.js';
 import {
   AcademicPeriodDao,
   type NewPeriod,
@@ -159,19 +163,29 @@ export class PrismaAcademicPeriodDao extends AcademicPeriodDao {
     tx: Transaction,
   ): Promise<number> {
     const inScope = iesId
-      ? Prisma.sql`t.ies_id = ${iesId}`
-      : Prisma.sql`NOT EXISTS (
-          SELECT 1 FROM public.period_ies_configs c
-           WHERE c.period_id = t.period_id AND c.ies_id = t.ies_id AND c.closed)`;
+      ? Prisma.sql`b.ies_id = ${iesId}`
+      : Prisma.sql`c.closed IS NOT TRUE`;
+    // A sheet is owed to whoever registered before the grade deadline. A
+    // reopened period does not get new sheets, so none is owed there.
+    const owesSheet = Prisma.sql`t.id IS NULL
+      AND b.created_at <= GREATEST(p.grade_deadline, c.extended_deadline)
+      AND NOT EXISTS (
+            SELECT 1 FROM public.audit_logs a
+             WHERE a.entity = ${PERIOD_AUDIT_ENTITY}
+               AND a.entity_id = p.id
+               AND a.action = 'PERIOD_REOPEN')`;
     const [row] = await transactionClient(this.prisma, tx).$queryRaw<
       { pending: number }[]
     >`SELECT COUNT(*)::int AS pending
-         FROM public.v_tracking_records t
-         JOIN public.v_beneficiaries b
-           ON b.id = t.beneficiary_id AND b.ies_id = t.ies_id
-        WHERE t.period_id = ${periodId}
-          AND t.status::text <> 'CLOSED'
-          AND b.status::text = 'ACTIVE'
+         FROM public.v_beneficiaries b
+         JOIN public.academic_periods p ON p.id = ${periodId}
+         LEFT JOIN public.period_ies_configs c
+           ON c.period_id = p.id AND c.ies_id = b.ies_id
+         LEFT JOIN public.v_tracking_records t
+           ON t.beneficiary_id = b.id AND t.ies_id = b.ies_id
+          AND t.period_id = p.id
+        WHERE b.status::text = 'ACTIVE'
+          AND (t.status::text <> 'CLOSED' OR (${owesSheet}))
           AND ${inScope}`;
     return row?.pending ?? 0;
   }

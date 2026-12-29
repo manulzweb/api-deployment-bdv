@@ -23,6 +23,7 @@ import {
   type ResolvedPromotionOutcome,
 } from '../rules/promotion-evaluator.rules.js';
 import {
+  isWaitingForException,
   notEvaluatedError,
   outdatedProgramError,
   outdatedSemesterError,
@@ -73,12 +74,14 @@ export class StudentPromotionService {
     return existing?.result ?? null;
   }
 
+  /** Null when an exception is pending: the student is left for later. */
   async promote(
     request: PromotionRequest,
     batch: PromotionBatch,
     tx: Transaction,
-  ): Promise<AppliedPromotion> {
+  ): Promise<AppliedPromotion | null> {
     const step = await this.decide(request, batch, tx);
+    if (!step) return null;
     const promotion = await this.register(step, tx);
     await this.applyToBeneficiary(step, tx);
     const nextRecordCreated = await this.openNextRecord(step, tx);
@@ -100,7 +103,7 @@ export class StudentPromotionService {
     request: PromotionRequest,
     batch: PromotionBatch,
     tx: Transaction,
-  ): Promise<PromotionStep> {
+  ): Promise<PromotionStep | null> {
     const { candidate, decision } = request;
     const evaluation =
       await this.evaluationDao.findEvaluationByBeneficiaryAndPeriodForUpdate(
@@ -130,6 +133,10 @@ export class StudentPromotionService {
         batch.period.id,
         tx,
       );
+    // Read under the lock of the evaluation, which filing one also takes.
+    if (isWaitingForException(request, { exceptionRequest: exception })) {
+      return null;
+    }
     const outcome = resolvePromotionOutcome({
       evaluation,
       exception,

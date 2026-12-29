@@ -25,6 +25,7 @@ import type {
 } from '../promotions.types.js';
 import {
   assertCanSkip,
+  pendingExceptionError,
   selectPromotable,
   type PromotionRequest,
   type PromotionSelection,
@@ -54,6 +55,7 @@ interface IesPromotionResult {
   applied: AppliedPromotion[];
   alreadyPromoted: number;
   pendingTracking: number;
+  pendingException: number;
 }
 
 /**
@@ -81,8 +83,9 @@ export class PromotionExecutionService {
     for (const batch of batches) results.push(await this.runBatch(batch));
 
     const applied = results.flatMap((result) => result.applied);
-    const total = (count: 'alreadyPromoted' | 'pendingTracking') =>
-      results.reduce((sum, result) => sum + result[count], 0);
+    const total = (
+      count: 'alreadyPromoted' | 'pendingTracking' | 'pendingException',
+    ) => results.reduce((sum, result) => sum + result[count], 0);
     const iesId = batches.length === 1 ? (batches[0]?.iesId ?? null) : null;
     return {
       periodId: period.id,
@@ -91,6 +94,7 @@ export class PromotionExecutionService {
       ...tallyPromotions(applied),
       skippedAlreadyPromotedCount: total('alreadyPromoted'),
       skippedPendingTrackingCount: total('pendingTracking'),
+      skippedPendingExceptionCount: total('pendingException'),
       promotions: await this.findApplied(
         { periodId: period.id, ...(iesId !== null && { iesId }) },
         applied,
@@ -196,35 +200,44 @@ export class PromotionExecutionService {
   private async runBatch(
     batch: IesPromotionBatch,
   ): Promise<IesPromotionResult> {
-    const { ready, alreadyPromoted, pendingTracking } = batch.selection;
+    const { ready, alreadyPromoted, ...waiting } = batch.selection;
     const applied: AppliedPromotion[] = [];
+    let held = 0;
     for (const requests of splitIntoBatches(ready, STUDENTS_PER_TRANSACTION)) {
-      applied.push(...(await this.promoteTogether(requests, batch)));
+      const group = await this.promoteTogether(requests, batch);
+      applied.push(...group.applied);
+      held += group.held;
     }
     return {
       applied,
       // Someone else may have promoted a student since the selection.
-      alreadyPromoted: alreadyPromoted + ready.length - applied.length,
-      pendingTracking,
+      alreadyPromoted: alreadyPromoted + ready.length - applied.length - held,
+      pendingTracking: waiting.pendingTracking,
+      pendingException: waiting.pendingException + held,
     };
   }
 
   private promoteTogether(
     requests: readonly PromotionRequest[],
     batch: IesPromotionBatch,
-  ): Promise<AppliedPromotion[]> {
+  ): Promise<{ applied: AppliedPromotion[]; held: number }> {
     return this.context.runInIes(batch.iesId, async (tx) => {
       const applied: AppliedPromotion[] = [];
+      let held = 0;
       for (const request of requests) {
         const { beneficiaryId } = request.candidate;
         const saved = await this.students.savedResult(beneficiaryId, batch, tx);
         if (saved === null) {
-          applied.push(await this.students.promote(request, batch, tx));
+          const done = await this.students.promote(request, batch, tx);
+          if (done) applied.push(done);
+          else if (batch.requested.has(beneficiaryId)) {
+            throw pendingExceptionError(request.candidate);
+          } else held += 1;
         } else {
           assertCanSkip(request, saved, batch.requested, batch.period.id);
         }
       }
-      return applied;
+      return { applied, held };
     });
   }
 

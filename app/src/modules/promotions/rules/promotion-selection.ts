@@ -22,6 +22,8 @@ export interface PromotionSelection {
   alreadyPromoted: number;
   /** Left out because their tracking record of the period is not CLOSED. */
   pendingTracking: number;
+  /** Left out until someone approves or rejects their exception. */
+  pendingException: number;
 }
 
 /**
@@ -39,6 +41,7 @@ export function selectPromotable(params: {
   const ready: PromotionRequest[] = [];
   let alreadyPromoted = 0;
   let pendingTracking = 0;
+  let pendingException = 0;
 
   for (const request of requests) {
     const { candidate } = request;
@@ -50,6 +53,9 @@ export function selectPromotable(params: {
     } else if (isWaitingForTracking(request, evaluation)) {
       if (isRequested) throw pendingTrackingError(candidate);
       pendingTracking += 1;
+    } else if (isWaitingForException(request, evaluation)) {
+      if (isRequested) throw pendingExceptionError(candidate);
+      pendingException += 1;
     } else {
       if (!evaluation) throw notEvaluatedError(candidate, period.code);
       if (candidate.currentSemester !== evaluation.evaluation.currentSemester) {
@@ -69,7 +75,7 @@ export function selectPromotable(params: {
       ready.push(request);
     }
   }
-  return { ready, alreadyPromoted, pendingTracking };
+  return { ready, alreadyPromoted, pendingTracking, pendingException };
 }
 
 /**
@@ -134,6 +140,25 @@ function pendingTrackingError({
 }: PromotionCandidateData): ConflictException {
   return new ConflictException(
     `The tracking record of beneficiary "${beneficiaryName}" is not CLOSED; close it or send an explicit decision.`,
+  );
+}
+
+export function pendingExceptionError({
+  beneficiaryName,
+}: PromotionCandidateData): ConflictException {
+  return new ConflictException(
+    `The promotion exception of beneficiary "${beneficiaryName}" is pending; resolve it or send an explicit decision.`,
+  );
+}
+
+/** Promoting now would record them as held back before anyone answers. */
+export function isWaitingForException(
+  { decision }: PromotionRequest,
+  evaluation: Pick<PromotionEvaluationItem, 'exceptionRequest'> | undefined,
+): boolean {
+  return (
+    decision === null &&
+    evaluation?.exceptionRequest?.status === PromotionExceptionStatus.PENDING
   );
 }
 

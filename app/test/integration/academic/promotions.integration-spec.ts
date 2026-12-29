@@ -733,7 +733,26 @@ describe('Promotions on Postgres (integration)', () => {
     await db.query('SELECT public.bdv_refresh_consolidated_views()');
 
     await closeRecords("beneficiary_id = 'bulk-1'");
+    // One registered in time and one after the grade deadline, without sheet.
+    await db.query(
+      `INSERT INTO ${IES_SCHEMA}.beneficiaries
+         (id, full_name, document_number, email, phone, origin_school, program_id, current_semester, admission_date, cohort_year, status, created_at, updated_at)
+       SELECT id, id, id, id || '@example.com', '3001112233', 'School', $1, 1, '2028-02-01', 2028, 'ACTIVE', created, now()
+         FROM (VALUES ('no-sheet', now()), ('late', TIMESTAMP '2028-08-01')) AS s(id, created)`,
+      [PROGRAM_ID],
+    );
+    await expect(
+      lifecycle.close(period.id, { reason: 'Without sheet' }, admin),
+    ).rejects.toThrow('1 active student(s)');
+    const suspend = (id: string) =>
+      db.query(
+        `UPDATE ${IES_SCHEMA}.beneficiaries
+            SET status = 'SUSPENDED', status_cause = 'SUSPENSION' WHERE id = $1`,
+        [id],
+      );
+    await suspend('no-sheet');
     await lifecycle.close(period.id, { reason: 'End of term' }, admin);
+    await suspend('late');
     // The closure evaluates in the background: asking at the same moment, or
     // twice, must not collide on the same rows.
     const now = { periodId: period.id, iesId: IES_ID };
@@ -795,6 +814,23 @@ describe('Promotions on Postgres (integration)', () => {
       previousSemester: 2,
       newSemester: 2,
     });
+
+    // A reopened period gets no new sheets, so the lack of one does not block.
+    await lifecycle.reopen(
+      period.id,
+      {
+        reason: 'Fix a grade',
+        gradeDeadline: new Date('2029-01-15T05:00:00Z'),
+      },
+      admin,
+    );
+    await db.query(
+      `UPDATE ${IES_SCHEMA}.beneficiaries
+          SET status = 'ACTIVE', status_cause = NULL WHERE id = 'no-sheet'`,
+    );
+    await lifecycle.close(period.id, { reason: 'Fixed' }, admin);
+    await promotionListener.waitForPending();
+    await suspend('no-sheet');
 
     // Running it again does not promote anyone twice.
     await expect(execution.execute(bulk, admin)).resolves.toMatchObject({

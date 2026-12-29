@@ -27108,6 +27108,11 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "skippedPendingExceptionCount": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
                     "promotions": {
                       "type": "array",
                       "items": {
@@ -27317,6 +27322,7 @@
                     "nextTrackingRecordsCreatedCount",
                     "skippedAlreadyPromotedCount",
                     "skippedPendingTrackingCount",
+                    "skippedPendingExceptionCount",
                     "promotions"
                   ],
                   "additionalProperties": false

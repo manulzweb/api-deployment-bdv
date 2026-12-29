@@ -12,3 +12,6 @@
 - Copias de seguridad: una que falla no detiene la otra, `BACKUP_ALERT_COMMAND` avisa, `check.sh` detecta copias atrasadas y `verify-backup.sh` ensaya la restauración.
 
 - Evaluar la promoción mientras el cierre la evalúa en segundo plano (o dos veces a la vez) respondía 500; ahora las ejecuciones se turnan.
+
+- La promoción masiva deja fuera a quien tiene una excepción pendiente y lo cuenta en `skippedPendingExceptionCount`.
+- No se puede cerrar un periodo con estudiantes activos sin ficha, salvo los registrados después de la fecha límite y los periodos reabiertos.

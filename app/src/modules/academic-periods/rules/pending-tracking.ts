@@ -4,6 +4,6 @@ import { ConflictException } from '@nestjs/common';
 export function assertNoPendingTracking(pending: number): void {
   if (pending === 0) return;
   throw new ConflictException(
-    `The period cannot be closed: ${pending} active student(s) still have a tracking record that is not CLOSED.`,
+    `The period cannot be closed: ${pending} active student(s) have no CLOSED tracking record.`,
   );
 }
