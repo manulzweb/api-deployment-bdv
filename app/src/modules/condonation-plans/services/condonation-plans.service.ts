@@ -151,7 +151,7 @@ export class CondonationPlansService {
     dto: UpdatePlanDto,
     user: AuthUser,
   ): Promise<CondonationPlanDetail> {
-    return this.access.withPlan(id, user, async (plan, at) => {
+    return this.access.withLockedPlan(id, user, async (plan, at) => {
       assertPlanEditable(plan.status);
       const content = await this.buildContent({
         ...planContentOf(plan),

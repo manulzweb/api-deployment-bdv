@@ -34,7 +34,7 @@ export class PlanExecutionsService {
     dto: RecordExecutionDto,
     user: AuthUser,
   ): Promise<ExecutionRecord> {
-    return this.access.withPlan(planId, user, async (plan, at) => {
+    return this.access.withLockedPlan(planId, user, async (plan, at) => {
       assertPlanInExecution(plan.status);
       assertCommittedActivity(plan, dto.planActivityId);
 

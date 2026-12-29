@@ -14,7 +14,7 @@ import {
   type StartedTestContainer,
   Wait,
 } from 'testcontainers';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   BeneficiaryStatus,
   CondonationPlanStatus as Status,
@@ -74,6 +74,7 @@ let plans: CondonationPlansService;
 let workflow: PlanWorkflowService;
 let executions: PlanExecutionsService;
 let catalog: ActivityCatalogService;
+let periods: FakePeriodDirectory;
 
 function run(args: string[]): void {
   execFileSync(process.execPath, args, {
@@ -150,7 +151,7 @@ describe('Condonation plans on Postgres (integration)', () => {
     );
     run(['scripts/migrate-tenants.ts']);
 
-    const periods = new FakePeriodDirectory();
+    periods = new FakePeriodDirectory();
     periods.periodIds.add(PERIOD);
     const moduleRef = await Test.createTestingModule({
       imports: [
@@ -543,5 +544,263 @@ describe('Condonation plans on Postgres (integration)', () => {
         `UPDATE ${SCHEMA}.condonation_plans SET traffic_light = 'RED' WHERE status = 'DRAFT'`,
       ),
     ).rejects.toThrow(/condonation_plans_traffic_light_check/);
+  });
+
+  describe('concurrent changes of one plan', () => {
+    let year = 2040;
+    const activity = (planActivityId: string, hours: number) => ({
+      planActivityId,
+      executedOn: '2026-09-10',
+      hours,
+      description: 'Reading club',
+    });
+
+    /** A DRAFT whose dates never overlap the plans of the other tests. */
+    const draft = () => {
+      year += 1;
+      return plans.create(
+        planDto({ startDate: `${year}-01-01`, endDate: `${year}-06-30` }),
+        operator,
+      );
+    };
+    const approved = async () => {
+      const { id } = await draft();
+      await workflow.submit(id, operator);
+      return workflow.review(
+        id,
+        { decision: PlanReviewDecision.APPROVE },
+        admin,
+      );
+    };
+
+    /** Stops the next call of `method` until `release`, inside its transaction. */
+    function pauseNext<T extends object>(target: T, method: keyof T & string) {
+      const original = (
+        target[method] as (...args: unknown[]) => Promise<unknown>
+      ).bind(target);
+      let release = () => undefined as void;
+      const released = new Promise<void>((done) => (release = done));
+      const reached = new Promise<void>((arrived) => {
+        const spy = vi.spyOn(target as Record<string, never>, method as never);
+        (spy as ReturnType<typeof vi.fn>).mockImplementationOnce(
+          async (...args: unknown[]) => {
+            arrived();
+            await released;
+            return original(...args);
+          },
+        );
+      });
+      return { reached, release };
+    }
+
+    /** Whether `work` ends by itself while the other transaction is open. */
+    const endsMeanwhile = (work: Promise<unknown>) =>
+      Promise.race([
+        work.then(() => true),
+        new Promise<boolean>((done) => setTimeout(() => done(false), 1000)),
+      ]);
+
+    it('sends to review the content of an edit that was being saved', async () => {
+      const { id } = await draft();
+      const pause = pauseNext(periods, 'assertExists');
+      const editing = plans.update(id, { modality: 'Edited' }, operator);
+      await pause.reached;
+      const sending = workflow.submit(id, operator);
+      const overtook = await endsMeanwhile(sending);
+      pause.release();
+      await Promise.all([editing, sending]);
+
+      expect(overtook).toBe(false);
+      const [version] = (
+        await plans.findVersions(id, { page: 1, limit: 1 }, operator)
+      ).data;
+      expect(version?.content?.modality).toBe('Edited');
+    });
+
+    it('freezes the content stored when it gets its turn, not an older one', async () => {
+      const { id } = await draft();
+      const other = await db.connect();
+      try {
+        await other.query('BEGIN');
+        await other.query(
+          'SELECT pg_advisory_xact_lock(15::int, hashtext($1))',
+          [beneficiaryId],
+        );
+        const sending = workflow.submit(id, operator);
+        expect(await endsMeanwhile(sending)).toBe(false);
+        await other.query(
+          `UPDATE ${SCHEMA}.condonation_plans SET modality = 'Edited' WHERE id = $1`,
+          [id],
+        );
+        await other.query('COMMIT');
+        await sending;
+      } finally {
+        other.release();
+      }
+
+      const [version] = (
+        await plans.findVersions(id, { page: 1, limit: 1 }, operator)
+      ).data;
+      expect(version?.content?.modality).toBe('Edited');
+    });
+
+    it('keeps both edits when two people correct different fields', async () => {
+      const { id } = await draft();
+      const pause = pauseNext(periods, 'assertExists');
+      const first = plans.update(id, { modality: 'Edited' }, operator);
+      await pause.reached;
+      const second = plans.update(id, { durationValue: 20 }, operator);
+      await endsMeanwhile(second);
+      pause.release();
+      await Promise.all([first, second]);
+
+      expect(await plans.findOne(id, operator)).toMatchObject({
+        modality: 'Edited',
+        durationValue: 20,
+      });
+    });
+
+    it('counts in the report the activity that was being recorded', async () => {
+      const plan = await approved();
+      const planActivityId = plan.activities[0]?.id ?? '';
+      await executions.record(plan.id, activity(planActivityId, 1), operator);
+
+      const pause = pauseNext(app.get(ActivityExecutionDao), 'create');
+      const recording = executions.record(
+        plan.id,
+        activity(planActivityId, 2),
+        operator,
+      );
+      await pause.reached;
+      const reporting = workflow.submitReport(plan.id, operator);
+      await endsMeanwhile(reporting);
+      pause.release();
+      await recording;
+
+      expect(await reporting).toMatchObject({
+        status: Status.REPORT_SUBMITTED,
+        completedHours: 3,
+      });
+    });
+
+    it('records two first activities at once and starts the plan only once', async () => {
+      const plan = await approved();
+      const planActivityId = plan.activities[0]?.id ?? '';
+      const pause = pauseNext(app.get(AuditLogger), 'record');
+      const first = executions.record(
+        plan.id,
+        activity(planActivityId, 1),
+        operator,
+      );
+      await pause.reached;
+      const second = executions.record(
+        plan.id,
+        activity(planActivityId, 2),
+        operator,
+      );
+      await endsMeanwhile(second.catch(() => undefined));
+      pause.release();
+
+      const results = await Promise.allSettled([first, second]);
+      expect(results.map(({ status }) => status)).toEqual([
+        'fulfilled',
+        'fulfilled',
+      ]);
+      expect(await plans.findOne(plan.id, operator)).toMatchObject({
+        status: Status.IN_PROGRESS,
+        completedHours: 3,
+      });
+    });
+
+    it('applies only one of two opposite decisions on the same plan', async () => {
+      const { id } = await draft();
+      await workflow.submit(id, operator);
+      const results = await Promise.allSettled([
+        workflow.review(id, { decision: PlanReviewDecision.APPROVE }, admin),
+        workflow.review(
+          id,
+          { decision: PlanReviewDecision.REJECT, observations: 'No.' },
+          admin,
+        ),
+      ]);
+      expect(results.map(({ status }) => status).sort()).toEqual([
+        'fulfilled',
+        'rejected',
+      ]);
+      expect(results.find(({ status }) => status === 'rejected')).toMatchObject(
+        { reason: { status: 409 } },
+      );
+    });
+
+    it('makes a status change wait for the evidence being uploaded', async () => {
+      const { id } = await draft();
+      const student: AuthUser = {
+        ...operator,
+        id: 'plans-student',
+        role: Role.STUDENT,
+        scope: { type: 'STUDENT', studentId: beneficiaryId, iesId: IES },
+      };
+      await workflow.submit(id, operator);
+      await workflow.review(
+        id,
+        { decision: PlanReviewDecision.REJECT, observations: 'Bad file.' },
+        admin,
+      );
+      await workflow.returnToStudent(
+        id,
+        { observations: 'Upload it.' },
+        operator,
+      );
+
+      const evidenceDao = new PrismaEvidenceDao(app.get(TenantPrismaService));
+      const upload = (evidenceId: string, held?: Promise<void>) =>
+        app.get(TenantTransactionRunner).run(IES, async (tx) => {
+          await evidenceDao.create(
+            {
+              id: evidenceId,
+              beneficiaryId,
+              iesId: IES,
+              planId: id,
+              previousEvidenceId: null,
+              periodId: PERIOD,
+              evidenceType: 'REPORT',
+              description: null,
+              filePath: `x/${evidenceId}.pdf`,
+              fileFormat: EvidenceFileFormat.PDF,
+              sizeBytes: 10,
+              fileHash: '0'.repeat(64),
+              uploadedById: operator.id,
+              reviewComment: null,
+              reviewedAt: null,
+              reviewedById: null,
+            },
+            tx,
+            true,
+          );
+          stored();
+          await held;
+        });
+      let stored = () => undefined as void;
+      let finish = () => undefined as void;
+      const inserted = new Promise<void>((done) => (stored = done));
+      const held = new Promise<void>((done) => (finish = done));
+
+      const uploading = upload('ev-race-1', held);
+      await inserted;
+      const answering = workflow.submitCorrection(
+        id,
+        { observations: 'Uploaded.' },
+        student,
+      );
+      expect(await endsMeanwhile(answering)).toBe(false);
+      finish();
+      await uploading;
+      expect(await answering).toMatchObject({
+        status: Status.CORRECTED,
+        evidenceCounts: { PENDING: 1 },
+      });
+      // The operator holds the plan now: the student cannot add files.
+      await expect(upload('ev-race-2')).rejects.toMatchObject({ status: 409 });
+    });
   });
 });
