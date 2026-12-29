@@ -25,7 +25,7 @@ Los volúmenes no cambian: el proyecto sigue siendo `bdv-prod`.
 
 ## Qué se necesita
 
-- Un servidor Linux con Docker Engine y Compose v2. Los límites de los contenedores suman unos 3,7 GB de memoria; se recomiendan 6 GB, 2 CPU y disco para la base, los archivos y las copias.
+- Un servidor Linux con Docker Engine y Compose v2. Los límites de los contenedores suman unos 2,6 GB de memoria; se recomiendan 6 GB, 2 CPU y disco para la base, los archivos y las copias.
 - Git, Bash y OpenSSL, y salida a Internet para construir las imágenes. Sin Internet: [servidor sin Internet](#servidor-sin-internet).
 - Dos direcciones con certificado HTTPS **bajo el mismo dominio**, por ejemplo `becas.example.gov.co` y `api.example.gov.co`. En dominios distintos el navegador no envía las cookies y no se puede iniciar sesión.
 - Una cuenta SMTP con TLS y un certificado reconocido. Un servidor de correo interno sin TLS o con certificado propio no funciona con esta configuración.
@@ -73,7 +73,7 @@ Desde la carpeta `deploy/` del repositorio, en la versión que se va a entregar:
 
 7. Programar las [copias de seguridad](#copias-de-seguridad) antes de cargar datos reales.
 
-La base empieza vacía, sin datos de demostración.
+La base empieza sin datos de demostración; solo se cargan las universidades del programa y sus programas ([datos base](../docs/database/base-data.md)).
 
 **Guarde una copia de `.env` en un lugar seguro, separada de los respaldos.**
 

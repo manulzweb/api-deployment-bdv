@@ -4,7 +4,7 @@ API de la plataforma Beca de tu Vida: seguimiento de becarios de un programa de 
 
 **Tecnologías:** Node.js 22, TypeScript, NestJS 12, Prisma 7, PostgreSQL 16, Redis 7, better-auth, Zod y Vitest.
 
-Accesos rápidos: [índice de documentación](docs/README.md) · [puesta en marcha](#puesta-en-marcha) · [arquitectura](#arquitectura) · [seguridad](docs/audits/security/README.md) · [contribuir](CONTRIBUTING.md) · [reglas para agentes](ai/instructions/AGENTS.md)
+Accesos rápidos: [índice de documentación](docs/README.md) · [puesta en marcha](#puesta-en-marcha) · [despliegue](#despliegue) · [arquitectura](#arquitectura) · [seguridad](docs/audits/security/README.md) · [contribuir](CONTRIBUTING.md) · [reglas para agentes](ai/instructions/AGENTS.md)
 
 ## Qué hace
 
@@ -61,7 +61,136 @@ docker compose exec -e SEED_PASSWORD='una-clave-local' api npm run seed:demo
 
 **Después de un `git pull`:** `docker compose up` reconstruye las imágenes y aplica las migraciones nuevas; con `--watch` activo se hace solo. En Docker se compila con SWC, que no revisa los tipos: usa `npm run typecheck` desde `app/`.
 
-**Producción:** [despliegue paso a paso](docs/guides/despliegue-paso-a-paso.md); el detalle de copias y restauración está en la [guía de `deploy/`](deploy/README.md). Variables y entornos: [infraestructura](docs/operations/README.md).
+**Staging y producción:** ver [despliegue](#despliegue). Variables y entornos: [infraestructura](docs/operations/README.md).
+
+## Despliegue
+
+Todo corre con Docker Compose. PostgreSQL **no** viene incluido: se usa uno propio (16 o posterior), por URL. El frontend está en [otro repositorio](https://github.com/Beca-de-tu-vida/bdv-frontend) y se despliega aparte.
+
+| Entorno    | Compose                                                                                   | Para qué                                          |
+| ---------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| Producción | [`docker-compose.prod.yml`](deploy/compose/docker-compose.prod.yml)                       | Servidor propio, con proxy HTTPS delante          |
+| Staging    | [`docker-compose.dokploy-staging.yml`](deploy/compose/docker-compose.dokploy-staging.yml) | Pruebas en Dokploy. **No** es para producción     |
+| Desarrollo | [`docker-compose.dev.yml`](deploy/compose/docker-compose.dev.yml)                         | Tu equipo ([puesta en marcha](#puesta-en-marcha)) |
+
+Detalle de proxy, copias, restauración y operación: [guía de `deploy/`](deploy/README.md). Versión para el equipo de infraestructura: [despliegue paso a paso](docs/guides/despliegue-paso-a-paso.md).
+
+### Qué se levanta
+
+| Servicio          | Qué hace                                                                  | Memoria máxima |
+| ----------------- | ------------------------------------------------------------------------- | -------------- |
+| `api`             | La API REST, en el puerto 3000                                            | 1 GB           |
+| `worker`          | Riesgo, reportes y alertas                                                | 1 GB           |
+| `tenant-migrator` | Crea el esquema de cada universidad nueva                                 | 256 MB         |
+| `migrate`         | Se ejecuta en cada despliegue y termina: migraciones, datos base y el rol | sin límite     |
+| `redis-cache`     | Caché                                                                     | 192 MB         |
+| `redis-security`  | Sesiones, bloqueos y la cola de `worker`                                  | 192 MB         |
+
+`migrate` termina con `Exited (0)`: es lo correcto.
+
+### Antes de empezar
+
+- Un servidor Linux con Docker Engine, Compose v2, Git, Bash y OpenSSL. Recomendado: 6 GB de memoria y 2 CPU.
+- Una base de datos **vacía** y un usuario **dueño** de ella con permiso `CREATEROLE`. Staging y producción no comparten servidor PostgreSQL.
+- Dos direcciones HTTPS **del mismo dominio** (por ejemplo `becas.example.gov.co` y `api.example.gov.co`). En dominios distintos no se puede iniciar sesión.
+- Una cuenta SMTP con TLS. Sin correo nadie puede crear su contraseña.
+
+### Variables
+
+La plantilla es [`deploy/.env.example`](deploy/.env.example). Las obligatorias:
+
+| Variable                                                        | Valor                                                          |
+| --------------------------------------------------------------- | -------------------------------------------------------------- |
+| `DATABASE_OWNER_URL`                                            | `postgresql://<dueño>:<clave>@<servidor>:5432/<base>`          |
+| `DATABASE_URL`                                                  | `postgresql://bdv_app:<clave_app>@<servidor>:5432/<base>`      |
+| `DB_APP_PASSWORD`                                               | La misma clave de `bdv_app`, sin codificar                     |
+| `REDIS_PASSWORD`                                                | Generada: `openssl rand -hex 32`                               |
+| `BETTER_AUTH_SECRET`                                            | Generada igual                                                 |
+| `COOKIE_SECRET`                                                 | Generada igual                                                 |
+| `BETTER_AUTH_URL`                                               | Dirección pública de la API, con `https` y sin `/api` al final |
+| `FRONTEND_URL`                                                  | Dirección pública del frontend                                 |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Tu servidor de correo (587 o 465)                              |
+
+- `DATABASE_URL` empieza por `postgresql://` y su usuario es `bdv_app`, no el dueño. `bdv_app` lo crea el despliegue.
+- En las URL, codifica los caracteres especiales (`@` es `%40`); con TLS, añade `?sslmode=require`.
+
+Los límites se pueden cambiar sin tocar el Compose: `API_MEMORY_LIMIT`, `API_CPU_LIMIT`, `API_NODE_HEAP_MB`, `WORKER_MEMORY_LIMIT`, `WORKER_CPU_LIMIT`, `WORKER_NODE_HEAP_MB`, `TENANT_MIGRATOR_MEMORY_LIMIT`, `TENANT_MIGRATOR_CPU_LIMIT` y `REDIS_MEMORY_LIMIT`. La memoria de Node debe quedar unos 256 MB por debajo del límite de su contenedor.
+
+### Producción en un servidor propio
+
+```sh
+git clone https://github.com/Beca-de-tu-vida/bdv-backend.git
+cd bdv-backend/deploy
+./scripts/lifecycle/install.sh
+```
+
+`install.sh` pregunta los datos, genera las claves, arranca y crea el primer administrador. Después:
+
+1. Comprobar: `curl http://127.0.0.1:3000/health/ready` responde `"status":"ok"`.
+2. Poner el [proxy HTTPS](deploy/README.md#proxy-https): la API solo escucha en `127.0.0.1:3000`.
+3. Programar las [copias de seguridad](deploy/README.md#copias-de-seguridad) y ensayar una restauración antes de cargar datos reales.
+
+### Staging en Dokploy
+
+1. Crear el PostgreSQL de staging.
+2. Crear un servicio **Compose** con este repositorio y, en **Compose Path**, `./deploy/compose/docker-compose.dokploy-staging.yml`.
+3. Escribir las variables en Dokploy. No hacen falta `COMPOSE_FILE` ni `API_PORT`.
+4. En **Domains**: servicio `api`, puerto `3000`, HTTPS.
+5. **Deploy**. Después de cambiar variables o dominios, vuelve a desplegar.
+
+El aviso `pull access denied for bdv-api-staging` es normal: la imagen no se descarga, se construye.
+
+### Frontend
+
+En Dokploy, una **Application** con Build Type **Dockerfile**, puerto `3000` y el argumento de construcción `VITE_API_URL=https://<dirección de la API>`. Ese valor se fija al construir: si cambia, hay que reconstruir. Su dirección debe ser la misma de `FRONTEND_URL`.
+
+### Primer administrador
+
+`install.sh` lo crea. En Dokploy, o si se omitió, en la terminal del contenedor `api`:
+
+```sh
+cd /app && node dist/create-admin.js --email <correo> --name "<nombre>"
+```
+
+Con Compose desde `deploy/`: `docker compose exec api node dist/create-admin.js --email <correo> --name "<nombre>"`. Llega un correo para elegir la contraseña. Solo crea el primero; los demás usuarios se crean desde la aplicación.
+
+### Datos que se cargan solos
+
+Cada despliegue registra, si todavía no existen, la Universidad del Norte, la Universidad Simón Bolívar, la Universidad Libre y la Universidad de la Costa con sus programas. No modifica las ya registradas. Fuentes y límites: [datos base](docs/database/base-data.md).
+
+No se cargan periodos, usuarios, estudiantes ni planes de condonación. El orden para dejar el sistema en uso:
+
+1. Revisar las universidades y sus programas (se cargan como diurnos).
+2. Crear los operadores.
+3. Crear la plantilla de calificación, publicarla y asignarla a cada universidad.
+4. Crear el periodo académico.
+5. Registrar los estudiantes (uno a uno o desde Excel).
+6. Abrir el periodo.
+
+**Nunca ejecutes `npm run seed:demo` en staging o producción:** es solo para desarrollo.
+
+### Actualizar y volver atrás
+
+- **Servidor propio:** `sudo ./scripts/lifecycle/update.sh <etiqueta o commit>`. Hace la copia, construye y reinicia.
+- **Dokploy:** volver a desplegar.
+- Mientras se aplican las migraciones de las universidades, las consultas consolidadas responden `503`.
+- Las migraciones no se deshacen: para volver atrás después de una, hay que restaurar la copia.
+
+### Comprobar y resolver problemas
+
+| Síntoma                                       | Qué revisar                                                                                   |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `/health` responde pero `/health/ready` no    | La API no llega a PostgreSQL o Redis: URL, red y claves                                       |
+| `migrate` no termina en `0`                   | `docker compose logs migrate`: casi siempre es `DATABASE_OWNER_URL` o el permiso `CREATEROLE` |
+| `Invalid URL` o no conecta                    | `DATABASE_URL` mal escrita o con caracteres sin codificar                                     |
+| No se puede iniciar sesión desde el navegador | API y frontend en dominios distintos, o `FRONTEND_URL` no coincide                            |
+| No llega el correo                            | Variables `SMTP_*` y logs de `api`                                                            |
+| `Cannot find module '/dist/create-admin.js'`  | Faltó `cd /app`                                                                               |
+| Consultas consolidadas en `503`               | Una universidad no terminó de migrar: `./scripts/monitoring/check-tenants.sh`                 |
+| Swagger no aparece                            | Es normal: solo se publica fuera de producción. Usa [`openapi.json`](docs/api/openapi.json)   |
+
+- **Nunca uses `docker compose down -v`: borra los archivos.**
+- Guarda una copia de `deploy/.env` fuera del servidor.
 
 ## Estructura del repositorio
 
