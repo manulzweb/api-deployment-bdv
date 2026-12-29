@@ -28,7 +28,7 @@ x-redis: &redis
   deploy:
     resources:
       limits:
-        memory: 192M
+        memory: ${REDIS_MEMORY_LIMIT:-192M}
   networks: [data]
 
 # The database is an external PostgreSQL, reached by URL. Its owner is only
@@ -55,7 +55,7 @@ services:
     environment:
       NODE_ENV: production
       PORT: '3000'
-      NODE_OPTIONS: --max-old-space-size=768
+      NODE_OPTIONS: --max-old-space-size=${API_NODE_HEAP_MB:-768}
       # This role reads and writes rows and cannot change the schema.
       DATABASE_URL: ${DATABASE_URL:?set it in deploy/.env}
       REDIS_CACHE_URL: redis://bdv:${REDIS_PASSWORD:?}@redis-cache:6379
@@ -92,8 +92,8 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '2'
-          memory: 1G
+          cpus: '${API_CPU_LIMIT:-2}'
+          memory: ${API_MEMORY_LIMIT:-1G}
     networks: [data, edge]
 
   # Background jobs: risk, reports, alerts. It takes them from redis-security.
@@ -120,7 +120,7 @@ services:
     # No session keys: the worker receives no requests.
     environment:
       NODE_ENV: production
-      NODE_OPTIONS: --max-old-space-size=768
+      NODE_OPTIONS: --max-old-space-size=${WORKER_NODE_HEAP_MB:-768}
       DATABASE_URL: ${DATABASE_URL:?set it in deploy/.env}
       REDIS_SECURITY_URL: redis://bdv:${REDIS_PASSWORD:?}@redis-security:6379
       FRONTEND_URL: ${FRONTEND_URL:?}
@@ -140,8 +140,8 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '1'
-          memory: 1G
+          cpus: '${WORKER_CPU_LIMIT:-1}'
+          memory: ${WORKER_MEMORY_LIMIT:-1G}
     networks: [data, edge]
 
   # Runs on every `up` and ends: public schema, schema of every IES, API role.
@@ -198,8 +198,8 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '0.5'
-          memory: 256M
+          cpus: '${TENANT_MIGRATOR_CPU_LIMIT:-0.5}'
+          memory: ${TENANT_MIGRATOR_MEMORY_LIMIT:-256M}
     networks: [edge]
 
   redis-cache:

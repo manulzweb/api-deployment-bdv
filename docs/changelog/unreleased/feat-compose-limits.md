@@ -1,0 +1,1 @@
+- Los límites de memoria y CPU del compose de producción, y la memoria de Node, se configuran por variables (`deploy/.env.example`). Sin definirlas no cambia nada.
