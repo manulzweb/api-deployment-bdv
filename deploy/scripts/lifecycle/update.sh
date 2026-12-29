@@ -43,7 +43,7 @@ export COMPOSE_FILE=compose/docker-compose.prod.yml
     echo 'The update failed; the previous migrator is running again.' >&2
     exit 1
   fi
-  # worker has no health check, which --wait rejects: wait for the API only.
+  # Only the API serves requests: wait for it.
   docker compose up -d --wait api
   echo "Updated to $label (before: ${previous:-local})."
   echo 'To go back, see "Actualizar" in README.md: migrations are not undone.'

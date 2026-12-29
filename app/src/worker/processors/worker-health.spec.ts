@@ -36,6 +36,15 @@ describe('WorkerHealth', () => {
     expect(log).toHaveBeenCalledTimes(2);
   });
 
+  it('does not beat right after a queue error', async () => {
+    vi.spyOn(Logger.prototype, 'error').mockReturnValue(undefined);
+    health.report('risk', new Error('OOM command not allowed'));
+
+    await health.beat(() => Promise.resolve(true));
+
+    expect(existsSync(file)).toBe(false);
+  });
+
   it('beats only while the worker can take jobs', async () => {
     vi.spyOn(Logger.prototype, 'error').mockReturnValue(undefined);
 
@@ -43,6 +52,10 @@ describe('WorkerHealth', () => {
     await health.beat(() => Promise.reject(new Error('Redis is down')));
     expect(existsSync(file)).toBe(false);
 
+    vi.useFakeTimers();
+    vi.advanceTimersByTime(60_000);
+    vi.useRealTimers();
+    health = new WorkerHealth(file);
     await health.beat(() => Promise.resolve(true));
     expect(existsSync(file)).toBe(true);
   });

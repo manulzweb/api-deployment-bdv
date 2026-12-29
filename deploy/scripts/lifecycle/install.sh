@@ -74,7 +74,7 @@ ask SMTP_FROM 'Sender address' '^[^ ]+@[^ ]+$'
 
 echo 'Building and starting; the first time takes several minutes.'
 docker compose up -d --build api worker tenant-migrator </dev/null
-# worker has no health check, which --wait rejects: wait for the API only.
+# Only the API serves requests: wait for it.
 docker compose up -d --wait api </dev/null
 docker compose exec -T api node -e \
   "fetch('http://127.0.0.1:3000/health/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))" </dev/null ||

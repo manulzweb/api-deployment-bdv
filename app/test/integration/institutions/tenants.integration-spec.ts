@@ -526,7 +526,8 @@ describe('scripts/migrate-tenants.ts', () => {
     intervalSeconds: number,
     work: () => Promise<void>,
   ): Promise<void> {
-    const heartbeat = join(tmpdir(), 'bdv-tenant-migrator.ok');
+    // A temporary folder of its own: another run must not touch this file.
+    const heartbeat = join(project, 'bdv-tenant-migrator.ok');
     rmSync(heartbeat, { force: true });
     const watcher = spawn('node', [join(ROOT, 'scripts/watch-tenants.ts')], {
       cwd: project,
@@ -535,6 +536,9 @@ describe('scripts/migrate-tenants.ts', () => {
         DATABASE_URL: databaseUrl,
         TENANT_WATCH_INTERVAL_SECONDS: String(intervalSeconds),
         CHECKPOINT_DISABLE: '1',
+        TMPDIR: project,
+        TEMP: project,
+        TMP: project,
       },
       stdio: 'ignore',
     });
@@ -640,14 +644,19 @@ describe('scripts/migrate-tenants.ts', () => {
         "SELECT pg_advisory_lock(hashtext('bdv:migrate-tenants'))",
       );
       const run = migrateInBackground(project);
-      await new Promise((resolve) => setTimeout(resolve, 3_000));
+      let warnings = '';
+      run.child.stderr?.on('data', (chunk) => (warnings += String(chunk)));
+      await expect
+        .poll(() => warnings, { timeout: 30_000 })
+        .toContain('Waiting for another migrator');
       await holder.query(
         "SELECT pg_advisory_unlock(hashtext('bdv:migrate-tenants'))",
       );
 
-      expect((await run).stdout).toContain('Waiting for another migrator');
+      await run;
     } finally {
-      holder.release();
+      // Closing the session releases the lock even if the test failed.
+      holder.release(true);
     }
   });
 

@@ -14,6 +14,7 @@ const REPEAT_AFTER_MS = 60_000;
 export class WorkerHealth {
   private readonly logger = new Logger(WorkerHealth.name);
   private readonly reported = new Map<string, number>();
+  private failedAt = -Infinity;
   private timer?: NodeJS.Timeout;
 
   constructor(private readonly file: string = WORKER_HEARTBEAT) {}
@@ -22,6 +23,11 @@ export class WorkerHealth {
   report(source: string, error: unknown): void {
     const line = `Queue ${source}: ${describeError(error)}`;
     const now = Date.now();
+    this.failedAt = now;
+    for (const [known, at] of this.reported) {
+      // Some errors carry a job id: old lines must not pile up.
+      if (now - at >= REPEAT_AFTER_MS) this.reported.delete(known);
+    }
     if (now - (this.reported.get(line) ?? -Infinity) < REPEAT_AFTER_MS) return;
     this.reported.set(line, now);
     this.logger.error(line);
@@ -41,7 +47,10 @@ export class WorkerHealth {
 
   async beat(alive: () => Promise<boolean>): Promise<void> {
     try {
-      if (await alive()) await writeFile(this.file, new Date().toISOString());
+      // Redis may answer a ping while it refuses the scripts of the queues.
+      const failing = Date.now() - this.failedAt < REPEAT_AFTER_MS;
+      if (!failing && (await alive()))
+        await writeFile(this.file, new Date().toISOString());
     } catch (error) {
       // No beat: the health check fails once the file is old.
       this.report('health', error);

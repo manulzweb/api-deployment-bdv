@@ -37,9 +37,12 @@ const MIGRATIONS_DIR = 'prisma/tenant/migrations';
 const LOCK_TIMEOUT = '3s';
 const TURN_LOCK = 'bdv:migrate-tenants';
 const TURN_RETRY_MS = 500;
-/** A statement that writes rows, at the start of a line. */
+/**
+ * A statement that writes rows, at the start of a line or after a semicolon.
+ * It does not see writes hidden in a function call or dynamic SQL.
+ */
 const CHANGES_DATA =
-  /^\s*(?:INSERT|UPDATE|DELETE|MERGE|TRUNCATE|WITH|COPY)\b/im;
+  /(?:^|;)\s*(?:BEGIN\s+)?(?:INSERT|UPDATE|DELETE|MERGE|TRUNCATE|WITH|COPY)\b/im;
 const prismaCli = createRequire(import.meta.url).resolve(
   'prisma/build/index.js',
 );
@@ -95,7 +98,7 @@ async function takeTurn(db: pg.Pool): Promise<pg.PoolClient> {
       [TURN_LOCK],
     );
     if (rows[0]?.taken) return client;
-    if (attempt === 0) log('info', 'Waiting for another migrator to finish.');
+    if (attempt === 0) log('warn', 'Waiting for another migrator to finish.');
     await new Promise((resolve) => setTimeout(resolve, TURN_RETRY_MS));
   }
 }

@@ -13,16 +13,18 @@ cd "$(dirname "$0")/../.."
 
 version=${PG_VERSION:-$(sed -n 's/^PG_VERSION=//p' .env 2>/dev/null | tail -n 1 || true)}
 name=bdv-restore-check-$$
-trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
+# -v removes the anonymous volume of this container only.
+trap 'docker rm -f -v "$name" >/dev/null 2>&1 || true' EXIT
 # No port is published and no volume is kept.
 docker run -d --name "$name" --network none -e POSTGRES_HOST_AUTH_METHOD=trust \
-  --tmpfs /var/lib/postgresql/data "postgres:${version:-16}-alpine" >/dev/null
+  "postgres:${version:-16}-alpine" >/dev/null
 
 query() { docker exec "$name" psql -h 127.0.0.1 -U postgres -d postgres -Atc "$1"; }
 for _ in $(seq 1 60); do
   query 'SELECT 1' >/dev/null 2>&1 && break
   sleep 1
 done
+query 'SELECT 1' >/dev/null || { docker logs --tail 20 "$name" >&2; exit 1; }
 
 # Owners and grants are left out: the temporary server does not have the roles.
 docker exec -i "$name" pg_restore -h 127.0.0.1 -U postgres -d postgres \

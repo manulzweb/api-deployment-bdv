@@ -7,7 +7,9 @@
 set -euo pipefail
 
 root=${1:-${BACKUP_DIR:-/var/backups/bdv}}
-hours=${BACKUP_MAX_AGE_HOURS:-26}
+env_file=$(dirname "$0")/../../.env
+saved=$(sed -n 's/^BACKUP_MAX_AGE_HOURS=//p' "$env_file" 2>/dev/null | tail -n 1 | tr -d "'\"\r" || true)
+hours=${BACKUP_MAX_AGE_HOURS:-${saved:-26}}
 if [[ ! $hours =~ ^[1-9][0-9]*$ ]]; then
   echo 'BACKUP_MAX_AGE_HOURS must be a positive number of hours.' >&2
   exit 1

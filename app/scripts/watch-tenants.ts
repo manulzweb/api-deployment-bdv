@@ -41,6 +41,8 @@ let stopping = false;
 let wakeUp: (() => void) | undefined;
 /** A notice arrived since the last pass started. */
 let requested = false;
+/** Connections lost in a row: a database that keeps dropping must not spin. */
+let drops = 0;
 let listener: pg.Client | undefined;
 
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
@@ -55,8 +57,15 @@ while (!stopping) {
   // Listens before the pass, so an IES registered during it is not missed.
   await listen();
   requested = false;
+  const dropsBefore = drops;
   await migrateOnce();
-  if (!requested && !stopping) await sleep(intervalSeconds * MS_PER_SECOND);
+  if (stopping) break;
+  if (drops === dropsBefore) drops = 0;
+  const intervalMs = intervalSeconds * MS_PER_SECOND;
+  if (!requested) await sleep(intervalMs);
+  else if (drops > 0) {
+    await sleep(Math.min(MS_PER_SECOND * 2 ** (drops - 1), intervalMs));
+  }
 }
 await listener?.end();
 log('info', 'Tenant watcher stopped.');
@@ -78,6 +87,7 @@ async function listen(): Promise<void> {
     log('warn', `Stopped listening: ${error.message}`);
     if (listener !== client) return;
     listener = undefined;
+    drops += 1;
     // Listens again now: waiting the interval would leave notices unheard.
     requested = true;
     wakeUp?.();
@@ -102,12 +112,12 @@ async function listen(): Promise<void> {
  */
 async function migrateOnce(): Promise<void> {
   try {
-    const { stdout, stderr } = await run(process.execPath, [MIGRATE_SCRIPT], {
-      env: process.env,
-    });
+    const pass = run(process.execPath, [MIGRATE_SCRIPT], { env: process.env });
+    // Warnings show while the pass runs, such as waiting for another migrator.
+    pass.child.stderr?.on('data', (chunk) => process.stderr.write(chunk));
+    const { stdout } = await pass;
     const summary = stdout.trim().split('\n').at(-1) ?? '';
     if (!summary.includes('; 0 migrated.')) console.log(stdout.trim());
-    if (stderr.trim()) console.error(stderr.trim());
     await writeFile(HEARTBEAT, new Date().toISOString());
   } catch (error) {
     // Swallowed on purpose: the watcher must outlive one failed pass.
