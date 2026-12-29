@@ -112,7 +112,7 @@ Resultado tras la revisión independiente: **0 P0, 8 P1, 17 P2 y 10 P3**, con la
 
 - **Categoría:** Corrección de datos
 - **Prioridad:** P1
-- **Estado:** Confirmado por código, sin reproducir
+- **Estado:** Corregido en la rama `fix/promotion-semester`
 - **Confianza:** Alta
 - **Registro previo:** Amplía F-GRP-013; el retroceso es nuevo
 - **Archivos y líneas:** `app/src/modules/promotions/rules/promotion-evaluator.rules.ts:428-436`; `app/src/modules/promotions/services/student-promotion.service.ts:94-121`; `app/src/modules/beneficiaries/services/beneficiary-promotion.service.ts:45-50`; `app/src/modules/beneficiaries/dao/prisma-beneficiary.dao.ts:229-241`

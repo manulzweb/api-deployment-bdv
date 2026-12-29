@@ -19,7 +19,7 @@ import {
   Wait,
   type StartedTestContainer,
 } from 'testcontainers';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   BeneficiaryStatus,
   EnglishMode,
@@ -58,6 +58,7 @@ import { PromotionEventsListener } from '../../../src/modules/promotions/listene
 import { PromotionEvaluationsService } from '../../../src/modules/promotions/services/promotion-evaluations.service.js';
 import { PromotionExceptionsService } from '../../../src/modules/promotions/services/promotion-exceptions.service.js';
 import { PromotionExecutionService } from '../../../src/modules/promotions/services/promotion-execution.service.js';
+import { StudentPromotionService } from '../../../src/modules/promotions/services/student-promotion.service.js';
 import { SelfReportsModule } from '../../../src/modules/self-reports/self-reports.module.js';
 import { RiskEngine } from '../../../src/modules/risk/services/risk-engine.service.js';
 import { RiskOverviewModule } from '../../../src/modules/risk/risk-overview.module.js';
@@ -358,6 +359,34 @@ describe('Promotions on Postgres (integration)', () => {
     expect(approvedException.exception.status).toBe(
       PromotionExceptionStatus.APPROVED,
     );
+
+    // A semester corrected after the evaluation stops the whole execution.
+    const setSemester = (semester: number) =>
+      db.query(
+        `UPDATE ${IES_SCHEMA}.beneficiaries SET current_semester = $2 WHERE id = $1`,
+        [BEN_ADVANCE_ID, semester],
+      );
+    const executeAll = () =>
+      execution.execute({ periodId: period1.id, iesId: IES_ID }, admin);
+    const promotionCount = async () =>
+      (await db.query(`SELECT 1 FROM ${IES_SCHEMA}.promotions`)).rowCount;
+
+    await setSemester(3);
+    await expect(executeAll()).rejects.toThrow('evaluate again');
+    expect(await promotionCount()).toBe(0);
+    await setSemester(2);
+
+    // Also when it changes between the checks and the transaction.
+    vi.spyOn(
+      app.get(StudentPromotionService),
+      'isPromoted',
+    ).mockImplementationOnce(async () => {
+      await setSemester(3);
+      return false;
+    });
+    await expect(executeAll()).rejects.toThrow('evaluate again');
+    expect(await promotionCount()).toBe(0);
+    await setSemester(2);
 
     // Execute bulk promotion in period 1 (period 2 still SCHEDULED).
     const execResult = await execution.execute(
@@ -700,6 +729,43 @@ describe('Promotions on Postgres (integration)', () => {
       skippedPendingTrackingCount: 1,
     });
     expect(result.promotions).toHaveLength(total);
+
+    // Another closed period, evaluated when the student was in semester 1.
+    const otherPeriodId = randomUUID();
+    await db.query(
+      `INSERT INTO public.academic_periods
+         (id, code, start_date, end_date, grade_deadline, status, updated_at)
+       VALUES ($1, 'PRM-INT-2028-2', '2028-08-01', '2028-12-15', '2028-12-20', 'CLOSED', now())`,
+      [otherPeriodId],
+    );
+    await db.query(
+      `INSERT INTO ${IES_SCHEMA}.promotion_evaluations
+       SELECT (jsonb_populate_record(e, jsonb_build_object(
+                'id', gen_random_uuid(), 'period_id', $1::text, 'tracking_record_id', NULL))).*
+         FROM ${IES_SCHEMA}.promotion_evaluations e
+        WHERE beneficiary_id = 'bulk-2' AND period_id = $2`,
+      [otherPeriodId, period.id],
+    );
+    const holdInOtherPeriod = () =>
+      execution.execute(
+        {
+          periodId: otherPeriodId,
+          iesId: IES_ID,
+          beneficiaryIds: ['bulk-2'],
+          decisions: [{ beneficiaryId: 'bulk-2', decision: 'NOT_PROMOTE' }],
+        },
+        admin,
+      );
+    await expect(holdInOtherPeriod()).rejects.toThrow('evaluate again');
+    // Evaluated again, it takes the current semester and does not lower it.
+    await evaluations.evaluate(
+      { periodId: otherPeriodId, iesId: IES_ID },
+      admin,
+    );
+    expect((await holdInOtherPeriod()).promotions[0]?.promotion).toMatchObject({
+      previousSemester: 2,
+      newSemester: 2,
+    });
 
     // Running it again does not promote anyone twice.
     await expect(execution.execute(bulk, admin)).resolves.toMatchObject({

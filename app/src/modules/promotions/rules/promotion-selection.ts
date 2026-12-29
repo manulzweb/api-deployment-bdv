@@ -51,6 +51,9 @@ export function selectPromotable(params: {
       pendingTracking += 1;
     } else {
       if (!evaluation) throw notEvaluatedError(candidate, period.code);
+      if (candidate.currentSemester !== evaluation.evaluation.currentSemester) {
+        throw outdatedSemesterError(candidate, period.code);
+      }
       resolvePromotionOutcome({
         evaluation: evaluation.evaluation,
         exception: evaluation.exceptionRequest,
@@ -77,6 +80,16 @@ export function notEvaluatedError(
 ): ConflictException {
   return new ConflictException(
     `Beneficiary "${beneficiaryName}" has not been evaluated for period "${periodCode}" yet.`,
+  );
+}
+
+/** The semester changed after the evaluation, so its result no longer holds. */
+export function outdatedSemesterError(
+  { beneficiaryName }: PromotionCandidateData,
+  periodCode: string,
+): ConflictException {
+  return new ConflictException(
+    `The semester of beneficiary "${beneficiaryName}" changed after the evaluation of period "${periodCode}"; evaluate again before promoting.`,
   );
 }
 

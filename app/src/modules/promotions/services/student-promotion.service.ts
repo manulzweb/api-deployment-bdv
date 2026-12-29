@@ -24,6 +24,7 @@ import {
 } from '../rules/promotion-evaluator.rules.js';
 import {
   notEvaluatedError,
+  outdatedSemesterError,
   type PromotionRequest,
 } from '../rules/promotion-selection.js';
 import type { AppliedPromotion } from '../rules/promotion-tally.js';
@@ -90,7 +91,10 @@ export class StudentPromotionService {
     };
   }
 
-  /** Locks the evaluation and resolves what happens to the student. */
+  /**
+   * Locks the evaluation and the student, and resolves what happens. Whatever
+   * the result is, it only holds for the semester that was evaluated.
+   */
   private async decide(
     request: PromotionRequest,
     batch: PromotionBatch,
@@ -105,6 +109,13 @@ export class StudentPromotionService {
         tx,
       );
     if (!evaluation) throw notEvaluatedError(candidate, batch.period.code);
+    const semester = await this.beneficiaries.lockSemester(
+      candidate.beneficiaryId,
+      tx,
+    );
+    if (semester !== evaluation.currentSemester) {
+      throw outdatedSemesterError(candidate, batch.period.code);
+    }
     const exception =
       await this.exceptionDao.findExceptionByBeneficiaryAndPeriod(
         batch.iesId,

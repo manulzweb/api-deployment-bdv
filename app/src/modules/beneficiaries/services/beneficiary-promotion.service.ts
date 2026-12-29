@@ -33,6 +33,16 @@ export class BeneficiaryPromotionService {
     private readonly audit: AuditLogger,
   ) {}
 
+  /** Current semester, which nobody else can change until `tx` ends. */
+  async lockSemester(beneficiaryId: string, tx: Transaction): Promise<number> {
+    const stored = await this.beneficiaryDao.findByIdForUpdate(
+      beneficiaryId,
+      tx,
+    );
+    if (!stored) throw notFound(beneficiaryId);
+    return stored.currentSemester;
+  }
+
   async advanceSemester(
     params: {
       beneficiaryId: string;
@@ -86,9 +96,11 @@ export class BeneficiaryPromotionService {
 
   private async getStored(id: string, tx: Transaction): Promise<Beneficiary> {
     const stored = await this.beneficiaryDao.findById(id, tx);
-    if (!stored) {
-      throw new NotFoundException(`Beneficiary "${id}" does not exist.`);
-    }
+    if (!stored) throw notFound(id);
     return stored;
   }
+}
+
+function notFound(id: string): NotFoundException {
+  return new NotFoundException(`Beneficiary "${id}" does not exist.`);
 }

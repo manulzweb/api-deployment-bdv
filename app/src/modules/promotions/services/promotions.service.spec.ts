@@ -287,6 +287,7 @@ describe('Promotions services & event listener (unit)', () => {
         dao,
         dao,
         {
+          lockSemester: async (id: string) => (id === 'ben-grad' ? 4 : 2),
           advanceSemester: advanceSemesterForPromotion,
           graduate: graduateForPromotion,
         } as never,
