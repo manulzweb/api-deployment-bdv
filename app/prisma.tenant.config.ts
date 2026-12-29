@@ -11,7 +11,10 @@ config({ path: ['.env', '../.env'], quiet: true });
  * not connect, so the variables may be missing there.
  */
 const tenantSchema = process.env['TENANT_SCHEMA'];
-if (tenantSchema !== undefined && !/^ies_[a-z0-9_]{2,40}$/.test(tenantSchema)) {
+if (
+  tenantSchema !== undefined &&
+  !/^(ies_[a-z0-9_]{2,40}|bdv_template)$/.test(tenantSchema)
+) {
   throw new Error(`Invalid TENANT_SCHEMA: ${tenantSchema}`);
 }
 
