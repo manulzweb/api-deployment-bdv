@@ -29,6 +29,11 @@ import type {
   TrackingConsolidatedDao,
   TrackingConsolidatedFilter,
 } from '../../src/modules/academic-tracking/dao/tracking-consolidated.dao.js';
+import type {
+  GenerationTarget,
+  StudentWithoutRecord,
+  TrackingGenerationDao,
+} from '../../src/modules/academic-tracking/dao/tracking-generation.dao.js';
 import {
   DuplicateTrackingRecordError,
   TrackingRecordDao,
@@ -118,7 +123,7 @@ interface BeneficiaryMetadata extends BeneficiaryTarget {
 /** In-memory tracking store mirroring multi-tenant constraints for unit/E2E tests. */
 export class InMemoryTrackingRecordDao
   extends TrackingRecordDao
-  implements CutoffGradeDao, TrackingConsolidatedDao
+  implements CutoffGradeDao, TrackingConsolidatedDao, TrackingGenerationDao
 {
   private readonly beneficiaries = new Map<string, BeneficiaryMetadata>();
   private readonly iesList: IesSchemaTarget[] = [];
@@ -264,21 +269,33 @@ export class InMemoryTrackingRecordDao
     return created;
   }
 
-  async findActiveBeneficiariesByIes(
-    iesId: string,
-  ): Promise<BeneficiaryTarget[]> {
+  async findTargets(): Promise<GenerationTarget[]> {
+    return [];
+  }
+
+  async holdOpenPeriod(): Promise<boolean> {
+    return true;
+  }
+
+  async findStudentsWithoutRecord(
+    { iesId, periodId }: GenerationTarget,
+    { afterId, take }: { afterId?: string; take: number },
+  ): Promise<StudentWithoutRecord[]> {
+    const withRecord = new Set(
+      [...this.records.values()]
+        .filter((record) => record.periodId === periodId)
+        .map((record) => record.beneficiaryId),
+    );
     return [...this.beneficiaries.values()]
       .filter(
         (item) =>
-          item.iesId === iesId && item.status === BeneficiaryStatus.ACTIVE,
+          item.iesId === iesId &&
+          item.status === BeneficiaryStatus.ACTIVE &&
+          !withRecord.has(item.id) &&
+          (!afterId || item.id > afterId),
       )
-      .map(({ id, programId, currentSemester, status }) => ({
-        id,
-        iesId,
-        programId,
-        currentSemester,
-        status,
-      }));
+      .sort((a, b) => (a.id < b.id ? -1 : 1))
+      .slice(0, take);
   }
 
   async findAllIesWithSchemas(): Promise<IesSchemaTarget[]> {

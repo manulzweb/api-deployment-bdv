@@ -18,6 +18,7 @@ import { AcademicTrackingModule } from '../../../src/modules/academic-tracking/a
 import { EffectiveGradingModelDao } from '../../../src/modules/academic-tracking/dao/effective-grading-model.dao.js';
 import { CutoffGradeDao } from '../../../src/modules/academic-tracking/dao/cutoff-grade.dao.js';
 import { TrackingConsolidatedDao } from '../../../src/modules/academic-tracking/dao/tracking-consolidated.dao.js';
+import { TrackingGenerationDao } from '../../../src/modules/academic-tracking/dao/tracking-generation.dao.js';
 import { TrackingRecordDao } from '../../../src/modules/academic-tracking/dao/tracking-record.dao.js';
 import { ClosedPeriodDao } from '../../../src/modules/grading-models/dao/closed-period.dao.js';
 import { GradingModelAssignmentDao } from '../../../src/modules/grading-models/dao/grading-model-assignment.dao.js';
@@ -94,6 +95,8 @@ describe('Academic tracking (e2e)', () => {
           .overrideProvider(AuditLogger)
           .useValue(audit)
           .overrideProvider(TrackingRecordDao)
+          .useValue(trackingDao)
+          .overrideProvider(TrackingGenerationDao)
           .useValue(trackingDao)
           .overrideProvider(CutoffGradeDao)
           .useValue(trackingDao)

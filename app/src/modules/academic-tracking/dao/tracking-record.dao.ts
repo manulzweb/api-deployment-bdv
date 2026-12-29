@@ -120,10 +120,6 @@ export abstract class TrackingRecordDao {
     tx?: Transaction,
   ): Promise<TrackingRecordBundle>;
 
-  abstract findActiveBeneficiariesByIes(
-    iesId: string,
-  ): Promise<BeneficiaryTarget[]>;
-
   abstract findAllIesWithSchemas(): Promise<IesSchemaTarget[]>;
 
   abstract updateComputedFields(

@@ -39,7 +39,7 @@ flowchart LR
 
 | Cola         | Tareas a la vez | Contiene                                                                |
 | ------------ | --------------- | ----------------------------------------------------------------------- |
-| `background` | 2               | Riesgo, alertas y mantenimiento de reportes                             |
+| `background` | 2               | Riesgo, alertas, fichas y mantenimiento de reportes                     |
 | `reports`    | 1               | Generación de reportes: tarda minutos y arma el libro entero en memoria |
 
 Las claves usan el prefijo `bdv:`.
@@ -48,14 +48,15 @@ Las claves usan el prefijo `bdv:`.
 
 El número de prioridad más bajo se atiende primero dentro de su cola.
 
-| Tarea                | Disparo          | Cola         | Prioridad | Intentos | Qué hace                                           |
-| -------------------- | ---------------- | ------------ | --------- | -------- | -------------------------------------------------- |
-| `alert-notices`      | cada 1 min       | `background` | 1         | 1        | Envía los avisos de alertas pendientes de cada IES |
-| `risk-dispatch`      | cada 5 s         | `background` | 2         | 1        | Pasa los riesgos pendientes de la base a la cola   |
-| `risk-evaluation`    | por cada riesgo  | `background` | 3         | 5        | Recalcula el riesgo de un becario en un periodo    |
-| `report-maintenance` | cada 1 min       | `background` | 4         | 1        | Limpia archivos y recupera reportes pendientes     |
-| `alert-detection`    | cada 15 min      | `background` | 5         | 3        | Detecta faltantes y recuerda autorreportes         |
-| `report-generation`  | al pedir reporte | `reports`    | 1         | 3        | Genera el archivo y avisa por correo               |
+| Tarea                 | Disparo          | Cola         | Prioridad | Intentos | Qué hace                                            |
+| --------------------- | ---------------- | ------------ | --------- | -------- | --------------------------------------------------- |
+| `alert-notices`       | cada 1 min       | `background` | 1         | 1        | Envía los avisos de alertas pendientes de cada IES  |
+| `risk-dispatch`       | cada 5 s         | `background` | 2         | 1        | Pasa los riesgos pendientes de la base a la cola    |
+| `risk-evaluation`     | por cada riesgo  | `background` | 3         | 5        | Recalcula el riesgo de un becario en un periodo     |
+| `report-maintenance`  | cada 1 min       | `background` | 4         | 1        | Limpia archivos y recupera reportes pendientes      |
+| `alert-detection`     | cada 15 min      | `background` | 5         | 3        | Detecta faltantes y recuerda autorreportes          |
+| `tracking-generation` | cada 5 min       | `background` | 6         | 1        | Crea las fichas que falten en los periodos abiertos |
+| `report-generation`   | al pedir reporte | `reports`    | 1         | 3        | Genera el archivo y avisa por correo                |
 
 Las tareas repetitivas con un solo intento se reintentan solas en su siguiente ejecución. La espera entre reintentos empieza en 60 s y se duplica.
 
@@ -95,6 +96,13 @@ Código: [`report-export-worker.service.ts`](../../app/src/modules/reports/servi
 - El error de una IES se registra y no detiene a las demás. Por eso no activa los reintentos de la cola: esa IES se revisa en la siguiente ejecución.
 
 Código: [`alert-sweep.service.ts`](../../app/src/modules/notifications/alert-sweep.service.ts).
+
+### Fichas de seguimiento
+
+- `tracking-generation` recorre los periodos `OPEN` que aún reciben notas y crea, en lotes de 200, las fichas que falten de cada IES. Los periodos reabiertos no entran.
+- El error de una IES se registra y no detiene a las demás; se reintenta en la siguiente ejecución.
+
+Código: [`tracking-sweep.service.ts`](../../app/src/modules/academic-tracking/services/tracking-sweep.service.ts).
 
 ## Arranque, apagado y caídas
 

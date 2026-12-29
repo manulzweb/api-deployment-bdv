@@ -14,6 +14,7 @@ import {
 } from '../../../src/common/ports/job-queue.js';
 import {
   JOB_POLICIES,
+  JOB_SCHEDULES,
   JobName,
   QueueName,
 } from '../../../src/config/background-jobs.js';
@@ -22,6 +23,7 @@ import {
   createQueueClient,
   queueOptions,
 } from '../../../src/database/queue/queue-connection.js';
+import type { TrackingSweep } from '../../../src/modules/academic-tracking/services/tracking-sweep.service.js';
 import type { AlertSweep } from '../../../src/modules/notifications/alert-sweep.service.js';
 import type { ReportExportWorker } from '../../../src/modules/reports/services/report-export-worker.service.js';
 import type { RiskWorker } from '../../../src/modules/risk/services/risk-worker.service.js';
@@ -83,6 +85,7 @@ describe('Background jobs on Redis (integration)', () => {
       announce: vi.fn().mockResolvedValue(undefined),
       detect: vi.fn().mockResolvedValue(undefined),
       dispatch: vi.fn().mockResolvedValue(undefined),
+      generateMissing: vi.fn().mockResolvedValue(undefined),
       maintain: vi.fn().mockResolvedValue(undefined),
       evaluate: vi.fn(overrides.evaluate ?? (async () => undefined)),
       generate: vi.fn(overrides.generate ?? (async () => undefined)),
@@ -91,6 +94,7 @@ describe('Background jobs on Redis (integration)', () => {
       handlers as unknown as AlertSweep,
       handlers as unknown as RiskWorker,
       handlers as unknown as ReportExportWorker,
+      handlers as unknown as TrackingSweep,
     );
     worker.onApplicationBootstrap();
     return { worker, handlers };
@@ -108,11 +112,12 @@ describe('Background jobs on Redis (integration)', () => {
       expect(handlers.maintain).toHaveBeenCalled();
       expect(handlers.announce).toHaveBeenCalled();
       expect(handlers.detect).toHaveBeenCalled();
+      expect(handlers.generateMissing).toHaveBeenCalled();
     }, 10_000);
     await worker.onModuleDestroy();
 
     expect(handlers.generate).toHaveBeenCalledOnce();
-    expect(await inspector.getJobSchedulersCount()).toBe(4);
+    expect(await inspector.getJobSchedulersCount()).toBe(JOB_SCHEDULES.length);
   }, 30_000);
 
   it('serves the waiting jobs by priority, not by arrival', async () => {
@@ -182,7 +187,7 @@ describe('Background jobs on Redis (integration)', () => {
       () => expect(handlers.dispatch.mock.calls.length).toBeGreaterThan(1),
       20_000,
     );
-    expect(await inspector.getJobSchedulersCount()).toBe(4);
+    expect(await inspector.getJobSchedulersCount()).toBe(JOB_SCHEDULES.length);
     await worker.onModuleDestroy();
   }, 40_000);
 

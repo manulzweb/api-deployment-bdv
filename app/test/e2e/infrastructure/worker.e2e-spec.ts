@@ -1,6 +1,7 @@
 import { MODULE_METADATA } from '@nestjs/common/constants.js';
 import { describe, expect, it } from 'vitest';
 import { AppModule } from '../../../src/app.module.js';
+import { TrackingSweep } from '../../../src/modules/academic-tracking/services/tracking-sweep.service.js';
 import { AlertSweep } from '../../../src/modules/notifications/alert-sweep.service.js';
 import { ReportExportWorker } from '../../../src/modules/reports/services/report-export-worker.service.js';
 import { RiskWorker } from '../../../src/modules/risk/services/risk-worker.service.js';
@@ -22,7 +23,7 @@ function collect(root: ModuleRef, key: string, seen = new Set<object>()) {
   return [...own, ...inherited];
 }
 
-const WORKERS = [RiskWorker, ReportExportWorker, AlertSweep];
+const WORKERS = [RiskWorker, ReportExportWorker, AlertSweep, TrackingSweep];
 
 describe('background jobs', () => {
   it('run in the worker process, which serves no route', () => {

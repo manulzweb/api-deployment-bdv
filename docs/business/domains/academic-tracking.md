@@ -12,25 +12,19 @@ Ficha por becario y periodo con cortes, asistencia, inglés y observaciones.
 
 ## Límites conocidos
 
-- **Unos 3000 estudiantes nuevos por IES al abrir un periodo.** Las fichas de cada IES se crean en una sola transacción, que se cancela a los 5 segundos. Si se cancela, esa IES se queda sin ninguna ficha aunque el periodo quede abierto. Está pendiente de corregir (F-TRK-020 en la [deuda técnica](../../audits/technical-debt/technical-debt.md)).
+- **Un periodo reabierto no recibe fichas nuevas.** Se reabre para corregir lo que ya tenía; una ficha de alguien que entró después impediría volver a cerrarlo. Si hace falta, se crea con `POST /api/v1/tracking-records`.
 - Sin registro por asignaturas (modelo M5).
 - El diseño pide exportar notas desde la ficha; la exportación existente es el reporte `GRADES` del dominio de monitoreo.
 
-### Fichas al abrir un periodo: qué se midió
+### Cómo se crean las fichas de un periodo
 
-Medido el 28/12/2026 sobre el commit `fb61b34`, con PostgreSQL 16 en un contenedor local y una sola IES:
+1. Al abrirlo, la API crea las fichas de cada IES en lotes de 200 estudiantes, y cada lote se guarda por separado.
+2. Cada 5 minutos, la tarea `tracking-generation` del worker busca estudiantes activos sin ficha en los periodos abiertos y crea las que falten. Cubre una caída a mitad, una IES que falló y un modelo de calificación asignado tarde.
+3. Mientras se guarda un lote, el periodo no se puede cerrar.
 
-| Estudiantes nuevos | Tiempo | Fichas creadas |
-| ------------------ | ------ | -------------- |
-| 500                | 0,7 s  | 500            |
-| 1000               | 1,3 s  | 1000           |
-| 2000               | 2,8 s  | 2000           |
-| 3000               | 4,4 s  | 3000           |
-| 4000               | 5,0 s  | 0 (cancelada)  |
+Repetir el proceso no duplica fichas. Si a un estudiante no le corresponde ningún modelo, se queda sin ficha y el log dice `… active students of IES … have no sheet in period …`; al asignar el modelo, la siguiente revisión la crea.
 
-- El límite es por IES, no por el total del programa. Con la base en otro servidor será menor, porque cada ficha hace una consulta más por la red.
-- **Cómo detectarlo:** la API registra `Failed to generate tracking records for IES …` con el código `P2028`, y la IES no tiene fichas del periodo.
-- **Qué hacer mientras tanto:** no hay forma de repetir la generación. Las fichas que falten se crean una por una con `POST /api/v1/tracking-records`.
+Probado el 28/12/2026 con 4000 estudiantes en una IES, PostgreSQL 16 en un contenedor local y una caída simulada tras el primer lote: la siguiente revisión creó las que faltaban, sin duplicados. Antes, con 4000 no se creaba ninguna.
 
 ## Documentación detallada
 

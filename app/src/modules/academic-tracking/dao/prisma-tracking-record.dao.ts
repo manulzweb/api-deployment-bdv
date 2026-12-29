@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { BeneficiaryStatus } from '../../../common/enums/index.js';
 import type { Transaction } from '../../../common/ports/transaction-runner.js';
 import { conflictOnDatabaseRule } from '../../../database/database-rule-conflict.js';
 import { PrismaService } from '../../../database/prisma.service.js';
@@ -186,28 +185,6 @@ export class PrismaTrackingRecordDao extends TrackingRecordDao {
       );
       return rows.map((row) => toTrackingRecord(iesId, row));
     });
-  }
-
-  async findActiveBeneficiariesByIes(
-    iesId: string,
-  ): Promise<BeneficiaryTarget[]> {
-    const client = await this.tenants.forIes(iesId);
-    const rows = await client.beneficiary.findMany({
-      where: { status: BeneficiaryStatus.ACTIVE },
-      select: {
-        id: true,
-        programId: true,
-        currentSemester: true,
-        status: true,
-      },
-    });
-    return rows.map((row) => ({
-      id: row.id,
-      iesId,
-      programId: row.programId,
-      currentSemester: row.currentSemester,
-      status: toBeneficiaryStatus(row.status),
-    }));
   }
 
   async findAllIesWithSchemas(): Promise<IesSchemaTarget[]> {

@@ -144,7 +144,7 @@ Primero las reglas que cruzan varios dominios y después las de cada uno.
 - **BR-TRK-003** Escribir exige periodo `OPEN`, IES no cerrada y fecha no posterior al plazo efectivo ([`period-ies.service.ts`](../../app/src/modules/academic-periods/services/period-ies.service.ts#L193)).
 - **BR-TRK-004** Versión vigente: asignación `PUBLISHED` con `desde <= inicio del periodo < hasta`; gana la de programa sobre la general de la IES ([`prisma-effective-grading-model.dao.ts`](../../app/src/modules/academic-tracking/dao/prisma-effective-grading-model.dao.ts#L72), [`pickEffectiveVersionId`](../../app/src/modules/academic-tracking/dao/effective-grading-model.dao.ts#L9)).
 - **BR-TRK-005** La ficha fija `versionId`, `programId` y `semester` al crearse.
-- **BR-TRK-006** Al abrir un periodo se generan fichas para los beneficiarios `ACTIVE` con modelo aplicable ([`listener`](../../app/src/modules/academic-tracking/listeners/tracking-events.listener.ts#L107)).
+- **BR-TRK-006** Al abrir un periodo se generan fichas para los beneficiarios `ACTIVE` con modelo aplicable, y cada 5 minutos las que falten, salvo en periodos reabiertos ([`tracking-generation.service.ts`](../../app/src/modules/academic-tracking/services/tracking-generation.service.ts)).
 - **BR-TRK-007** La promoción es idempotente; solo una ficha `OPEN` cambia de semestre ([`alignSemester`](../../app/src/modules/academic-tracking/services/tracking-records.service.ts#L186)).
 - **BR-TRK-008** Solo `OPEN` y `CORRECTION_PENDING` admiten edición ([L70](../../app/src/modules/academic-tracking/rules/tracking-validation.rules.ts#L70)).
 - **BR-TRK-009** El componente debe ser de la versión de la ficha ([L83](../../app/src/modules/academic-tracking/rules/tracking-validation.rules.ts#L83)).

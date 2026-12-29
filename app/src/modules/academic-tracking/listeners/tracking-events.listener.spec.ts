@@ -11,6 +11,7 @@ import {
   FakeTenantTransactionRunner,
   RecordingAuditLogger,
 } from '../../../../test/fakes/recording-ports.js';
+import { TrackingGenerationService } from '../services/tracking-generation.service.js';
 import { TrackingEventsListener } from './tracking-events.listener.js';
 
 describe('TrackingEventsListener', () => {
@@ -89,13 +90,18 @@ describe('TrackingEventsListener', () => {
       toPeriodId: null,
     });
 
+    const generation = new TrackingGenerationService(
+      trackingDao,
+      trackingDao,
+      effectiveModels,
+      transactions,
+      audit,
+    );
     const listener = new TrackingEventsListener(
       bus,
       trackingDao,
-      effectiveModels,
       { canWriteGrades } as never,
-      transactions,
-      audit,
+      generation,
     );
     listener.onModuleInit();
 

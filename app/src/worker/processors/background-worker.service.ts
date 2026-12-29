@@ -18,6 +18,7 @@ import {
   queueOptions,
   type QueueClient,
 } from '../../database/queue/queue-connection.js';
+import { TrackingSweep } from '../../modules/academic-tracking/services/tracking-sweep.service.js';
 import { AlertSweep } from '../../modules/notifications/alert-sweep.service.js';
 import { ReportExportWorker } from '../../modules/reports/services/report-export-worker.service.js';
 import type { RiskJob } from '../../modules/risk/dao/risk.dao.js';
@@ -45,6 +46,7 @@ export class BackgroundWorker
     alerts: AlertSweep,
     risk: RiskWorker,
     reports: ReportExportWorker,
+    tracking: TrackingSweep,
   ) {
     this.handlers = {
       [JobName.ALERT_NOTICES]: () => alerts.announce(),
@@ -52,6 +54,7 @@ export class BackgroundWorker
       [JobName.RISK_DISPATCH]: () => risk.dispatch(),
       [JobName.RISK_EVALUATION]: (data) => risk.evaluate(data as RiskJob),
       [JobName.REPORT_MAINTENANCE]: () => reports.maintain(),
+      [JobName.TRACKING_GENERATION]: () => tracking.generateMissing(),
       [JobName.REPORT_GENERATION]: (data) =>
         reports.generate((data as { exportId: string }).exportId),
     };

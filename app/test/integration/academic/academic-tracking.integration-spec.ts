@@ -46,6 +46,9 @@ import { AcademicPeriodsService } from '../../../src/modules/academic-periods/se
 import { PeriodLifecycleService } from '../../../src/modules/academic-periods/services/period-lifecycle.service.js';
 import { AcademicTrackingModule } from '../../../src/modules/academic-tracking/academic-tracking.module.js';
 import { TrackingRecordDao } from '../../../src/modules/academic-tracking/dao/tracking-record.dao.js';
+import { PrismaTrackingRecordDao } from '../../../src/modules/academic-tracking/dao/prisma-tracking-record.dao.js';
+import { TrackingSweep } from '../../../src/modules/academic-tracking/services/tracking-sweep.service.js';
+import { TrackingSweepModule } from '../../../src/modules/academic-tracking/tracking-sweep.module.js';
 import { TrackingEventsListener } from '../../../src/modules/academic-tracking/listeners/tracking-events.listener.js';
 import { TrackingConsolidatedService } from '../../../src/modules/academic-tracking/services/tracking-consolidated.service.js';
 import { TrackingCutoffGradesService } from '../../../src/modules/academic-tracking/services/tracking-cutoff-grades.service.js';
@@ -203,6 +206,7 @@ describe('Academic tracking on Postgres (integration)', () => {
         RiskPolicyModule,
         JobQueueModule,
         RiskWorkerModule,
+        TrackingSweepModule,
         RiskOverviewModule,
       ],
     }).compile();
@@ -1105,4 +1109,74 @@ describe('Academic tracking on Postgres (integration)', () => {
     expect(sheets[0].closed_at).toBeNull();
     expect(await audited()).toBe(2);
   });
+
+  it('completes the sheets of 4000 students after the process stops halfway', async () => {
+    await db.query(
+      `UPDATE public.academic_periods SET status = 'CLOSED' WHERE status = 'OPEN'`,
+    );
+    const addStudents = (prefix: string, total: number) =>
+      db.query(
+        `INSERT INTO ${IES_SCHEMA}.beneficiaries
+           (id, full_name, document_number, email, phone, origin_school, program_id, current_semester, admission_date, cohort_year, status, updated_at)
+         SELECT $1 || n, 'Student ' || n, $1 || n, $1 || n || '@example.com', '3001112233', 'School', $2, 1, '2030-01-15', 2030, 'ACTIVE', now()
+           FROM generate_series(1, $3::int) AS n`,
+        [prefix, PROGRAM_ID, total],
+      );
+    await addStudents('bulk-', 4000);
+    const period = await periods.create(
+      {
+        code: 'INT-2031-1',
+        startDate: new Date('2031-01-15T05:00:00Z'),
+        endDate: new Date('2031-06-30T23:59:59-05:00'),
+        gradeDeadline: new Date('2031-07-15T23:59:59-05:00'),
+        gradeCutoffWindows: [],
+        selfReportWindows: [],
+      },
+      admin,
+    );
+    const sheets = async () =>
+      (
+        await db.query(
+          `SELECT count(*)::int AS sheets,
+                  (SELECT count(*)::int FROM ${IES_SCHEMA}.beneficiaries WHERE status = 'ACTIVE') AS students,
+                  (SELECT count(*)::int FROM public.audit_logs a
+                    WHERE a.entity = 'tracking_records' AND a.action = 'CREATE'
+                      AND a.new_value->>'periodId' = $1) AS audited
+             FROM ${IES_SCHEMA}.tracking_records WHERE period_id = $1`,
+          [period.id],
+        )
+      ).rows[0];
+
+    // The generation started by the opening saves one batch and stops.
+    const create = PrismaTrackingRecordDao.prototype.createManyForPeriod;
+    const stop = vi
+      .spyOn(PrismaTrackingRecordDao.prototype, 'createManyForPeriod')
+      .mockImplementationOnce(create)
+      .mockRejectedValue(new Error('the process stopped'));
+    await lifecycle.open(period.id, admin);
+    await listener.waitForPending();
+    stop.mockRestore();
+    expect((await sheets()).sheets).toBe(200);
+
+    // Two reviews at once complete it without repeating any sheet.
+    const sweep = app.get(TrackingSweep);
+    await Promise.all([sweep.generateMissing(), sweep.generateMissing()]);
+    const done = await sheets();
+    expect(done.students).toBeGreaterThan(4000);
+    expect(done.sheets).toBe(done.students);
+    expect(done.audited).toBe(done.students);
+
+    // Whoever joins later has a sheet too, unless the period was reopened.
+    await addStudents('late-', 1);
+    await sweep.generateMissing();
+    expect((await sheets()).sheets).toBe(done.students + 1);
+    await db.query(
+      `INSERT INTO public.audit_logs (id, user_id, user_role, action, entity, entity_id)
+       VALUES (gen_random_uuid(), $1, 'ADMIN', 'PERIOD_REOPEN', 'academic_periods', $2)`,
+      [admin.id, period.id],
+    );
+    await addStudents('after-reopening-', 1);
+    await sweep.generateMissing();
+    expect((await sheets()).sheets).toBe(done.students + 1);
+  }, 120_000);
 });

@@ -90,7 +90,7 @@ Resultado tras la revisión independiente: **0 P0, 8 P1, 17 P2 y 10 P3**, con la
 
 - **Categoría:** Resiliencia
 - **Prioridad:** P1
-- **Estado:** Confirmado y medido
+- **Estado:** Corregido en la rama `fix/tracking-generation`
 - **Confianza:** Alta
 - **Registro previo:** F-TRK-020, F-TRK-006, F-ARC-001, F-INS-08; la asignación tardía es nueva
 - **Archivos y líneas:** `app/src/modules/academic-tracking/listeners/tracking-events.listener.ts:123,133,145-166`; `app/src/common/ports/in-process-event-publisher.ts:23-34`
