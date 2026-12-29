@@ -35,6 +35,8 @@ export COMPOSE_FILE=compose/docker-compose.prod.yml
     printf 'BDV_VERSION=%s\n' "$label" >>.env
   fi
 
+  # The old migrator must not run beside the migrations of the new version.
+  docker compose stop tenant-migrator
   docker compose up -d --build api worker tenant-migrator
   # worker has no health check, which --wait rejects: wait for the API only.
   docker compose up -d --wait api

@@ -1,7 +1,8 @@
 /**
- * Keeps the IES schemas migrated: runs scripts/migrate-tenants.ts now and then
- * every TENANT_WATCH_INTERVAL_SECONDS, so an IES registered through the API can
- * receive beneficiaries a few seconds later without restarting anything.
+ * Keeps the IES schemas migrated: runs scripts/migrate-tenants.ts on start, as
+ * soon as PostgreSQL announces a new IES (NOTIFY bdv_ies_schema) and every
+ * TENANT_WATCH_INTERVAL_SECONDS in case a notice was lost, so an IES registered
+ * through the API can receive beneficiaries without restarting anything.
  *
  *   node scripts/watch-tenants.ts
  *
@@ -10,10 +11,20 @@
  * reads the views and each _prisma_migrations table. A failed pass is logged
  * and the next one retries; SIGTERM stops the loop after the current pass.
  */
+import { config } from 'dotenv';
 import { execFile } from 'node:child_process';
+import { writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { promisify } from 'node:util';
+import pg from 'pg';
 
-const DEFAULT_INTERVAL_SECONDS = 10;
+config({ path: ['.env', '../.env'], quiet: true });
+
+const DEFAULT_INTERVAL_SECONDS = 60;
+const CHANNEL = 'bdv_ies_schema';
+/** Touched after each pass that succeeds; the container healthcheck reads it. */
+const HEARTBEAT = join(tmpdir(), 'bdv-tenant-migrator.ok');
 const MS_PER_SECOND = 1000;
 const MIGRATE_SCRIPT = 'scripts/migrate-tenants.ts';
 
@@ -23,6 +34,9 @@ const intervalSeconds = readIntervalSeconds(
 );
 let stopping = false;
 let wakeUp: (() => void) | undefined;
+/** A notice arrived since the last pass started. */
+let requested = false;
+let listener: pg.Client | undefined;
 
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.on(signal, () => {
@@ -31,12 +45,40 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   });
 }
 
-console.log(`Watching IES schemas every ${intervalSeconds}s.`);
+log('info', `Watching IES schemas every ${intervalSeconds}s.`);
 while (!stopping) {
+  // Listens before the pass, so an IES registered during it is not missed.
+  await listen();
+  requested = false;
   await migrateOnce();
-  await sleep(intervalSeconds * MS_PER_SECOND);
+  if (!requested && !stopping) await sleep(intervalSeconds * MS_PER_SECOND);
 }
-console.log('Tenant watcher stopped.');
+await listener?.end();
+log('info', 'Tenant watcher stopped.');
+
+/** Keeps one connection listening; without it the interval still applies. */
+async function listen(): Promise<void> {
+  if (listener) return;
+  const client = new pg.Client({
+    connectionString: process.env['DATABASE_URL'],
+  });
+  client.on('notification', () => {
+    requested = true;
+    wakeUp?.();
+  });
+  client.on('error', (error) => {
+    log('warn', `Stopped listening: ${error.message}`);
+    if (listener === client) listener = undefined;
+  });
+  try {
+    await client.connect();
+    await client.query(`LISTEN ${CHANNEL}`);
+    listener = client;
+  } catch (error) {
+    // The next pass tries again.
+    log('warn', `Cannot listen for new IES: ${String(error)}`);
+  }
+}
 
 /**
  * One pass of migrate-tenants; prints only when it migrated or failed. It has
@@ -45,15 +87,17 @@ console.log('Tenant watcher stopped.');
  */
 async function migrateOnce(): Promise<void> {
   try {
-    const { stdout } = await run(process.execPath, [MIGRATE_SCRIPT], {
+    const { stdout, stderr } = await run(process.execPath, [MIGRATE_SCRIPT], {
       env: process.env,
     });
     const summary = stdout.trim().split('\n').at(-1) ?? '';
-    if (!summary.endsWith('; 0 migrated.')) console.log(stdout.trim());
+    if (!summary.includes('; 0 migrated.')) console.log(stdout.trim());
+    if (stderr.trim()) console.error(stderr.trim());
+    await writeFile(HEARTBEAT, new Date().toISOString());
   } catch (error) {
     // Swallowed on purpose: the watcher must outlive one failed pass.
     const detail = error instanceof Error ? error.message : String(error);
-    console.error(`Tenant migration failed, retrying later: ${detail}`);
+    log('error', 'Tenant migration failed, retrying later.', { detail });
   }
 }
 
@@ -65,6 +109,16 @@ function sleep(ms: number): Promise<void> {
       resolve();
     };
   });
+}
+
+function log(
+  level: 'info' | 'warn' | 'error',
+  message: string,
+  details: Record<string, unknown> = {},
+): void {
+  const line = JSON.stringify({ level, message, ...details });
+  if (level === 'info') console.log(line);
+  else console.error(line);
 }
 
 function readIntervalSeconds(raw: string | undefined): number {

@@ -167,6 +167,17 @@ services:
     # npx would add a process that hides SIGTERM: Node must receive it.
     init: true
     command: [node, scripts/watch-tenants.ts]
+    # Unhealthy when no pass has succeeded in three intervals: see the logs.
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          const { statSync } = require('node:fs');
+          process.exit(Date.now() - statSync('/tmp/bdv-tenant-migrator.ok').mtimeMs < 200000 ? 0 : 1)
+      interval: 30s
+      start_period: 2m
     environment:
       DATABASE_URL: *owner-url
       CHECKPOINT_DISABLE: '1'

@@ -1,6 +1,5 @@
 import { Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { Prisma } from '../generated/prisma/client.js';
 import { PrismaClient as TenantPrismaClient } from '../generated/prisma-tenant/client.js';
 import { DatabasePool } from './database-pool.js';
 import { PrismaService } from './prisma.service.js';
@@ -56,8 +55,8 @@ export class TenantPrismaService implements OnModuleDestroy {
       return cached;
     }
     // The API stores schema_name; the migration job creates the schema later
-    // (ADR-004). Until its first migration finishes, the tables may be missing.
-    if (!(await this.isMigrated(schemaName))) {
+    // (ADR-004). Until it has every migration, tables or rules may be missing.
+    if (!(await this.isProvisioned(schemaName))) {
       throw new IesSchemaNotFoundError(iesId, 'has no schema yet');
     }
 
@@ -104,19 +103,13 @@ export class TenantPrismaService implements OnModuleDestroy {
     );
   }
 
-  /** True once the migration job has finished the first migration of the schema. */
-  private async isMigrated(schema: string): Promise<boolean> {
-    // The name already matched TENANT_SCHEMA_NAME, so it is safe as an identifier.
-    const table = `"${schema}"._prisma_migrations`;
-    const [created] = await this.prisma.$queryRaw<{ found: boolean }[]>`
-      SELECT to_regclass(${table}) IS NOT NULL AS found`;
-    if (created?.found !== true) return false;
-
-    const [finished] = await this.prisma.$queryRaw<{ found: boolean }[]>`
-      SELECT EXISTS (
-        SELECT 1 FROM ${Prisma.raw(table)} WHERE finished_at IS NOT NULL
-      ) AS found`;
-    return finished?.found === true;
+  /** True once the migration job has applied every migration to the schema. */
+  private async isProvisioned(schemaName: string): Promise<boolean> {
+    const ies = await this.prisma.ies.findUnique({
+      where: { schemaName },
+      select: { schemaProvisionedAt: true },
+    });
+    return Boolean(ies?.schemaProvisionedAt);
   }
 
   // No await between the lookup and the insert, so concurrent first calls

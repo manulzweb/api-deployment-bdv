@@ -198,6 +198,7 @@ En el servidor, con el mismo valor de `BDV_VERSION`:
 
 ```sh
 docker load < bdv-images.tar.gz
+docker compose stop tenant-migrator
 docker compose up -d --no-build api worker tenant-migrator
 docker compose up -d --no-build --wait api
 ```

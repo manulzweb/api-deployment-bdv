@@ -1,5 +1,5 @@
 // cspell:words regnamespace relkind relname relnamespace
-import { execFile, execFileSync } from 'node:child_process';
+import { execFile, execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import {
   cpSync,
@@ -444,6 +444,92 @@ describe('scripts/migrate-tenants.ts', () => {
       expect(await missingIes()).toEqual([]);
     } finally {
       rmSync(older, { recursive: true, force: true, maxRetries: 20 });
+    }
+  });
+
+  const provisioned = async (iesId: string) =>
+    (await count(
+      'SELECT count(*)::int AS n FROM public.ies WHERE id = $1 AND schema_provisioned_at IS NOT NULL',
+      [iesId],
+    )) === 1;
+
+  it('leaves alone a schema that a newer version migrated', async () => {
+    await db.query(
+      `INSERT INTO ies_test_north._prisma_migrations
+         (id, checksum, migration_name, finished_at, applied_steps_count)
+       VALUES ('future', 'x', '29990101000000_future', now(), 1)`,
+    );
+    await db.query(
+      'UPDATE public.ies SET schema_unavailable_since = now() WHERE id = $1',
+      [NORTH],
+    );
+    try {
+      expect(migrateTenants()).toContain('newer version');
+      expect(
+        await count(
+          'SELECT count(*)::int AS n FROM public.ies WHERE id = $1 AND schema_unavailable_since IS NOT NULL',
+          [NORTH],
+        ),
+      ).toBe(1);
+    } finally {
+      await db.query(
+        "DELETE FROM ies_test_north._prisma_migrations WHERE id = 'future'",
+      );
+    }
+    migrateTenants();
+    expect(await missingIes()).toEqual([]);
+  });
+
+  it('applies again a migration that was cut short', async () => {
+    const name = '20990101600000_add_slogan';
+    addTenantMigration(
+      name,
+      'ALTER TABLE "beneficiaries" ADD COLUMN "slogan" TEXT;',
+    );
+    // What a killed `migrate deploy` leaves: started, no end and no error.
+    await db.query(
+      `INSERT INTO ies_test_north._prisma_migrations
+         (id, checksum, migration_name, applied_steps_count)
+       VALUES ('cut', 'x', $1, 0)`,
+      [name],
+    );
+
+    expect(migrateTenants()).toContain('interrupted migration');
+
+    expect(await viewColumns()).toContain('slogan');
+    expect(await missingIes()).toEqual([]);
+  });
+
+  it('provisions a new IES as soon as it is registered', async () => {
+    // The interval is far longer than the test: only the notice can wake it.
+    const watcher = spawn('node', [join(ROOT, 'scripts/watch-tenants.ts')], {
+      cwd: project,
+      env: {
+        ...process.env,
+        DATABASE_URL: databaseUrl,
+        TENANT_WATCH_INTERVAL_SECONDS: '3600',
+        CHECKPOINT_DISABLE: '1',
+      },
+      stdio: 'ignore',
+    });
+    try {
+      await db.query(
+        `INSERT INTO public.ies (id, name, tax_id, schema_name, updated_at)
+         VALUES ('ies-notice', 'Notice', '900000006', 'ies_test_notice', now())`,
+      );
+      await expect(tenants.forIes('ies-notice')).rejects.toThrow(
+        'has no schema yet',
+      );
+
+      await expect
+        .poll(() => provisioned('ies-notice'), {
+          timeout: 90_000,
+          interval: 500,
+        })
+        .toBe(true);
+      await expect(tenants.forIes('ies-notice')).resolves.toBeDefined();
+    } finally {
+      watcher.kill();
     }
   });
 

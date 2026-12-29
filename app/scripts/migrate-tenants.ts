@@ -16,7 +16,11 @@
  *
  * Only one run works at a time: the watcher of the image that is still up does
  * not know the migrations of a deploy, and would put back in the views an IES
- * that is being migrated.
+ * that is being migrated. A schema with migrations this image does not know
+ * belongs to a newer version and is left as it is.
+ *
+ * A migration cut short, by a restart for example, is rolled back and applied
+ * again. One that failed with an error waits for a person (P3009).
  */
 import { config } from 'dotenv';
 import { execFileSync } from 'node:child_process';
@@ -36,6 +40,15 @@ const TURN_RETRY_MS = 500;
 const prismaCli = createRequire(import.meta.url).resolve(
   'prisma/build/index.js',
 );
+
+interface SchemaState {
+  /** Has not finished every migration of this image. */
+  pending: boolean;
+  /** Has a migration that this image does not know. */
+  ahead: boolean;
+  /** Started and never finished, with no error recorded. */
+  interrupted: string[];
+}
 
 const databaseUrl = process.env['DATABASE_URL'];
 if (!databaseUrl) {
@@ -68,7 +81,7 @@ async function takeTurn(db: pg.Pool): Promise<pg.PoolClient> {
   const client = await db.connect();
   // Idle while the migrations run: a lost connection must not end the process.
   client.on('error', (error) => {
-    console.error(`Migration lock connection lost: ${error.message}`);
+    log('error', `Migration lock connection lost: ${error.message}`);
   });
   for (;;) {
     const { rows } = await client.query<{ taken: boolean }>(
@@ -91,67 +104,110 @@ async function migrateTenants(db: pg.Pool): Promise<void> {
     throw new Error(`No IES uses the schema ${onlySchema}.`);
   }
   const schemas = rows.map((row) => row.schema_name);
-  const pending = await schemasWithPendingMigrations(db, schemas);
+  const states = await readStates(db, schemas);
+  const ahead = schemas.filter((schema) => states.get(schema)?.ahead);
+  if (ahead.length > 0) {
+    log(
+      'warn',
+      `Migrated by a newer version, left as is: ${ahead.join(', ')}.`,
+    );
+  }
+  const known = schemas.filter((schema) => !ahead.includes(schema));
+  const pending = known.filter((schema) => states.get(schema)?.pending);
   await setAside(db, pending);
-  const migrationError = errorOf(() => migrateEvery(pending));
-  await bringBackMigrated(db, schemas, migrationError);
+  const migrationError = errorOf(() => migrateEvery(pending, states));
+  await bringBackMigrated(db, known, migrationError);
   if (migrationError !== undefined) throw migrationError;
-  console.log(
+  log(
+    'info',
     `${rows.length} IES schema(s) up to date; ${pending.length} migrated.`,
   );
 }
 
 /** Tries every schema before failing: one that fails must not stop the next. */
-function migrateEvery(schemas: string[]): void {
+function migrateEvery(
+  schemas: string[],
+  states: ReadonlyMap<string, SchemaState>,
+): void {
   const failures = schemas
-    .map((schema) => errorOf(() => migrateSchema(schema)))
+    .map((schema) =>
+      errorOf(() => migrateSchema(schema, states.get(schema)?.interrupted)),
+    )
     .filter((error) => error !== undefined);
   if (failures.length > 0) throw failures[0];
 }
 
-function migrateSchema(schema: string): void {
-  console.log(`Migrating ${schema}...`);
+function migrateSchema(schema: string, interrupted: string[] = []): void {
+  // The lock is ours, so nobody is running these migrations any more.
+  for (const name of interrupted) {
+    log(
+      'warn',
+      `Applying again the interrupted migration ${name} in ${schema}.`,
+    );
+    prisma(schema, ['migrate', 'resolve', '--rolled-back', name]);
+  }
+  log('info', `Migrating ${schema}...`);
+  prisma(schema, ['migrate', 'deploy']);
+}
+
+function prisma(schema: string, args: string[]): void {
   execFileSync(
     process.execPath,
-    [prismaCli, 'migrate', 'deploy', '--config', 'prisma.tenant.config.ts'],
+    [prismaCli, ...args, '--config', 'prisma.tenant.config.ts'],
     { stdio: 'inherit', env: { ...process.env, TENANT_SCHEMA: schema } },
   );
 }
 
 /**
- * Schemas missing at least one migration of prisma/tenant/migrations: no
- * schema yet, no `_prisma_migrations` table, or a migration not finished.
+ * Where each schema stands against prisma/tenant/migrations. No schema or no
+ * `_prisma_migrations` table counts as pending.
  */
-async function schemasWithPendingMigrations(
+async function readStates(
   db: pg.Pool,
   schemas: string[],
-): Promise<string[]> {
+): Promise<Map<string, SchemaState>> {
   const expected = readdirSync(MIGRATIONS_DIR, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name);
-  const pending: string[] = [];
+  const states = new Map<string, SchemaState>();
   for (const schema of schemas) {
-    const applied = await appliedMigrations(db, schema);
-    if (expected.some((name) => !applied.has(name))) pending.push(schema);
+    states.set(schema, await readState(db, schema, expected));
   }
-  return pending;
+  return states;
 }
 
-async function appliedMigrations(
+async function readState(
   db: pg.Pool,
   schema: string,
-): Promise<Set<string>> {
+  expected: string[],
+): Promise<SchemaState> {
   const table = `${pg.escapeIdentifier(schema)}._prisma_migrations`;
   const { rows: found } = await db.query<{ exists: boolean }>(
     'SELECT to_regclass($1) IS NOT NULL AS exists',
     [table],
   );
-  if (!found[0]?.exists) return new Set();
-  const { rows } = await db.query<{ migration_name: string }>(
-    `SELECT migration_name FROM ${table}
-     WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL`,
+  if (!found[0]?.exists) {
+    return { pending: true, ahead: false, interrupted: [] };
+  }
+  const { rows } = await db.query<{
+    name: string;
+    finished: boolean;
+    failed: boolean;
+  }>(
+    `SELECT migration_name AS name, finished_at IS NOT NULL AS finished,
+            logs IS NOT NULL AS failed
+     FROM ${table} WHERE rolled_back_at IS NULL`,
   );
-  return new Set(rows.map((row) => row.migration_name));
+  const applied = new Set(
+    rows.filter((row) => row.finished).map((row) => row.name),
+  );
+  return {
+    pending: expected.some((name) => !applied.has(name)),
+    ahead: rows.some((row) => !expected.includes(row.name)),
+    interrupted: rows
+      .filter((row) => !row.finished && !row.failed)
+      .map((row) => row.name),
+  };
 }
 
 /** Marks the schemas as unavailable and takes them out of the views. */
@@ -177,8 +233,17 @@ async function bringBackMigrated(
   schemas: string[],
   migrationError: unknown,
 ): Promise<void> {
-  const failed = new Set(await schemasWithPendingMigrations(db, schemas));
+  const states = await readStates(db, schemas);
+  const failed = new Set(
+    schemas.filter((schema) => states.get(schema)?.pending),
+  );
   const migrated = schemas.filter((schema) => !failed.has(schema));
+  // Apart from the views: a rebuild that waits does not keep an IES unusable.
+  await db.query(
+    `UPDATE public.ies SET schema_provisioned_at = now()
+     WHERE schema_name = ANY($1) AND schema_provisioned_at IS NULL`,
+    [migrated],
+  );
   try {
     await rebuildViews(db, async (client) => {
       const { rowCount } = await client.query(
@@ -190,10 +255,12 @@ async function bringBackMigrated(
     });
   } catch (rebuildError) {
     if (migrationError === undefined) throw rebuildError;
-    console.error('Could not rebuild the consolidated views:', rebuildError);
+    log('error', 'Could not rebuild the consolidated views.', {
+      detail: String(rebuildError),
+    });
   }
   if (failed.size > 0) {
-    console.error(`Left out of the views: ${[...failed].join(', ')}.`);
+    log('error', `Left out of the views: ${[...failed].join(', ')}.`);
   }
 }
 
@@ -257,6 +324,17 @@ async function missesAvailableIes(client: pg.PoolClient): Promise<boolean> {
      ) AS found`,
   );
   return rows[0]?.found === true;
+}
+
+/** One JSON line per event, next to the plain output of the Prisma CLI. */
+function log(
+  level: 'info' | 'warn' | 'error',
+  message: string,
+  details: Record<string, unknown> = {},
+): void {
+  const line = JSON.stringify({ level, message, ...details });
+  if (level === 'info') console.log(line);
+  else console.error(line);
 }
 
 function errorOf(work: () => void): unknown {

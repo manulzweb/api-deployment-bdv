@@ -29,7 +29,7 @@ Es solo para desarrollo: etapa `dev`, `NODE_ENV=development` por defecto y los v
 
 Al arrancar, `api` aplica las migraciones de `public` y de cada IES, da permisos al rol `bdv_app`, compila con SWC y arranca con ese rol, sin DDL. `worker` ejecuta el `dist/` que compila `api`, compartido en el volumen `dist_data`. No se cargan datos de demostración solos.
 
-La API guarda `schema_name` al crear una IES y no ejecuta DDL (ADR-004). [`watch-tenants.ts`](../../app/scripts/watch-tenants.ts) lanza [`migrate-tenants.ts`](../../app/scripts/migrate-tenants.ts) cada `TENANT_WATCH_INTERVAL_SECONDS` (10 s) con el dueño de la base.
+La API guarda `schema_name` al crear una IES y no ejecuta DDL (ADR-004). [`watch-tenants.ts`](../../app/scripts/watch-tenants.ts) lanza [`migrate-tenants.ts`](../../app/scripts/migrate-tenants.ts) al arrancar, con cada IES nueva y cada `TENANT_WATCH_INTERVAL_SECONDS` (60 s), con el dueño de la base.
 
 ## Producción
 

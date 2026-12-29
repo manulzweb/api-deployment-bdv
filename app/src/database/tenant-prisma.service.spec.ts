@@ -17,21 +17,26 @@ const SCHEMAS: Record<string, string | null> = {
 describe('TenantPrismaService', () => {
   const findIes = vi.fn();
   const findIndexEntry = vi.fn();
-  const queryRaw = vi.fn();
+  /** Whether the migration job has provisioned the schema asked for. */
+  const provisioned = vi.fn();
   let pool: DatabasePool;
   let service: TenantPrismaService;
 
   beforeEach(() => {
+    provisioned.mockReset().mockReturnValue(true);
     findIes.mockReset().mockImplementation(({ where }) => {
+      if ('schemaName' in where) {
+        return Promise.resolve({
+          schemaProvisionedAt: provisioned() ? new Date() : null,
+        });
+      }
       const id = where.id as string;
       return Promise.resolve(
         id in SCHEMAS ? { schemaName: SCHEMAS[id] } : null,
       );
     });
     findIndexEntry.mockReset();
-    queryRaw.mockReset().mockResolvedValue([{ found: true }]);
     const prisma = {
-      $queryRaw: queryRaw,
       ies: { findUnique: findIes },
       beneficiaryIndex: { findUnique: findIndexEntry },
     } as unknown as PrismaService;
@@ -83,29 +88,19 @@ describe('TenantPrismaService', () => {
     });
   });
 
-  it('rejects an IES whose schema the migration job has not created', async () => {
-    queryRaw.mockResolvedValueOnce([{ found: false }]);
+  it('rejects an IES whose schema the migration job has not finished', async () => {
+    provisioned.mockReturnValueOnce(false);
 
     await expect(service.forIes('ies-north')).rejects.toThrow(
       new IesSchemaNotFoundError('ies-north', 'has no schema yet'),
     );
   });
 
-  it('rejects an IES whose first migration is still running', async () => {
-    queryRaw
-      .mockResolvedValueOnce([{ found: true }])
-      .mockResolvedValueOnce([{ found: false }]);
-
-    await expect(service.forIes('ies-north')).rejects.toThrow(
-      new IesSchemaNotFoundError('ies-north', 'has no schema yet'),
-    );
-  });
-
-  it('checks that a schema is migrated only before its first client', async () => {
+  it('checks that a schema is provisioned only before its first client', async () => {
     await service.forIes('ies-north');
     await service.forIes('ies-north');
 
-    expect(queryRaw).toHaveBeenCalledTimes(2);
+    expect(provisioned).toHaveBeenCalledTimes(1);
   });
 
   it('rejects a schema name outside the tenant pattern', async () => {

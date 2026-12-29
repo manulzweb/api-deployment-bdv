@@ -74,7 +74,11 @@ Diagrama: [migraciones](../architecture/diagrams/tecnico/tenants-y-datos.md#migr
 - **En producción, una sola IES que falle detiene el despliegue:** el script termina con error, `grant-app-role.ts` no se ejecuta y la API, el worker y `tenant-migrator` no arrancan. Hay que reparar esa IES y volver a lanzarlo.
 - Las vistas se cambian en una sola transacción, con `lock_timeout` de 3 s. Si una consulta larga las ocupa, el script desiste con `lock timeout` y el vigilante lo repite en la siguiente pasada. En un despliegue, el paso `migrate` falla y hay que volver a lanzarlo.
 - Una migración interrumpida queda marcada como fallida (P3009) y requiere intervención manual.
-- [`watch-tenants.ts`](../../app/scripts/watch-tenants.ts) repite el job cada `TENANT_WATCH_INTERVAL_SECONDS` (10 s) en el servicio `tenant-migrator` de compose.
+- [`watch-tenants.ts`](../../app/scripts/watch-tenants.ts) ejecuta el job en el servicio `tenant-migrator` de compose: al arrancar, cuando PostgreSQL avisa de una IES nueva (`NOTIFY bdv_ies_schema`) y cada `TENANT_WATCH_INTERVAL_SECONDS` (60 s) como respaldo.
+- Solo corre un migrador a la vez (bloqueo de aviso de PostgreSQL). Un esquema con migraciones que la imagen no conoce es de una versión más nueva y no se toca.
+- La API usa una IES solo cuando su esquema tiene todas las migraciones (`public.ies.schema_provisioned_at`).
+- Una migración interrumpida (sin fin ni error registrado) se marca como revertida y se aplica de nuevo. Una que falló con error se queda así (P3009) hasta que alguien la repare.
+- El healthcheck del servicio falla si ninguna pasada ha terminado bien en unos 3 minutos. Una sola IES con una migración fallida lo deja en rojo: el log dice cuál.
 - La etapa `migrate` del [`Dockerfile`](../../app/Dockerfile#L23) ejecuta `migrate deploy` y luego el job. En compose de desarrollo, el contenedor `api` también migra al arrancar.
 
 ## Datos de prueba
@@ -88,3 +92,18 @@ El arranque aplica las migraciones sin cargar datos de demostración. Las prueba
 | [`database-schema.integration-spec.ts`](../../app/test/integration/infrastructure/database-schema.integration-spec.ts) | Migraciones, 19 vistas, FK de usuario, CHECK, índice de beneficiarios, inmutabilidad de versiones |
 | [`database-rules.integration-spec.ts`](../../app/test/integration/infrastructure/database-rules.integration-spec.ts)   | Reglas de modelos, notas, cierre y periodo con SQL directo                                        |
 | [`tenants.integration-spec.ts`](../../app/test/integration/institutions/tenants.integration-spec.ts)                   | Aislamiento de clientes, rollback, trigger de índice, job y vistas ante fallos                    |
+
+## Rol de base de datos del migrador (revisión, sin aplicar)
+
+`tenant-migrator` usa hoy las credenciales del dueño de la base; la API y el worker no. Un rol propio es posible y necesitaría:
+
+| Necesita                                                                                                 | Para                                        |
+| -------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| `CREATE` sobre la base                                                                                   | Crear los esquemas `ies_*`                  |
+| Ser dueño de los esquemas `ies_*` y sus tablas                                                           | `ALTER` y `DROP` de las migraciones por IES |
+| Ser dueño de las vistas `public.v_*` y `CREATE` en `public`                                              | Reconstruir las vistas                      |
+| `SELECT` y `UPDATE` sobre `public.ies`                                                                   | Leer las IES y marcar su estado             |
+| `USAGE` de los tipos y ejecución de las funciones de `public`, y escritura en `public.beneficiary_index` | Tablas y triggers de cada IES               |
+| `ALTER DEFAULT PRIVILEGES FOR ROLE` hacia el rol de la API                                               | Que la API acceda a los esquemas nuevos     |
+
+No se aplica todavía: obliga a transferir la propiedad de los esquemas y vistas ya creados, y el job `migrate` de cada despliegue debe seguir pudiendo cambiarlos. La lista sale de leer los scripts y **no se ha probado**.
