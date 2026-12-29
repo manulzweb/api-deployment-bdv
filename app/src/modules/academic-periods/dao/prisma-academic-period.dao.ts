@@ -1,8 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import type { PageRows } from '../../../common/dto/page.js';
 import type { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
 import { GradingModelType, PeriodStatus } from '../../../common/enums/index.js';
 import type { Transaction } from '../../../common/ports/transaction-runner.js';
+import { iesMissingFromViews } from '../../../database/consolidated-views.js';
 import { PrismaService } from '../../../database/prisma.service.js';
 import { transactionClient } from '../../../database/transaction-client.js';
 import { conflictOnDuplicate } from '../../../database/unique-conflict.js';
@@ -127,6 +128,7 @@ export class PrismaAcademicPeriodDao extends AcademicPeriodDao {
   }
 
   async answeredSelfReportWindows(periodId: string, tx: Transaction) {
+    assertNoneMissing(await iesMissingFromViews(this.prisma, tx));
     if (!(await this.viewExists('v_self_reports', tx))) return [];
     const rows = await transactionClient(this.prisma, tx).$queryRaw<
       { name: string }[]
@@ -139,6 +141,7 @@ export class PrismaAcademicPeriodDao extends AcademicPeriodDao {
     { periodId, iesId }: { periodId: string; iesId?: string },
     tx: Transaction,
   ): Promise<number> {
+    await this.assertTrackingIsComplete(periodId, iesId, tx);
     if (!(await this.viewExists('v_tracking_records', tx))) return 0;
     const inScope = iesId
       ? Prisma.sql`t.ies_id = ${iesId}`
@@ -156,6 +159,29 @@ export class PrismaAcademicPeriodDao extends AcademicPeriodDao {
           AND b.status::text = 'ACTIVE'
           AND ${inScope}`;
     return row?.pending ?? 0;
+  }
+
+  /** An IES that the views leave out may still have students to track. */
+  private async assertTrackingIsComplete(
+    periodId: string,
+    iesId: string | undefined,
+    tx: Transaction,
+  ): Promise<void> {
+    const missing = await iesMissingFromViews(this.prisma, tx);
+    if (iesId) {
+      assertNoneMissing(missing.filter((id) => id === iesId));
+      return;
+    }
+    if (!missing.length) return;
+    const closed = await transactionClient(
+      this.prisma,
+      tx,
+    ).periodIesConfig.findMany({
+      where: { periodId, iesId: { in: missing }, closed: true },
+      select: { iesId: true },
+    });
+    const closedIds = new Set(closed.map((config) => config.iesId));
+    assertNoneMissing(missing.filter((id) => !closedIds.has(id)));
   }
 
   /** The consolidated views only exist once some IES has its schema. */
@@ -179,6 +205,14 @@ export class PrismaAcademicPeriodDao extends AcademicPeriodDao {
       duplicateCode(changes.code),
     );
     return toPeriod(row);
+  }
+}
+
+function assertNoneMissing(iesIds: string[]): void {
+  if (iesIds.length) {
+    throw new ConflictException(
+      `The data of these IES is temporarily unavailable: ${iesIds.join(', ')}. Try again later.`,
+    );
   }
 }
 

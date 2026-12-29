@@ -239,6 +239,7 @@ export class InMemoryReportDataDao extends ReportDataDao {
     ies: null,
     program: null,
     beneficiary: null,
+    missingIes: [],
   };
 
   async filterNames() {

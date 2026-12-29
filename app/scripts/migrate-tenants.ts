@@ -6,10 +6,13 @@
  *
  * Run it after `npm run db:migrate` (public) and every time an IES is created
  * or a tenant migration is added. `prisma migrate deploy` creates the schema
- * when it does not exist. Postgres refuses to drop or retype a column that a
- * view reads, so when a schema has pending migrations the consolidated views
- * public.v_* (Secretariat reports) that read IES tables are dropped first. The
- * views are rebuilt at the end, even when an IES fails.
+ * when it does not exist.
+ *
+ * Postgres refuses to drop or retype a column that a view reads, so an IES with
+ * pending migrations is first marked as unavailable and left out of the
+ * consolidated views public.v_*. The ones that migrate come back at the end; one
+ * that fails stays out, and the views keep serving the others. With nothing
+ * pending and the views complete, the script changes nothing.
  */
 import { config } from 'dotenv';
 import { execFileSync } from 'node:child_process';
@@ -23,6 +26,7 @@ config({ path: ['.env', '../.env'], quiet: true });
 const SCHEMA_NAME = /^ies_[a-z0-9_]{2,40}$/;
 // Relative to the working directory, like prisma.tenant.config.ts.
 const MIGRATIONS_DIR = 'prisma/tenant/migrations';
+const LOCK_TIMEOUT = '3s';
 const prismaCli = createRequire(import.meta.url).resolve(
   'prisma/build/index.js',
 );
@@ -47,12 +51,12 @@ try {
   if (onlySchema !== undefined && rows.length === 0) {
     throw new Error(`No IES uses the schema ${onlySchema}.`);
   }
-  const pending = await schemasWithPendingMigrations(
-    pool,
-    rows.map((row) => row.schema_name),
-  );
-  if (pending.length > 0) await dropViewsOverTenantTables(pool);
-  await runThenRefreshViews(pool, () => migrateEvery(pending));
+  const schemas = rows.map((row) => row.schema_name);
+  const pending = await schemasWithPendingMigrations(pool, schemas);
+  await setAside(pool, pending);
+  const migrationError = errorOf(() => migrateEvery(pending));
+  await bringBackMigrated(pool, schemas, migrationError);
+  if (migrationError !== undefined) throw migrationError;
   console.log(
     `${rows.length} IES schema(s) up to date; ${pending.length} migrated.`,
   );
@@ -60,10 +64,7 @@ try {
   await pool.end();
 }
 
-/**
- * Tries every schema before failing: the views union the columns of all of them,
- * so one that fails must not leave the next ones without the new columns.
- */
+/** Tries every schema before failing: one that fails must not stop the next. */
 function migrateEvery(schemas: string[]): void {
   const failures = schemas
     .map((schema) => errorOf(() => migrateSchema(schema)))
@@ -116,43 +117,109 @@ async function appliedMigrations(
   return new Set(rows.map((row) => row.migration_name));
 }
 
-/** Drops the views public.v_* that read a table of any IES schema. */
-async function dropViewsOverTenantTables(db: pg.Pool): Promise<void> {
-  const { rows: views } = await db.query<{ name: string }>(
-    `SELECT DISTINCT v.relname AS name
-     FROM pg_depend d
-     JOIN pg_rewrite r ON r.oid = d.objid
-     JOIN pg_class v ON v.oid = r.ev_class
-     JOIN pg_class t ON t.oid = d.refobjid
-     JOIN pg_namespace n ON n.oid = t.relnamespace
-     WHERE v.relkind = 'v'
-       AND v.relnamespace = 'public'::regnamespace
-       AND v.relname LIKE 'v\\_%'
-       AND n.nspname IN (SELECT schema_name FROM public.ies)`,
-  );
-  for (const { name } of views) {
-    await db.query(`DROP VIEW IF EXISTS public.${pg.escapeIdentifier(name)}`);
+/** Marks the schemas as unavailable and takes them out of the views. */
+async function setAside(db: pg.Pool, schemas: string[]): Promise<void> {
+  if (schemas.length === 0) return;
+  await rebuildViews(db, async (client) => {
+    await client.query(
+      `UPDATE public.ies SET schema_unavailable_since = now()
+       WHERE schema_name = ANY($1) AND schema_unavailable_since IS NULL`,
+      [schemas],
+    );
+    return areReadByViews(client, schemas);
+  });
+}
+
+/**
+ * Puts the schemas without pending migrations back in the views, also after a
+ * failure of another one. If the rebuild fails too, it is only logged: the
+ * migration error explains the failed deploy.
+ */
+async function bringBackMigrated(
+  db: pg.Pool,
+  schemas: string[],
+  migrationError: unknown,
+): Promise<void> {
+  const failed = new Set(await schemasWithPendingMigrations(db, schemas));
+  const migrated = schemas.filter((schema) => !failed.has(schema));
+  try {
+    await rebuildViews(db, async (client) => {
+      const { rowCount } = await client.query(
+        `UPDATE public.ies SET schema_unavailable_since = NULL
+         WHERE schema_name = ANY($1) AND schema_unavailable_since IS NOT NULL`,
+        [migrated],
+      );
+      return (rowCount ?? 0) > 0 || (await missesAvailableIes(client));
+    });
+  } catch (rebuildError) {
+    if (migrationError === undefined) throw rebuildError;
+    console.error('Could not rebuild the consolidated views:', rebuildError);
+  }
+  if (failed.size > 0) {
+    console.error(`Left out of the views: ${[...failed].join(', ')}.`);
   }
 }
 
 /**
- * Runs the migrations and then rebuilds the views, also after a failure. A
- * failure while rebuilding is logged and the migration error is the one
- * thrown, so the cause of the failed deploy is not hidden.
+ * Runs `change` and, when it answers true, rebuilds the views in the same
+ * transaction, so nobody sees them missing. Replacing a view waits for the
+ * queries that read it and holds back the new ones: after LOCK_TIMEOUT it gives
+ * up, nothing changes and the next run tries again.
  */
-async function runThenRefreshViews(
+async function rebuildViews(
   db: pg.Pool,
-  migrate: () => void,
+  change: (client: pg.PoolClient) => Promise<boolean>,
 ): Promise<void> {
-  const migrationError = errorOf(migrate);
+  const client = await db.connect();
   try {
-    await db.query('SELECT public.bdv_refresh_consolidated_views()');
-  } catch (refreshError) {
-    if (migrationError === undefined) throw refreshError;
-    // The migration error explains the failed deploy; this one is secondary.
-    console.error('Could not rebuild the consolidated views:', refreshError);
+    await client.query('BEGIN');
+    await client.query(`SET LOCAL lock_timeout = '${LOCK_TIMEOUT}'`);
+    if (await change(client)) {
+      await client.query('SELECT public.bdv_refresh_consolidated_views()');
+    }
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
   }
-  if (migrationError !== undefined) throw migrationError;
+}
+
+/** Whether a view public.v_* reads a table of any of the schemas. */
+async function areReadByViews(
+  client: pg.PoolClient,
+  schemas: string[],
+): Promise<boolean> {
+  const { rows } = await client.query<{ found: boolean }>(
+    `SELECT EXISTS (
+       SELECT 1
+       FROM pg_depend d
+       JOIN pg_rewrite r ON r.oid = d.objid
+       JOIN pg_class v ON v.oid = r.ev_class
+       JOIN pg_class t ON t.oid = d.refobjid
+       JOIN pg_namespace n ON n.oid = t.relnamespace
+       WHERE d.classid = 'pg_rewrite'::regclass
+         AND d.refclassid = 'pg_class'::regclass
+         AND v.relnamespace = 'public'::regnamespace
+         AND v.relname = 'v_' || t.relname
+         AND n.nspname = ANY($1)
+     ) AS found`,
+    [schemas],
+  );
+  return rows[0]?.found === true;
+}
+
+/** Whether the views lack an IES that is not marked as unavailable. */
+async function missesAvailableIes(client: pg.PoolClient): Promise<boolean> {
+  const { rows } = await client.query<{ found: boolean }>(
+    `SELECT EXISTS (
+       SELECT 1 FROM public.bdv_ies_missing_from_views() AS missing(id)
+       JOIN public.ies i ON i.id = missing.id
+       WHERE i.schema_unavailable_since IS NULL
+     ) AS found`,
+  );
+  return rows[0]?.found === true;
 }
 
 function errorOf(work: () => void): unknown {

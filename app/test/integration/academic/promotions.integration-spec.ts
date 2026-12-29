@@ -673,6 +673,14 @@ describe('Promotions on Postgres (integration)', () => {
     ).rejects.toThrow('1 active student(s)');
     expect((await periods.findOne(period.id)).status).toBe('OPEN');
 
+    // Without the view nothing can be counted: that is not "nothing pending".
+    await db.query('DROP VIEW public.v_tracking_records');
+    await expect(
+      lifecycle.close(period.id, { reason: 'No view' }, admin),
+    ).rejects.toThrow('temporarily unavailable');
+    expect((await periods.findOne(period.id)).status).toBe('OPEN');
+    await db.query('SELECT public.bdv_refresh_consolidated_views()');
+
     await closeRecords("beneficiary_id = 'bulk-1'");
     await lifecycle.close(period.id, { reason: 'End of term' }, admin);
     await promotionListener.waitForPending();

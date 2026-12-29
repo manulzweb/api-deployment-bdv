@@ -9,6 +9,7 @@ import { AcademicPeriodsModule } from './modules/academic-periods/academic-perio
 import { AcademicTrackingModule } from './modules/academic-tracking/academic-tracking.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
 import { AuditInterceptor } from './common/interceptors/audit.interceptor.js';
+import { IncompleteDataInterceptor } from './common/interceptors/incomplete-data.interceptor.js';
 import { AuthModule } from './modules/auth/index.js';
 import { BeneficiariesModule } from './modules/beneficiaries/beneficiaries.module.js';
 import { CondonationPlansModule } from './modules/condonation-plans/condonation-plans.module.js';
@@ -72,6 +73,9 @@ import { RiskOverviewModule } from './modules/risk/risk-overview.module.js';
     AlertActionsModule,
     ReportsModule,
   ],
-  providers: [{ provide: APP_INTERCEPTOR, useClass: AuditInterceptor }],
+  providers: [
+    { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },
+    { provide: APP_INTERCEPTOR, useClass: IncompleteDataInterceptor },
+  ],
 })
 export class AppModule {}

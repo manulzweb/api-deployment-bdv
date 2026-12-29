@@ -46,7 +46,7 @@ Resultado tras la revisión independiente: **0 P0, 8 P1, 17 P2 y 10 P3**, con la
 
 - **Categoría:** Persistencia / disponibilidad
 - **Prioridad:** P1
-- **Estado:** Mecanismo confirmado; impacto con carga potencial
+- **Estado:** Corregido en la rama `fix/tenant-views`; falta medirlo con carga real
 - **Confianza:** Alta
 - **Registro previo:** Efecto nuevo; que las vistas se rehacen consta en docs/database/migrations.md
 - **Archivos y líneas:** `app/scripts/migrate-tenants.ts:149`; `app/scripts/watch-tenants.ts:35-38`; `app/prisma/migrations/20261221190000_alert_action_views/migration.sql:45-47`; `app/src/modules/reports/dao/prisma-report-data.dao.ts:48-53`
@@ -68,7 +68,7 @@ Resultado tras la revisión independiente: **0 P0, 8 P1, 17 P2 y 10 P3**, con la
 
 - **Categoría:** Integridad / continuidad
 - **Prioridad:** P1
-- **Estado:** Confirmado
+- **Estado:** Corregido en la rama `fix/tenant-views`
 - **Confianza:** Alta
 - **Registro previo:** Amplía F-DB-004 y F-DB-005; la guarda del cierre es nueva
 - **Archivos y líneas:** `app/scripts/migrate-tenants.ts:54,87-117,120-136`; `app/src/modules/academic-periods/dao/prisma-academic-period.dao.ts:142`

@@ -1,3 +1,4 @@
+// cspell:words regnamespace relkind relname relnamespace
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import {
@@ -28,7 +29,10 @@ import {
   IesSchemaNotFoundError,
   TenantPrismaService,
 } from '../../../src/database/tenant-prisma.service.js';
+import { iesMissingFromViews } from '../../../src/database/consolidated-views.js';
+import { PrismaService } from '../../../src/database/prisma.service.js';
 import type { Prisma } from '../../../src/generated/prisma-tenant/client.js';
+import { PrismaAcademicPeriodDao } from '../../../src/modules/academic-periods/dao/prisma-academic-period.dao.js';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
 const NORTH = 'ies-north';
@@ -290,14 +294,93 @@ describe('scripts/migrate-tenants.ts', () => {
     return rows.map((row) => row.column_name);
   };
 
-  it('leaves the views alone when no migration is pending', () => {
+  /** Object id of each view: it changes when the view is created again. */
+  const viewIds = async () => {
+    const { rows } = await db.query<{ name: string; oid: number }>(
+      `SELECT relname AS name, oid::int FROM pg_class
+       WHERE relkind = 'v' AND relnamespace = 'public'::regnamespace
+         AND relname LIKE 'v\\_%' ORDER BY relname`,
+    );
+    return Object.fromEntries(rows.map(({ name, oid }) => [name, oid]));
+  };
+
+  const missingIes = () => iesMissingFromViews(app.get(PrismaService));
+
+  const pendingTracking = (iesId?: string) => {
+    const prisma = app.get(PrismaService);
+    return prisma.$transaction((tx) =>
+      new PrismaAcademicPeriodDao(prisma).countPendingTracking(
+        { periodId: 'any', iesId },
+        tx,
+      ),
+    );
+  };
+
+  it('leaves the views alone when no migration is pending', async () => {
     // The first run creates the schema of the IES registered by a test above.
     expect(migrateTenants()).toContain('Migrating ies_test_pending...');
+    const before = await viewIds();
+    expect(Object.keys(before)).toHaveLength(19);
 
     const output = migrateTenants();
 
     expect(output).not.toContain('Migrating');
     expect(output).toContain('3 IES schema(s) up to date; 0 migrated.');
+    expect(await viewIds()).toEqual(before);
+  });
+
+  it('keeps the views in place while a new IES gets its schema', async () => {
+    const before = await viewIds();
+    await db.query(
+      `INSERT INTO public.ies (id, name, tax_id, schema_name, updated_at)
+       VALUES ('ies-new', 'New', '900000005', 'ies_test_new', now())`,
+    );
+    // Without this function the script can take nothing out nor rebuild.
+    await db.query(
+      'ALTER FUNCTION public.bdv_refresh_consolidated_views() RENAME TO bdv_refresh_off',
+    );
+    try {
+      expect(migrateTenants).toThrow();
+      expect(await viewIds()).toEqual(before);
+      expect(await missingIes()).toEqual(['ies-new']);
+    } finally {
+      await db.query(
+        'ALTER FUNCTION public.bdv_refresh_off() RENAME TO bdv_refresh_consolidated_views',
+      );
+    }
+
+    // The next pass has nothing to migrate and completes the views.
+    expect(migrateTenants()).toContain('; 0 migrated.');
+    expect(await missingIes()).toEqual([]);
+  });
+
+  it('restores a view that disappeared', async () => {
+    await db.query('DROP VIEW public.v_tracking_records');
+    await expect(pendingTracking()).rejects.toThrow('temporarily unavailable');
+
+    migrateTenants();
+
+    expect(Object.keys(await viewIds())).toHaveLength(19);
+    await expect(pendingTracking()).resolves.toBe(0);
+  });
+
+  it('gives up when a query holds a view and tries again later', async () => {
+    await db.query('DROP VIEW public.v_alerts');
+    const reader = await db.connect();
+    try {
+      await reader.query('BEGIN');
+      await reader.query('SELECT count(*) FROM public.v_beneficiaries');
+
+      expect(failureOutput(migrateTenants)).toContain('lock timeout');
+      // The rest keep answering meanwhile.
+      expect(await viewColumns()).toContain('ies_id');
+    } finally {
+      await reader.query('ROLLBACK');
+      reader.release();
+    }
+
+    migrateTenants();
+    expect(await viewIds()).toHaveProperty('v_alerts');
   });
 
   it('migrates a column that a consolidated view reads', async () => {
@@ -324,15 +407,38 @@ describe('scripts/migrate-tenants.ts', () => {
     ).toBe(1);
   });
 
-  it('rebuilds the views when an IES fails to migrate', async () => {
-    addTenantMigration('20990102000000_fails', 'SELECT 1 / 0;');
+  it('leaves only the IES that fails out of the views', async () => {
+    addTenantMigration(
+      '20990102000000_fails_in_south',
+      `ALTER TABLE "beneficiaries" ADD COLUMN "nickname" TEXT;
+       SELECT 1 / (CASE WHEN current_schema() = 'ies_test_south' THEN 0 ELSE 1 END);`,
+    );
 
+    expect(failureOutput(migrateTenants)).toContain(
+      'Left out of the views: ies_test_south.',
+    );
+
+    // The others have the new column and their data; the failed one is named.
+    expect(await viewColumns()).toContain('nickname');
+    expect(
+      await count(
+        'SELECT count(*)::int AS n FROM public.v_beneficiaries WHERE ies_id = $1',
+        [NORTH],
+      ),
+    ).toBe(1);
+    expect(await missingIes()).toEqual([SOUTH]);
+    await expect(pendingTracking(SOUTH)).rejects.toThrow(SOUTH);
+    await expect(pendingTracking()).rejects.toThrow(SOUTH);
+    await expect(pendingTracking(NORTH)).resolves.toBe(0);
+
+    // Retrying the failed one does not touch the views of the rest.
+    const before = await viewIds();
     expect(migrateTenants).toThrow();
-
-    expect(await viewColumns()).toContain('ies_id');
+    expect(await viewIds()).toEqual(before);
   });
 
   it('reports the migration error when the views cannot be rebuilt', async () => {
+    await db.query('DROP VIEW public.v_alerts');
     await db.query(
       'ALTER FUNCTION public.bdv_refresh_consolidated_views() RENAME TO bdv_refresh_off',
     );

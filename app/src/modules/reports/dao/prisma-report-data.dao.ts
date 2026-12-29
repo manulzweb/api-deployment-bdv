@@ -65,9 +65,18 @@ export class PrismaReportDataDao extends ReportDataDao {
  (SELECT name FROM public.programs WHERE id=${filters.programId ?? null}
    AND (${iesId}::text IS NULL OR ies_id=${iesId}) LIMIT 1) AS program,
  (SELECT full_name || ' (' || document_number || ')' FROM public.v_beneficiaries
-   WHERE id=${filters.beneficiaryId ?? null} AND (${iesId}::text IS NULL OR ies_id=${iesId}) LIMIT 1) AS beneficiary`);
+   WHERE id=${filters.beneficiaryId ?? null} AND (${iesId}::text IS NULL OR ies_id=${iesId}) LIMIT 1) AS beneficiary,
+ ARRAY(SELECT i.name FROM public.bdv_ies_missing_from_views() AS missing(id)
+   JOIN public.ies i ON i.id=missing.id
+   WHERE ${iesId}::text IS NULL OR i.id=${iesId} ORDER BY i.name) AS "missingIes"`);
     return (
-      names ?? { period: null, ies: null, program: null, beneficiary: null }
+      names ?? {
+        period: null,
+        ies: null,
+        program: null,
+        beneficiary: null,
+        missingIes: [],
+      }
     );
   }
 

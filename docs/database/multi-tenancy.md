@@ -18,4 +18,17 @@ npm run db:migrate           # primero, el esquema public
 npm run db:migrate:tenants   # después, cada IES
 ```
 
-Antes de migrar un esquema elimina las vistas `public.v_*` que leen sus tablas, y las reconstruye al final. En Docker, el servicio `tenant-migrator` crea los esquemas de las IES nuevas.
+Mientras un esquema migra, su IES sale de las vistas `public.v_*`; las demás siguen. Si la migración falla, queda fuera hasta que se repare (ver [Universidad apartada](#universidad-apartada)). En Docker, el servicio `tenant-migrator` crea los esquemas de las IES nuevas.
+
+### Universidad apartada
+
+Una IES está apartada cuando sus tablas existen y las vistas consolidadas no las leen: está migrando, su migración falló o falta una vista. Lo calcula `public.bdv_ies_missing_from_views()`.
+
+| Dónde                               | Qué ocurre                                                                                     |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Listados, panel y demás `GET`       | Cabecera `X-Incomplete-Ies` con los ids, separados por comas; el operador solo ve el de su IES |
+| Reportes                            | El encabezado del Excel dice «DATOS INCOMPLETOS, faltan: …»                                    |
+| Cierre del periodo                  | `409` para esa IES, y para el cierre general si esa IES aún no lo cerró                        |
+| Cambiar el calendario de un periodo | `409`: no se sabe qué ventanas de autorreporte ya tienen respuestas                            |
+
+La cabecera se calcula como mucho cada 5 s, así que puede tardar ese tiempo en aparecer o desaparecer.

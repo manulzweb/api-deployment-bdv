@@ -68,8 +68,9 @@ Dos pares de migraciones comparten marca de tiempo (`20261221190000` en `public`
 
 Diagrama: [migraciones](../architecture/diagrams/tecnico/tenants-y-datos.md#migraciones).
 
-- Intenta todos los esquemas antes de fallar. Sin pendientes, no borra vistas pero sí las reconstruye.
-- Entre el DROP y la reconstrucción no hay vistas (F-DB-004). Si un esquema queda con un número de columnas distinto al de los demás, el `UNION ALL` no se puede crear (F-DB-005, potencial).
+- Intenta todos los esquemas antes de fallar. Sin pendientes y con las vistas completas, no cambia nada.
+- Una IES con pendientes se marca en `ies.schema_unavailable_since` y sale de las vistas mientras migra; las demás no se enteran. Si falla, queda fuera y el script escribe `Left out of the views: …`. Vuelve sola en la primera pasada en la que ya no tenga pendientes.
+- Las vistas se cambian en una sola transacción, con `lock_timeout` de 3 s. Si una consulta larga las ocupa, el script desiste con `lock timeout` y el vigilante lo repite en la siguiente pasada. En un despliegue, el paso `migrate` falla y hay que volver a lanzarlo.
 - Una migración interrumpida queda marcada como fallida (P3009) y requiere intervención manual.
 - [`watch-tenants.ts`](../../app/scripts/watch-tenants.ts) repite el job cada `TENANT_WATCH_INTERVAL_SECONDS` (10 s) en el servicio `tenant-migrator` de compose.
 - La etapa `migrate` del [`Dockerfile`](../../app/Dockerfile#L23) ejecuta `migrate deploy` y luego el job. En compose de desarrollo, el contenedor `api` también migra al arrancar.
