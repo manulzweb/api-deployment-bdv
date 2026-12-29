@@ -10,6 +10,7 @@ const EMPTY: DashboardRows = {
   dimensions: [],
   plans: [],
   byInstitution: [],
+  byProgram: [],
 };
 
 describe('toDashboardAnalytics', () => {
@@ -28,6 +29,7 @@ describe('toDashboardAnalytics', () => {
     });
     expect(analytics.risk.withoutData).toBe(0);
     expect(analytics.plans.total).toBe(0);
+    expect(analytics.byProgram).toEqual([]);
   });
 
   it('counts the students never assessed as without data', () => {
@@ -57,7 +59,7 @@ describe('toDashboardAnalytics', () => {
   });
 
   it('rounds the completion to one decimal and splits the pending records', () => {
-    const { tracking, plans, byInstitution } = toDashboardAnalytics({
+    const { tracking, plans, byInstitution, byProgram } = toDashboardAnalytics({
       ...EMPTY,
       tracking: [{ total: 3n, closed: 1n, normalized: 81.5, attendance: 90 }],
       academic: [{ key: 'AT_RISK', count: 2n }],
@@ -74,6 +76,15 @@ describe('toDashboardAnalytics', () => {
           pendingTracking: 2n,
         },
       ],
+      byProgram: [
+        {
+          programId: 'program-1',
+          name: 'Systems Engineering',
+          beneficiaries: 5n,
+          riskByLevel: { HIGH: 1, LOW: 4 },
+          pendingTracking: 2n,
+        },
+      ],
     });
 
     expect(tracking).toMatchObject({
@@ -86,5 +97,13 @@ describe('toDashboardAnalytics', () => {
     });
     expect(plans).toEqual({ total: 3, inProgress: 0, pendingReview: 2 });
     expect(byInstitution[0]).toMatchObject({ highRisk: 0, pendingTracking: 2 });
+    expect(byProgram[0]).toEqual({
+      programId: 'program-1',
+      name: 'Systems Engineering',
+      beneficiaries: 5,
+      highRisk: 1,
+      riskByLevel: { HIGH: 1, LOW: 4 },
+      pendingTracking: 2,
+    });
   });
 });
