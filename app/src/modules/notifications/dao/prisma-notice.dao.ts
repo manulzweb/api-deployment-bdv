@@ -46,6 +46,14 @@ export class PrismaNoticeDao extends NoticeDao {
     return count > 0;
   }
 
+  async releaseAlert(iesId: string, alertId: string) {
+    const client = await this.tenants.forIes(iesId);
+    await client.alert.updateMany({
+      where: { id: alertId },
+      data: { notifiedAt: null },
+    });
+  }
+
   alertRecipients(iesId: string) {
     return this.prisma.user.findMany({
       where: {

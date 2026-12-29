@@ -150,3 +150,49 @@ describe('MailService link emails', () => {
     expect(message.html).toContain(`href="${resetUrl}"`);
   });
 });
+
+describe('MailService retries', () => {
+  const send = (mail: MailService) =>
+    mail.sendReportReadyEmail('op@example.com', 'Op', 'https://example.com/r');
+
+  it('tries again when the server fails for a moment', async () => {
+    vi.useFakeTimers();
+    const sendMail = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Connection timeout'))
+      .mockResolvedValue(undefined);
+
+    const sent = send(new MailService({ sendMail } as never));
+    await vi.runAllTimersAsync();
+
+    await expect(sent).resolves.toBeUndefined();
+    expect(sendMail).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
+
+  it('gives up after three attempts', async () => {
+    vi.useFakeTimers();
+    const sendMail = vi.fn().mockRejectedValue(new Error('down'));
+
+    const failed = expect(
+      send(new MailService({ sendMail } as never)),
+    ).rejects.toThrow('down');
+    await vi.runAllTimersAsync();
+
+    await failed;
+    expect(sendMail).toHaveBeenCalledTimes(3);
+    vi.useRealTimers();
+  });
+
+  it('does not repeat a message the server rejected', async () => {
+    const rejected = Object.assign(new Error('No such user'), {
+      responseCode: 550,
+    });
+    const sendMail = vi.fn().mockRejectedValue(rejected);
+
+    await expect(send(new MailService({ sendMail } as never))).rejects.toThrow(
+      'No such user',
+    );
+    expect(sendMail).toHaveBeenCalledTimes(1);
+  });
+});

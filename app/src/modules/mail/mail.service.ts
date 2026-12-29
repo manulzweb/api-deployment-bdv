@@ -52,6 +52,18 @@ export interface SelfReportReminderEmail {
   endDate: Date;
 }
 
+const MAIL_ATTEMPTS = 3;
+/** Wait before the second attempt; the third one waits four times as long. */
+const MAIL_RETRY_MS = 1_000;
+
+function isRejection(error: unknown): boolean {
+  const code =
+    typeof error === 'object' && error !== null && 'responseCode' in error
+      ? error.responseCode
+      : undefined;
+  return typeof code === 'number' && code >= 500;
+}
+
 @Injectable()
 export class MailService {
   constructor(private readonly mailerService: MailerService) {}
@@ -119,7 +131,7 @@ export class MailService {
         ? `<ul>${formattedWindows.map(({ label, start, end }) => `<li><strong>${escapeHtml(label)}</strong>: ${start} to ${end}</li>`).join('')}</ul>`
         : '<p>No grade cutoff windows are configured.</p>';
 
-    await this.mailerService.sendMail({
+    await this.send({
       to: email,
       subject: `Grade deadlines for academic period ${periodCode}`,
       text: [
@@ -175,13 +187,32 @@ export class MailService {
     });
   }
 
+  /**
+   * A mail server that fails for a moment does not lose the email. A rejection
+   * (SMTP 5xx) would repeat, so it is not tried again.
+   */
+  private async send(
+    message: Parameters<MailerService['sendMail']>[0],
+  ): Promise<void> {
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        await this.mailerService.sendMail(message);
+        return;
+      } catch (error) {
+        if (attempt >= MAIL_ATTEMPTS || isRejection(error)) throw error;
+        const wait = MAIL_RETRY_MS * 4 ** (attempt - 1);
+        await new Promise((resolve) => setTimeout(resolve, wait));
+      }
+    }
+  }
+
   /** Plain notice: a greeting and a few paragraphs, without links. */
   private async sendNoticeEmail(
     email: string,
     name: string,
     { subject, lines }: { subject: string; lines: string[] },
   ): Promise<void> {
-    await this.mailerService.sendMail({
+    await this.send({
       to: email,
       subject,
       text: [`Hello, ${name}.`, '', ...lines].join('\n'),
@@ -200,7 +231,7 @@ export class MailService {
     name: string,
     link: string,
   ): Promise<void> {
-    await this.mailerService.sendMail({
+    await this.send({
       to: email,
       subject: 'Beca de tu Vida · Report ready',
       text: [
@@ -224,7 +255,7 @@ export class MailService {
     name: string,
     link: string,
   ): Promise<void> {
-    await this.mailerService.sendMail({
+    await this.send({
       to: email,
       subject: 'Beca de tu Vida · Report failed',
       text: [
@@ -254,7 +285,7 @@ export class MailService {
     // (%3A -> %253A) breaks the link. Only HTML-escape it for the markup.
     const safeUrl = escapeHtml(url);
 
-    await this.mailerService.sendMail({
+    await this.send({
       to: email,
       subject: content.subject,
       text: [
