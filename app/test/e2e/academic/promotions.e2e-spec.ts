@@ -83,6 +83,11 @@ import {
   FakeSelfReportQuestionDao,
 } from '../../fakes/self-report-fakes.js';
 import { InMemoryStudentAccountDao } from '../../fakes/student-account-fakes.js';
+import {
+  BEFORE_2027_PERIODS,
+  startClockAt,
+  stopClock,
+} from '../../helpers/program-clock.js';
 import { TestApi, type ApiSession } from '../../helpers/test-api.js';
 
 const transactions = new FakeTenantTransactionRunner();
@@ -130,6 +135,7 @@ describe('Promotions (e2e)', () => {
   let benOtherIesId: string;
 
   beforeAll(async () => {
+    startClockAt(BEFORE_2027_PERIODS);
     api = await TestApi.start(
       [
         ConfigModule.forRoot({ isGlobal: true }),
@@ -565,6 +571,7 @@ describe('Promotions (e2e)', () => {
   });
 
   afterAll(async () => {
+    stopClock();
     await api.close();
   });
 

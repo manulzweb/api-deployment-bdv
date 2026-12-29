@@ -1,6 +1,11 @@
 import { Role } from '../../../src/common/enums/index.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AcademicPeriodsModule } from '../../../src/modules/academic-periods/academic-periods.module.js';
+import {
+  BEFORE_2027_PERIODS,
+  startClockAt,
+  stopClock,
+} from '../../helpers/program-clock.js';
 import { TestApi, type ApiSession } from '../../helpers/test-api.js';
 
 describe('Academic periods (e2e)', () => {
@@ -27,11 +32,15 @@ describe('Academic periods (e2e)', () => {
   };
 
   beforeAll(async () => {
+    startClockAt(BEFORE_2027_PERIODS);
     api = await TestApi.start([AcademicPeriodsModule]);
     admin = await api.signInAs(Role.ADMIN);
   });
 
-  afterAll(() => api?.close());
+  afterAll(async () => {
+    stopClock();
+    await api?.close();
+  });
 
   it('rejects requests without a token', async () => {
     const failure = await api.anonymous().get('/academic-periods').expect(401);

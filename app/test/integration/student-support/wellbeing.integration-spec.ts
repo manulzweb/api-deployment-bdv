@@ -50,6 +50,11 @@ import { WellbeingModule } from '../../../src/modules/wellbeing/wellbeing.module
 import { WellbeingService } from '../../../src/modules/wellbeing/wellbeing.service.js';
 import { WELLBEING_INDICATOR_CHANGED_EVENT } from '../../../src/modules/wellbeing/wellbeing.types.js';
 import { adminUser, operatorOf } from '../../helpers/users.js';
+import {
+  BEFORE_2027_PERIODS,
+  startClockAt,
+  stopClock,
+} from '../../helpers/program-clock.js';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
 const PRISMA_CLI = createRequire(import.meta.url).resolve(
@@ -274,6 +279,7 @@ describe('Wellbeing indicators on Postgres (integration)', () => {
   }
 
   beforeAll(async () => {
+    startClockAt(BEFORE_2027_PERIODS);
     const password = randomBytes(16).toString('hex');
     container = await new GenericContainer('postgres:16-alpine')
       .withEnvironment({ POSTGRES_PASSWORD: password })
@@ -397,6 +403,7 @@ describe('Wellbeing indicators on Postgres (integration)', () => {
   }, SETUP_TIMEOUT);
 
   afterAll(async () => {
+    stopClock();
     await app?.close();
     await db?.end();
     await container?.stop();
@@ -1069,6 +1076,7 @@ describe('Wellbeing indicators on Postgres (integration)', () => {
       expect(rows).toEqual([{ cycle: 1 }, { cycle: 2 }]);
     } finally {
       vi.useRealTimers();
+      startClockAt(BEFORE_2027_PERIODS);
     }
   });
 });

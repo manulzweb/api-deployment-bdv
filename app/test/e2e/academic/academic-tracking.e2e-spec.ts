@@ -44,6 +44,11 @@ import {
   FakeTenantTransactionRunner,
   RecordingAuditLogger,
 } from '../../fakes/recording-ports.js';
+import {
+  BEFORE_2027_PERIODS,
+  startClockAt,
+  stopClock,
+} from '../../helpers/program-clock.js';
 import { TestApi, type ApiSession } from '../../helpers/test-api.js';
 
 const transactions = new FakeTenantTransactionRunner();
@@ -79,6 +84,7 @@ describe('Academic tracking (e2e)', () => {
   const studentBId = 'ben-e2e-b';
 
   beforeAll(async () => {
+    startClockAt(BEFORE_2027_PERIODS);
     api = await TestApi.start(
       [
         ConfigModule.forRoot({ isGlobal: true }),
@@ -258,7 +264,10 @@ describe('Academic tracking (e2e)', () => {
     });
   });
 
-  afterAll(() => api?.close());
+  afterAll(async () => {
+    stopClock();
+    await api?.close();
+  });
 
   it('requires authentication and enforces permissions and IES scope isolation', async () => {
     const failure = await api.anonymous().get('/tracking-records').expect(401);

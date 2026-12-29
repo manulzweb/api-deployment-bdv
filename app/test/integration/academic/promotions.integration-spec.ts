@@ -66,6 +66,11 @@ import { RiskOverviewService } from '../../../src/modules/risk/services/risk-ove
 import { RiskService } from '../../../src/modules/risk/services/risk.service.js';
 import { PromotionRiskEvaluator } from '../../../src/common/ports/promotion-risk-evaluator.js';
 import { adminUser, operatorOf } from '../../helpers/users.js';
+import {
+  BEFORE_2027_PERIODS,
+  startClockAt,
+  stopClock,
+} from '../../helpers/program-clock.js';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
 const PRISMA_CLI = createRequire(import.meta.url).resolve(
@@ -113,6 +118,7 @@ describe('Promotions on Postgres (integration)', () => {
   }
 
   beforeAll(async () => {
+    startClockAt(BEFORE_2027_PERIODS);
     const password = randomBytes(16).toString('hex');
     container = await new GenericContainer('postgres:16-alpine')
       .withEnvironment({ POSTGRES_PASSWORD: password })
@@ -226,6 +232,7 @@ describe('Promotions on Postgres (integration)', () => {
   }, SETUP_TIMEOUT);
 
   afterAll(async () => {
+    stopClock();
     await app?.close();
     await db?.end();
     await container?.stop();
