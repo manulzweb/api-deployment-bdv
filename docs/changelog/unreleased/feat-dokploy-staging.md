@@ -1,0 +1,1 @@
+- Nuevo `deploy/compose/docker-compose.dokploy-staging.yml` para desplegar un entorno de staging en Dokploy.

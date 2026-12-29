@@ -12,6 +12,17 @@ Los Compose están en `compose/` y los scripts en `scripts/`. Antes de actualiza
 
 Los volúmenes no cambian: el proyecto sigue siendo `bdv-prod`.
 
+## Staging en Dokploy
+
+`compose/docker-compose.dokploy-staging.yml` es solo para pruebas previas, no para producción.
+
+- **Compose Path:** `./deploy/compose/docker-compose.dokploy-staging.yml`.
+- **Dominio:** servicio `api`, puerto `3000`, con HTTPS.
+- **Base de datos:** un PostgreSQL propio de staging, nunca el de producción.
+- **Variables:** las de `.env.example`, escritas en Dokploy, con las claves generadas a mano (`openssl rand -hex 32`). No hacen falta `COMPOSE_FILE` ni `API_PORT`.
+- **Primer administrador:** en la terminal del contenedor `api`, `node dist/create-admin.js --email <correo> --name "<nombre>"`.
+- Los scripts de `scripts/` son para producción y no aplican aquí.
+
 ## Qué se necesita
 
 - Un servidor Linux con Docker Engine y Compose v2. Los límites de los contenedores suman unos 3,7 GB de memoria; se recomiendan 6 GB, 2 CPU y disco para la base, los archivos y las copias.
