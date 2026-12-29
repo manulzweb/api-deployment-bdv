@@ -1,0 +1,1 @@
+- El despliegue carga, si faltan, cinco modelos de calificación en borrador y el formulario de autorreporte, cuyos puntajes están pendientes de aprobación (`docs/database/base-data.md`).

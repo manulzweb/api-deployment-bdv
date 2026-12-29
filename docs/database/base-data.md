@@ -7,6 +7,12 @@ Cada despliegue carga estas universidades y sus programas si todavía no existen
 - No se cargan periodos, usuarios, estudiantes ni planes de condonación.
 - Fuente de la lista de universidades: [convocatoria 2027](https://www.sedbaq.com.co/educacionsuperior/index.php/enterate/convocatorias/abierta-la-convocatoria-2027-de-la-beca-de-tu-vida-para-jovenes-de-barranquilla).
 
+## Modelos de calificación y autorreporte
+
+- Se cargan en borrador los modelos M1 a M4 y el de promedio (sección 4.3 del diseño funcional): escala 0 a 5, nota mínima 3,0 y un decimal. Un administrador los revisa, publica y asigna.
+- El formulario de autorreporte se carga publicado, con las 26 preguntas del banco, solo si no hay ninguno.
+- **Los puntajes y los umbrales de tendencia del formulario están pendientes de aprobación** (`app/prisma/seeds/form.sql`). Para cambiarlos, publica una versión nueva desde Configuración.
+
 ## Fuentes por universidad
 
 ### Universidad del Norte
