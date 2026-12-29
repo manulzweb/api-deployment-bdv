@@ -1,3 +1,4 @@
+import { IesDataUnavailableException } from '../../../common/exceptions/ies-data-unavailable.exception.js';
 import { Injectable } from '@nestjs/common';
 import type { PageRows } from '../../../common/dto/page.js';
 import type { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
@@ -31,9 +32,18 @@ export class PrismaGradingModelAssignmentDao extends GradingModelAssignmentDao {
     const db = transactionClient(this.prisma, tx);
     const ies = await db.ies.findUniqueOrThrow({
       where: { id: iesId },
-      select: { schemaName: true },
+      select: {
+        schemaName: true,
+        schemaProvisionedAt: true,
+        schemaUnavailableSince: true,
+      },
     });
     if (!ies.schemaName) return [];
+    if (ies.schemaUnavailableSince) {
+      // Never provisioned: it has no sheets to realign yet.
+      if (!ies.schemaProvisionedAt) return [];
+      throw new IesDataUnavailableException([iesId]);
+    }
     if (!/^ies_[a-z0-9_]{2,40}$/.test(ies.schemaName))
       throw new Error('Invalid tenant schema');
     const schema = Prisma.raw('"' + ies.schemaName + '"');

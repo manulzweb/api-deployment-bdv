@@ -38,11 +38,13 @@ export class ConsolidatedReadInterceptor implements NestInterceptor {
     context: ExecutionContext,
     next: CallHandler,
   ): Promise<Observable<unknown>> {
-    const kind = this.reflector.get<ConsolidatedReadKind | undefined>(
-      CONSOLIDATED_READ,
-      context.getHandler(),
-    );
     const request = context.switchToHttp().getRequest<ConsolidatedRequest>();
+    // A write may find its record through the views: a miss is as doubtful.
+    const kind =
+      this.reflector.get<ConsolidatedReadKind | undefined>(
+        CONSOLIDATED_READ,
+        context.getHandler(),
+      ) ?? (request.method === 'GET' ? undefined : 'record');
     const { user } = request;
     if (!kind || !user) return next.handle();
     const target = targetIes(request, user);
@@ -91,5 +93,6 @@ function targetIes(
   if (scope.type !== 'GLOBAL') return scope.iesId ?? undefined;
   const body = request.body as { iesId?: unknown } | undefined;
   const asked = request.query?.iesId ?? body?.iesId;
-  return typeof asked === 'string' && asked ? asked : undefined;
+  // Trimmed as the schemas do, or 'ies-c ' would pass as another IES.
+  return typeof asked === 'string' ? asked.trim() || undefined : undefined;
 }

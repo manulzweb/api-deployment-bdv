@@ -15,6 +15,7 @@ import type { MailService } from '../../mail/mail.service.js';
 import {
   ReportExportRunner,
   ReportTooLargeError,
+  ReportDataUnavailableError,
 } from './report-export-runner.service.js';
 import { ReportExportWorker } from './report-export-worker.service.js';
 
@@ -151,6 +152,18 @@ describe('ReportExportWorker', () => {
     await expect(failure).rejects.not.toBeInstanceOf(PermanentJobError);
     expect(exports.released).toEqual([created.id]);
     expect(exports.rows.get(created.id)?.status).toBe('PENDING');
+  });
+
+  it('keeps waiting while an IES of the report is unavailable', async () => {
+    data.readRows = () =>
+      Promise.reject(new ReportDataUnavailableError(['Norte']));
+    const created = await queue();
+
+    await expect(worker.generate(created.id)).resolves.toBeUndefined();
+
+    expect(exports.released).toEqual([created.id]);
+    expect(exports.rows.get(created.id)?.status).toBe('PENDING');
+    expect(sendReportFailedEmail).not.toHaveBeenCalled();
   });
 
   it('does nothing with an export that another worker took', async () => {

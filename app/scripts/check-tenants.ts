@@ -10,6 +10,12 @@ if (!databaseUrl) {
 const db = new pg.Client({ connectionString: databaseUrl });
 await db.connect();
 try {
+  // A mark seen while a migrator runs may be its work in progress: wait for it.
+  // Asking again instead of blocking, as migrate-tenants.ts does.
+  const turn = 'SELECT pg_try_advisory_lock(hashtext($1)) AS taken';
+  while (!(await db.query(turn, ['bdv:migrate-tenants'])).rows[0].taken) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
   // Marked by migrate-tenants.ts; `operational` had data before the failure.
   const { rows } = await db.query<{ id: string; operational: boolean }>(
     `SELECT id, schema_provisioned_at IS NOT NULL AS operational

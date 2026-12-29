@@ -21,7 +21,7 @@ export class ReportAccessChangedError extends Error {
 }
 
 /** An IES of the report is being migrated, or its migration failed. */
-class ReportDataUnavailableError extends Error {
+export class ReportDataUnavailableError extends Error {
   constructor(iesNames: string[]) {
     super(`IES_DATA_UNAVAILABLE: ${iesNames.join(', ')}`);
   }

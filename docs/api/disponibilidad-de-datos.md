@@ -30,6 +30,7 @@ Cuando la actualización de una universidad que ya funcionaba está pendiente o 
 | Un registro por su id que no se encuentra         | `503`: podría ser de C             |
 | Escrituras sobre datos de C                       | `503`                              |
 | Solicitar un reporte que incluya a C              | `503`                              |
+| Un reporte ya solicitado que incluye a C          | Queda pendiente hasta que C vuelva |
 
 Una universidad **nueva** que todavía se aprovisiona no produce este error.
 

@@ -19,6 +19,7 @@ import type { ReportExportLease, ReportRequester } from '../reports.types.js';
 import { reportJob } from '../rules/report-job.js';
 import {
   ReportAccessChangedError,
+  ReportDataUnavailableError,
   ReportExportRunner,
   ReportLeaseLostError,
   ReportTooLargeError,
@@ -115,6 +116,12 @@ export class ReportExportWorker {
     // Another worker holds the export now: it finishes or fails it.
     if (error instanceof ReportLeaseLostError) {
       this.logger.warn(`Report ${lease.id} lease lost`);
+      return;
+    }
+    // It waits for the IES to be back, however long that takes.
+    if (error instanceof ReportDataUnavailableError) {
+      await this.exports.release(lease);
+      this.logger.warn(`Report ${lease.id} deferred: ${error.message}`);
       return;
     }
     const lostAccess = error instanceof ReportAccessChangedError;

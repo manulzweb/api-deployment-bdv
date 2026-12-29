@@ -23,6 +23,7 @@ async function run(options: {
   scope?: AccessScope;
   query?: Record<string, string>;
   handler?: CallHandler;
+  method?: string;
 }) {
   const { kind = 'list', scope = GLOBAL, query = {} } = options;
   let call = 0;
@@ -36,7 +37,11 @@ async function run(options: {
   const context = {
     getHandler: () => run,
     switchToHttp: () => ({
-      getRequest: () => ({ user: { scope }, query }),
+      getRequest: () => ({
+        user: { scope },
+        query,
+        method: options.method ?? 'GET',
+      }),
     }),
   } as unknown as ExecutionContext;
   const result = await interceptor.intercept(
@@ -91,6 +96,23 @@ describe('ConsolidatedReadInterceptor', () => {
     await expect(
       run({ states: [[]], kind: 'record', handler: notFound }),
     ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('doubts a write that cannot find its record', async () => {
+    await expect(
+      run({
+        states: [['ies-b']],
+        kind: null,
+        method: 'POST',
+        handler: notFound,
+      }),
+    ).rejects.toMatchObject(unavailable);
+  });
+
+  it('compares the filter as the schemas read it', async () => {
+    await expect(
+      run({ states: [['ies-b']], query: { iesId: 'ies-b ' } }),
+    ).rejects.toMatchObject(unavailable);
   });
 
   it('ignores handlers that do not read consolidated data', async () => {

@@ -24,13 +24,13 @@ Mientras un esquema migra, su IES sale de las vistas `public.v_*`; las demás si
 
 Una IES está apartada cuando sus tablas existen y las vistas consolidadas no las leen: está migrando, su migración falló o falta una vista. La API la trata como **no disponible** si además ya había funcionado (`schema_provisioned_at`): una IES nueva que aún se aprovisiona no tiene datos y no bloquea nada.
 
-| Dónde                                                 | Qué ocurre                                       |
-| ----------------------------------------------------- | ------------------------------------------------ |
-| Listados, totales y panel que incluyan a la IES       | `503` con `IES_DATA_UNAVAILABLE`                 |
-| Las mismas consultas filtradas por otra IES           | Funcionan                                        |
-| Lecturas y escrituras de los datos de la IES apartada | `503` con `IES_DATA_UNAVAILABLE`                 |
-| Reportes que la incluyan                              | No se generan; se reintentan y, si sigue, fallan |
-| Cierre del periodo                                    | `409` para esa IES, y para el cierre general     |
-| Cambiar el calendario o la política de riesgo         | `409`                                            |
+| Dónde                                                 | Qué ocurre                                   |
+| ----------------------------------------------------- | -------------------------------------------- |
+| Listados, totales y panel que incluyan a la IES       | `503` con `IES_DATA_UNAVAILABLE`             |
+| Las mismas consultas filtradas por otra IES           | Funcionan                                    |
+| Lecturas y escrituras de los datos de la IES apartada | `503` con `IES_DATA_UNAVAILABLE`             |
+| Reportes que la incluyan                              | Quedan pendientes hasta que vuelva           |
+| Cierre del periodo                                    | `409` para esa IES, y para el cierre general |
+| Cambiar el calendario o la política de riesgo         | `409`                                        |
 
 El detalle para el frontend está en [`docs/api/disponibilidad-de-datos.md`](../api/disponibilidad-de-datos.md).

@@ -128,7 +128,7 @@ async function migrateTenants(db: pg.Pool): Promise<void> {
   const pending = known.filter((schema) => states.get(schema)?.pending);
   // Neither this image nor its API can work with these.
   const stuck = ahead.filter((schema) => states.get(schema)?.pending);
-  await setAside(db, pending);
+  await setAside(db, [...pending, ...stuck]);
   const migrationError = errorOf(() => migrateEvery(pending, states));
   await bringBackMigrated(db, known, migrationError);
   if (migrationError !== undefined || stuck.length > 0) {

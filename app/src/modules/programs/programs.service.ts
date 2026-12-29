@@ -155,6 +155,8 @@ export class ProgramsService {
         id,
       );
 
+      // Before writing: answering 503 after the commit would look like a failure.
+      await this.beneficiaries.countByProgram([current.iesId]);
       const result = await this.programs.update(id, changes, tx);
       await this.record(
         { action: 'UPDATE', current, updated: result },
@@ -183,6 +185,7 @@ export class ProgramsService {
         );
       }
 
+      await this.beneficiaries.countByProgram([current.iesId]);
       const result = await this.programs.update(id, { active }, tx);
       await this.record(
         { action: 'STATUS_CHANGE', current, updated: result },

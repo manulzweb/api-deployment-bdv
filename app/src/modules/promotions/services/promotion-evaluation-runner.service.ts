@@ -1,3 +1,4 @@
+import { IesDataUnavailableException } from '../../../common/exceptions/ies-data-unavailable.exception.js';
 import { Injectable } from '@nestjs/common';
 import { AuditLogger } from '../../../common/ports/audit-logger.js';
 import type { Transaction } from '../../../common/ports/transaction-runner.js';
@@ -67,36 +68,46 @@ export class PromotionEvaluationRunner {
     const rulesByVersion: RulesByVersion = new Map();
     const evaluatedIds: string[] = [];
     let skippedExecutedCount = 0;
+    let unavailable: IesDataUnavailableException | undefined;
 
     for (const iesId of run.iesIds) {
-      const candidates = await this.evaluationDao.findEvaluationCandidatesInIes(
-        iesId,
-        run.period.id,
-        run.beneficiaryIds,
-      );
-      if (candidates.length === 0) continue;
+      // One IES being migrated must not stop the evaluation of the others.
+      try {
+        const candidates =
+          await this.evaluationDao.findEvaluationCandidatesInIes(
+            iesId,
+            run.period.id,
+            run.beneficiaryIds,
+          );
+        if (candidates.length === 0) continue;
 
-      const submittedSelfReports =
-        await this.selfReports.findSubmittedBeneficiaryIdsForPeriod(
+        const submittedSelfReports =
+          await this.selfReports.findSubmittedBeneficiaryIdsForPeriod(
+            iesId,
+            run.period.id,
+          );
+        await this.loadRules(candidates, rulesByVersion);
+
+        const pending = candidates.filter((item) => !item.promotionResult);
+        skippedExecutedCount += candidates.length - pending.length;
+        const saved = await this.evaluateInIes(pending, {
           iesId,
-          run.period.id,
-        );
-      await this.loadRules(candidates, rulesByVersion);
-
-      const pending = candidates.filter((item) => !item.promotionResult);
-      skippedExecutedCount += candidates.length - pending.length;
-      const saved = await this.evaluateInIes(pending, {
-        iesId,
-        periodId: run.period.id,
-        userId: run.userId,
-        globalRules,
-        rulesByVersion,
-        submittedSelfReports,
-      });
-      // Promoted by someone else while this run was waiting.
-      skippedExecutedCount += pending.length - saved.length;
-      evaluatedIds.push(...saved);
+          periodId: run.period.id,
+          userId: run.userId,
+          globalRules,
+          rulesByVersion,
+          submittedSelfReports,
+        });
+        // Promoted by someone else while this run was waiting.
+        skippedExecutedCount += pending.length - saved.length;
+        evaluatedIds.push(...saved);
+      } catch (error) {
+        if (!(error instanceof IesDataUnavailableException)) throw error;
+        unavailable = error;
+      }
     }
+    // Reported at the end: the answer would not cover every IES asked for.
+    if (unavailable) throw unavailable;
 
     const evaluations = await this.findEvaluated(
       run,
