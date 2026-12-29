@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { BaseEntity } from '../entities/base.entity.js';
+import type { BaseEntity } from '../../src/common/entities/base.entity.js';
 
 type NewRecord<T extends BaseEntity> = Omit<T, keyof BaseEntity>;
 

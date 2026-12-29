@@ -38,7 +38,7 @@ Conciliada con el código el 22/12/2026. La implementación usa una cola en Post
 - [x] RPT-T031: `test/report-exports.e2e-spec.ts`: 401, 403, 400, 201, 409, alcance de la IES, 404 ajeno, descarga y auditoría.
 - [~] RPT-T032: `test/reports.integration-spec.ts` (PostgreSQL con Testcontainers, incluye `REPORT_DOWNLOAD`) escrita; no ejecutada el 22/12/2026 por falta de Docker. Sin Redis: no se usa; el archivo se escribe en una carpeta temporal.
 - [ ] RPT-T033: OpenAPI regenerado y `openapi:lint`.
-- [ ] RPT-T034: Changelog, `requirements/README.md` e `implementation-plan.md` actualizados.
+- [ ] RPT-T034: Changelog y `requirements/README.md` actualizados.
 - [ ] RPT-T035: Contrato final comunicado al frontend (Leonardo).
 
 ## Fuera del MVP

@@ -25,7 +25,7 @@ El contrato es [`openapi.json`](api/openapi.json), generado desde el código. En
 ## Infraestructura y desarrollo
 
 - [Infraestructura](operations/README.md): [entornos](operations/environments.md), [despliegue](operations/deployment.md), [CI/CD](operations/ci-cd.md) y [observabilidad](operations/observability.md).
-- [Puesta en marcha](development/setup.md), [convenciones](development/conventions.md) y [cómo contribuir](development/contributing.md).
+- [Puesta en marcha](development/setup.md), [convenciones](development/conventions.md) y [cómo contribuir](../CONTRIBUTING.md).
 - [Pruebas](testing/README.md): [estrategia](testing/strategy.md), [casos](testing/test-cases.md) y [huecos](testing/coverage-gaps.md).
 - Guías técnicas: [despliegue paso a paso](guides/despliegue-paso-a-paso.md), [demostración 2026](guides/demo-2026.md), [demostración de la plataforma](guides/demo-beca-de-tu-vida.md), [almacenamiento de archivos](guides/almacenamiento-archivos.md), [reglas de diseño de la base de datos](guides/reglas-diseno-base-de-datos.md) y [pruebas de seguridad de Redis](guides/pruebas-seguridad-redis.md).
 

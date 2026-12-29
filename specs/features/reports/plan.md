@@ -131,4 +131,4 @@ Además: el volumen `report_data` en `deploy/compose/docker-compose.dev.yml` y l
 7. Aviso por correo.
 8. Reportes adicionales confirmados (P-5).
 9. E2E e integración.
-10. OpenAPI, `deploy/compose/docker-compose.dev.yml`, `.env.example`, changelog, `requirements/README.md` e `implementation-plan.md`.
+10. OpenAPI, `deploy/compose/docker-compose.dev.yml`, `.env.example`, changelog y `requirements/README.md`.

@@ -1,12 +1,16 @@
 import { Injectable } from '@nestjs/common';
-import type { Page } from '../../../common/dto/page.js';
-import type { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
-import { Role, UserStatus } from '../../../common/enums/index.js';
-import { InMemoryStore } from '../../../common/utils/in-memory-store.js';
-import { toPage } from '../../../common/utils/to-page.js';
-import type { Transaction } from '../../../common/ports/transaction-runner.js';
-import type { User } from '../users.types.js';
-import { UsersDao, type NewUser, type UserFilter } from './users.dao.js';
+import type { Page } from '../../src/common/dto/page.js';
+import type { PaginationQueryDto } from '../../src/common/dto/pagination-query.dto.js';
+import { Role, UserStatus } from '../../src/common/enums/index.js';
+import { InMemoryStore } from './in-memory-store.js';
+import { toPage } from '../../src/common/utils/to-page.js';
+import type { Transaction } from '../../src/common/ports/transaction-runner.js';
+import type { User } from '../../src/modules/users/users.types.js';
+import {
+  UsersDao,
+  type NewUser,
+  type UserFilter,
+} from '../../src/modules/users/dao/users.dao.js';
 
 /** DAO for unit tests: no database and no better-auth. */
 @Injectable()

@@ -1,5 +1,5 @@
 import type { PaginationQueryDto } from '../../src/common/dto/pagination-query.dto.js';
-import { InMemoryStore } from '../../src/common/utils/in-memory-store.js';
+import { InMemoryStore } from './in-memory-store.js';
 import {
   ProgramDao,
   type NewProgram,

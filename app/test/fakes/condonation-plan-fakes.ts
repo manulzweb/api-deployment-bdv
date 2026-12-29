@@ -278,11 +278,6 @@ export class InMemoryActivityExecutionDao extends ActivityExecutionDao {
     return { ...execution };
   }
 
-  async findById(id: string): Promise<ActivityExecution | null> {
-    const row = this.store.executions.find((e) => e.id === id);
-    return row ? { ...row } : null;
-  }
-
   async sumHoursOfPlan(planId: string): Promise<number> {
     return this.store.completedHours(planId);
   }

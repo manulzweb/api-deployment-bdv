@@ -106,7 +106,6 @@ services:
     environment:
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:${APP_PORT:?}}
       TRUSTED_ORIGINS: ${TRUSTED_ORIGINS:-${FRONTEND_URL:?}}
-      CORS_ORIGINS: ${CORS_ORIGINS:-${FRONTEND_URL:?}}
       NODE_ENV: ${NODE_ENV:-development}
       REPORT_STORAGE_DIR: ${REPORT_STORAGE_DIR:-/app/report-files}
       PORT: ${APP_INTERNAL_PORT:?}

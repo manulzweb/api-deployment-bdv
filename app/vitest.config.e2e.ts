@@ -6,8 +6,7 @@ export default defineConfig({
   test: {
     globals: true,
     root: './',
-    // mock/ guarda la copia de referencia del módulo de auth: no se prueba.
-    exclude: [...configDefaults.exclude, 'mock/**', '.claude/**'],
+    exclude: [...configDefaults.exclude, '.claude/**'],
     include: ['**/*.e2e-spec.ts'],
     // AuthModule lee su configuración al importar AppModule. Postgres solo se
     // contacta cuando una ruta usa la BD.

@@ -8,7 +8,7 @@ import { IesStatus, Role, UserStatus } from '../../common/enums/index.js';
 import { AuditLogger } from '../../common/ports/audit-logger.js';
 import { IesService } from '../ies/ies.service.js';
 import { AccountInvitation } from './account-invitation.js';
-import { InMemoryUsersDao } from './dao/in-memory-users.dao.js';
+import { InMemoryUsersDao } from '../../../test/fakes/in-memory-users.js';
 import { UsersDao } from './dao/users.dao.js';
 import { UsersService } from './users.service.js';
 import type { User } from './users.types.js';

@@ -12,10 +12,6 @@ export abstract class ActivityExecutionDao {
     data: NewActivityExecution,
     tx: Transaction,
   ): Promise<ActivityExecution>;
-  abstract findById(
-    id: string,
-    tx: Transaction,
-  ): Promise<ActivityExecution | null>;
   /** Hours executed in every activity of the plan. */
   abstract sumHoursOfPlan(planId: string, tx: Transaction): Promise<number>;
 }

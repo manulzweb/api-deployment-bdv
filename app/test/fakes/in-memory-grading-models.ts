@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { PageRows } from '../../src/common/dto/page.js';
 import type { PaginationQueryDto } from '../../src/common/dto/pagination-query.dto.js';
-import { InMemoryStore } from '../../src/common/utils/in-memory-store.js';
+import { InMemoryStore } from './in-memory-store.js';
 import {
   ClosedPeriodDao,
   type ClosedPeriod,
