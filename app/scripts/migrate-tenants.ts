@@ -24,7 +24,7 @@
  */
 import { config } from 'dotenv';
 import { execFileSync } from 'node:child_process';
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import pg from 'pg';
 
@@ -37,6 +37,9 @@ const MIGRATIONS_DIR = 'prisma/tenant/migrations';
 const LOCK_TIMEOUT = '3s';
 const TURN_LOCK = 'bdv:migrate-tenants';
 const TURN_RETRY_MS = 500;
+/** A statement that writes rows, at the start of a line. */
+const CHANGES_DATA =
+  /^\s*(?:INSERT|UPDATE|DELETE|MERGE|TRUNCATE|WITH|COPY)\b/im;
 const prismaCli = createRequire(import.meta.url).resolve(
   'prisma/build/index.js',
 );
@@ -86,12 +89,13 @@ async function takeTurn(db: pg.Pool): Promise<pg.PoolClient> {
     turnLost = true;
     log('error', `Migration lock connection lost: ${error.message}`);
   });
-  for (;;) {
+  for (let attempt = 0; ; attempt += 1) {
     const { rows } = await client.query<{ taken: boolean }>(
       'SELECT pg_try_advisory_lock(hashtext($1)) AS taken',
       [TURN_LOCK],
     );
     if (rows[0]?.taken) return client;
+    if (attempt === 0) log('info', 'Waiting for another migrator to finish.');
     await new Promise((resolve) => setTimeout(resolve, TURN_RETRY_MS));
   }
 }
@@ -147,10 +151,25 @@ function migrateEvery(
   if (failures.length > 0) throw failures[0];
 }
 
+function changesData(migration: string): boolean {
+  const sql = readFileSync(
+    `${MIGRATIONS_DIR}/${migration}/migration.sql`,
+    'utf8',
+  );
+  return CHANGES_DATA.test(sql);
+}
+
 function migrateSchema(schema: string, interrupted: string[] = []): void {
   if (turnLost) throw new Error('The migration lock was lost; run again.');
   // The lock is ours, so nobody is running these migrations any more.
   for (const name of interrupted) {
+    // PostgreSQL may have committed it just before the cut. Running DDL again
+    // fails loudly; running a data change again would corrupt without a trace.
+    if (changesData(name)) {
+      throw new Error(
+        `The interrupted migration ${name} in ${schema} changes data: it needs a person.`,
+      );
+    }
     log(
       'warn',
       `Applying again the interrupted migration ${name} in ${schema}.`,

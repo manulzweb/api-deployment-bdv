@@ -521,8 +521,11 @@ describe('scripts/migrate-tenants.ts', () => {
     expect(await missingIes()).toEqual([]);
   });
 
-  it('provisions a new IES as soon as it is registered', async () => {
-    // The interval is far longer than the test: only the notice can wake it.
+  /** Runs the watcher like its container does and stops it afterwards. */
+  async function withWatcher(
+    intervalSeconds: number,
+    work: () => Promise<void>,
+  ): Promise<void> {
     const heartbeat = join(tmpdir(), 'bdv-tenant-migrator.ok');
     rmSync(heartbeat, { force: true });
     const watcher = spawn('node', [join(ROOT, 'scripts/watch-tenants.ts')], {
@@ -530,35 +533,121 @@ describe('scripts/migrate-tenants.ts', () => {
       env: {
         ...process.env,
         DATABASE_URL: databaseUrl,
-        TENANT_WATCH_INTERVAL_SECONDS: '3600',
+        TENANT_WATCH_INTERVAL_SECONDS: String(intervalSeconds),
         CHECKPOINT_DISABLE: '1',
       },
       stdio: 'ignore',
     });
     const exited = once(watcher, 'exit');
     try {
-      // The first pass is over: from here on only the notice starts another.
+      // The first pass is over: what happens next is up to the test.
       await expect
         .poll(() => existsSync(heartbeat), { timeout: 60_000, interval: 200 })
         .toBe(true);
-      await db.query(
-        `INSERT INTO public.ies (id, name, tax_id, schema_name, updated_at)
-         VALUES ('ies-notice', 'Notice', '900000006', 'ies_test_notice', now())`,
-      );
+      await work();
+    } finally {
+      watcher.kill();
+      await exited;
+    }
+  }
+
+  async function registerIes(id: string, taxId: string): Promise<void> {
+    await db.query(
+      `INSERT INTO public.ies (id, name, tax_id, schema_name, updated_at)
+       VALUES ($1::text, $1::text, $2, $3, now())`,
+      [id, taxId, `ies_${id.replaceAll('-', '_')}`],
+    );
+  }
+
+  const expectProvisioned = (iesId: string) =>
+    expect
+      .poll(() => provisioned(iesId), { timeout: 90_000, interval: 500 })
+      .toBe(true);
+
+  const listeners = () =>
+    count(
+      "SELECT count(*)::int AS n FROM pg_stat_activity WHERE query = 'LISTEN bdv_ies_schema'",
+      [],
+    );
+
+  it('provisions a new IES as soon as it is registered', async () => {
+    // The interval is far longer than the test: only the notice can wake it.
+    await withWatcher(3600, async () => {
+      await registerIes('ies-notice', '900000006');
       await expect(tenants.forIes('ies-notice')).rejects.toThrow(
         'has no schema yet',
       );
 
-      await expect
-        .poll(() => provisioned('ies-notice'), {
-          timeout: 90_000,
-          interval: 500,
-        })
-        .toBe(true);
+      await expectProvisioned('ies-notice');
       await expect(tenants.forIes('ies-notice')).resolves.toBeDefined();
+    });
+  });
+
+  it('listens again at once when its connection is lost', async () => {
+    await withWatcher(3600, async () => {
+      await db.query(
+        "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE query = 'LISTEN bdv_ies_schema'",
+      );
+      await expect.poll(listeners, { timeout: 30_000 }).toBe(1);
+
+      await registerIes('ies-relisten', '900000007');
+
+      await expectProvisioned('ies-relisten');
+    });
+  });
+
+  it('provisions a new IES even when the notice never arrives', async () => {
+    await db.query(
+      'ALTER TABLE public.ies DISABLE TRIGGER ies_schema_requested',
+    );
+    try {
+      await withWatcher(2, async () => {
+        await registerIes('ies-silent', '900000008');
+
+        await expectProvisioned('ies-silent');
+      });
     } finally {
-      watcher.kill();
-      await exited;
+      await db.query(
+        'ALTER TABLE public.ies ENABLE TRIGGER ies_schema_requested',
+      );
+    }
+  });
+
+  it('does not repeat by itself an interrupted migration that changes data', async () => {
+    const name = '20990101700000_fill_slogan';
+    addTenantMigration(name, `UPDATE "beneficiaries" SET "slogan" = 'x';`);
+    await db.query(
+      `INSERT INTO ies_test_north._prisma_migrations
+         (id, checksum, migration_name, applied_steps_count)
+       VALUES ('cut-data', 'x', $1, 0)`,
+      [name],
+    );
+    try {
+      expect(failureOutput(migrateTenants)).toContain('needs a person');
+    } finally {
+      await db.query(
+        "DELETE FROM ies_test_north._prisma_migrations WHERE id = 'cut-data'",
+      );
+    }
+    migrateTenants();
+    expect(await missingIes()).toEqual([]);
+  });
+
+  it('says that it is waiting for another migrator', async () => {
+    const holder = await db.connect();
+    try {
+      await holder.query(
+        "SELECT pg_advisory_lock(hashtext('bdv:migrate-tenants'))",
+      );
+      const run = migrateInBackground(project);
+      await new Promise((resolve) => setTimeout(resolve, 3_000));
+      await holder.query(
+        "SELECT pg_advisory_unlock(hashtext('bdv:migrate-tenants'))",
+      );
+
+      expect((await run).stdout).toContain('Waiting for another migrator');
+    } finally {
+      holder.release();
     }
   });
 

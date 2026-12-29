@@ -16,6 +16,7 @@ import { execFile } from 'node:child_process';
 import { writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import pg from 'pg';
 
@@ -27,7 +28,10 @@ const CONNECT_TIMEOUT_MS = 10_000;
 /** Touched after each pass that succeeds; the container healthcheck reads it. */
 const HEARTBEAT = join(tmpdir(), 'bdv-tenant-migrator.ok');
 const MS_PER_SECOND = 1000;
-const MIGRATE_SCRIPT = 'scripts/migrate-tenants.ts';
+// Beside this file, whatever the working directory is.
+const MIGRATE_SCRIPT = fileURLToPath(
+  new URL('./migrate-tenants.ts', import.meta.url),
+);
 
 const run = promisify(execFile);
 const intervalSeconds = readIntervalSeconds(
@@ -72,7 +76,11 @@ async function listen(): Promise<void> {
   });
   client.on('error', (error) => {
     log('warn', `Stopped listening: ${error.message}`);
-    if (listener === client) listener = undefined;
+    if (listener !== client) return;
+    listener = undefined;
+    // Listens again now: waiting the interval would leave notices unheard.
+    requested = true;
+    wakeUp?.();
   });
   try {
     await client.connect();

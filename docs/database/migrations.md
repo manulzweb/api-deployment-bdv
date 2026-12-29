@@ -77,7 +77,7 @@ Diagrama: [migraciones](../architecture/diagrams/tecnico/tenants-y-datos.md#migr
 - [`watch-tenants.ts`](../../app/scripts/watch-tenants.ts) ejecuta el job en el servicio `tenant-migrator` de compose: al arrancar, cuando PostgreSQL avisa de una IES nueva (`NOTIFY bdv_ies_schema`) y cada `TENANT_WATCH_INTERVAL_SECONDS` (60 s) como respaldo.
 - Solo corre un migrador a la vez (bloqueo de aviso de PostgreSQL). Un esquema con migraciones que la imagen no conoce es de una versión más nueva y no se toca.
 - La API usa una IES solo cuando su esquema tiene todas las migraciones (`public.ies.schema_provisioned_at`).
-- Una migración interrumpida (sin fin ni error registrado) se marca como revertida y se aplica de nuevo. PostgreSQL pudo haberla confirmado antes del corte, así que **cada migración por IES debe poder repetirse o ir entre `BEGIN` y `COMMIT`**; una que cambie datos sin esa protección podría ejecutarse dos veces. Una que falló con error se queda así (P3009) hasta que alguien la repare.
+- Una migración por IES interrumpida (sin fin ni error registrado) se marca como revertida y se aplica de nuevo **solo si no escribe filas**: PostgreSQL pudo confirmarla antes del corte; repetir DDL falla a la vista, pero repetir un cambio de datos lo corrompe sin aviso. Si contiene `INSERT`, `UPDATE`, `DELETE`, `MERGE`, `TRUNCATE`, `WITH` o `COPY`, la ejecución falla y una persona decide con `prisma migrate resolve`.
 - El healthcheck del servicio falla si ninguna pasada ha terminado bien en unos 3 minutos. Una sola IES con una migración fallida lo deja en rojo: el log dice cuál.
 - La etapa `migrate` del [`Dockerfile`](../../app/Dockerfile#L23) ejecuta `migrate deploy` y luego el job. En compose de desarrollo, el contenedor `api` también migra al arrancar.
 
