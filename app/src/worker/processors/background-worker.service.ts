@@ -25,6 +25,7 @@ import type { RiskJob } from '../../modules/risk/dao/risk.dao.js';
 import { RiskWorker } from '../../modules/risk/services/risk-worker.service.js';
 
 import { scheduleJobs } from '../schedulers/job-scheduler.js';
+import { WorkerHealth } from './worker-health.js';
 
 /** Time a job keeps its lock without renewing it; then it counts as lost. */
 const LOCK_MS = 60_000;
@@ -41,6 +42,7 @@ export class BackgroundWorker
   private client?: QueueClient;
   private scheduler?: Queue;
   private workers: Worker[] = [];
+  private readonly health = new WorkerHealth();
 
   constructor(
     alerts: AlertSweep,
@@ -72,7 +74,9 @@ export class BackgroundWorker
     );
     const options = queueOptions(this.client);
     this.scheduler = new Queue(QueueName.BACKGROUND, options);
-    this.scheduler.on('error', () => undefined);
+    this.scheduler.on('error', (error) =>
+      this.health.report('scheduler', error),
+    );
     this.workers = Object.values(QueueName).map((name) => {
       const worker = new Worker(name, (job) => this.run(job), {
         ...options,
@@ -80,16 +84,24 @@ export class BackgroundWorker
         lockDuration: LOCK_MS,
         runRetryDelay: RECOVERY_DELAY_MS,
       });
-      worker.on('error', () => undefined);
+      worker.on('error', (error) => this.health.report(name, error));
       return worker;
     });
+    this.health.start(() => this.canTakeJobs());
   }
 
   /** Waits for the running jobs; the others stay in the queue. */
   async onModuleDestroy(): Promise<void> {
+    this.health.stop();
     await Promise.all(this.workers.map((worker) => worker.close()));
     if (this.client?.isReady) await this.scheduler?.close();
     if (this.client?.isOpen) this.client.destroy();
+  }
+
+  private async canTakeJobs(): Promise<boolean> {
+    if (!this.client?.isReady) return false;
+    await this.client.ping();
+    return this.workers.every((worker) => worker.isRunning());
   }
 
   private async run(job: Job): Promise<void> {

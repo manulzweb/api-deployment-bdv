@@ -101,6 +101,16 @@ services:
     <<: *hardening
     image: bdv-api:${BDV_VERSION:-local}
     command: [node, dist/worker]
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - process.exit(Date.now() - require('node:fs').statSync('/tmp/bdv-worker.ok').mtimeMs < 120000 ? 0 : 1)
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 1m
     init: true
     read_only: true
     tmpfs: [/tmp]
