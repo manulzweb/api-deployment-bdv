@@ -359,7 +359,7 @@ export class PromotionsController {
   })
   @ApiConflictResponse({
     description:
-      'Period is not closed, beneficiary lacks evaluation, REQUIRES_DECISION has no explicit decision, targetPeriodId is not OPEN, or promotion was already executed.',
+      'Period is not closed, beneficiary lacks evaluation, REQUIRES_DECISION has no explicit decision, targetPeriodId is not OPEN, promotion was already executed, or the semester of a beneficiary changed after the evaluation (evaluate again).',
   })
   async executePromotions(
     @Body({ schema: executePromotionsSchema }) dto: ExecutePromotionsDto,

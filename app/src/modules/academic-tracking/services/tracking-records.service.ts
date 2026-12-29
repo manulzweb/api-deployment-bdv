@@ -16,6 +16,7 @@ import {
   type CutoffGradeHistoryEntry,
   type TrackingRecordDetail,
 } from '../academic-tracking.types.js';
+import { CutoffGradeDao } from '../dao/cutoff-grade.dao.js';
 import {
   DuplicateTrackingRecordError,
   TrackingRecordDao,
@@ -31,6 +32,7 @@ import { TrackingModelsService } from './tracking-models.service.js';
 export class TrackingRecordsService {
   constructor(
     private readonly trackingDao: TrackingRecordDao,
+    private readonly cutoffDao: CutoffGradeDao,
     private readonly context: TrackingContextService,
     private readonly models: TrackingModelsService,
     private readonly audit: AuditLogger,
@@ -176,7 +178,7 @@ export class TrackingRecordsService {
         `Cutoff grade "${cutoffId}" does not belong to tracking record "${recordId}".`,
       );
     }
-    return this.trackingDao.findCutoffHistory(cutoffId);
+    return this.cutoffDao.findCutoffHistory(cutoffId);
   }
 
   /**

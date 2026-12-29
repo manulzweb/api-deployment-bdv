@@ -189,6 +189,7 @@ export function reportFilterLabels(
     ],
     ['Convocatoria', filters.cohortYear],
     ['Sexo', filters.sex && (SEX_LABELS[filters.sex] ?? filters.sex)],
+    ['DATOS INCOMPLETOS, faltan', names.missingIes.join(', ')],
   ];
   return entries.flatMap(([label, value]) =>
     value === undefined || value === null || value === ''

@@ -8,9 +8,9 @@ import type { PromotionRule } from '../../grading-models/grading-models.types.js
 import { GradingModelsService } from '../../grading-models/services/grading-models.service.js';
 import { SelfReportCompletionService } from '../../self-reports/services/self-report-completion.service.js';
 import {
-  PromotionDao,
+  PromotionEvaluationDao,
   type PromotionCandidateData,
-} from '../dao/promotion.dao.js';
+} from '../dao/promotion-evaluation.dao.js';
 import {
   PROMOTION_EVALUATION_AUDIT_ENTITY,
   type PromotionEvaluation,
@@ -50,7 +50,7 @@ interface IesEvaluation {
 @Injectable()
 export class PromotionEvaluationRunner {
   constructor(
-    private readonly promotionDao: PromotionDao,
+    private readonly evaluationDao: PromotionEvaluationDao,
     private readonly context: PromotionContextService,
     private readonly gradingModels: GradingModelsService,
     private readonly selfReports: SelfReportCompletionService,
@@ -64,7 +64,7 @@ export class PromotionEvaluationRunner {
     let skippedExecutedCount = 0;
 
     for (const iesId of run.iesIds) {
-      const candidates = await this.promotionDao.findEvaluationCandidatesInIes(
+      const candidates = await this.evaluationDao.findEvaluationCandidatesInIes(
         iesId,
         run.period.id,
         run.beneficiaryIds,
@@ -159,13 +159,13 @@ export class PromotionEvaluationRunner {
     });
 
     const previous =
-      await this.promotionDao.findEvaluationByBeneficiaryAndPeriodForUpdate(
+      await this.evaluationDao.findEvaluationByBeneficiaryAndPeriodForUpdate(
         ies.iesId,
         beneficiaryId,
         ies.periodId,
         tx,
       );
-    const saved = await this.promotionDao.upsertEvaluationInIes(
+    const saved = await this.evaluationDao.upsertEvaluationInIes(
       ies.iesId,
       {
         beneficiaryId,
@@ -219,7 +219,7 @@ export class PromotionEvaluationRunner {
     skippedCount: number,
   ): Promise<PromotionEvaluationItem[]> {
     const iesId = singleIesOf(run);
-    const { data } = await this.promotionDao.findEvaluationsConsolidated(
+    const { data } = await this.evaluationDao.findEvaluationsConsolidated(
       { periodId: run.period.id, ...(iesId !== null && { iesId }) },
       { page: 1, limit: Math.max(evaluatedIds.length + skippedCount, 100) },
     );

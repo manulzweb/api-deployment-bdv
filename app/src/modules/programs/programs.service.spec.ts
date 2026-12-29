@@ -4,16 +4,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   FakeProgramBeneficiaryDao,
   InMemoryProgramDao,
-} from '../../../test/support/in-memory-programs.js';
+} from '../../../test/fakes/in-memory-programs.js';
 import {
   FakeTransactionRunner,
   RecordingAuditLogWriter,
-} from '../../../test/support/recording-ports.js';
+} from '../../../test/fakes/recording-ports.js';
 import {
   adminUser,
   operatorOf,
   studentOf,
-} from '../../../test/support/users.js';
+} from '../../../test/helpers/users.js';
 import { ProgramSchedule } from '../../common/enums/index.js';
 import { AuditLogWriter } from '../../common/ports/audit-log-writer.js';
 import { TransactionRunner } from '../../common/ports/transaction-runner.js';

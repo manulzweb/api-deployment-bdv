@@ -5,14 +5,14 @@
     "src/main.ts",
     "src/worker.ts",
     // Executed by Node in the database constraint tests.
-    "test/support/database-fixture.ts",
+    "test/setup/database-fixture.ts",
     "src/generate-openapi.ts",
     // Executed by Node when docker compose starts.
     "scripts/grant-app-role.ts",
     "src/risk-policy.ts",
     // Run once by hand in a new installation.
     "src/create-admin.ts",
-    // Run by the tenant-migrator service of docker-compose.dev.yml.
+    // Run by the tenant-migrator service of deploy/compose/docker-compose.dev.yml.
     "scripts/watch-tenants.ts",
     "src/modules/auth/index.ts",
     // Captcha, disabled for now: see auth.config.ts.

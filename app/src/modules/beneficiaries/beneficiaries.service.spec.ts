@@ -20,18 +20,18 @@ import {
   FakeTenantTransactionRunner,
   RecordingAuditLogger,
   RecordingEventPublisher,
-} from '../../../test/support/recording-ports.js';
+} from '../../../test/fakes/recording-ports.js';
 import {
   adminUser,
   operatorOf,
   supervisorUser,
-} from '../../../test/support/users.js';
+} from '../../../test/helpers/users.js';
 import {
   FakeIesDirectory,
   FakeProgramDirectory,
   InMemoryBeneficiaryDao,
   reference,
-} from '../../../test/support/beneficiary-fakes.js';
+} from '../../../test/fakes/beneficiary-fakes.js';
 import {
   buildBeneficiary,
   buildCreateBeneficiaryDto,
@@ -46,7 +46,7 @@ import {
 import {
   beneficiaryOperationsOf,
   type BeneficiaryOperations,
-} from '../../../test/support/beneficiary-operations.js';
+} from '../../../test/helpers/beneficiary-operations.js';
 import { BENEFICIARY_SERVICES } from './beneficiary-services.js';
 import {
   BeneficiaryDao,
@@ -60,7 +60,7 @@ import {
   StudentEmailUniqueViolationError,
   type StudentAccount,
 } from './dao/student-account.dao.js';
-import { InMemoryStudentAccountDao } from '../../../test/support/student-account-fakes.js';
+import { InMemoryStudentAccountDao } from '../../../test/fakes/student-account-fakes.js';
 
 const pagination = { page: 1, limit: 20 };
 

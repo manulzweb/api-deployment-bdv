@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { Unzip } from 'fflate';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { buildXlsx } from '../../../../test/support/xlsx-builder.js';
+import { buildXlsx } from '../../../../test/factories/xlsx-builder.js';
 import { validateWorksheet } from './beneficiary-import.validator.js';
 import { IMPORT_LIMITS, type ImportLimits } from './import-template.js';
 import { WorkbookFormatError } from './workbook-format.error.js';

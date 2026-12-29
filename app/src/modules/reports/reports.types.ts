@@ -72,4 +72,6 @@ export interface ReportFilterNames {
   program: string | null;
   /** Name and document of the student. */
   beneficiary: string | null;
+  /** IES of the report whose data is temporarily unavailable. */
+  missingIes: string[];
 }

@@ -4,14 +4,14 @@
 
 ## Internas
 
-La tabla completa, generada desde el código, está en [module-dependencies.md](module-dependencies.md). El mapa por grupos está en los [diagramas de arquitectura](../diagrams/tecnico/arquitectura.md#módulos).
+La tabla completa, generada desde el código, está en [module-dependencies.md](module-dependencies.md). El mapa por grupos está en los [diagramas de arquitectura](diagrams/tecnico/arquitectura.md#módulos).
 
 - **Módulos más usados:** `academic-periods` (7 módulos), después `ies` y `risk` (5) y `mail` (4).
 - **Módulo con más dependencias:** `promotions` (periodos, fichas, beneficiarios, modelos, riesgo y autorreportes).
 - **Sin dependencias de otros módulos de negocio:** `alert-actions`, `dashboard`, `health`, `programs`, `risk`, `audit`, `mail` y `storage` (`auth` se trata como transversal).
 - **`common` no importa de `modules/`:** confirmado; también lo comprueba `check:structure`.
 - **`common` ↔ `database`:** `database` implementa puertos de `common`, y [`audit.interceptor.ts`](../../app/src/common/interceptors/audit.interceptor.ts) importa `PrismaService`.
-- **Ciclo entre módulos de negocio:** `ies` → `grading-models` → `ies` (y por `academic-periods`). En Nest no hay ciclo porque `GradingModelsModule` es `@Global` y `IesModule` inyecta el adaptador como opcional ([`ies.module.ts`](../../app/src/modules/ies/ies.module.ts#L20)).
+- **Sin ciclos entre módulos de negocio:** `ies` pregunta si hay un modelo vigente con el puerto [`GradingModelAvailability`](../../app/src/common/ports/grading-model-availability.ts) de `common`, que implementa `grading-models`. `GradingModelsModule` es `@Global` para que `IesModule` lo reciba sin importarlo. Lo comprueba [`module-boundaries.spec.ts`](../../app/test/architecture/module-boundaries.spec.ts).
 - **Imports sin pasar por el módulo de Nest:** `grading-models` usa un esquema de `risk`, y `notifications` usa reglas puras de `risk` y `self-reports`.
 - **Proveedor repetido:** `beneficiaries`, `condonation-plans` y `evidences` vuelven a registrar `TenantTransactionRunner`, que ya exporta el `PrismaModule` global.
 

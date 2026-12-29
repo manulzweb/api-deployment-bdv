@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildCompoundFile,
   wordDocumentStream,
-} from '../../../../test/support/compound-file-builder.js';
+} from '../../../../test/factories/compound-file-builder.js';
 import { openCompoundFile } from './compound-file.js';
 
 const FIXTURES = resolve(

@@ -1,6 +1,6 @@
 import type { CutoffGradeStatus } from '../../../common/enums/index.js';
 import type { CalendarDate, CutoffGrade } from '../academic-tracking.types.js';
-import type { UpsertCutoffGradeParams } from '../dao/tracking-record.dao.js';
+import type { UpsertCutoffGradeParams } from '../dao/cutoff-grade.dao.js';
 import type { CorrectCutoffGradeDto } from '../dto/correct-cutoff-grade.dto.js';
 import type {
   CutoffInputValues,

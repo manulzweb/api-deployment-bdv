@@ -1,5 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 import { TenantTransactionRunner } from '../common/ports/tenant-transaction-runner.js';
+import { ConsolidatedDataStatus } from '../common/ports/consolidated-data-status.js';
+import { PrismaConsolidatedDataStatus } from './consolidated-views.js';
 import { DatabasePool } from './database-pool.js';
 import { PrismaService } from './prisma.service.js';
 import { PrismaTenantTransactionRunner } from './prisma-tenant-transaction-runner.js';
@@ -16,6 +18,10 @@ import { PrismaAuditLogger } from './prisma-audit-logger.js';
     PrismaService,
     { provide: TransactionRunner, useClass: PrismaTransactionRunner },
     { provide: AuditLogger, useClass: PrismaAuditLogger },
+    {
+      provide: ConsolidatedDataStatus,
+      useClass: PrismaConsolidatedDataStatus,
+    },
     TenantPrismaService,
     {
       provide: TenantTransactionRunner,
@@ -28,6 +34,7 @@ import { PrismaAuditLogger } from './prisma-audit-logger.js';
     TenantTransactionRunner,
     TransactionRunner,
     AuditLogger,
+    ConsolidatedDataStatus,
   ],
 })
 export class PrismaModule {}

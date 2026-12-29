@@ -9,16 +9,16 @@ import { PromotionExceptionStatus } from '../../../common/enums/index.js';
 import { AuditLogger } from '../../../common/ports/audit-logger.js';
 import { toPage } from '../../../common/utils/to-page.js';
 import { AuditAction } from '../../../generated/prisma/enums.js';
-import {
-  DuplicatePromotionExceptionError,
-  PromotionDao,
-} from '../dao/promotion.dao.js';
+import { PromotionEvaluationDao } from '../dao/promotion-evaluation.dao.js';
+import { PromotionExceptionDao } from '../dao/promotion-exception.dao.js';
+import { PromotionDao } from '../dao/promotion.dao.js';
 import type {
   ApprovePromotionExceptionDto,
   CreatePromotionExceptionDto,
   RejectPromotionExceptionDto,
 } from '../dto/promotion-input.dto.js';
 import type { PromotionExceptionQueryDto } from '../dto/promotion-query.dto.js';
+import { DuplicatePromotionExceptionError } from '../promotions.errors.js';
 import {
   PROMOTION_EXCEPTION_AUDIT_ENTITY,
   type PromotionExceptionItem,
@@ -33,6 +33,8 @@ import { PromotionContextService } from './promotion-context.service.js';
 @Injectable()
 export class PromotionExceptionsService {
   constructor(
+    private readonly exceptionDao: PromotionExceptionDao,
+    private readonly evaluationDao: PromotionEvaluationDao,
     private readonly promotionDao: PromotionDao,
     private readonly context: PromotionContextService,
     private readonly audit: AuditLogger,
@@ -49,7 +51,7 @@ export class PromotionExceptionsService {
     const iesId = item.evaluation.iesId;
 
     const exceptionId = await this.context.runInIes(iesId, async (tx) => {
-      const evaluation = await this.promotionDao.findEvaluationForUpdate(
+      const evaluation = await this.evaluationDao.findEvaluationForUpdate(
         iesId,
         dto.evaluationId,
         tx,
@@ -67,7 +69,7 @@ export class PromotionExceptionsService {
           evaluation.periodId,
           tx,
         ),
-        this.promotionDao.findExceptionByBeneficiaryAndPeriod(
+        this.exceptionDao.findExceptionByBeneficiaryAndPeriod(
           iesId,
           evaluation.beneficiaryId,
           evaluation.periodId,
@@ -82,7 +84,7 @@ export class PromotionExceptionsService {
       });
 
       try {
-        const created = await this.promotionDao.createExceptionInIes(
+        const created = await this.exceptionDao.createExceptionInIes(
           iesId,
           {
             evaluationId: evaluation.id,
@@ -132,7 +134,7 @@ export class PromotionExceptionsService {
     if (!scoped) {
       return toPage([], 0, { page, limit });
     }
-    const { data, total } = await this.promotionDao.findExceptionsConsolidated(
+    const { data, total } = await this.exceptionDao.findExceptionsConsolidated(
       scoped,
       { page, limit },
     );
@@ -175,7 +177,7 @@ export class PromotionExceptionsService {
     const iesId = item.exception.iesId;
 
     await this.context.runInIes(iesId, async (tx) => {
-      const locked = await this.promotionDao.findExceptionForUpdate(
+      const locked = await this.exceptionDao.findExceptionForUpdate(
         iesId,
         id,
         tx,
@@ -200,7 +202,7 @@ export class PromotionExceptionsService {
         reviewComment,
       });
 
-      const updated = await this.promotionDao.reviewExceptionInIes(
+      const updated = await this.exceptionDao.reviewExceptionInIes(
         iesId,
         id,
         {

@@ -4,8 +4,8 @@ import {
   adminUser,
   operatorOf,
   studentOf,
-} from '../../../../test/support/users.js';
-import { InMemoryPeriodIesConfigDao } from '../../../../test/support/in-memory-ies-periods.js';
+} from '../../../../test/helpers/users.js';
+import { InMemoryPeriodIesConfigDao } from '../../../../test/fakes/in-memory-ies-periods.js';
 import type { ScopeService } from '../../auth/index.js';
 import type { AcademicPeriodsService } from './academic-periods.service.js';
 import { PeriodIesQueryService } from './period-ies-query.service.js';

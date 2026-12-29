@@ -8,13 +8,13 @@ import { ReportType } from '../../../common/enums/index.js';
 import {
   InMemoryReportDataDao,
   InMemoryReportExportDao,
-} from '../../../../test/support/report-export-fakes.js';
-import { RecordingJobQueue } from '../../../../test/support/recording-ports.js';
+} from '../../../../test/fakes/report-export-fakes.js';
+import { RecordingJobQueue } from '../../../../test/fakes/recording-ports.js';
 import {
   adminUser,
   operatorOf,
   studentOf,
-} from '../../../../test/support/users.js';
+} from '../../../../test/helpers/users.js';
 import { ReportExportRequestService } from './report-export-request.service.js';
 
 describe('ReportExportRequestService', () => {

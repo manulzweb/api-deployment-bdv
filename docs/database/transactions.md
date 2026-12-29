@@ -51,7 +51,7 @@ Cada sentencia del pool compartido está limitada a 15 s.
 
 ## Colas en la base de datos
 
-Diagrama: [eventos, colas y workers](../diagrams/tecnico/arquitectura.md#eventos-colas-y-workers).
+Diagrama: [eventos, colas y workers](../architecture/diagrams/tecnico/arquitectura.md#eventos-colas-y-workers).
 
 El aplazamiento es exponencial (60 s por 2^intentos, máximo 3600 s). `report_exports` usa un patrón parecido: `SKIP LOCKED`, arriendo de 15 min, 3 intentos y expiración del archivo a las 24 h.
 

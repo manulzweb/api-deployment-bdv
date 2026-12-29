@@ -4,7 +4,7 @@ import {
   PromotionExceptionStatus,
   TrackingRecordStatus,
 } from '../../../common/enums/index.js';
-import type { PromotionCandidateData } from '../dao/promotion.dao.js';
+import type { PromotionCandidateData } from '../dao/promotion-evaluation.dao.js';
 import type { PromotionEvaluationItem } from '../promotions.types.js';
 import {
   selectPromotable,
@@ -16,12 +16,17 @@ const { ELIGIBLE, NOT_ELIGIBLE, REQUIRES_DECISION } = PromotionClassification;
 const request = (
   beneficiaryId: string,
   status: TrackingRecordStatus | null,
-  extra: { hasPromotion?: boolean; decision?: 'PROMOTE' | 'NOT_PROMOTE' } = {},
+  extra: {
+    hasPromotion?: boolean;
+    decision?: 'PROMOTE' | 'NOT_PROMOTE';
+    currentSemester?: number;
+  } = {},
 ): PromotionRequest => ({
   candidate: {
     beneficiaryId,
     beneficiaryName: beneficiaryId,
     tracking: status && { status },
+    currentSemester: extra.currentSemester ?? 1,
     hasPromotion: extra.hasPromotion ?? false,
   } as PromotionCandidateData,
   decision: extra.decision ? { beneficiaryId, decision: extra.decision } : null,
@@ -113,6 +118,18 @@ describe('selectPromotable', () => {
       select([request('done', CLOSED, { hasPromotion: true })], [], ['done']),
     ).toThrow('already been executed');
   });
+
+  it.each([2, 0])(
+    'rejects an evaluation made in another semester (now %i)',
+    (currentSemester) => {
+      expect(() =>
+        select(
+          [request('moved', CLOSED, { currentSemester })],
+          [evaluation('moved', ELIGIBLE)],
+        ),
+      ).toThrow('evaluate again');
+    },
+  );
 
   it('rejects the whole execution when one student is unresolved', () => {
     const ready = request('ready', CLOSED);

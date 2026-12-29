@@ -1,7 +1,7 @@
 // cspell:words fflate rels
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import { buildXlsx } from '../../../../test/support/xlsx-builder.js';
+import { buildXlsx } from '../../../../test/factories/xlsx-builder.js';
 import { IMPORT_LIMITS, type ImportLimits } from './import-template.js';
 import { WorkbookFormatError } from './workbook-format.error.js';
 import { readFirstWorksheet } from './xlsx-reader.js';

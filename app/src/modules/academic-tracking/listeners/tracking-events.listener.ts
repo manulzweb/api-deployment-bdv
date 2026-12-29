@@ -4,32 +4,23 @@ import {
   type OnModuleDestroy,
   type OnModuleInit,
 } from '@nestjs/common';
-import { AuditLogger } from '../../../common/ports/audit-logger.js';
 import { EventSubscriber } from '../../../common/ports/event-subscriber.js';
-import { TenantTransactionRunner } from '../../../common/ports/tenant-transaction-runner.js';
 import { describeError } from '../../../common/utils/error-details.js';
 import { splitIntoBatches } from '../../../common/utils/split-into-batches.js';
-import { AuditAction } from '../../../generated/prisma/enums.js';
 import {
   ACADEMIC_PERIOD_OPENED_EVENT,
   type AcademicPeriodOpenedEvent,
 } from '../../academic-periods/academic-periods.types.js';
 import { PeriodIesService } from '../../academic-periods/services/period-ies.service.js';
-import { TRACKING_RECORD_AUDIT_ENTITY } from '../academic-tracking.types.js';
-import {
-  EffectiveGradingModelDao,
-  pickEffectiveVersionId,
-} from '../dao/effective-grading-model.dao.js';
-import {
-  TrackingRecordDao,
-  type NewTrackingRecord,
-} from '../dao/tracking-record.dao.js';
+import { TrackingRecordDao } from '../dao/tracking-record.dao.js';
+import { TrackingGenerationService } from '../services/tracking-generation.service.js';
 
 const IES_BATCH_SIZE = 5;
 
 /**
  * Generates empty tracking records in background for ACTIVE beneficiaries when
- * an academic period transitions to OPEN (`academic-period.opened`).
+ * an academic period transitions to OPEN (`academic-period.opened`). What it
+ * leaves missing, the worker creates later (`TrackingSweep`).
  */
 @Injectable()
 export class TrackingEventsListener implements OnModuleInit, OnModuleDestroy {
@@ -39,10 +30,8 @@ export class TrackingEventsListener implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly events: EventSubscriber,
     private readonly trackingDao: TrackingRecordDao,
-    private readonly effectiveModels: EffectiveGradingModelDao,
     private readonly periodIes: PeriodIesService,
-    private readonly transactions: TenantTransactionRunner,
-    private readonly audit: AuditLogger,
+    private readonly generation: TrackingGenerationService,
   ) {}
 
   onModuleInit(): void {
@@ -109,60 +98,8 @@ export class TrackingEventsListener implements OnModuleInit, OnModuleDestroy {
     iesId: string,
     event: AcademicPeriodOpenedEvent,
   ): Promise<number> {
-    const isWritable = await this.periodIes.canWriteGrades({
-      periodId: event.periodId,
-      iesId,
-    });
-    if (!isWritable) return 0;
-
-    const assignments =
-      await this.effectiveModels.findEffectiveAssignmentsForIes({
-        iesId,
-        periodId: event.periodId,
-      });
-    if (assignments.length === 0) return 0;
-
-    const beneficiaries =
-      await this.trackingDao.findActiveBeneficiariesByIes(iesId);
-    const records: NewTrackingRecord[] = [];
-    for (const beneficiary of beneficiaries) {
-      const versionId = pickEffectiveVersionId(
-        assignments,
-        beneficiary.programId,
-      );
-      if (!versionId) continue;
-      records.push({
-        iesId,
-        beneficiaryId: beneficiary.id,
-        periodId: event.periodId,
-        programId: beneficiary.programId,
-        semester: beneficiary.currentSemester,
-        versionId,
-      });
-    }
-    if (records.length === 0) return 0;
-
-    return this.transactions.run(iesId, async (tx) => {
-      const created = await this.trackingDao.createManyForPeriod(
-        iesId,
-        records,
-        tx,
-      );
-      for (const record of created) {
-        await this.audit.record(
-          {
-            userId: event.userId,
-            action: AuditAction.CREATE,
-            entity: TRACKING_RECORD_AUDIT_ENTITY,
-            entityId: record.id,
-            iesId,
-            studentId: record.beneficiaryId,
-            newValue: record,
-          },
-          tx,
-        );
-      }
-      return created.length;
-    });
+    const target = { iesId, periodId: event.periodId };
+    if (!(await this.periodIes.canWriteGrades(target))) return 0;
+    return this.generation.generateForIes(target, event.userId);
   }
 }

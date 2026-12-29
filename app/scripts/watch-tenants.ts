@@ -7,7 +7,7 @@
  *
  * ADR-004: the API stores schema_name and never runs DDL; this job, with its
  * own database role, creates the schema. A pass with nothing pending only
- * reads public.ies and each _prisma_migrations table. A failed pass is logged
+ * reads the views and each _prisma_migrations table. A failed pass is logged
  * and the next one retries; SIGTERM stops the loop after the current pass.
  */
 import { execFile } from 'node:child_process';

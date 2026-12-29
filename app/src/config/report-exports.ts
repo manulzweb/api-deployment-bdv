@@ -40,7 +40,7 @@ export const REPORT_STORAGE_DIR_ENV = 'REPORT_STORAGE_DIR';
 
 /**
  * Folder when the variable is missing, relative to the working folder.
- * docker-compose.dev.yml mounts a volume at /app/report-files, which is this
+ * deploy/compose/docker-compose.dev.yml mounts a volume at /app/report-files, which is this
  * folder inside the container.
  */
 export const DEFAULT_REPORT_STORAGE_DIR = 'report-files';

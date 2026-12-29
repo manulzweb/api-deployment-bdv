@@ -9,8 +9,8 @@ import {
   InMemoryReportFileStorage,
   RecordingAuditLogger,
   requesterOf,
-} from '../../../../test/support/report-export-fakes.js';
-import { RecordingJobQueue } from '../../../../test/support/recording-ports.js';
+} from '../../../../test/fakes/report-export-fakes.js';
+import { RecordingJobQueue } from '../../../../test/fakes/recording-ports.js';
 import type { MailService } from '../../mail/mail.service.js';
 import {
   ReportExportRunner,

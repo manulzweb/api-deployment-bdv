@@ -9,9 +9,10 @@ import { splitIntoBatches } from '../../../common/utils/split-into-batches.js';
 import { toPage } from '../../../common/utils/to-page.js';
 import type { AcademicPeriod } from '../../academic-periods/academic-periods.types.js';
 import {
-  PromotionDao,
+  PromotionEvaluationDao,
   type PromotionCandidateData,
-} from '../dao/promotion.dao.js';
+} from '../dao/promotion-evaluation.dao.js';
+import { PromotionDao } from '../dao/promotion.dao.js';
 import type {
   ExecutePromotionsDto,
   PromotionDecisionEntryDto,
@@ -64,6 +65,7 @@ interface IesPromotionResult {
 export class PromotionExecutionService {
   constructor(
     private readonly promotionDao: PromotionDao,
+    private readonly evaluationDao: PromotionEvaluationDao,
     private readonly context: PromotionContextService,
     private readonly students: StudentPromotionService,
   ) {}
@@ -134,7 +136,7 @@ export class PromotionExecutionService {
     );
     const candidates = await Promise.all(
       iesIds.map((iesId) =>
-        this.promotionDao.findEvaluationCandidatesInIes(
+        this.evaluationDao.findEvaluationCandidatesInIes(
           iesId,
           period.id,
           dto.beneficiaryIds,
@@ -180,7 +182,7 @@ export class PromotionExecutionService {
     const found = new Map<string, PromotionEvaluationItem>();
     for (let page = 1, last = 1; page <= last; page += 1) {
       const { data, total } =
-        await this.promotionDao.findEvaluationsConsolidated(
+        await this.evaluationDao.findEvaluationsConsolidated(
           { periodId, iesId },
           { page, limit: EVALUATIONS_PER_PAGE },
         );

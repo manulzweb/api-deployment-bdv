@@ -11,7 +11,7 @@
 
 ## API de riesgo
 
-Todas las rutas usan el prefijo `/api/v1` y requieren sesión. La [especificación OpenAPI](../../../docs/openapi.json) contiene los esquemas completos. Para `:scope` se usa `global` o el identificador de la IES.
+Todas las rutas usan el prefijo `/api/v1` y requieren sesión. La [especificación OpenAPI](../../../docs/api/openapi.json) contiene los esquemas completos. Para `:scope` se usa `global` o el identificador de la IES.
 
 | Método y ruta                                                               | Resultado                                                                      | Permiso           |
 | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ----------------- |

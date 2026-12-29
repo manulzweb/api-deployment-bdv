@@ -25,11 +25,11 @@ import { PromotionEvaluationsService } from './promotion-evaluations.service.js'
 import { PromotionExceptionsService } from './promotion-exceptions.service.js';
 import { PromotionExecutionService } from './promotion-execution.service.js';
 import { StudentPromotionService } from './student-promotion.service.js';
-import { InMemoryPromotionDao } from '../../../../test/support/in-memory-promotions.js';
+import { InMemoryPromotionDao } from '../../../../test/fakes/in-memory-promotions.js';
 import {
   FakeTenantTransactionRunner,
   RecordingAuditLogger,
-} from '../../../../test/support/recording-ports.js';
+} from '../../../../test/fakes/recording-ports.js';
 
 function makeAdmin(): AuthUser {
   return {
@@ -220,6 +220,8 @@ describe('Promotions services & event listener (unit)', () => {
 
     const context = new PromotionContextService(
       dao,
+      dao,
+      dao,
       periodsService as never,
       periodIesService as never,
       scope as never,
@@ -241,6 +243,7 @@ describe('Promotions services & event listener (unit)', () => {
 
     const evaluationsService = new PromotionEvaluationsService(
       dao,
+      dao,
       context,
       new PromotionEvaluationRunner(
         dao,
@@ -252,6 +255,8 @@ describe('Promotions services & event listener (unit)', () => {
       audit,
     );
     const exceptionsService = new PromotionExceptionsService(
+      dao,
+      dao,
       dao,
       context,
       audit,
@@ -275,10 +280,14 @@ describe('Promotions services & event listener (unit)', () => {
 
     const executionService = new PromotionExecutionService(
       dao,
+      dao,
       context,
       new StudentPromotionService(
         dao,
+        dao,
+        dao,
         {
+          lockSemester: async (id: string) => (id === 'ben-grad' ? 4 : 2),
           advanceSemester: advanceSemesterForPromotion,
           graduate: graduateForPromotion,
         } as never,

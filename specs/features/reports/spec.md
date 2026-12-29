@@ -1,6 +1,6 @@
 # Especificación de reportes y exportaciones (BDV-020, PBI 2057)
 
-Estado a 22/12/2026: implementado con una cola propia en PostgreSQL; el uso de **BullMQ y Redis** para la cola queda como **deuda técnica** (ver F-RPT-01 en `docs/audit/technical-debt.md`). Responsables: backend, Daniel; frontend, Leonardo. El administrador, el supervisor y el operador de la IES (los roles con `export`) piden un reporte con filtros; el sistema lo genera **siempre en segundo plano** con formato institucional, avisa por correo con un enlace y el usuario lo descarga desde la plataforma. Cada exportación queda en la bitácora (decisión 36). Los componentes están en `plan.md`; los pendientes, en `tasks.md`.
+Estado a 22/12/2026: implementado con una cola propia en PostgreSQL; el uso de **BullMQ y Redis** para la cola queda como **deuda técnica** (ver F-RPT-01 en `docs/audits/technical-debt/technical-debt.md`). Responsables: backend, Daniel; frontend, Leonardo. El administrador, el supervisor y el operador de la IES (los roles con `export`) piden un reporte con filtros; el sistema lo genera **siempre en segundo plano** con formato institucional, avisa por correo con un enlace y el usuario lo descarga desde la plataforma. Cada exportación queda en la bitácora (decisión 36). Los componentes están en `plan.md`; los pendientes, en `tasks.md`.
 
 ## Historia de usuario
 

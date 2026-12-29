@@ -13,11 +13,11 @@ import {
 import {
   InMemoryEffectiveGradingModelDao,
   InMemoryTrackingRecordDao,
-} from '../../../../test/support/in-memory-tracking.js';
+} from '../../../../test/fakes/in-memory-tracking.js';
 import {
   FakeTenantTransactionRunner,
   RecordingAuditLogger,
-} from '../../../../test/support/recording-ports.js';
+} from '../../../../test/fakes/recording-ports.js';
 import { BeneficiaryEventsListener } from './beneficiary-events.listener.js';
 
 /** Fails the test where a sheet should exist. */

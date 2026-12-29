@@ -66,22 +66,25 @@ Dos pares de migraciones comparten marca de tiempo (`20261221190000` en `public`
 
 [`scripts/migrate-tenants.ts`](../../app/scripts/migrate-tenants.ts):
 
-Diagrama: [migraciones](../diagrams/tecnico/tenants-y-datos.md#migraciones).
+Diagrama: [migraciones](../architecture/diagrams/tecnico/tenants-y-datos.md#migraciones).
 
-- Intenta todos los esquemas antes de fallar. Sin pendientes, no borra vistas pero sí las reconstruye.
-- Entre el DROP y la reconstrucción no hay vistas (F-DB-004). Si un esquema queda con un número de columnas distinto al de los demás, el `UNION ALL` no se puede crear (F-DB-005, potencial).
+- Intenta todos los esquemas antes de fallar. Sin pendientes y con las vistas completas, no cambia nada.
+- Una IES con pendientes se marca en `ies.schema_unavailable_since` y sale de las vistas mientras migra; las demás no se enteran. Si falla, queda fuera y el script escribe `Left out of the views: …`. Vuelve sola en la primera pasada en la que ya no tenga pendientes.
+- **Una migración nueva de IES afecta a todas a la vez:** las vistas desaparecen hasta que el script termina, y los listados, el panel y los reportes fallan en ese rato.
+- **En producción, una sola IES que falle detiene el despliegue:** el script termina con error, `grant-app-role.ts` no se ejecuta y la API, el worker y `tenant-migrator` no arrancan. Hay que reparar esa IES y volver a lanzarlo.
+- Las vistas se cambian en una sola transacción, con `lock_timeout` de 3 s. Si una consulta larga las ocupa, el script desiste con `lock timeout` y el vigilante lo repite en la siguiente pasada. En un despliegue, el paso `migrate` falla y hay que volver a lanzarlo.
 - Una migración interrumpida queda marcada como fallida (P3009) y requiere intervención manual.
 - [`watch-tenants.ts`](../../app/scripts/watch-tenants.ts) repite el job cada `TENANT_WATCH_INTERVAL_SECONDS` (10 s) en el servicio `tenant-migrator` de compose.
 - La etapa `migrate` del [`Dockerfile`](../../app/Dockerfile#L23) ejecuta `migrate deploy` y luego el job. En compose de desarrollo, el contenedor `api` también migra al arrancar.
 
 ## Datos de prueba
 
-El arranque aplica las migraciones sin cargar datos de demostración. Las pruebas de integración crean sus propios datos en PostgreSQL temporal con [la configuración de pruebas](../../app/test/support/database-fixture.ts), limitada a `NODE_ENV=test`.
+El arranque aplica las migraciones sin cargar datos de demostración. Las pruebas de integración crean sus propios datos en PostgreSQL temporal con [la configuración de pruebas](../../app/test/setup/database-fixture.ts), limitada a `NODE_ENV=test`.
 
 ## Pruebas existentes
 
-| Archivo                                                                                     | Cubre                                                                                             |
-| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| [`database-schema.integration-spec.ts`](../../app/test/database-schema.integration-spec.ts) | Migraciones, 19 vistas, FK de usuario, CHECK, índice de beneficiarios, inmutabilidad de versiones |
-| [`database-rules.integration-spec.ts`](../../app/test/database-rules.integration-spec.ts)   | Reglas de modelos, notas, cierre y periodo con SQL directo                                        |
-| [`tenants.integration-spec.ts`](../../app/test/tenants.integration-spec.ts)                 | Aislamiento de clientes, rollback, trigger de índice, job y vistas ante fallos                    |
+| Archivo                                                                                                                | Cubre                                                                                             |
+| ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| [`database-schema.integration-spec.ts`](../../app/test/integration/infrastructure/database-schema.integration-spec.ts) | Migraciones, 19 vistas, FK de usuario, CHECK, índice de beneficiarios, inmutabilidad de versiones |
+| [`database-rules.integration-spec.ts`](../../app/test/integration/infrastructure/database-rules.integration-spec.ts)   | Reglas de modelos, notas, cierre y periodo con SQL directo                                        |
+| [`tenants.integration-spec.ts`](../../app/test/integration/institutions/tenants.integration-spec.ts)                   | Aislamiento de clientes, rollback, trigger de índice, job y vistas ante fallos                    |

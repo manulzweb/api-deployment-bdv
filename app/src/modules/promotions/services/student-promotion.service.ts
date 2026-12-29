@@ -9,7 +9,10 @@ import { AuditAction } from '../../../generated/prisma/enums.js';
 import type { AcademicPeriod } from '../../academic-periods/academic-periods.types.js';
 import { TrackingRecordsService } from '../../academic-tracking/services/tracking-records.service.js';
 import { BeneficiaryPromotionService } from '../../beneficiaries/services/beneficiary-promotion.service.js';
-import { DuplicatePromotionError, PromotionDao } from '../dao/promotion.dao.js';
+import { PromotionEvaluationDao } from '../dao/promotion-evaluation.dao.js';
+import { PromotionExceptionDao } from '../dao/promotion-exception.dao.js';
+import { PromotionDao } from '../dao/promotion.dao.js';
+import { DuplicatePromotionError } from '../promotions.errors.js';
 import {
   PROMOTION_AUDIT_ENTITY,
   type Promotion,
@@ -21,6 +24,7 @@ import {
 } from '../rules/promotion-evaluator.rules.js';
 import {
   notEvaluatedError,
+  outdatedSemesterError,
   type PromotionRequest,
 } from '../rules/promotion-selection.js';
 import type { AppliedPromotion } from '../rules/promotion-tally.js';
@@ -45,6 +49,8 @@ interface PromotionStep extends PromotionRequest {
 export class StudentPromotionService {
   constructor(
     private readonly promotionDao: PromotionDao,
+    private readonly evaluationDao: PromotionEvaluationDao,
+    private readonly exceptionDao: PromotionExceptionDao,
     private readonly beneficiaries: BeneficiaryPromotionService,
     private readonly trackingRecords: TrackingRecordsService,
     private readonly riskEvaluator: PromotionRiskEvaluator,
@@ -85,7 +91,10 @@ export class StudentPromotionService {
     };
   }
 
-  /** Locks the evaluation and resolves what happens to the student. */
+  /**
+   * Locks the evaluation and the student, and resolves what happens. Whatever
+   * the result is, it only holds for the semester that was evaluated.
+   */
   private async decide(
     request: PromotionRequest,
     batch: PromotionBatch,
@@ -93,15 +102,22 @@ export class StudentPromotionService {
   ): Promise<PromotionStep> {
     const { candidate, decision } = request;
     const evaluation =
-      await this.promotionDao.findEvaluationByBeneficiaryAndPeriodForUpdate(
+      await this.evaluationDao.findEvaluationByBeneficiaryAndPeriodForUpdate(
         batch.iesId,
         candidate.beneficiaryId,
         batch.period.id,
         tx,
       );
     if (!evaluation) throw notEvaluatedError(candidate, batch.period.code);
+    const semester = await this.beneficiaries.lockSemester(
+      candidate.beneficiaryId,
+      tx,
+    );
+    if (semester !== evaluation.currentSemester) {
+      throw outdatedSemesterError(candidate, batch.period.code);
+    }
     const exception =
-      await this.promotionDao.findExceptionByBeneficiaryAndPeriod(
+      await this.exceptionDao.findExceptionByBeneficiaryAndPeriod(
         batch.iesId,
         candidate.beneficiaryId,
         batch.period.id,

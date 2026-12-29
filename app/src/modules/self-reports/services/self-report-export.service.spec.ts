@@ -4,8 +4,8 @@ import {
   studentUser,
   supervisorUser,
 } from '../../../../test/fixtures/self-reports.js';
-import { buildSelfReportServices } from '../../../../test/support/self-report-testing-module.js';
-import { adminUser, operatorOf } from '../../../../test/support/users.js';
+import { buildSelfReportServices } from '../../../../test/helpers/self-report-testing-module.js';
+import { adminUser, operatorOf } from '../../../../test/helpers/users.js';
 import type { SelfReportExportQueryDto } from '../dto/self-report-query.dto.js';
 
 const SUMMARY: SelfReportExportQueryDto = { format: 'SUMMARY' };
