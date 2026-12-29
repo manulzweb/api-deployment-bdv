@@ -33,6 +33,7 @@ import { IesService } from './ies.service.js';
 import type {
   IesListResponseDto,
   IesResponseDto,
+  OwnIesResponseDto,
 } from './dto/ies-response.dto.js';
 import { IesMapper } from './mapper/ies.mapper.js';
 import { createIesSchema } from './schemas/create-ies.schema.js';
@@ -40,6 +41,7 @@ import { iesQuerySchema } from './schemas/ies-query.schema.js';
 import {
   iesListResponseSchema,
   iesResponseSchema,
+  ownIesResponseSchema,
 } from './schemas/ies-response.schema.js';
 import { updateIesSchema } from './schemas/update-ies.schema.js';
 
@@ -84,6 +86,23 @@ export class IesController {
     @CurrentUser() user: AuthUser,
   ): Promise<IesListResponseDto> {
     return IesMapper.toPageResponse(await this.iesService.findAll(query, user));
+  }
+
+  // Declared before ':id', which would otherwise take "mine" as an identifier.
+  @Get('mine')
+  @Can.Anyone()
+  @ApiOperation({
+    summary: 'Get the name of the own IES',
+    description:
+      'For operators and students: only the id and the name of their IES.',
+  })
+  @ApiOkResponse({
+    description: 'Id and name of the IES of the user.',
+    standardSchema: ownIesResponseSchema,
+  })
+  @ApiNotFoundResponse({ description: 'The user belongs to no IES.' })
+  findOwn(@CurrentUser() user: AuthUser): Promise<OwnIesResponseDto> {
+    return this.iesService.findOwn(user);
   }
 
   @Get(':id')
