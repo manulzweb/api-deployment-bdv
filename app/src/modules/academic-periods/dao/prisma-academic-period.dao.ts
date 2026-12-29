@@ -51,7 +51,7 @@ export class PrismaAcademicPeriodDao extends AcademicPeriodDao {
     return iesCount === iesIds.length;
   }
 
-  async lockForClosure(id: string, tx: Transaction): Promise<void> {
+  async lockForChange(id: string, tx: Transaction): Promise<void> {
     await transactionClient(this.prisma, tx).$queryRaw`
       SELECT id FROM public.academic_periods WHERE id = ${id} FOR NO KEY UPDATE`;
   }

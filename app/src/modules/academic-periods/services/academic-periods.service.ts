@@ -128,6 +128,7 @@ export class AcademicPeriodsService {
     const { reason, ...changes } = dto;
 
     return this.transactions.run(async (tx) => {
+      await this.periodDao.lockForChange(id, tx);
       const current = await this.findOne(id, tx);
       assertCalendarIsEditable(current, changes);
       if (Object.keys(changes).some((key) => key !== 'code'))

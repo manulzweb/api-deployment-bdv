@@ -1,6 +1,9 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import type { AuthUser } from '../../../common/decorators/index.js';
-import { PromotionResult } from '../../../common/enums/index.js';
+import {
+  BeneficiaryStatus,
+  PromotionResult,
+} from '../../../common/enums/index.js';
 import { AuditLogger } from '../../../common/ports/audit-logger.js';
 import { PromotionRiskEvaluator } from '../../../common/ports/promotion-risk-evaluator.js';
 import type { Transaction } from '../../../common/ports/transaction-runner.js';
@@ -23,10 +26,12 @@ import {
   type ResolvedPromotionOutcome,
 } from '../rules/promotion-evaluator.rules.js';
 import {
+  assertStillEvaluated,
   isWaitingForException,
   notEvaluatedError,
   outdatedProgramError,
   outdatedSemesterError,
+  outdatedStatusError,
   type PromotionRequest,
 } from '../rules/promotion-selection.js';
 import type { AppliedPromotion } from '../rules/promotion-tally.js';
@@ -97,7 +102,8 @@ export class StudentPromotionService {
 
   /**
    * Locks the evaluation and the student, and resolves what happens. Whatever
-   * the result is, it only holds for the semester that was evaluated.
+   * the result is, it only holds for the data that was evaluated. The sheet
+   * needs no lock: the closed period is held and nobody can change it.
    */
   private async decide(
     request: PromotionRequest,
@@ -117,6 +123,9 @@ export class StudentPromotionService {
       candidate.beneficiaryId,
       tx,
     );
+    if (placement.status !== BeneficiaryStatus.ACTIVE) {
+      throw outdatedStatusError(candidate, batch.period.code);
+    }
     if (placement.currentSemester !== evaluation.currentSemester) {
       throw outdatedSemesterError(candidate, batch.period.code);
     }
@@ -126,6 +135,11 @@ export class StudentPromotionService {
     ) {
       throw outdatedProgramError(candidate, batch.period.code);
     }
+    assertStillEvaluated(
+      candidate,
+      { evaluation, selfReportSubmitted: request.selfReportSubmitted },
+      batch.period.code,
+    );
     const exception =
       await this.exceptionDao.findExceptionByBeneficiaryAndPeriod(
         batch.iesId,

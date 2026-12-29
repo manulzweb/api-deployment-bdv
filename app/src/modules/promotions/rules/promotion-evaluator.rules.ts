@@ -316,6 +316,60 @@ export function evaluatePromotionRules(params: {
   };
 }
 
+/** What the rules look at, read from the sheet of the student. */
+export function toPromotionMetrics(
+  tracking:
+    | (Omit<PromotionRuleMetrics, 'trackingStatus' | 'selfReportSubmitted'> & {
+        status: TrackingRecordStatus;
+      })
+    | null,
+  selfReportSubmitted: boolean,
+): PromotionRuleMetrics {
+  return {
+    trackingStatus: tracking?.status ?? null,
+    finalGrade: tracking?.finalGrade ?? null,
+    normalizedGrade: tracking?.normalizedGrade ?? null,
+    academicStatus: tracking?.academicStatus ?? null,
+    failedSubjects: tracking?.failedSubjects ?? null,
+    attendancePct: tracking?.attendancePct ?? null,
+    englishPassed: tracking?.englishPassed ?? null,
+    selfReportSubmitted,
+  };
+}
+
+/**
+ * Whether the data behind an evaluation changed since it was made: applying
+ * the same rules to the current sheet no longer gives what was stored.
+ */
+export function evaluationIsOutdated(
+  { computedClassification, evaluatedRules }: PromotionEvaluation,
+  metrics: PromotionRuleMetrics,
+): boolean {
+  const rulesFrom = (source: PromotionRuleSource): PromotionRule[] =>
+    evaluatedRules
+      .filter((rule) => rule.source === source)
+      .map((rule) => ({
+        id: rule.ruleId ?? '',
+        indicator: rule.indicator,
+        operator: rule.operator as RuleOperator,
+        value: Number(rule.expectedValue),
+        blocking: rule.blocking,
+      }));
+  const current = evaluatePromotionRules({
+    metrics,
+    modelRules: rulesFrom('MODEL'),
+    globalRules: rulesFrom('GLOBAL'),
+  });
+  const inputs = (rules: EvaluatedPromotionRule[]) =>
+    JSON.stringify(
+      rules.map((rule) => [rule.source, rule.indicator, rule.actualValue]),
+    );
+  return (
+    current.computedClassification !== computedClassification ||
+    inputs(current.evaluatedRules) !== inputs(evaluatedRules)
+  );
+}
+
 /** Verifies the period (or the IES within it) is closed before evaluating/promoting. */
 export function assertPeriodClosedForPromotion(params: {
   periodCode: string;

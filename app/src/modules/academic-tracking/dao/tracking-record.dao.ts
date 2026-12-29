@@ -82,6 +82,16 @@ export abstract class TrackingRecordDao {
     beneficiaryId: string,
   ): Promise<BeneficiaryTarget | null>;
 
+  /**
+   * Holds the period (`FOR SHARE`) until `tx` ends, so it does not close
+   * meanwhile. `false` if it is not open for the IES. Every write of a sheet
+   * calls it before locking the sheet.
+   */
+  abstract holdOpenPeriod(
+    target: { iesId: string; periodId: string },
+    tx: Transaction,
+  ): Promise<boolean>;
+
   abstract findById(id: string): Promise<TrackingRecordBundle | null>;
 
   /**

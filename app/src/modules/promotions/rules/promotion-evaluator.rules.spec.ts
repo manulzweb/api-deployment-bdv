@@ -21,6 +21,7 @@ import {
   assertPeriodClosedForPromotion,
   compareDecimalRule,
   evaluatePromotionRules,
+  evaluationIsOutdated,
   normalizePromotionIndicator,
   resolvePromotionOutcome,
   type PromotionRuleMetrics,
@@ -457,5 +458,64 @@ describe('promotion-evaluator.rules', () => {
         }),
       ).toThrow(ConflictException);
     });
+  });
+});
+
+describe('evaluationIsOutdated', () => {
+  const rule = (indicator: string, value: number): PromotionRule => ({
+    id: indicator,
+    indicator,
+    operator: RuleOperator.GTE,
+    value,
+    blocking: true,
+  });
+  const evaluated = (
+    metrics: PromotionRuleMetrics,
+    rules: { modelRules?: PromotionRule[]; globalRules?: PromotionRule[] } = {},
+  ) =>
+    makeEvaluation(
+      evaluatePromotionRules({
+        metrics,
+        modelRules: [],
+        globalRules: [],
+        ...rules,
+      }),
+    );
+
+  it.each([
+    ['model', { modelRules: [rule('final_grade', 3)] }],
+    ['global', { globalRules: [rule('finalGrade', 3)] }],
+  ])('notices a new value of a %s rule even if it still passes', (_, rules) => {
+    const evaluation = evaluated(closedMetrics(), rules);
+
+    expect(evaluationIsOutdated(evaluation, closedMetrics())).toBe(false);
+    expect(
+      evaluationIsOutdated(evaluation, closedMetrics({ finalGrade: 3.9 })),
+    ).toBe(true);
+    // No rule looks at it.
+    expect(
+      evaluationIsOutdated(evaluation, closedMetrics({ attendancePct: 80 })),
+    ).toBe(false);
+  });
+
+  it('notices the academic status without a rule about it', () => {
+    const rules = { modelRules: [rule('finalGrade', 3)] };
+    const failed = closedMetrics({ academicStatus: AcademicStatus.FAILED });
+
+    expect(evaluationIsOutdated(evaluated(failed, rules), failed)).toBe(false);
+    expect(
+      evaluationIsOutdated(evaluated(failed, rules), closedMetrics()),
+    ).toBe(true);
+    expect(
+      evaluationIsOutdated(evaluated(closedMetrics(), rules), failed),
+    ).toBe(true);
+  });
+
+  it('notices a sheet reopened or closed since', () => {
+    const open = closedMetrics({ trackingStatus: TrackingRecordStatus.OPEN });
+
+    expect(evaluationIsOutdated(evaluated(closedMetrics()), open)).toBe(true);
+    expect(evaluationIsOutdated(evaluated(open), closedMetrics())).toBe(true);
+    expect(evaluationIsOutdated(evaluated(open), open)).toBe(false);
   });
 });

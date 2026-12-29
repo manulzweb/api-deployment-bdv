@@ -234,7 +234,7 @@ describe('TrackingRecordsService', () => {
     });
 
     expect(result?.created).toBe(false);
-    expect(result?.detail.record).toMatchObject({ id: record.id, semester: 3 });
+    expect(result?.record).toMatchObject({ id: record.id, semester: 3 });
     expect(audit.entries.at(-1)).toMatchObject({
       action: AuditAction.UPDATE,
       oldValue: { semester: 2 },

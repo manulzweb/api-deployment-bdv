@@ -89,7 +89,7 @@ export class InMemoryAcademicPeriodDao extends AcademicPeriodDao {
     return [];
   }
   /** Nothing runs concurrently in memory. */
-  async lockForClosure(): Promise<void> {}
+  async lockForChange(): Promise<void> {}
   private readonly store = new InMemoryStore<AcademicPeriod>();
   async create(data: NewPeriod): Promise<AcademicPeriod> {
     return this.store.insert(data);

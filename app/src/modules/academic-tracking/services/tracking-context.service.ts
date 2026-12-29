@@ -39,6 +39,20 @@ export class TrackingContextService {
     return conflictOnDatabaseRule(this.transactions.run(iesId, work));
   }
 
+  /**
+   * Runs a write of the sheets of a period that cannot close until it ends
+   * (409 if it already did). The period is locked before any sheet.
+   */
+  writeInPeriod<T>(
+    target: { iesId: string; periodId: string },
+    work: (tx: Transaction) => Promise<T>,
+  ): Promise<T> {
+    return this.runInIes(target.iesId, async (tx) => {
+      assertWritablePeriod(await this.trackingDao.holdOpenPeriod(target, tx));
+      return work(tx);
+    });
+  }
+
   async getAccessibleBeneficiary(
     beneficiaryId: string,
     user: AuthUser,

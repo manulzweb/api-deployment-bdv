@@ -55,7 +55,7 @@ export class TrackingGenerationService {
       let saved = 0;
       let skipped = 0;
       students = await this.transactions.run(target.iesId, async (tx) => {
-        if (!(await this.generation.holdOpenPeriod(target, tx))) return [];
+        if (!(await this.trackingDao.holdOpenPeriod(target, tx))) return [];
         const batch = await this.generation.findStudentsWithoutRecord(
           target,
           { afterId, take: BATCH_SIZE },

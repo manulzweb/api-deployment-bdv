@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AcademicStatus,
   PromotionClassification,
   PromotionExceptionStatus,
   PromotionResult,
@@ -7,6 +8,10 @@ import {
 } from '../../../common/enums/index.js';
 import type { PromotionCandidateData } from '../dao/promotion-evaluation.dao.js';
 import type { PromotionEvaluationItem } from '../promotions.types.js';
+import {
+  evaluatePromotionRules,
+  toPromotionMetrics,
+} from './promotion-evaluator.rules.js';
 import {
   selectPromotable,
   type PromotionRequest,
@@ -34,7 +39,34 @@ const request = (
   } as PromotionCandidateData,
   decision: extra.decision ? { beneficiaryId, decision: extra.decision } : null,
   notes: null,
+  selfReportSubmitted: false,
 });
+
+/** Academic status that classifies a closed sheet this way without rules. */
+const STATUS_OF = {
+  [ELIGIBLE]: AcademicStatus.PASSED,
+  [REQUIRES_DECISION]: AcademicStatus.AT_RISK,
+  [NOT_ELIGIBLE]: AcademicStatus.FAILED,
+};
+
+/** The student as they were when this evaluation was made. */
+function whenEvaluated(
+  item: PromotionEvaluationItem,
+  current: PromotionRequest,
+): PromotionRequest {
+  const { tracking } = current.candidate;
+  if (!tracking) return current;
+  const sheet = {
+    ...tracking,
+    academicStatus: STATUS_OF[item.evaluation.computedClassification],
+  };
+  item.evaluation.evaluatedRules = evaluatePromotionRules({
+    metrics: toPromotionMetrics(sheet, false),
+    modelRules: [],
+    globalRules: [],
+  }).evaluatedRules;
+  return { ...current, candidate: { ...current.candidate, tracking: sheet } };
+}
 
 const evaluation = (
   beneficiaryId: string,
@@ -50,6 +82,7 @@ const evaluation = (
       computedClassification: classification,
       effectiveClassification: classification,
     },
+    selfReportSubmitted: false,
     exceptionRequest: exceptionStatus
       ? { status: exceptionStatus, reviewedById: 'admin' }
       : null,
@@ -61,7 +94,13 @@ const select = (
   requested: string[] = [],
 ) =>
   selectPromotable({
-    requests,
+    requests: requests.map((item) => {
+      const found = evaluations.find(
+        ({ evaluation: { beneficiaryId } }) =>
+          beneficiaryId === item.candidate.beneficiaryId,
+      );
+      return found ? whenEvaluated(found, item) : item;
+    }),
     requested: new Set(requested),
     evaluations: new Map(
       evaluations.map((item) => [item.evaluation.beneficiaryId, item]),
@@ -183,6 +222,41 @@ describe('selectPromotable', () => {
         [evaluation('moved', ELIGIBLE)],
       ),
     ).toThrow('program');
+  });
+
+  it('rejects an evaluation made before the sheet changed', () => {
+    const item = evaluation('changed', ELIGIBLE);
+    const evaluated = whenEvaluated(item, request('changed', CLOSED));
+    const { candidate } = evaluated;
+    const promote = (changes: object, decision = evaluated.decision) =>
+      selectPromotable({
+        requests: [
+          {
+            ...evaluated,
+            decision,
+            candidate: {
+              ...candidate,
+              tracking: { ...candidate.tracking, ...changes },
+            } as PromotionCandidateData,
+          },
+        ],
+        requested: new Set(),
+        evaluations: new Map([['changed', item]]),
+        period: { id: 'p-1', code: '2027-1' },
+      });
+
+    expect(promote({}).ready).toHaveLength(1);
+    expect(() => promote({ academicStatus: AcademicStatus.FAILED })).toThrow(
+      'evaluate again',
+    );
+    // Reopened: without a decision it waits, and with one it is outdated.
+    expect(promote({ status: OPEN }).pendingTracking).toBe(1);
+    expect(() =>
+      promote(
+        { status: OPEN },
+        { beneficiaryId: 'changed', decision: 'PROMOTE' },
+      ),
+    ).toThrow('evaluate again');
   });
 
   it('rejects the whole execution when one student is unresolved', () => {

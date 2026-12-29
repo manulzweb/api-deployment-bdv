@@ -21,15 +21,6 @@ export abstract class TrackingGenerationDao {
   abstract findTargets(now: Date): Promise<GenerationTarget[]>;
 
   /**
-   * Holds the period (`FOR SHARE`) until `tx` ends, so it does not close
-   * meanwhile. `false` if it is no longer open for the IES.
-   */
-  abstract holdOpenPeriod(
-    target: GenerationTarget,
-    tx: Transaction,
-  ): Promise<boolean>;
-
-  /**
    * ACTIVE students without a sheet in the period, ordered by id. They are held
    * until `tx` ends; the ones another transaction is changing are left out.
    */

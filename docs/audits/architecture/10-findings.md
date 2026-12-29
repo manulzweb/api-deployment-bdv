@@ -576,7 +576,7 @@ Resultado tras la revisión independiente: **0 P0, 8 P1, 17 P2 y 10 P3**, con la
 
 - **Categoría:** Concurrencia
 - **Prioridad:** P2
-- **Estado:** Potencial; pendiente de reproducir con dos conexiones
+- **Estado:** Corregido en la rama `prod/closure`
 - **Confianza:** Media-alta
 - **Registro previo:** F-DB-003
 - **Archivos y líneas:** `app/prisma/migrations/20261215000000_grading_rules/migration.sql:172-185`; `app/src/modules/risk/dao/prisma-risk.dao.ts:224-234`
@@ -622,7 +622,7 @@ Resultado tras la revisión independiente: **0 P0, 8 P1, 17 P2 y 10 P3**, con la
 
 - **Categoría:** Capacidad
 - **Prioridad:** P3
-- **Estado:** Mecanismo confirmado; agotamiento potencial
+- **Estado:** Corregido en la rama `prod/closure` para beneficiarios, fichas y promociones
 - **Confianza:** Alta
 - **Registro previo:** Amplía F-BEN-012
 - **Archivos y líneas:** `app/src/modules/beneficiaries/dao/prisma-beneficiary.dao.ts:115,328`; `app/src/modules/academic-tracking/services/tracking-records.service.ts:97-117`

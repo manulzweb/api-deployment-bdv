@@ -66,7 +66,7 @@ export class PeriodIesService {
     user: AuthUser,
   ): Promise<PeriodIesConfig> {
     return this.transactions.run(async (tx) => {
-      const { period, config } = await this.load(key, tx);
+      const { period, config } = await this.lock(key, tx);
       if (period.status === PeriodStatus.CLOSED) {
         throw new ConflictException(
           'The deadline of a CLOSED period cannot be extended; reopen it first.',
@@ -97,7 +97,7 @@ export class PeriodIesService {
     await this.scope.assertIesAccess(user, key.iesId);
 
     return this.transactions.run(async (tx) => {
-      const { period, config } = await this.load(key, tx);
+      const { period, config } = await this.lock(key, tx);
       if (period.status !== PeriodStatus.OPEN) {
         throw new ConflictException(
           `Only an OPEN period can receive a closure request (current status: ${period.status}).`,
@@ -120,10 +120,8 @@ export class PeriodIesService {
   }
 
   /**
-   * Approves a pending closure request. The period row is locked first, as
-   * the wellbeing writes do: an approval waits for the writes in progress,
-   * even when the configuration of the IES did not exist when they started.
-   * Every active student must have the tracking record closed.
+   * Approves a pending closure request. Every active student must have the
+   * tracking record closed.
    */
   async approveClosure(
     key: PeriodIesKey,
@@ -131,8 +129,7 @@ export class PeriodIesService {
     user: AuthUser,
   ): Promise<PeriodIesConfig> {
     const saved = await this.transactions.run(async (tx) => {
-      await this.periodDao.lockForClosure(key.periodId, tx);
-      const { period, config } = await this.load(key, tx);
+      const { period, config } = await this.lock(key, tx);
       if (period.status !== PeriodStatus.OPEN) {
         throw new ConflictException(
           'Only an OPEN period can be closed for an IES.',
@@ -178,7 +175,7 @@ export class PeriodIesService {
     user: AuthUser,
   ): Promise<PeriodIesConfig> {
     return this.transactions.run(async (tx) => {
-      const { config } = await this.load(key, tx);
+      const { config } = await this.lock(key, tx);
       assertNotClosedForIes(config);
       assertPendingClosureRequest(config);
       return this.save(
@@ -217,13 +214,19 @@ export class PeriodIesService {
     return config?.closed === true;
   }
 
-  private async load(
+  /**
+   * Reads the period and its configuration under the lock of the period: it
+   * waits for the writes in progress, even when the configuration of the IES
+   * did not exist when they started.
+   */
+  private async lock(
     key: PeriodIesKey,
     tx: Transaction,
   ): Promise<{ period: AcademicPeriod; config: PeriodIesConfig | null }> {
     if (!(await this.ies.exists(key.iesId, tx))) {
       throw new NotFoundException(`IES "${key.iesId}" does not exist.`);
     }
+    await this.periodDao.lockForChange(key.periodId, tx);
     return {
       period: await this.periods.findOne(key.periodId, tx),
       config: await this.configs.find(key, tx),

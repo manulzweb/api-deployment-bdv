@@ -20,7 +20,7 @@ import {
 } from '../promotions.types.js';
 import {
   evaluatePromotionRules,
-  type PromotionRuleMetrics,
+  toPromotionMetrics,
 } from '../rules/promotion-evaluator.rules.js';
 import { tallyClassifications } from '../rules/promotion-tally.js';
 import { PromotionDao } from '../dao/promotion.dao.js';
@@ -175,7 +175,10 @@ export class PromotionEvaluationRunner {
   ): Promise<string | null> {
     const { beneficiaryId, tracking } = candidate;
     const decision = evaluatePromotionRules({
-      metrics: toMetrics(candidate, ies.submittedSelfReports),
+      metrics: toPromotionMetrics(
+        tracking,
+        ies.submittedSelfReports.has(beneficiaryId),
+      ),
       modelRules: tracking
         ? (ies.rulesByVersion.get(tracking.versionId) ?? [])
         : [],
@@ -264,20 +267,4 @@ export class PromotionEvaluationRunner {
 
 function singleIesOf({ iesIds }: EvaluationRun): string | null {
   return iesIds.length === 1 ? (iesIds[0] ?? null) : null;
-}
-
-function toMetrics(
-  { beneficiaryId, tracking }: PromotionCandidateData,
-  submittedSelfReports: ReadonlySet<string>,
-): PromotionRuleMetrics {
-  return {
-    trackingStatus: tracking?.status ?? null,
-    finalGrade: tracking?.finalGrade ?? null,
-    normalizedGrade: tracking?.normalizedGrade ?? null,
-    academicStatus: tracking?.academicStatus ?? null,
-    failedSubjects: tracking?.failedSubjects ?? null,
-    attendancePct: tracking?.attendancePct ?? null,
-    englishPassed: tracking?.englishPassed ?? null,
-    selfReportSubmitted: submittedSelfReports.has(beneficiaryId),
-  };
 }

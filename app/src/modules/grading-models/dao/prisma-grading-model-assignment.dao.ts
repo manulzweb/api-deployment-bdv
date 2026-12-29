@@ -51,6 +51,10 @@ export class PrismaGradingModelAssignmentDao extends GradingModelAssignmentDao {
       { present: boolean }[]
     >`SELECT to_regclass(${ies.schemaName + '.tracking_records'}) IS NOT NULL AS present`;
     if (!table.present) return [];
+    // The periods first, as every other write of a sheet, so none closes meanwhile.
+    await db.$queryRaw`
+      SELECT id FROM public.academic_periods
+       WHERE status='OPEN' AND start_date>=${from} ORDER BY id FOR SHARE`;
     // A program-specific assignment takes precedence over the institution default.
     const locked = await db.$queryRaw<{ id: string }[]>`
       SELECT t.id FROM ${schema}.tracking_records t

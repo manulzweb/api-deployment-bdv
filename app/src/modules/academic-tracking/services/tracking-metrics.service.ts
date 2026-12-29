@@ -57,8 +57,8 @@ export class TrackingMetricsService {
     assertEnglishUpdateAllowed(version, dto.englishRecord);
     const englishPayload = resolveEnglishPayload(version, dto.englishRecord);
 
-    const result = await this.context.runInIes(
-      initial.record.iesId,
+    const result = await this.context.writeInPeriod(
+      initial.record,
       async (tx) => {
         const bundle = await this.context.lockEditableBundle(
           initial.record.iesId,

@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
+import { PeriodStatus } from '../../../common/enums/index.js';
 import type { Transaction } from '../../../common/ports/transaction-runner.js';
 import { conflictOnDatabaseRule } from '../../../database/database-rule-conflict.js';
+import { holdPeriod } from '../../../database/hold-period.js';
 import { PrismaService } from '../../../database/prisma.service.js';
 import { TenantPrismaService } from '../../../database/tenant-prisma.service.js';
 import { isUniqueViolation } from '../../../database/unique-conflict.js';
@@ -68,6 +70,14 @@ export class PrismaTrackingRecordDao extends TrackingRecordDao {
       currentSemester: row.currentSemester,
       status: toBeneficiaryStatus(row.status),
     };
+  }
+
+  async holdOpenPeriod(
+    target: { iesId: string; periodId: string },
+    tx: Transaction,
+  ): Promise<boolean> {
+    const { status, closedForIes } = await holdPeriod(target, tx);
+    return status === PeriodStatus.OPEN && !closedForIes;
   }
 
   async findById(id: string): Promise<TrackingRecordBundle | null> {

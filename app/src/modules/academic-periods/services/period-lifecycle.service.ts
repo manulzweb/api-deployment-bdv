@@ -49,7 +49,7 @@ export class PeriodLifecycleService {
 
   async open(id: string, user: AuthUser): Promise<AcademicPeriod> {
     const opened = await this.transactions.run(async (tx) => {
-      const current = await this.periods.findOne(id, tx);
+      const current = await this.lock(id, tx);
       assertTransition(current, PeriodStatus.SCHEDULED, PeriodStatus.OPEN);
       return this.saveTransition(
         id,
@@ -78,8 +78,7 @@ export class PeriodLifecycleService {
     user: AuthUser,
   ): Promise<AcademicPeriod> {
     const closed = await this.transactions.run(async (tx) => {
-      await this.periodDao.lockForClosure(id, tx);
-      const current = await this.periods.findOne(id, tx);
+      const current = await this.lock(id, tx);
       assertTransition(current, PeriodStatus.OPEN, PeriodStatus.CLOSED);
       assertNoPendingTracking(
         await this.periodDao.countPendingTracking({ periodId: id }, tx),
@@ -109,7 +108,7 @@ export class PeriodLifecycleService {
     user: AuthUser,
   ): Promise<AcademicPeriod> {
     return this.transactions.run(async (tx) => {
-      const current = await this.periods.findOne(id, tx);
+      const current = await this.lock(id, tx);
       assertTransition(current, PeriodStatus.CLOSED, PeriodStatus.OPEN);
       if (gradeDeadline <= new Date()) {
         throw new BadRequestException('gradeDeadline must be in the future.');
@@ -129,6 +128,11 @@ export class PeriodLifecycleService {
         tx,
       );
     });
+  }
+
+  private async lock(id: string, tx: Transaction): Promise<AcademicPeriod> {
+    await this.periodDao.lockForChange(id, tx);
+    return this.periods.findOne(id, tx);
   }
 
   private async saveTransition(

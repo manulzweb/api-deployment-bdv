@@ -4,11 +4,13 @@ import type { PaginationQueryDto } from '../../src/common/dto/pagination-query.d
 import {
   AcademicStatus,
   BeneficiaryStatus,
+  PeriodStatus,
   PromotionClassification,
   PromotionExceptionStatus,
   PromotionResult,
   TrackingRecordStatus,
 } from '../../src/common/enums/index.js';
+import type { PeriodState } from '../../src/database/hold-period.js';
 import type { AcademicPeriod } from '../../src/modules/academic-periods/academic-periods.types.js';
 import type { InMemoryTrackingRecordDao } from './in-memory-tracking.js';
 import type { InMemoryBeneficiaryDao } from './beneficiary-fakes.js';
@@ -192,6 +194,11 @@ export class InMemoryPromotionDao
       });
     }
     return out;
+  }
+
+  async holdPeriod({ periodId }: { periodId: string }): Promise<PeriodState> {
+    const status = this.periods.get(periodId)?.status ?? PeriodStatus.CLOSED;
+    return { status, closedForIes: false };
   }
 
   // One process and no transactions: nothing to take turns for.

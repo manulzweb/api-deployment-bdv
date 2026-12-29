@@ -177,6 +177,13 @@ export class PromotionExceptionsService {
     const iesId = item.exception.iesId;
 
     await this.context.runInIes(iesId, async (tx) => {
+      // The evaluation first, as the promotion does: whoever is being promoted
+      // now is seen as promoted here.
+      await this.evaluationDao.findEvaluationForUpdate(
+        iesId,
+        item.exception.evaluationId,
+        tx,
+      );
       const locked = await this.exceptionDao.findExceptionForUpdate(
         iesId,
         id,

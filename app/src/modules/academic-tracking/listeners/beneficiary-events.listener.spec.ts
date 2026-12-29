@@ -77,11 +77,11 @@ describe('BeneficiaryEventsListener', () => {
           params.beneficiaryId,
           params.periodId,
         );
-        if (existing) return { detail: existing, created: false };
+        if (existing) return { record: existing.record, created: false };
         const versionId = await effectiveModels.findEffectiveVersionId(params);
         if (!versionId) return null;
         const created = await trackingDao.create({ ...params, versionId });
-        return { detail: created, created: true };
+        return { record: created.record, created: true };
       },
     );
 

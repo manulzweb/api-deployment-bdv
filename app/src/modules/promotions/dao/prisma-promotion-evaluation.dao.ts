@@ -9,6 +9,7 @@ import {
 } from '../../../common/enums/index.js';
 import type { Transaction } from '../../../common/ports/transaction-runner.js';
 import { conflictOnDatabaseRule } from '../../../database/database-rule-conflict.js';
+import { holdPeriod, type PeriodState } from '../../../database/hold-period.js';
 import { PrismaService } from '../../../database/prisma.service.js';
 import { TenantPrismaService } from '../../../database/tenant-prisma.service.js';
 import { Prisma } from '../../../generated/prisma/client.js';
@@ -62,8 +63,9 @@ export class PrismaPromotionEvaluationDao extends PromotionEvaluationDao {
     iesId: string,
     periodId: string,
     beneficiaryIds?: string[],
+    tx?: Transaction,
   ): Promise<PromotionCandidateData[]> {
-    const client = await this.tenants.forIes(iesId);
+    const client = tx ? (tx as TenantClient) : await this.tenants.forIes(iesId);
     const beneficiaries = await client.beneficiary.findMany({
       where: {
         ...(beneficiaryIds && beneficiaryIds.length > 0
@@ -87,7 +89,8 @@ export class PrismaPromotionEvaluationDao extends PromotionEvaluationDao {
           select: { result: true },
         },
       },
-      orderBy: [{ fullName: 'asc' }],
+      // The id too: two executions lock the students in the same order.
+      orderBy: [{ fullName: 'asc' }, { id: 'asc' }],
     });
 
     if (beneficiaries.length === 0) return [];
@@ -95,10 +98,11 @@ export class PrismaPromotionEvaluationDao extends PromotionEvaluationDao {
     const programIds = [
       ...new Set(beneficiaries.map((item) => item.programId)),
     ];
-    const programs = await this.prisma.program.findMany({
-      where: { id: { in: programIds } },
-      select: { id: true, name: true, durationSemesters: true },
-    });
+    // Raw SQL: the tenant client has no models of `public`.
+    const programs = await client.$queryRaw<
+      { id: string; name: string; durationSemesters: number }[]
+    >`SELECT id, name, duration_semesters AS "durationSemesters"
+         FROM public.programs WHERE id = ANY(${programIds}::text[])`;
     const programsById = new Map(
       programs.map((program) => [program.id, program]),
     );
@@ -136,6 +140,13 @@ export class PrismaPromotionEvaluationDao extends PromotionEvaluationDao {
           null,
       };
     });
+  }
+
+  holdPeriod(
+    target: { iesId: string; periodId: string },
+    tx: Transaction,
+  ): Promise<PeriodState> {
+    return holdPeriod(target, tx);
   }
 
   async lockEvaluationsInIes(

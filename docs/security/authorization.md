@@ -37,7 +37,7 @@ Ver [roles y permisos](roles-permissions.md), [matriz por endpoint](endpoint-acc
 
 Protegido: compare-and-set de estado de planes, bloqueo consultivo por beneficiario, `FOR UPDATE` en fichas, becarios y promociones, `FOR UPDATE SKIP LOCKED` en colas de riesgo e informes, índices únicos (P2002 a 409 donde se traduce) y disparadores.
 
-Con huecos (análisis estático): edición de plan (F-CON-04), cierres y transiciones de periodo (F-INS-01, F-INS-06, F-DB-011), notas frente a cierre (F-DB-003), evaluaciones y excepciones (F-GRP-014, F-GRP-015), asignaciones (F-GRP-007), acciones sobre alertas (F-MON-011). No atómico: auditoría del interceptor (F-IAM-008), ejecución multi-IES (F-GRP-010), archivo frente a fila (F-DB-014) y efectos por eventos en memoria (F-INS-08).
+Con huecos (análisis estático): edición de plan (F-CON-04), cierres y transiciones de periodo (F-INS-01, F-INS-06), evaluaciones y excepciones (F-GRP-014, F-GRP-015), asignaciones (F-GRP-007), acciones sobre alertas (F-MON-011). No atómico: auditoría del interceptor (F-IAM-008), ejecución multi-IES (F-GRP-010), archivo frente a fila (F-DB-014) y efectos por eventos en memoria (F-INS-08).
 
 ## Separación de funciones
 

@@ -271,7 +271,7 @@ describe('Promotions services & event listener (unit)', () => {
       status: BeneficiaryStatus.GRADUATED,
     });
     const createForPromotion = vi.fn().mockResolvedValue({
-      detail: { record: { id: 'next-tr' } },
+      record: { id: 'next-tr' },
       created: true,
     });
     const evaluatePromotionRisk = vi.fn().mockResolvedValue(undefined);
@@ -291,6 +291,7 @@ describe('Promotions services & event listener (unit)', () => {
           lockPlacement: async (id: string) => ({
             currentSemester: id === 'ben-grad' ? 4 : 2,
             programId: 'prog-1',
+            status: BeneficiaryStatus.ACTIVE,
           }),
           advanceSemester: advanceSemesterForPromotion,
           graduate: graduateForPromotion,

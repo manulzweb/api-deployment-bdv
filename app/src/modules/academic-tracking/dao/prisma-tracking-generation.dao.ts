@@ -43,23 +43,6 @@ export class PrismaTrackingGenerationDao extends TrackingGenerationDao {
        ORDER BY p.start_date, i.id`;
   }
 
-  async holdOpenPeriod(
-    { iesId, periodId }: GenerationTarget,
-    tx: Transaction,
-  ): Promise<boolean> {
-    const client = tx as TenantClient;
-    // The period first and then its configuration, as the wellbeing writes do.
-    const periods = await client.$queryRaw<{ status: string }[]>(
-      TenantPrisma.sql`SELECT status::text AS status
-        FROM public.academic_periods WHERE id = ${periodId} FOR SHARE`,
-    );
-    const configs = await client.$queryRaw<{ closed: boolean }[]>(
-      TenantPrisma.sql`SELECT closed FROM public.period_ies_configs
-        WHERE period_id = ${periodId} AND ies_id = ${iesId} FOR SHARE`,
-    );
-    return periods[0]?.status === 'OPEN' && !configs[0]?.closed;
-  }
-
   async findStudentsWithoutRecord(
     { iesId, periodId }: GenerationTarget,
     { afterId, take }: { afterId?: string; take: number },

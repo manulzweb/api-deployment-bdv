@@ -5,6 +5,8 @@ import {
 } from '@nestjs/common';
 import type { AuthUser } from '../../../common/decorators/index.js';
 import type { Page } from '../../../common/dto/page.js';
+import { PeriodStatus } from '../../../common/enums/index.js';
+import type { Transaction } from '../../../common/ports/transaction-runner.js';
 import { splitIntoBatches } from '../../../common/utils/split-into-batches.js';
 import { toPage } from '../../../common/utils/to-page.js';
 import type { AcademicPeriod } from '../../academic-periods/academic-periods.types.js';
@@ -23,6 +25,7 @@ import type {
   PromotionEvaluationItem,
   PromotionItem,
 } from '../promotions.types.js';
+import { assertPeriodClosedForPromotion } from '../rules/promotion-evaluator.rules.js';
 import {
   assertCanSkip,
   pendingExceptionError,
@@ -222,13 +225,20 @@ export class PromotionExecutionService {
     batch: IesPromotionBatch,
   ): Promise<{ applied: AppliedPromotion[]; held: number }> {
     return this.context.runInIes(batch.iesId, async (tx) => {
+      await this.holdPeriods(batch, tx);
+      const sheets = await this.findSheets(requests, batch, tx);
       const applied: AppliedPromotion[] = [];
       let held = 0;
       for (const request of requests) {
         const { beneficiaryId } = request.candidate;
         const saved = await this.students.savedResult(beneficiaryId, batch, tx);
         if (saved === null) {
-          const done = await this.students.promote(request, batch, tx);
+          const tracking = sheets.get(beneficiaryId) ?? null;
+          const current = {
+            ...request,
+            candidate: { ...request.candidate, tracking },
+          };
+          const done = await this.students.promote(current, batch, tx);
           if (done) applied.push(done);
           else if (batch.requested.has(beneficiaryId)) {
             throw pendingExceptionError(request.candidate);
@@ -239,6 +249,47 @@ export class PromotionExecutionService {
       }
       return { applied, held };
     });
+  }
+
+  /**
+   * Holds the evaluated period, which must still be closed, and the next one,
+   * before locking any student: closures and sheets take the periods first too.
+   */
+  private async holdPeriods(
+    { iesId, period, targetPeriod }: IesPromotionBatch,
+    tx: Transaction,
+  ): Promise<void> {
+    const { status, closedForIes } = await this.evaluationDao.holdPeriod(
+      { iesId, periodId: period.id },
+      tx,
+    );
+    assertPeriodClosedForPromotion({
+      periodCode: period.code,
+      periodStatus: status === PeriodStatus.CLOSED ? status : PeriodStatus.OPEN,
+      iesClosed: closedForIes,
+    });
+    if (!targetPeriod) return;
+    await this.evaluationDao.holdPeriod(
+      { iesId, periodId: targetPeriod.periodId },
+      tx,
+    );
+  }
+
+  /** Sheets of the evaluated period as they are now, by student. */
+  private async findSheets(
+    requests: readonly PromotionRequest[],
+    { iesId, period }: IesPromotionBatch,
+    tx: Transaction,
+  ): Promise<Map<string, PromotionCandidateData['tracking']>> {
+    const candidates = await this.evaluationDao.findEvaluationCandidatesInIes(
+      iesId,
+      period.id,
+      requests.map(({ candidate }) => candidate.beneficiaryId),
+      tx,
+    );
+    return new Map(
+      candidates.map((item) => [item.beneficiaryId, item.tracking]),
+    );
   }
 
   private async findApplied(
@@ -266,6 +317,8 @@ function toRequest(
     candidate,
     decision,
     notes: decision?.notes ?? defaultNotes ?? null,
+    // Known once its evaluation is read.
+    selfReportSubmitted: false,
   };
 }
 

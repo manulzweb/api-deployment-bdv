@@ -1,4 +1,5 @@
 import { ConflictException, Injectable } from '@nestjs/common';
+import type { Transaction } from '../../../common/ports/transaction-runner.js';
 import { GradingModelsService } from '../../grading-models/services/grading-models.service.js';
 import type { TrackingRecordDetail } from '../academic-tracking.types.js';
 import { EffectiveGradingModelDao } from '../dao/effective-grading-model.dao.js';
@@ -21,12 +22,12 @@ export class TrackingModelsService {
     iesId: string,
     programId: string,
     periodId: string,
+    tx?: Transaction,
   ): Promise<string> {
-    const versionId = await this.effectiveModels.findEffectiveVersionId({
-      iesId,
-      programId,
-      periodId,
-    });
+    const versionId = await this.effectiveModels.findEffectiveVersionId(
+      { iesId, programId, periodId },
+      tx,
+    );
     if (!versionId) {
       throw new ConflictException(
         `No published grading model is assigned to IES "${iesId}" and program "${programId}" for period "${periodId}".`,

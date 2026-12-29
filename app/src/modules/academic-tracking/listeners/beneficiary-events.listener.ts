@@ -128,7 +128,7 @@ export class BeneficiaryEventsListener implements OnModuleInit {
     if (beneficiary.status !== BeneficiaryStatus.ACTIVE) {
       if (!existing || existing.record.status === TrackingRecordStatus.CLOSED)
         return 0;
-      return this.moveSheet(beneficiary, existing.record.id, userId, {
+      return this.moveSheet(beneficiary, existing.record, userId, {
         from: (record) => record.status !== TrackingRecordStatus.CLOSED,
         update: {
           status: TrackingRecordStatus.CLOSED,
@@ -139,7 +139,7 @@ export class BeneficiaryEventsListener implements OnModuleInit {
     }
     if (!existing) return this.openSheet(beneficiary, periodId, userId);
     if (!isClosedWithoutGrades(existing.record)) return 0;
-    return this.moveSheet(beneficiary, existing.record.id, userId, {
+    return this.moveSheet(beneficiary, existing.record, userId, {
       from: isClosedWithoutGrades,
       update: {
         status: TrackingRecordStatus.CORRECTION_PENDING,
@@ -177,11 +177,11 @@ export class BeneficiaryEventsListener implements OnModuleInit {
 
   /**
    * Changes the status of a sheet under its row lock and only if it still is
-   * in the state the decision was made for.
+   * in the state the decision was made for and the period has not closed.
    */
   private moveSheet(
     beneficiary: BeneficiaryTarget,
-    recordId: string,
+    { id: recordId, periodId }: TrackingRecord,
     userId: string,
     change: {
       from: (record: TrackingRecord) => boolean;
@@ -191,6 +191,8 @@ export class BeneficiaryEventsListener implements OnModuleInit {
   ): Promise<number> {
     const { iesId } = beneficiary;
     return this.transactions.run(iesId, async (tx) => {
+      const target = { iesId, periodId };
+      if (!(await this.trackingDao.holdOpenPeriod(target, tx))) return 0;
       const locked = await this.trackingDao.findByIdInIesForUpdate(
         iesId,
         recordId,

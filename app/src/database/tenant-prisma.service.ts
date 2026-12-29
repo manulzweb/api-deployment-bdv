@@ -4,7 +4,9 @@ import { PrismaClient as TenantPrismaClient } from '../generated/prisma-tenant/c
 import { DatabasePool } from './database-pool.js';
 import { IesDataUnavailableException } from '../common/exceptions/ies-data-unavailable.exception.js';
 import { ConsolidatedDataStatus } from '../common/ports/consolidated-data-status.js';
+import type { Transaction } from '../common/ports/transaction-runner.js';
 import { PrismaService } from './prisma.service.js';
+import { transactionClient } from './transaction-client.js';
 
 export { TenantPrismaClient };
 
@@ -95,8 +97,22 @@ export class TenantPrismaService implements OnModuleDestroy {
     return ies.schemaName;
   }
 
-  /** IES of a beneficiary, from public.beneficiary_index; null if unknown. */
-  async findIesIdOfBeneficiary(beneficiaryId: string): Promise<string | null> {
+  /**
+   * IES of a beneficiary, from public.beneficiary_index; null if unknown.
+   * Inside a transaction pass `tx`: a second connection could wait for ever
+   * when every one of the pool is held by a transaction asking for another.
+   */
+  async findIesIdOfBeneficiary(
+    beneficiaryId: string,
+    tx?: Transaction,
+  ): Promise<string | null> {
+    if (tx) {
+      const rows = await transactionClient(this.prisma, tx).$queryRaw<
+        { iesId: string }[]
+      >`SELECT ies_id AS "iesId" FROM public.beneficiary_index
+         WHERE beneficiary_id = ${beneficiaryId}`;
+      return rows[0]?.iesId ?? null;
+    }
     const entry = await this.prisma.beneficiaryIndex.findUnique({
       where: { beneficiaryId },
       select: { iesId: true },

@@ -85,7 +85,9 @@ export class TrackingCutoffGradesService {
     const ctx = await this.loadContext(record);
 
     const target = { iesId, recordId, userId: user.id, ctx };
-    const result = await this.context.runInIes(iesId, (tx) => work(target, tx));
+    const result = await this.context.writeInPeriod(record, (tx) =>
+      work(target, tx),
+    );
     await this.events.updated(result.detail.record, user.id);
     return result;
   }

@@ -13,7 +13,7 @@ Fuente: Diseño funcional v1.0 (secciones 4.4, 11, 12, F4 y F5) y especificació
 
 - **Periodo abierto y estado editable:** antes de crear fichas, registrar cortes, corregir cortes, actualizar métricas o solicitar cierre se consulta `PeriodIesService.canWriteGrades` y que el estado de la ficha sea `OPEN` o `CORRECTION_PENDING` (`409` si no).
 - **Lectura vs creación explícita:** `GET /beneficiaries/:beneficiaryId/tracking-records/:periodId` solo consulta (`404` si no existe); la creación manual es exclusivamente vía `POST /tracking-records` (`201` + `Location`) para beneficiarios `ACTIVE`.
-- **Concurrencia y triggers:** cada mutación bloquea la ficha con `SELECT … FOR UPDATE` al abrir la transacción y revalida el estado/cortes dentro de la transacción; `conflictOnDatabaseRule` convierte `P0001` y `23514` en `409`.
+- **Concurrencia y triggers:** cada mutación retiene el periodo y su configuración por IES con `FOR SHARE` (`409` si se cerró mientras tanto), bloquea la ficha con `SELECT … FOR UPDATE` al abrir la transacción y revalida el estado/cortes dentro de la transacción; `conflictOnDatabaseRule` convierte `P0001` y `23514` en `409`.
 - **Resolución del modelo vigente:** hereda la versión `PUBLISHED` vigente en `public.ies_grading_models` para `(iesId, programId, periodId)` mediante el helper compartido `pickEffectiveVersionId` (priorizando ajuste por programa).
 - **Sin datos calculados en entrada:** los esquemas Zod (`z.strictObject`) rechazan `estimatedGrade`, `finalGrade`, `normalizedGrade`, `academicStatus` y `englishRecord.passed` (`400`).
 - **Cálculo en servidor (`GradeCalculator` con `Decimal`):**

@@ -463,7 +463,7 @@ describe('Academic period services', () => {
       const key = { periodId: id, iesId: 'ies-1' };
       await periodIes.requestClosure(key, {}, operatorOf('ies-1'));
       const calls: string[] = [];
-      vi.spyOn(periodDao, 'lockForClosure').mockImplementationOnce(
+      vi.spyOn(periodDao, 'lockForChange').mockImplementationOnce(
         async (periodId) => {
           calls.push(`lock ${periodId}`);
         },

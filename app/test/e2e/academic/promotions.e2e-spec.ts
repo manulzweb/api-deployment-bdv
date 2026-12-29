@@ -6,6 +6,7 @@ import { ConfigModule } from '@nestjs/config';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   BeneficiaryStatus,
+  PeriodStatus,
   PromotionClassification,
   PromotionExceptionStatus,
   PromotionResult,
@@ -585,6 +586,9 @@ describe('Promotions (e2e)', () => {
 
   it('evaluates closed period, isolates IES scope with 404, supports manual adjustment and exception workflow', async () => {
     await admin.post(`/academic-periods/${closedPeriodId}/close`).expect(200);
+    // The promotions fake keeps its own copy of the periods.
+    const seeded = promotionDao.periods.get(closedPeriodId);
+    if (seeded) seeded.status = PeriodStatus.CLOSED;
     await admin.post(`/academic-periods/${openNextPeriodId}/open`).expect(200);
 
     // Operator A cannot evaluate IES B -> 404.

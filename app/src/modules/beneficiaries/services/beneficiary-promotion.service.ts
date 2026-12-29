@@ -33,18 +33,18 @@ export class BeneficiaryPromotionService {
     private readonly audit: AuditLogger,
   ) {}
 
-  /** Current semester, which nobody else can change until `tx` ends. */
+  /** Where the student is now, which nobody can change until `tx` ends. */
   async lockPlacement(
     beneficiaryId: string,
     tx: Transaction,
-  ): Promise<{ currentSemester: number; programId: string }> {
+  ): Promise<Pick<Beneficiary, 'currentSemester' | 'programId' | 'status'>> {
     const stored = await this.beneficiaryDao.findByIdForUpdate(
       beneficiaryId,
       tx,
     );
     if (!stored) throw notFound(beneficiaryId);
-    const { currentSemester, programId } = stored;
-    return { currentSemester, programId };
+    const { currentSemester, programId, status } = stored;
+    return { currentSemester, programId, status };
   }
 
   async advanceSemester(

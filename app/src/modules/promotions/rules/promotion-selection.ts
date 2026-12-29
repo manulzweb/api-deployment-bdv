@@ -8,13 +8,18 @@ import type { PromotionCandidateData } from '../dao/promotion-evaluation.dao.js'
 import type { PromotionDecisionEntryDto } from '../dto/promotion-input.dto.js';
 import { DuplicatePromotionError } from '../promotions.errors.js';
 import type { PromotionEvaluationItem } from '../promotions.types.js';
-import { resolvePromotionOutcome } from './promotion-evaluator.rules.js';
+import {
+  evaluationIsOutdated,
+  resolvePromotionOutcome,
+  toPromotionMetrics,
+} from './promotion-evaluator.rules.js';
 
 /** One student of an execution, with the decision taken for them, if any. */
 export interface PromotionRequest {
   candidate: PromotionCandidateData;
   decision: PromotionDecisionEntryDto | null;
   notes: string | null;
+  selfReportSubmitted: boolean;
 }
 
 export interface PromotionSelection {
@@ -67,12 +72,16 @@ export function selectPromotable(params: {
       ) {
         throw outdatedProgramError(candidate, period.code);
       }
+      assertStillEvaluated(candidate, evaluation, period.code);
       resolvePromotionOutcome({
         evaluation: evaluation.evaluation,
         exception: evaluation.exceptionRequest,
         explicitDecision: request.decision?.decision ?? null,
       });
-      ready.push(request);
+      ready.push({
+        ...request,
+        selfReportSubmitted: evaluation.selfReportSubmitted,
+      });
     }
   }
   return { ready, alreadyPromoted, pendingTracking, pendingException };
@@ -132,6 +141,32 @@ export function outdatedProgramError(
 ): ConflictException {
   return new ConflictException(
     `The program of beneficiary "${beneficiaryName}" changed after the evaluation of period "${periodCode}"; evaluate again before promoting.`,
+  );
+}
+
+/** The student is no longer ACTIVE, as every evaluated one was. */
+export function outdatedStatusError(
+  { beneficiaryName }: PromotionCandidateData,
+  periodCode: string,
+): ConflictException {
+  return new ConflictException(
+    `The status of beneficiary "${beneficiaryName}" changed after the evaluation of period "${periodCode}"; evaluate again before promoting.`,
+  );
+}
+
+/** The sheet changed after the evaluation (409), whoever changed it. */
+export function assertStillEvaluated(
+  { beneficiaryName, tracking }: PromotionCandidateData,
+  {
+    evaluation,
+    selfReportSubmitted,
+  }: Pick<PromotionEvaluationItem, 'evaluation' | 'selfReportSubmitted'>,
+  periodCode: string,
+): void {
+  const metrics = toPromotionMetrics(tracking, selfReportSubmitted);
+  if (!evaluationIsOutdated(evaluation, metrics)) return;
+  throw new ConflictException(
+    `The tracking record of beneficiary "${beneficiaryName}" changed after the evaluation of period "${periodCode}"; evaluate again before promoting.`,
   );
 }
 

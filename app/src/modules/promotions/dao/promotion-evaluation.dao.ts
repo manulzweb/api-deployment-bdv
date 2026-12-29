@@ -9,6 +9,7 @@ import type {
   TrackingRecordStatus,
 } from '../../../common/enums/index.js';
 import type { Transaction } from '../../../common/ports/transaction-runner.js';
+import type { PeriodState } from '../../../database/hold-period.js';
 import type {
   EvaluatedPromotionRule,
   PromotionEvaluation,
@@ -84,7 +85,17 @@ export abstract class PromotionEvaluationDao {
     iesId: string,
     periodId: string,
     beneficiaryIds?: string[],
+    tx?: Transaction,
   ): Promise<PromotionCandidateData[]>;
+
+  /**
+   * Holds the period (`FOR SHARE`) until `tx` ends. While it is closed its
+   * sheets cannot change, and it cannot be reopened meanwhile.
+   */
+  abstract holdPeriod(
+    target: { iesId: string; periodId: string },
+    tx: Transaction,
+  ): Promise<PeriodState>;
 
   /**
    * Makes the other runs of this IES and period wait until `tx` ends: an

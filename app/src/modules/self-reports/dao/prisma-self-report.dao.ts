@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { Transaction } from '../../../common/ports/transaction-runner.js';
+import { holdPeriod } from '../../../database/hold-period.js';
 import { PrismaService } from '../../../database/prisma.service.js';
 import { TenantPrismaService } from '../../../database/tenant-prisma.service.js';
 import { Prisma } from '../../../generated/prisma/client.js';
@@ -90,6 +91,9 @@ export class PrismaSelfReportDao extends SelfReportDao {
 
   async create(data: NewSelfReport, tx?: Transaction): Promise<SelfReport> {
     const client = await this.tenantClient(data.iesId, tx);
+    // The risk that follows needs the period: taken before the report queues it,
+    // a closure in progress cannot wait for this report while it is waited for.
+    if (tx) await holdPeriod(data, tx);
     try {
       const row = await client.selfReport.create({
         data: {
