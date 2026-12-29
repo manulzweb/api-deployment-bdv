@@ -118,16 +118,77 @@ Los límites se pueden cambiar sin tocar el Compose: `API_MEMORY_LIMIT`, `API_CP
 
 ### Producción en un servidor propio
 
+Hay dos casos. En ambos, la aplicación son varios contenedores que Docker Compose levanta juntos, y PostgreSQL va aparte.
+
+#### Caso 1: servidor desde cero
+
+En Ubuntu 22.04 o posterior (64 bits). Primero instalar Docker, Compose, Git y OpenSSL, según la [guía oficial de Docker](https://docs.docker.com/engine/install/ubuntu/):
+
 ```sh
-git clone https://github.com/Beca-de-tu-vida/bdv-backend.git
-cd bdv-backend/deploy
-./scripts/lifecycle/install.sh
+sudo apt update
+sudo apt install ca-certificates curl git openssl
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+
+sudo tee /etc/apt/sources.list.d/docker.sources <<EOF
+Types: deb
+URIs: https://download.docker.com/linux/ubuntu
+Suites: $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")
+Components: stable
+Architectures: $(dpkg --print-architecture)
+Signed-By: /etc/apt/keyrings/docker.asc
+EOF
+
+sudo apt update
+sudo apt install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo docker run hello-world
+docker compose version
 ```
 
-`install.sh` pregunta los datos, genera las claves, arranca y crea el primer administrador. Después:
+Con Docker funcionando, instalar la aplicación:
 
-1. Comprobar: `curl http://127.0.0.1:3000/health/ready` responde `"status":"ok"`.
-2. Poner el [proxy HTTPS](deploy/README.md#proxy-https): la API solo escucha en `127.0.0.1:3000`.
+```sh
+sudo git clone https://github.com/Beca-de-tu-vida/bdv-backend.git /opt/bdv-backend
+cd /opt/bdv-backend/deploy
+sudo ./scripts/lifecycle/install.sh
+```
+
+El repositorio es privado: el servidor necesita una credencial con permiso de lectura. Abre al exterior solo los puertos `80` y `443` (y SSH).
+
+#### Caso 2: servidor que ya tiene Docker
+
+Comprobar que está lo necesario y que no hay choques con lo que ya corre:
+
+```sh
+docker compose version
+git --version && openssl version
+sudo ss -ltnp | grep -E ':(3000|80|443) '
+free -h && df -h
+```
+
+- **Puerto 3000 ocupado:** antes de instalar, crea la configuración con `sudo ./scripts/lifecycle/init-env.sh` y pon otro puerto en `API_PORT` dentro de `deploy/.env`.
+- **Memoria:** la aplicación puede usar hasta unos 2,6 GB, además de lo que ya corre.
+- **Proxy HTTPS existente:** añade en él la API en lugar de instalar otro.
+- **Otros contenedores:** el proyecto se llama `bdv-prod`, con sus propias redes y volúmenes; no toca los demás. No ejecutes limpiezas globales como `docker system prune --volumes`.
+- Si el servidor tiene **Dokploy**, mira [Staging en Dokploy](#staging-en-dokploy): ese Compose es para pruebas, no para producción.
+
+Después se instala igual que en el caso 1:
+
+```sh
+sudo git clone https://github.com/Beca-de-tu-vida/bdv-backend.git /opt/bdv-backend
+cd /opt/bdv-backend/deploy
+sudo ./scripts/lifecycle/install.sh
+```
+
+#### Qué hace el instalador
+
+`install.sh` pregunta las URL de la base, las direcciones y el correo; genera las claves, arranca y crea el primer administrador. **No instala Docker.**
+
+En los dos casos, después:
+
+1. Comprobar: `curl http://127.0.0.1:3000/health/ready` responde `"status":"ok"` (usa tu `API_PORT` si lo cambiaste).
+2. Poner el [proxy HTTPS](deploy/README.md#proxy-https): la API solo escucha en `127.0.0.1`.
 3. Programar las [copias de seguridad](deploy/README.md#copias-de-seguridad) y ensayar una restauración antes de cargar datos reales.
 
 ### Staging en Dokploy
