@@ -194,6 +194,11 @@ export class InMemoryPromotionDao
     return out;
   }
 
+  // One process and no transactions: nothing to take turns for.
+  lockEvaluationsInIes(): Promise<void> {
+    return Promise.resolve();
+  }
+
   async upsertEvaluationInIes(
     iesId: string,
     data: UpsertPromotionEvaluationData,

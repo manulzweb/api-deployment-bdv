@@ -10,3 +10,5 @@
 - Una migración por IES interrumpida que escribe filas ya no se repite sola: falla y la decide una persona.
 - El worker registra los errores de la cola (una línea por minuto) y tiene healthcheck en producción.
 - Copias de seguridad: una que falla no detiene la otra, `BACKUP_ALERT_COMMAND` avisa, `check.sh` detecta copias atrasadas y `verify-backup.sh` ensaya la restauración.
+
+- Evaluar la promoción mientras el cierre la evalúa en segundo plano (o dos veces a la vez) respondía 500; ahora las ejecuciones se turnan.

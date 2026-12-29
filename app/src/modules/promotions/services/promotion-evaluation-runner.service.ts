@@ -133,6 +133,12 @@ export class PromotionEvaluationRunner {
     const ids: string[] = [];
     for (const batch of splitIntoBatches(candidates, STUDENTS_PER_BATCH)) {
       const saved = await this.context.runInIes(ies.iesId, async (tx) => {
+        // The closure of a period evaluates on its own while people may ask.
+        await this.evaluationDao.lockEvaluationsInIes(
+          ies.iesId,
+          ies.periodId,
+          tx,
+        );
         const batchIds: string[] = [];
         for (const candidate of batch) {
           batchIds.push(await this.evaluateStudent(candidate, ies, tx));

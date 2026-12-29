@@ -86,6 +86,16 @@ export abstract class PromotionEvaluationDao {
     beneficiaryIds?: string[],
   ): Promise<PromotionCandidateData[]>;
 
+  /**
+   * Makes the other runs of this IES and period wait until `tx` ends: an
+   * evaluation that does not exist yet has no row to lock.
+   */
+  abstract lockEvaluationsInIes(
+    iesId: string,
+    periodId: string,
+    tx: Transaction,
+  ): Promise<void>;
+
   abstract upsertEvaluationInIes(
     iesId: string,
     data: UpsertPromotionEvaluationData,

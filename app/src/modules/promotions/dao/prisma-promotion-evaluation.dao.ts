@@ -133,6 +133,16 @@ export class PrismaPromotionEvaluationDao extends PromotionEvaluationDao {
     });
   }
 
+  async lockEvaluationsInIes(
+    iesId: string,
+    periodId: string,
+    tx: Transaction,
+  ): Promise<void> {
+    const key = JSON.stringify(['promotion-evaluations', iesId, periodId]);
+    await (tx as TenantClient)
+      .$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
+  }
+
   async upsertEvaluationInIes(
     iesId: string,
     data: UpsertPromotionEvaluationData,

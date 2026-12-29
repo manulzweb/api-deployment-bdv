@@ -734,6 +734,13 @@ describe('Promotions on Postgres (integration)', () => {
 
     await closeRecords("beneficiary_id = 'bulk-1'");
     await lifecycle.close(period.id, { reason: 'End of term' }, admin);
+    // The closure evaluates in the background: asking at the same moment, or
+    // twice, must not collide on the same rows.
+    const now = { periodId: period.id, iesId: IES_ID };
+    await Promise.all([
+      evaluations.evaluate(now, admin),
+      evaluations.evaluate(now, admin),
+    ]);
     await promotionListener.waitForPending();
     // Active again after the closure: has no record and was never evaluated.
     await db.query(
