@@ -3,6 +3,7 @@ import type { PaginationQueryDto } from '../../../common/dto/pagination-query.dt
 import type {
   AcademicStatus,
   BeneficiaryStatus,
+  PromotionResult,
   PromotionClassification,
   PromotionExceptionStatus,
   TrackingRecordStatus,
@@ -43,7 +44,8 @@ export interface PromotionCandidateData {
   currentSemester: number;
   programDurationSemesters: number;
   tracking: CandidateTrackingData | null;
-  hasPromotion: boolean;
+  /** Result already saved for the period, if the student was promoted. */
+  promotionResult: PromotionResult | null;
 }
 
 export interface UpsertPromotionEvaluationData {

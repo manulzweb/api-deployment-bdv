@@ -145,7 +145,6 @@ export class InMemoryPromotionDao
     const out: PromotionCandidateData[] = [];
     for (const beneficiary of allBeneficiaries) {
       if (beneficiary.iesId !== iesId) continue;
-      if (beneficiary.status !== BeneficiaryStatus.ACTIVE) continue;
       if (idSet && !idSet.has(beneficiary.id)) continue;
 
       const program = this.programs.get(beneficiary.programId);
@@ -154,10 +153,16 @@ export class InMemoryPromotionDao
         beneficiary.id,
         periodId,
       );
-      const hasPromotion = [...this.promotions.values()].some(
+      const saved = [...this.promotions.values()].find(
         (item) =>
           item.beneficiaryId === beneficiary.id && item.periodId === periodId,
       );
+      const isNamedAndPromoted = idSet !== null && saved !== undefined;
+      if (
+        beneficiary.status !== BeneficiaryStatus.ACTIVE &&
+        !isNamedAndPromoted
+      )
+        continue;
 
       out.push({
         iesId,
@@ -183,7 +188,7 @@ export class InMemoryPromotionDao
               englishPassed: tr.englishPassed,
             }
           : null,
-        hasPromotion,
+        promotionResult: saved?.result ?? null,
       });
     }
     return out;

@@ -78,7 +78,7 @@ export class PromotionEvaluationRunner {
         );
       await this.loadRules(candidates, rulesByVersion);
 
-      const pending = candidates.filter((item) => !item.hasPromotion);
+      const pending = candidates.filter((item) => !item.promotionResult);
       skippedExecutedCount += candidates.length - pending.length;
       evaluatedIds.push(
         ...(await this.evaluateInIes(pending, {

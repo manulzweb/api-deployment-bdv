@@ -13,6 +13,10 @@
  * consolidated views public.v_*. The ones that migrate come back at the end; one
  * that fails stays out, and the views keep serving the others. With nothing
  * pending and the views complete, the script changes nothing.
+ *
+ * Only one run works at a time: the watcher of the image that is still up does
+ * not know the migrations of a deploy, and would put back in the views an IES
+ * that is being migrated.
  */
 import { config } from 'dotenv';
 import { execFileSync } from 'node:child_process';
@@ -27,6 +31,8 @@ const SCHEMA_NAME = /^ies_[a-z0-9_]{2,40}$/;
 // Relative to the working directory, like prisma.tenant.config.ts.
 const MIGRATIONS_DIR = 'prisma/tenant/migrations';
 const LOCK_TIMEOUT = '3s';
+const TURN_LOCK = 'bdv:migrate-tenants';
+const TURN_RETRY_MS = 500;
 const prismaCli = createRequire(import.meta.url).resolve(
   'prisma/build/index.js',
 );
@@ -42,7 +48,40 @@ if (onlySchema !== undefined && !SCHEMA_NAME.test(onlySchema)) {
 
 const pool = new pg.Pool({ connectionString: databaseUrl });
 try {
-  const { rows } = await pool.query<{ schema_name: string }>(
+  const turn = await takeTurn(pool);
+  try {
+    await migrateTenants(pool);
+  } finally {
+    // Closing the session releases the lock.
+    turn.release(true);
+  }
+} finally {
+  await pool.end();
+}
+
+/**
+ * Waits for the other runs. It asks again and again instead of blocking: a
+ * statement waiting for the lock would also hold back a
+ * `CREATE INDEX CONCURRENTLY` of the run that has it.
+ */
+async function takeTurn(db: pg.Pool): Promise<pg.PoolClient> {
+  const client = await db.connect();
+  // Idle while the migrations run: a lost connection must not end the process.
+  client.on('error', (error) => {
+    console.error(`Migration lock connection lost: ${error.message}`);
+  });
+  for (;;) {
+    const { rows } = await client.query<{ taken: boolean }>(
+      'SELECT pg_try_advisory_lock(hashtext($1)) AS taken',
+      [TURN_LOCK],
+    );
+    if (rows[0]?.taken) return client;
+    await new Promise((resolve) => setTimeout(resolve, TURN_RETRY_MS));
+  }
+}
+
+async function migrateTenants(db: pg.Pool): Promise<void> {
+  const { rows } = await db.query<{ schema_name: string }>(
     `SELECT schema_name FROM public.ies
      WHERE schema_name IS NOT NULL AND ($1::text IS NULL OR schema_name = $1)
      ORDER BY schema_name`,
@@ -52,16 +91,14 @@ try {
     throw new Error(`No IES uses the schema ${onlySchema}.`);
   }
   const schemas = rows.map((row) => row.schema_name);
-  const pending = await schemasWithPendingMigrations(pool, schemas);
-  await setAside(pool, pending);
+  const pending = await schemasWithPendingMigrations(db, schemas);
+  await setAside(db, pending);
   const migrationError = errorOf(() => migrateEvery(pending));
-  await bringBackMigrated(pool, schemas, migrationError);
+  await bringBackMigrated(db, schemas, migrationError);
   if (migrationError !== undefined) throw migrationError;
   console.log(
     `${rows.length} IES schema(s) up to date; ${pending.length} migrated.`,
   );
-} finally {
-  await pool.end();
 }
 
 /** Tries every schema before failing: one that fails must not stop the next. */

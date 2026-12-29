@@ -24,6 +24,7 @@ import {
 } from '../rules/promotion-evaluator.rules.js';
 import {
   notEvaluatedError,
+  outdatedProgramError,
   outdatedSemesterError,
   type PromotionRequest,
 } from '../rules/promotion-selection.js';
@@ -57,11 +58,11 @@ export class StudentPromotionService {
     private readonly audit: AuditLogger,
   ) {}
 
-  async isPromoted(
+  async savedResult(
     beneficiaryId: string,
     { iesId, period }: PromotionBatch,
     tx: Transaction,
-  ): Promise<boolean> {
+  ): Promise<PromotionResult | null> {
     const existing =
       await this.promotionDao.findPromotionByBeneficiaryAndPeriod(
         iesId,
@@ -69,7 +70,7 @@ export class StudentPromotionService {
         period.id,
         tx,
       );
-    return existing !== null;
+    return existing?.result ?? null;
   }
 
   async promote(
@@ -109,12 +110,18 @@ export class StudentPromotionService {
         tx,
       );
     if (!evaluation) throw notEvaluatedError(candidate, batch.period.code);
-    const semester = await this.beneficiaries.lockSemester(
+    const placement = await this.beneficiaries.lockPlacement(
       candidate.beneficiaryId,
       tx,
     );
-    if (semester !== evaluation.currentSemester) {
+    if (placement.currentSemester !== evaluation.currentSemester) {
       throw outdatedSemesterError(candidate, batch.period.code);
+    }
+    if (
+      placement.programId !== candidate.programId ||
+      evaluation.programDurationSemesters !== candidate.programDurationSemesters
+    ) {
+      throw outdatedProgramError(candidate, batch.period.code);
     }
     const exception =
       await this.exceptionDao.findExceptionByBeneficiaryAndPeriod(

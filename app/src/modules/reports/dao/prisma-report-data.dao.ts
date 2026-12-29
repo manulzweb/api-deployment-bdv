@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
+import { describeError } from '../../../common/utils/error-details.js';
 import type { Transaction } from '../../../common/ports/transaction-runner.js';
 import {
   REPORT_READ_BATCH_SIZE,
@@ -13,6 +14,8 @@ import { reportQuery } from './report-query.js';
 
 @Injectable()
 export class PrismaReportDataDao extends ReportDataDao {
+  private readonly logger = new Logger(PrismaReportDataDao.name);
+
   constructor(private readonly db: PrismaService) {
     super();
   }
@@ -46,10 +49,33 @@ export class PrismaReportDataDao extends ReportDataDao {
   }
 
   runInSnapshot<T>(work: (tx: Transaction) => Promise<T>): Promise<T> {
-    return this.db.$transaction((tx) => work(tx), {
-      timeout: REPORT_TRANSACTION_TIMEOUT_MS,
-      isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
-    });
+    return this.db.$transaction(
+      async (tx) => {
+        await this.holdViews(tx);
+        return work(tx);
+      },
+      {
+        timeout: REPORT_TRANSACTION_TIMEOUT_MS,
+        isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
+      },
+    );
+  }
+
+  /**
+   * Keeps the consolidated views from being rebuilt while the report reads.
+   * It must come before the first query: the snapshot does not cover the
+   * definition of a view, so an IES taken out later would go unannounced.
+   */
+  private async holdViews(tx: Prisma.TransactionClient): Promise<void> {
+    await tx.$executeRaw`SAVEPOINT hold_views`;
+    try {
+      // One view is enough: a rebuild drops it first, with all the others.
+      await tx.$executeRaw`LOCK TABLE public.v_beneficiaries IN ACCESS SHARE MODE`;
+    } catch (error) {
+      // There are no views while every IES is left out; nothing to hold.
+      this.logger.warn(`Report without views: ${describeError(error)}`);
+      await tx.$executeRaw`ROLLBACK TO SAVEPOINT hold_views`;
+    }
   }
 
   async filterNames(

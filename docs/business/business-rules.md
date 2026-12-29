@@ -214,6 +214,8 @@ Primero las reglas que cruzan varios dominios y después las de cada uno.
 - **BR-GRP-038** Último semestre gradúa (`:401`, `:473`).
 - **BR-GRP-039** Promovido +1; no promovido igual (`:463`).
 - **BR-GRP-047** Si el semestre de algún beneficiario ya no es el que se evaluó, la ejecución responde 409 y hay que volver a evaluar. Se comprueba antes de empezar, sin escribir nada, y otra vez con cada beneficiario bloqueado. Si cambia durante la ejecución, los grupos de 25 ya guardados se conservan y al repetirla se sigue con los que falten ([`promotion-selection.ts`](../../app/src/modules/promotions/rules/promotion-selection.ts), [`student-promotion.service.ts`](../../app/src/modules/promotions/services/student-promotion.service.ts)).
+- **BR-GRP-048** Si el programa del beneficiario, o su duración, ya no es el evaluado, la ejecución responde 409 y hay que volver a evaluar ([`promotion-selection.ts`](../../app/src/modules/promotions/rules/promotion-selection.ts)).
+- **BR-GRP-049** Una ejecución repetida omite a quien ya se promovió. Responde 409 si se pide un solo beneficiario ya promovido o si la decisión enviada contradice el resultado guardado.
 - **BR-GRP-040** Una promoción por beneficiario y periodo (`promotion-execution.service.ts:129`; índice único).
 - **BR-GRP-041** Destino explícito distinto, `OPEN` y no cerrado para la IES (`promotion-context.service.ts:237`).
 - **BR-GRP-042** Seguimiento siguiente solo para no graduados (`promotion-execution.service.ts:226`).

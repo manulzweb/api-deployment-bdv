@@ -379,14 +379,36 @@ describe('Promotions on Postgres (integration)', () => {
     // Also when it changes between the checks and the transaction.
     vi.spyOn(
       app.get(StudentPromotionService),
-      'isPromoted',
+      'savedResult',
     ).mockImplementationOnce(async () => {
       await setSemester(3);
-      return false;
+      return null;
     });
     await expect(executeAll()).rejects.toThrow('evaluate again');
     expect(await promotionCount()).toBe(0);
     await setSemester(2);
+
+    // The same for the program.
+    await db.query(
+      `INSERT INTO public.programs (id, ies_id, name, duration_semesters, schedule, updated_at)
+       VALUES ('prm-other', $1, 'Design', 4, 'DAY', now())`,
+      [IES_ID],
+    );
+    const setProgram = (from: string, to: string) =>
+      db.query(
+        `UPDATE ${IES_SCHEMA}.beneficiaries SET program_id = $2 WHERE program_id = $1`,
+        [from, to],
+      );
+    vi.spyOn(
+      app.get(StudentPromotionService),
+      'savedResult',
+    ).mockImplementationOnce(async () => {
+      await setProgram(PROGRAM_ID, 'prm-other');
+      return null;
+    });
+    await expect(executeAll()).rejects.toThrow('program');
+    expect(await promotionCount()).toBe(0);
+    await setProgram('prm-other', PROGRAM_ID);
 
     // Execute bulk promotion in period 1 (period 2 still SCHEDULED).
     const execResult = await execution.execute(
@@ -772,6 +794,60 @@ describe('Promotions on Postgres (integration)', () => {
       executedCount: 0,
       skippedAlreadyPromotedCount: total,
       skippedPendingTrackingCount: 1,
+    });
+
+    // A run that stopped halfway is repeated with the same decisions.
+    const decided = (decision: 'PROMOTE' | 'NOT_PROMOTE') =>
+      execution.execute(
+        { ...bulk, decisions: [{ beneficiaryId: 'bulk-1', decision }] },
+        admin,
+      );
+    await expect(decided('PROMOTE')).resolves.toMatchObject({
+      executedCount: 0,
+      skippedAlreadyPromotedCount: total,
+    });
+    await expect(decided('NOT_PROMOTE')).rejects.toThrow('already been');
+
+    // Someone who graduated in the first run does not make the retry fail.
+    await db.query(
+      `UPDATE ${IES_SCHEMA}.beneficiaries
+          SET status = 'GRADUATED', status_cause = 'GRADUATION'
+        WHERE id = 'bulk-4'`,
+    );
+    await expect(
+      execution.execute(
+        { ...bulk, beneficiaryIds: ['bulk-4', 'bulk-5'] },
+        admin,
+      ),
+    ).resolves.toMatchObject({ skippedAlreadyPromotedCount: 2 });
+
+    // The evaluation of another program does not decide who graduates.
+    await db.query(
+      `INSERT INTO public.programs (id, ies_id, name, duration_semesters, schedule, updated_at)
+       VALUES ('prm-long', $1, 'Medicine', 12, 'DAY', now())`,
+      [IES_ID],
+    );
+    await db.query(
+      `UPDATE ${IES_SCHEMA}.beneficiaries SET program_id = 'prm-long'
+        WHERE id = 'bulk-3'`,
+    );
+    const afterTheChange = () =>
+      execution.execute(
+        {
+          periodId: otherPeriodId,
+          iesId: IES_ID,
+          beneficiaryIds: ['bulk-3'],
+          decisions: [{ beneficiaryId: 'bulk-3', decision: 'NOT_PROMOTE' }],
+        },
+        admin,
+      );
+    await expect(afterTheChange()).rejects.toThrow('program');
+    await evaluations.evaluate(
+      { periodId: otherPeriodId, iesId: IES_ID },
+      admin,
+    );
+    await expect(afterTheChange()).resolves.toMatchObject({
+      executedCount: 1,
     });
   }, 90_000);
 });

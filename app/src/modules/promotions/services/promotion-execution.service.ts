@@ -24,7 +24,7 @@ import type {
   PromotionItem,
 } from '../promotions.types.js';
 import {
-  alreadyPromotedError,
+  assertCanSkip,
   selectPromotable,
   type PromotionRequest,
   type PromotionSelection,
@@ -46,7 +46,7 @@ const EVALUATIONS_PER_PAGE = 500;
 /** The students of one IES, checked and ready to be promoted. */
 interface IesPromotionBatch extends PromotionBatch {
   selection: PromotionSelection;
-  /** Students whose earlier promotion is an error instead of a skip. */
+  /** The one student asked for: an earlier promotion is an error. */
   requested: ReadonlySet<string>;
 }
 
@@ -145,9 +145,10 @@ export class PromotionExecutionService {
     );
     assertAllFound(dto.beneficiaryIds, candidates.flat());
 
-    const requested = new Set(decisions.keys());
     const [onlyId, ...others] = dto.beneficiaryIds ?? [];
-    if (onlyId !== undefined && others.length === 0) requested.add(onlyId);
+    const requested = new Set(
+      onlyId !== undefined && others.length === 0 ? [onlyId] : [],
+    );
 
     const batches: IesPromotionBatch[] = [];
     for (const [index, iesId] of iesIds.entries()) {
@@ -215,12 +216,12 @@ export class PromotionExecutionService {
     return this.context.runInIes(batch.iesId, async (tx) => {
       const applied: AppliedPromotion[] = [];
       for (const request of requests) {
-        const { candidate } = request;
-        const { beneficiaryId } = candidate;
-        if (!(await this.students.isPromoted(beneficiaryId, batch, tx))) {
+        const { beneficiaryId } = request.candidate;
+        const saved = await this.students.savedResult(beneficiaryId, batch, tx);
+        if (saved === null) {
           applied.push(await this.students.promote(request, batch, tx));
-        } else if (batch.requested.has(beneficiaryId)) {
-          throw alreadyPromotedError(candidate, batch.period.id);
+        } else {
+          assertCanSkip(request, saved, batch.requested, batch.period.id);
         }
       }
       return applied;

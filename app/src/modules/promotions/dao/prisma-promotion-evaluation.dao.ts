@@ -3,6 +3,7 @@ import type { PageRows } from '../../../common/dto/page.js';
 import type { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
 import {
   BeneficiaryStatus,
+  PromotionResult,
   type AcademicStatus,
   type TrackingRecordStatus,
 } from '../../../common/enums/index.js';
@@ -60,9 +61,16 @@ export class PrismaPromotionEvaluationDao extends PromotionEvaluationDao {
     const client = await this.tenants.forIes(iesId);
     const beneficiaries = await client.beneficiary.findMany({
       where: {
-        status: BeneficiaryStatus.ACTIVE,
-        ...(beneficiaryIds &&
-          beneficiaryIds.length > 0 && { id: { in: beneficiaryIds } }),
+        ...(beneficiaryIds && beneficiaryIds.length > 0
+          ? {
+              id: { in: beneficiaryIds },
+              // Named students who graduated in this period are still found.
+              OR: [
+                { status: BeneficiaryStatus.ACTIVE },
+                { promotions: { some: { periodId } } },
+              ],
+            }
+          : { status: BeneficiaryStatus.ACTIVE }),
       },
       include: {
         trackingRecords: {
@@ -71,7 +79,7 @@ export class PrismaPromotionEvaluationDao extends PromotionEvaluationDao {
         },
         promotions: {
           where: { periodId },
-          select: { id: true },
+          select: { result: true },
         },
       },
       orderBy: [{ fullName: 'asc' }],
@@ -118,7 +126,9 @@ export class PrismaPromotionEvaluationDao extends PromotionEvaluationDao {
               englishPassed: tracking.englishRecord?.passed ?? null,
             }
           : null,
-        hasPromotion: beneficiary.promotions.length > 0,
+        promotionResult:
+          (beneficiary.promotions[0]?.result as PromotionResult | undefined) ??
+          null,
       };
     });
   }

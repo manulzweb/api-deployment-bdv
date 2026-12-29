@@ -1,5 +1,5 @@
 // cspell:words regnamespace relkind relname relnamespace
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import {
   cpSync,
@@ -11,6 +11,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { promisify } from 'node:util';
 import type { INestApplicationContext } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
@@ -265,16 +266,19 @@ describe('tenant schemas', () => {
 describe('scripts/migrate-tenants.ts', () => {
   const project = mkdtempSync(join(tmpdir(), 'bdv-tenants-'));
 
-  beforeAll(() => {
+  /** What the migrator reads, so a test can add migrations to a copy. */
+  function copyProject(from: string, to: string): void {
     cpSync(
-      join(ROOT, 'prisma.tenant.config.ts'),
-      join(project, 'prisma.tenant.config.ts'),
+      join(from, 'prisma.tenant.config.ts'),
+      join(to, 'prisma.tenant.config.ts'),
     );
-    cpSync(join(ROOT, 'prisma/tenant'), join(project, 'prisma/tenant'), {
+    cpSync(join(from, 'prisma/tenant'), join(to, 'prisma/tenant'), {
       recursive: true,
     });
-    symlinkSync(join(ROOT, 'node_modules'), join(project, 'node_modules'));
-  });
+    symlinkSync(join(ROOT, 'node_modules'), join(to, 'node_modules'));
+  }
+
+  beforeAll(() => copyProject(ROOT, project));
 
   afterAll(() =>
     rmSync(project, { recursive: true, force: true, maxRetries: 20 }),
@@ -288,6 +292,16 @@ describe('scripts/migrate-tenants.ts', () => {
 
   const migrateTenants = () =>
     run(['node', join(ROOT, 'scripts/migrate-tenants.ts')], project);
+
+  const migrateInBackground = (cwd: string) =>
+    promisify(execFile)('node', [join(ROOT, 'scripts/migrate-tenants.ts')], {
+      cwd,
+      env: {
+        ...process.env,
+        DATABASE_URL: databaseUrl,
+        CHECKPOINT_DISABLE: '1',
+      },
+    });
 
   const viewColumns = async () => {
     const { rows } = await db.query<{ column_name: string }>(
@@ -408,6 +422,45 @@ describe('scripts/migrate-tenants.ts', () => {
     expect(
       await count('SELECT count(*)::int AS n FROM public.north_names', []),
     ).toBe(1);
+  });
+
+  it('makes an older watcher wait for the deploy that is migrating', async () => {
+    // The image that is still running does not know the new migration.
+    const older = mkdtempSync(join(tmpdir(), 'bdv-older-'));
+    copyProject(project, older);
+    addTenantMigration(
+      '20990101500000_add_motto',
+      'SELECT pg_sleep(8);\nALTER TABLE "beneficiaries" ADD COLUMN "motto" TEXT;',
+    );
+    try {
+      const deploy = migrateInBackground(project);
+      await expect
+        .poll(missingIes, { timeout: 30_000, interval: 200 })
+        .not.toEqual([]);
+
+      await Promise.all([deploy, migrateInBackground(older)]);
+
+      expect(await viewColumns()).toContain('motto');
+      expect(await missingIes()).toEqual([]);
+    } finally {
+      rmSync(older, { recursive: true, force: true, maxRetries: 20 });
+    }
+  });
+
+  it('keeps the views of a report as they were while it reads', async () => {
+    const reports = new PrismaReportDataDao(app.get(PrismaService));
+    const writer = await db.connect();
+    try {
+      await reports.runInSnapshot(async () => {
+        await writer.query("SET lock_timeout = '300ms'");
+        await expect(
+          writer.query('SELECT public.bdv_refresh_consolidated_views()'),
+        ).rejects.toThrow('lock timeout');
+      });
+    } finally {
+      await writer.query('RESET lock_timeout');
+      writer.release();
+    }
   });
 
   it('leaves only the IES that fails out of the views', async () => {

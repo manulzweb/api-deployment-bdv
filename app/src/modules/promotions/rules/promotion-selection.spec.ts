@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   PromotionClassification,
   PromotionExceptionStatus,
+  PromotionResult,
   TrackingRecordStatus,
 } from '../../../common/enums/index.js';
 import type { PromotionCandidateData } from '../dao/promotion-evaluation.dao.js';
@@ -17,7 +18,8 @@ const request = (
   beneficiaryId: string,
   status: TrackingRecordStatus | null,
   extra: {
-    hasPromotion?: boolean;
+    saved?: PromotionResult;
+    programDurationSemesters?: number;
     decision?: 'PROMOTE' | 'NOT_PROMOTE';
     currentSemester?: number;
   } = {},
@@ -27,7 +29,8 @@ const request = (
     beneficiaryName: beneficiaryId,
     tracking: status && { status },
     currentSemester: extra.currentSemester ?? 1,
-    hasPromotion: extra.hasPromotion ?? false,
+    programDurationSemesters: extra.programDurationSemesters ?? 8,
+    promotionResult: extra.saved ?? null,
   } as PromotionCandidateData,
   decision: extra.decision ? { beneficiaryId, decision: extra.decision } : null,
   notes: null,
@@ -75,7 +78,7 @@ describe('selectPromotable', () => {
         request('closed', CLOSED),
         request('open', OPEN),
         request('without-record', null),
-        request('done', CLOSED, { hasPromotion: true }),
+        request('done', CLOSED, { saved: PromotionResult.PROMOTED }),
       ],
       [evaluation('closed', ELIGIBLE), evaluation('open', NOT_ELIGIBLE)],
     );
@@ -115,7 +118,11 @@ describe('selectPromotable', () => {
       ),
     ).toThrow('is not CLOSED');
     expect(() =>
-      select([request('done', CLOSED, { hasPromotion: true })], [], ['done']),
+      select(
+        [request('done', CLOSED, { saved: PromotionResult.PROMOTED })],
+        [],
+        ['done'],
+      ),
     ).toThrow('already been executed');
   });
 
@@ -130,6 +137,31 @@ describe('selectPromotable', () => {
       ).toThrow('evaluate again');
     },
   );
+
+  it('skips a promoted student whose decision matches what was saved', () => {
+    const repeated = (decision: 'PROMOTE' | 'NOT_PROMOTE') =>
+      select(
+        [
+          request('done', CLOSED, {
+            saved: PromotionResult.EXCEPTION_APPROVED,
+            decision,
+          }),
+        ],
+        [],
+      );
+
+    expect(repeated('PROMOTE').alreadyPromoted).toBe(1);
+    expect(() => repeated('NOT_PROMOTE')).toThrow('already been executed');
+  });
+
+  it('rejects an evaluation made for a program of another length', () => {
+    expect(() =>
+      select(
+        [request('moved', CLOSED, { programDurationSemesters: 10 })],
+        [evaluation('moved', ELIGIBLE)],
+      ),
+    ).toThrow('program');
+  });
 
   it('rejects the whole execution when one student is unresolved', () => {
     const ready = request('ready', CLOSED);

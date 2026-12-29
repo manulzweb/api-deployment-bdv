@@ -1,6 +1,7 @@
 import { ConflictException } from '@nestjs/common';
 import {
   PromotionExceptionStatus,
+  PromotionResult,
   TrackingRecordStatus,
 } from '../../../common/enums/index.js';
 import type { PromotionCandidateData } from '../dao/promotion-evaluation.dao.js';
@@ -43,8 +44,8 @@ export function selectPromotable(params: {
     const { candidate } = request;
     const isRequested = requested.has(candidate.beneficiaryId);
     const evaluation = evaluations.get(candidate.beneficiaryId);
-    if (candidate.hasPromotion) {
-      if (isRequested) throw alreadyPromotedError(candidate, period.id);
+    if (candidate.promotionResult) {
+      assertCanSkip(request, candidate.promotionResult, requested, period.id);
       alreadyPromoted += 1;
     } else if (isWaitingForTracking(request, evaluation)) {
       if (isRequested) throw pendingTrackingError(candidate);
@@ -53,6 +54,12 @@ export function selectPromotable(params: {
       if (!evaluation) throw notEvaluatedError(candidate, period.code);
       if (candidate.currentSemester !== evaluation.evaluation.currentSemester) {
         throw outdatedSemesterError(candidate, period.code);
+      }
+      if (
+        candidate.programDurationSemesters !==
+        evaluation.evaluation.programDurationSemesters
+      ) {
+        throw outdatedProgramError(candidate, period.code);
       }
       resolvePromotionOutcome({
         evaluation: evaluation.evaluation,
@@ -65,7 +72,26 @@ export function selectPromotable(params: {
   return { ready, alreadyPromoted, pendingTracking };
 }
 
-export function alreadyPromotedError(
+/**
+ * A student already promoted is skipped, so a run that stopped halfway can be
+ * repeated. It is an error when they are the one student asked for, or when the
+ * decision sent says something else than what was saved.
+ */
+export function assertCanSkip(
+  { candidate, decision }: PromotionRequest,
+  saved: PromotionResult,
+  requested: ReadonlySet<string>,
+  periodId: string,
+): void {
+  const promoted = saved !== PromotionResult.NOT_PROMOTED;
+  const contradicted =
+    decision !== null && (decision.decision === 'PROMOTE') !== promoted;
+  if (requested.has(candidate.beneficiaryId) || contradicted) {
+    throw alreadyPromotedError(candidate, periodId);
+  }
+}
+
+function alreadyPromotedError(
   { beneficiaryId }: PromotionCandidateData,
   periodId: string,
 ): ConflictException {
@@ -90,6 +116,16 @@ export function outdatedSemesterError(
 ): ConflictException {
   return new ConflictException(
     `The semester of beneficiary "${beneficiaryName}" changed after the evaluation of period "${periodCode}"; evaluate again before promoting.`,
+  );
+}
+
+/** The program changed after the evaluation, and with it who graduates. */
+export function outdatedProgramError(
+  { beneficiaryName }: PromotionCandidateData,
+  periodCode: string,
+): ConflictException {
+  return new ConflictException(
+    `The program of beneficiary "${beneficiaryName}" changed after the evaluation of period "${periodCode}"; evaluate again before promoting.`,
   );
 }
 

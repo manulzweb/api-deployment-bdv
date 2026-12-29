@@ -40,6 +40,11 @@ export class DashboardService {
           missing,
         ]),
         ttlSeconds: 60,
+        // An IES may leave or return while the figures are being counted.
+        keep: async () => {
+          const now = await this.dataStatus.missingIes({ fresh: true });
+          return JSON.stringify(now) === JSON.stringify(missing);
+        },
       },
       () => this.dashboard.aggregate({ ...query, iesId, studentId }),
     );
