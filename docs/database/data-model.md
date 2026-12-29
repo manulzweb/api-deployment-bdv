@@ -4,13 +4,13 @@
 
 ## Motor y acceso
 
-- PostgreSQL. Las pruebas de integración y `docker-compose.dev.yml` usan la imagen `postgres:16-alpine`. El índice `NULLS NOT DISTINCT` exige PostgreSQL 15 o posterior.
+- PostgreSQL. Las pruebas de integración y `deploy/compose/docker-compose.dev.yml` usan la imagen `postgres:16-alpine`. El índice `NULLS NOT DISTINCT` exige PostgreSQL 15 o posterior.
 - Cliente público: [`PrismaService`](../../app/src/database/prisma.service.ts). Clientes por IES: [`TenantPrismaService`](../../app/src/database/tenant-prisma.service.ts).
-- Un solo pool para todos los clientes Prisma ([`database-pool.ts`](../../app/src/database/database-pool.ts#L15)): `max` = `DB_POOL_MAX` o 10, espera de conexión 5 s, `idleTimeoutMillis` 30 s, `statement_timeout` 15 s. better-auth usa un pool aparte (`AUTH_DB_POOL_MAX`, [`better-auth.config.ts`](../../app/src/modules/auth/config/better-auth.config.ts#L41)).
+- Un solo pool para todos los clientes Prisma ([`database-pool.ts`](../../app/src/database/database-pool.ts#L15)): `max` = `DB_POOL_MAX` o 10, espera de conexión 5 s, `idleTimeoutMillis` 30 s, `statement_timeout` 15 s. better-auth usa un pool aparte (`AUTH_DB_POOL_MAX`, [`auth.module.ts`](../../app/src/modules/auth/auth.module.ts)).
 
 ## Multi-tenancy: un esquema por IES
 
-Diagrama: [creación de una IES y entidades](../diagrams/tecnico/tenants-y-datos.md).
+Diagrama: [creación de una IES y entidades](../architecture/diagrams/tecnico/tenants-y-datos.md).
 
 - Al crear una IES, la API guarda `schema_name` = `ies_<slug>_<6 hex>` ([`ies-schema-name.ts`](../../app/src/modules/ies/rules/ies-schema-name.ts)) pero no ejecuta DDL. El job crea el esquema. Hasta que termina su primera migración, `forIes` lanza `IesSchemaNotFoundError` ([líneas 58-62](../../app/src/database/tenant-prisma.service.ts#L58)).
 - El nombre sale de `public.ies`, nunca de la petición, y se valida contra `^ies_[a-z0-9_]{2,40}$` en el CHECK `ies_schema_name_check`, en `TenantPrismaService` y en `migrate-tenants.ts`. Esa validación respalda su interpolación en SQL crudo (`Prisma.raw`).
@@ -111,14 +111,14 @@ Columnas, nombres, tipos y nulabilidad coinciden (única diferencia de notación
 
 ## Seguridad de la base de datos
 
-| Aspecto                   | Estado                                                                                                                                                                                                                              |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Roles y mínimo privilegio | No implementado. API y job usan la misma `DATABASE_URL`; en `docker-compose.dev.yml` es el usuario de `POSTGRES_USER`. Ese rol ejecuta DDL y puede desactivar triggers (F-DB-001). ADR-004 reconoce que la separación no se impone. |
-| RLS                       | No implementado                                                                                                                                                                                                                     |
-| Bitácora                  | Append-only por trigger; no protege contra el propietario de la tabla                                                                                                                                                               |
-| Contraseñas               | Hash en `account.password` (better-auth)                                                                                                                                                                                            |
-| Sesiones                  | `session.token` en texto                                                                                                                                                                                                            |
-| Claves JWT                | `jwks.privateKey`; el código no desactiva el cifrado por defecto de better-auth (pendiente de verificación en ejecución)                                                                                                            |
-| Datos personales          | Sin cifrado a nivel de columna; los informes generados viven en el volumen `report_data` (no en la base) hasta que se descargan o expiran (24 h)                                                                                    |
-| TLS                       | El código no configura `ssl`; depende de `DATABASE_URL`                                                                                                                                                                             |
-| Inyección SQL             | El SQL crudo revisado va parametrizado y `Prisma.raw` recibe nombres de esquema validados o constantes; no se auditó cada consulta                                                                                                  |
+| Aspecto                   | Estado                                                                                                                                                                                                                                             |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Roles y mínimo privilegio | No implementado. API y job usan la misma `DATABASE_URL`; en `deploy/compose/docker-compose.dev.yml` es el usuario de `POSTGRES_USER`. Ese rol ejecuta DDL y puede desactivar triggers (F-DB-001). ADR-004 reconoce que la separación no se impone. |
+| RLS                       | No implementado                                                                                                                                                                                                                                    |
+| Bitácora                  | Append-only por trigger; no protege contra el propietario de la tabla                                                                                                                                                                              |
+| Contraseñas               | Hash en `account.password` (better-auth)                                                                                                                                                                                                           |
+| Sesiones                  | `session.token` en texto                                                                                                                                                                                                                           |
+| Claves JWT                | `jwks.privateKey`; el código no desactiva el cifrado por defecto de better-auth (pendiente de verificación en ejecución)                                                                                                                           |
+| Datos personales          | Sin cifrado a nivel de columna; los informes generados viven en el volumen `report_data` (no en la base) hasta que se descargan o expiran (24 h)                                                                                                   |
+| TLS                       | El código no configura `ssl`; depende de `DATABASE_URL`                                                                                                                                                                                            |
+| Inyección SQL             | El SQL crudo revisado va parametrizado y `Prisma.raw` recibe nombres de esquema validados o constantes; no se auditó cada consulta                                                                                                                 |

@@ -49,6 +49,7 @@ const toAlert = (alert: AlertSummary) => ({
   closedAt: alert.closedAt?.toISOString() ?? null,
 });
 
+import { ConsolidatedRead } from '../../../common/decorators/consolidated-read.decorator.js';
 @ApiTags('Risk')
 @ApiBearerAuth()
 @ApiBadRequestResponse({ description: 'Invalid request.' })
@@ -57,6 +58,7 @@ const toAlert = (alert: AlertSummary) => ({
 export class RiskOverviewController {
   constructor(private readonly overview: RiskOverviewService) {}
 
+  @ConsolidatedRead()
   @Get('alerts')
   @RequirePermission(Permission.STUDENTS_VIEW)
   @ApiOperation({
@@ -76,6 +78,7 @@ export class RiskOverviewController {
     return { ...page, data: page.data.map(toAlert) };
   }
 
+  @ConsolidatedRead('record')
   @Get('alerts/:id/history')
   @RequirePermission(Permission.STUDENTS_VIEW)
   @ApiParam({ name: 'id', type: String })
@@ -121,6 +124,7 @@ export class RiskOverviewController {
     return toAlert(await this.overview.close(id, body.reason, user));
   }
 
+  @ConsolidatedRead()
   @Get('dashboard/students')
   @RequirePermission(Permission.STUDENTS_VIEW)
   @ApiOperation({

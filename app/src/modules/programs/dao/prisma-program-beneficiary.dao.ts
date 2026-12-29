@@ -1,4 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { IesDataUnavailableException } from '../../../common/exceptions/ies-data-unavailable.exception.js';
+import { ConsolidatedDataStatus } from '../../../common/ports/consolidated-data-status.js';
 import { PrismaService } from '../../../database/prisma.service.js';
 import { Prisma } from '../../../generated/prisma/client.js';
 import { ProgramBeneficiaryDao } from './program-beneficiary.dao.js';
@@ -16,11 +18,20 @@ interface ProgramCount {
 export class PrismaProgramBeneficiaryDao extends ProgramBeneficiaryDao {
   private readonly logger = new Logger(PrismaProgramBeneficiaryDao.name);
 
-  constructor(private readonly prisma: PrismaService) {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly dataStatus: ConsolidatedDataStatus,
+  ) {
     super();
   }
 
   async countByProgram(iesIds?: string[]): Promise<Map<string, number>> {
+    const unavailable = (await this.dataStatus.missingIes()).filter(
+      (id) => !iesIds || iesIds.includes(id),
+    );
+    if (unavailable.length) {
+      throw new IesDataUnavailableException(unavailable);
+    }
     const schemas = await this.migratedSchemas(
       await this.tenantSchemas(iesIds),
     );

@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, Patch } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
+  ApiConflictResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -63,6 +64,10 @@ export class RiskPolicyController {
   @ApiOkResponse({
     description: 'Number of recalculations queued.',
     standardSchema: queuedSchema,
+  })
+  @ApiConflictResponse({
+    description:
+      'The data of an institution in this scope is temporarily unavailable, so its risks cannot be queued. Nothing is saved.',
   })
   async configure(
     @Param('scope', { schema: identifierSchema }) scope: string,

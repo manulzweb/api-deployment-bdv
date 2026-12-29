@@ -18,6 +18,8 @@ export const REPORT_TRANSACTION_TIMEOUT_MS = 10 * 60 * 1_000;
  * timeout, a crash) puts it back in the queue until then.
  */
 export const REPORT_MAX_ATTEMPTS = 3;
+/** How long a report waits for an unavailable IES before it fails. */
+export const REPORT_MAX_WAIT_MS = 60 * 60_000;
 
 /** Wait before the first retry; it doubles on every later one. */
 export const REPORT_RETRY_BASE_DELAY_MS = 60_000;
@@ -40,7 +42,7 @@ export const REPORT_STORAGE_DIR_ENV = 'REPORT_STORAGE_DIR';
 
 /**
  * Folder when the variable is missing, relative to the working folder.
- * docker-compose.dev.yml mounts a volume at /app/report-files, which is this
+ * deploy/compose/docker-compose.dev.yml mounts a volume at /app/report-files, which is this
  * folder inside the container.
  */
 export const DEFAULT_REPORT_STORAGE_DIR = 'report-files';

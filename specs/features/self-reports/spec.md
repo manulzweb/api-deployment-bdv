@@ -139,7 +139,7 @@ La escala de demostración de los seeders es la propuesta. **No es oficial** has
 - Q18 no puntúa.
 - Bandas: `ON_ALERT` desde 0, `NEUTRAL` desde 1,5, `POSITIVE` desde 2,5 y `VERY_POSITIVE` desde 3,5.
 
-- Solo se carga en desarrollo y pruebas: la cargan los seeds (`docker-compose.dev.yml` los ejecuta solo con `NODE_ENV` `development` o `test`; la imagen de producción no trae seeds). La migración deja todos los puntajes en nulo.
+- Solo se carga en desarrollo y pruebas: la cargan los seeds (`deploy/compose/docker-compose.dev.yml` los ejecuta solo con `NODE_ENV` `development` o `test`; la imagen de producción no trae seeds). La migración deja todos los puntajes en nulo.
 - Los seeds solo rellenan puntajes nulos y solo ponen tendencia a sus reportes `sim-track-…` sin tendencia: no pisan una escala aprobada ni cambian tendencias guardadas (probado).
 
 El administrador carga la escala oficial con `scoring` al publicar una versión (`POST /self-report-forms`): fija el puntaje de las opciones en el banco y las bandas de la versión. Las versiones anteriores conservan su copia. Los valores los tiene que aprobar el programa.

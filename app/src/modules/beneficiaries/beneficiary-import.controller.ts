@@ -1,3 +1,4 @@
+import { ConsolidatedRead } from '../../common/decorators/consolidated-read.decorator.js';
 import {
   ImportIdempotencyService,
   type ImportCheckpoint,
@@ -87,6 +88,7 @@ const idempotencyKeySchema = z.uuid().optional();
 
 @ApiTags('Beneficiaries')
 @ApiBearerAuth()
+@ConsolidatedRead('record')
 @Controller('beneficiaries')
 @RequirePermission(Permission.STUDENTS_MANAGE)
 export class BeneficiaryImportController {

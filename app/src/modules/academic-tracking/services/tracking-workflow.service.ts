@@ -114,9 +114,8 @@ export class TrackingWorkflowService {
       cmd.current.record.versionId,
     );
 
-    const updated = await this.context.runInIes(
-      cmd.current.record.iesId,
-      (tx) => this.applyTransition(cmd, model, version, tx),
+    const updated = await this.context.writeInPeriod(cmd.current.record, (tx) =>
+      this.applyTransition(cmd, model, version, tx),
     );
     await this.events.statusChanged(updated.record, {
       previousStatus: cmd.current.record.status,

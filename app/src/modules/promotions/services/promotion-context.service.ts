@@ -13,11 +13,14 @@ import { AcademicPeriodsService } from '../../academic-periods/services/academic
 import { PeriodIesService } from '../../academic-periods/services/period-ies.service.js';
 import { ScopeService } from '../../auth/index.js';
 import {
-  PromotionDao,
+  PromotionEvaluationDao,
   type PromotionEvaluationFilter,
+} from '../dao/promotion-evaluation.dao.js';
+import {
+  PromotionExceptionDao,
   type PromotionExceptionFilter,
-  type PromotionFilter,
-} from '../dao/promotion.dao.js';
+} from '../dao/promotion-exception.dao.js';
+import { PromotionDao, type PromotionFilter } from '../dao/promotion.dao.js';
 import type {
   PromotionEvaluationItem,
   PromotionExceptionItem,
@@ -34,6 +37,8 @@ export interface ResolvedTargetOpenPeriod {
 @Injectable()
 export class PromotionContextService {
   constructor(
+    private readonly evaluationDao: PromotionEvaluationDao,
+    private readonly exceptionDao: PromotionExceptionDao,
     private readonly promotionDao: PromotionDao,
     private readonly periods: AcademicPeriodsService,
     private readonly periodIes: PeriodIesService,
@@ -90,7 +95,7 @@ export class PromotionContextService {
     user: AuthUser,
     requestedIesId?: string,
   ): Promise<string[]> {
-    const allTargets = await this.promotionDao.findAllIesWithSchemas();
+    const allTargets = await this.evaluationDao.findAllIesWithSchemas();
     if (user.scope.type === 'STUDENT') {
       throw new NotFoundException();
     }
@@ -128,7 +133,7 @@ export class PromotionContextService {
     if (user.scope.type === 'STUDENT') {
       throw new NotFoundException();
     }
-    const item = await this.promotionDao.findEvaluationById(id);
+    const item = await this.evaluationDao.findEvaluationById(id);
     if (!item) {
       throw new NotFoundException(
         `Promotion evaluation "${id}" does not exist.`,
@@ -145,7 +150,7 @@ export class PromotionContextService {
     if (user.scope.type === 'STUDENT') {
       throw new NotFoundException();
     }
-    const item = await this.promotionDao.findExceptionById(id);
+    const item = await this.exceptionDao.findExceptionById(id);
     if (!item) {
       throw new NotFoundException(
         `Promotion exception "${id}" does not exist.`,

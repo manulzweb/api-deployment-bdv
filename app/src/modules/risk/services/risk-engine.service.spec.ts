@@ -5,7 +5,7 @@ import { RiskEngine } from './risk-engine.service.js';
 import { RiskWorker } from './risk-worker.service.js';
 import { PermanentJobError } from '../../../common/ports/job-queue.js';
 import { RISK_MAX_ATTEMPTS } from '../../../config/background-jobs.js';
-import { RecordingJobQueue } from '../../../../test/support/recording-ports.js';
+import { RecordingJobQueue } from '../../../../test/fakes/recording-ports.js';
 import {
   RiskAggregation,
   RiskDimension,

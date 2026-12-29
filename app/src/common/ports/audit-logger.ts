@@ -22,6 +22,7 @@ export interface AuditEntry {
   oldValue?: object | null;
   newValue: object;
   reason?: string | null;
+  sourceIp?: string | null;
 }
 
 /** Records a change in the same transaction that applies it. */

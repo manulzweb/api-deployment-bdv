@@ -1,6 +1,6 @@
 # Plan de reportes y exportaciones (BDV-020)
 
-> **Estado a 22/12/2026.** Lo construido difiere del plan en dos puntos: el libro Excel es el motor propio y no `exceljs`; y el libro se arma en memoria con tope de `REPORT_MAX_ROWS` filas antes de escribirlo al volumen `report_data` (`REPORT_STORAGE_DIR`; ya no se guarda en la base de datos). Desde el 24/12/2026 la cola es BullMQ, en un proceso aparte. El Excel en streaming queda como deuda técnica (`docs/audit/technical-debt.md`, F-RPT-02). Lo demás del plan sigue vigente; el avance está en `tasks.md`.
+> **Estado a 22/12/2026.** Lo construido difiere del plan en dos puntos: el libro Excel es el motor propio y no `exceljs`; y el libro se arma en memoria con tope de `REPORT_MAX_ROWS` filas antes de escribirlo al volumen `report_data` (`REPORT_STORAGE_DIR`; ya no se guarda en la base de datos). Desde el 24/12/2026 la cola es BullMQ, en un proceso aparte. El Excel en streaming queda como deuda técnica (`docs/audits/technical-debt/technical-debt.md`, F-RPT-02). Lo demás del plan sigue vigente; el avance está en `tasks.md`.
 
 ## Componentes
 
@@ -95,18 +95,18 @@ GET /report-exports/:id/file
 
 ## Configuración
 
-| Constante o variable                         | Valor propuesto                                 |
-| -------------------------------------------- | ----------------------------------------------- |
-| `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` | Ya en `docker-compose.dev.yml` y `.env.example` |
-| `REPORT_STORAGE_DIR`                         | Variable; volumen `report_data` de Docker       |
-| `REPORT_EXPORT_TTL_HOURS`                    | 72                                              |
-| `REPORT_EXPORT_MAX_ACTIVE_PER_USER`          | 3                                               |
-| `REPORT_WORKER_CONCURRENCY`                  | 2                                               |
-| `REPORT_JOB_ATTEMPTS`                        | 3, con espera exponencial                       |
-| `REPORT_READ_BATCH_SIZE`                     | 1 000                                           |
-| `EXCEL_MAX_ROWS`                             | 1 048 576 (límite de una hoja)                  |
+| Constante o variable                         | Valor propuesto                                                |
+| -------------------------------------------- | -------------------------------------------------------------- |
+| `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` | Ya en `deploy/compose/docker-compose.dev.yml` y `.env.example` |
+| `REPORT_STORAGE_DIR`                         | Variable; volumen `report_data` de Docker                      |
+| `REPORT_EXPORT_TTL_HOURS`                    | 72                                                             |
+| `REPORT_EXPORT_MAX_ACTIVE_PER_USER`          | 3                                                              |
+| `REPORT_WORKER_CONCURRENCY`                  | 2                                                              |
+| `REPORT_JOB_ATTEMPTS`                        | 3, con espera exponencial                                      |
+| `REPORT_READ_BATCH_SIZE`                     | 1 000                                                          |
+| `EXCEL_MAX_ROWS`                             | 1 048 576 (límite de una hoja)                                 |
 
-Además: el volumen `report_data` en `docker-compose.dev.yml` y la variable `REPORT_STORAGE_DIR` en `.env.example` (hecho). El archivo se borra al entregarse (`DELIVERED`) o a las 24 h (`EXPIRED`).
+Además: el volumen `report_data` en `deploy/compose/docker-compose.dev.yml` y la variable `REPORT_STORAGE_DIR` en `.env.example` (hecho). El archivo se borra al entregarse (`DELIVERED`) o a las 24 h (`EXPIRED`).
 
 ## Pruebas
 
@@ -131,4 +131,4 @@ Además: el volumen `report_data` en `docker-compose.dev.yml` y la variable `REP
 7. Aviso por correo.
 8. Reportes adicionales confirmados (P-5).
 9. E2E e integración.
-10. OpenAPI, `docker-compose.dev.yml`, `.env.example`, changelog, `requirements.md` e `implementation-plan.md`.
+10. OpenAPI, `deploy/compose/docker-compose.dev.yml`, `.env.example`, changelog y `requirements/README.md`.

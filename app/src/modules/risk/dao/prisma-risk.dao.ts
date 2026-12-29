@@ -266,12 +266,14 @@ export class PrismaRiskDao extends RiskDao {
   async historyPage(
     { iesId, beneficiaryId }: Omit<RiskTarget, 'periodId'>,
     query: RiskHistoryQuery,
+    hidden: readonly RiskDimension[],
   ) {
     const client = await this.tenants.forIes(iesId);
     const where = {
       beneficiaryId,
       periodId: query.periodId,
       dimension: query.dimension,
+      NOT: { dimension: { in: [...hidden] } },
     };
     const [rows, total] = await client.$transaction(
       [
@@ -361,8 +363,10 @@ export class PrismaRiskDao extends RiskDao {
   }
   async pending(): Promise<RiskJob[]> {
     return this.prisma.$queryRaw<RiskJob[]>`WITH ready AS (
- SELECT ies_id,beneficiary_id,period_id FROM public.risk_jobs
+ SELECT ies_id,beneficiary_id,period_id FROM public.risk_jobs r
  WHERE available_at<=now() AND failed_at IS NULL
+ AND NOT EXISTS (SELECT 1 FROM public.ies u
+   WHERE u.id=r.ies_id AND u.schema_unavailable_since IS NOT NULL)
  ORDER BY available_at LIMIT ${JOB_BATCH_SIZE} FOR UPDATE SKIP LOCKED
  ) UPDATE public.risk_jobs j SET available_at=now()+make_interval(
  secs=>LEAST(${RETRY_SECONDS}::int*power(2,j.attempts),${MAX_BACKOFF_SECONDS}::int))

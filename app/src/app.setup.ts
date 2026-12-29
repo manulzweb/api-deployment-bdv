@@ -159,7 +159,8 @@ function corsOptions(origins: string[], production: boolean): CorsOptions {
           );
         },
     credentials: true,
-    // The browser can read the file name of a download and the URL of a new resource.
+    // The browser can read the file name of a download, the URL of a new resource
+    // and the IES whose data is missing from the answer.
     exposedHeaders: ['Content-Disposition', 'Location'],
     methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: [

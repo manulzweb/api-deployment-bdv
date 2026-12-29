@@ -6,7 +6,7 @@ import {
   InMemoryReportFileStorage,
   RecordingAuditLogger,
   requesterOf,
-} from '../../../../test/support/report-export-fakes.js';
+} from '../../../../test/fakes/report-export-fakes.js';
 import { REPORT_MAX_ROWS } from '../../../config/report-exports.js';
 import { REPORT_COLUMNS } from '../mapper/report-columns.js';
 import type { ReportExportLease } from '../reports.types.js';

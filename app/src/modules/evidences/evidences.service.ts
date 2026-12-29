@@ -10,7 +10,7 @@ import {
 } from '@nestjs/common';
 import type { AuthUser } from '../../common/decorators/index.js';
 import type { Page } from '../../common/dto/page.js';
-import type { EvidenceFileFormat } from '../../common/enums/index.js';
+import { Role, type EvidenceFileFormat } from '../../common/enums/index.js';
 import { AuditLogger } from '../../common/ports/audit-logger.js';
 import {
   FileStorage,
@@ -260,6 +260,7 @@ export class EvidencesService {
         uploadedById: user.id,
       },
       tx,
+      user.role === Role.STUDENT,
     );
     await this.audit.record(
       {

@@ -144,7 +144,7 @@ Primero las reglas que cruzan varios dominios y después las de cada uno.
 - **BR-TRK-003** Escribir exige periodo `OPEN`, IES no cerrada y fecha no posterior al plazo efectivo ([`period-ies.service.ts`](../../app/src/modules/academic-periods/services/period-ies.service.ts#L193)).
 - **BR-TRK-004** Versión vigente: asignación `PUBLISHED` con `desde <= inicio del periodo < hasta`; gana la de programa sobre la general de la IES ([`prisma-effective-grading-model.dao.ts`](../../app/src/modules/academic-tracking/dao/prisma-effective-grading-model.dao.ts#L72), [`pickEffectiveVersionId`](../../app/src/modules/academic-tracking/dao/effective-grading-model.dao.ts#L9)).
 - **BR-TRK-005** La ficha fija `versionId`, `programId` y `semester` al crearse.
-- **BR-TRK-006** Al abrir un periodo se generan fichas para los beneficiarios `ACTIVE` con modelo aplicable ([`listener`](../../app/src/modules/academic-tracking/listeners/tracking-events.listener.ts#L107)).
+- **BR-TRK-006** Al abrir un periodo se generan fichas para los beneficiarios `ACTIVE` con modelo aplicable, y cada 5 minutos las que falten, salvo en periodos reabiertos ([`tracking-generation.service.ts`](../../app/src/modules/academic-tracking/services/tracking-generation.service.ts)).
 - **BR-TRK-007** La promoción es idempotente; solo una ficha `OPEN` cambia de semestre ([`alignSemester`](../../app/src/modules/academic-tracking/services/tracking-records.service.ts#L186)).
 - **BR-TRK-008** Solo `OPEN` y `CORRECTION_PENDING` admiten edición ([L70](../../app/src/modules/academic-tracking/rules/tracking-validation.rules.ts#L70)).
 - **BR-TRK-009** El componente debe ser de la versión de la ficha ([L83](../../app/src/modules/academic-tracking/rules/tracking-validation.rules.ts#L83)).
@@ -170,7 +170,7 @@ Primero las reglas que cruzan varios dominios y después las de cada uno.
 - **BR-TRK-029** Cerrar/devolver no dependen del plazo de notas; solo de que el periodo no esté cerrado (global en la aplicación; también por IES en BD) ([`close`](../../app/src/modules/academic-tracking/services/tracking-workflow.service.ts#L77)).
 - **BR-TRK-030** Alcance: GLOBAL ve todo; operador su IES; estudiante sus propias fichas. Fuera de alcance: 404 en recursos, lista vacía en el listado ([`access.policy.ts`](../../app/src/common/guards/access.policy.ts)).
 - **BR-TRK-031** Cada mutación de ficha, nota e inglés se audita en su transacción ([`prisma-audit-logger.ts`](../../app/src/database/prisma-audit-logger.ts)).
-- **BR-TRK-032** Escrituras sobre una misma ficha serializadas con bloqueo de fila ([DAO L138](../../app/src/modules/academic-tracking/dao/prisma-tracking-record.dao.ts#L138)).
+- **BR-TRK-032** Escrituras sobre una misma ficha serializadas con bloqueo de fila ([DAO L95](../../app/src/modules/academic-tracking/dao/prisma-tracking-record.dao.ts#L95)).
 
 ## Calificación y promoción
 
@@ -198,13 +198,13 @@ Primero las reglas que cruzan varios dominios y después las de cada uno.
 - **BR-GRP-022** Seguimientos sin notas pasan a la nueva versión; la asignación por programa prevalece (`prisma-grading-model-assignment.dao.ts:44`).
 - **BR-GRP-023** La primera asignación activa una IES `DRAFT` ([`ies.service.ts`](../../app/src/modules/ies/ies.service.ts#L126)).
 - **BR-GRP-024** Periodo cerrado global o para la IES (`promotion-context.service.ts:185`).
-- **BR-GRP-025** Solo beneficiarios `ACTIVE` (`prisma-promotion.dao.ts:93`).
+- **BR-GRP-025** Solo beneficiarios `ACTIVE` (`prisma-promotion-evaluation.dao.ts:63`).
 - **BR-GRP-026** Seguimiento `CLOSED` obligatorio (`promotion-evaluator.rules.ts:241`).
 - **BR-GRP-027** Reglas del modelo sustituyen a las globales (`:263`).
 - **BR-GRP-028** Sin reglas decide `academicStatus` (`:165`).
 - **BR-GRP-029** Bloqueante → no elegible; informativa o `AT_RISK` → decisión (`:274`).
 - **BR-GRP-030** Los ya promovidos no se reevalúan (`promotion-evaluations.service.ts:220`).
-- **BR-GRP-031** La reevaluación conserva el ajuste manual (`prisma-promotion.dao.ts:207`).
+- **BR-GRP-031** La reevaluación conserva el ajuste manual (`prisma-promotion-evaluation.dao.ts:177`).
 - **BR-GRP-032** Ajuste con motivo y solo antes de ejecutar (`promotion-evaluator.rules.ts:318`).
 - **BR-GRP-033** Un no elegible calculado no se ajusta: requiere excepción (`promotion-evaluations.service.ts:129`).
 - **BR-GRP-034** No procede para elegibles ni tras ejecutar, y es única (`promotion-evaluator.rules.ts:335`).
@@ -213,10 +213,14 @@ Primero las reglas que cruzan varios dominios y después las de cada uno.
 - **BR-GRP-037** Tabla de resolución (`promotion-evaluator.rules.ts:394`).
 - **BR-GRP-038** Último semestre gradúa (`:401`, `:473`).
 - **BR-GRP-039** Promovido +1; no promovido igual (`:463`).
+- **BR-GRP-047** Si el semestre de algún beneficiario ya no es el que se evaluó, la ejecución responde 409 y hay que volver a evaluar. Se comprueba antes de empezar, sin escribir nada, y otra vez con cada beneficiario bloqueado. Si cambia durante la ejecución, los grupos de 25 ya guardados se conservan y al repetirla se sigue con los que falten ([`promotion-selection.ts`](../../app/src/modules/promotions/rules/promotion-selection.ts), [`student-promotion.service.ts`](../../app/src/modules/promotions/services/student-promotion.service.ts)).
+- **BR-GRP-048** Si el programa del beneficiario, o su duración, ya no es el evaluado, la ejecución responde 409 y hay que volver a evaluar ([`promotion-selection.ts`](../../app/src/modules/promotions/rules/promotion-selection.ts)).
+- **BR-GRP-049** Una ejecución repetida omite a quien ya se promovió. Responde 409 si se pide un solo beneficiario ya promovido o si la decisión enviada contradice el resultado guardado.
+- **BR-GRP-050** Con una excepción `PENDING` y sin decisión explícita, la ejecución masiva deja fuera al beneficiario y lo cuenta en `skippedPendingExceptionCount`. Si se pide solo ese beneficiario, responde 409.
 - **BR-GRP-040** Una promoción por beneficiario y periodo (`promotion-execution.service.ts:129`; índice único).
 - **BR-GRP-041** Destino explícito distinto, `OPEN` y no cerrado para la IES (`promotion-context.service.ts:237`).
 - **BR-GRP-042** Seguimiento siguiente solo para no graduados (`promotion-execution.service.ts:226`).
-- **BR-GRP-043** Toda `NOT_PROMOTED` abre alerta y plan de mejora con el mismo identificador ([`improvement.dao.ts`](../../app/src/modules/promotions/dao/improvement.dao.ts#L7), `prisma-promotion.dao.ts:470`).
+- **BR-GRP-043** Toda `NOT_PROMOTED` abre alerta y plan de mejora con el mismo identificador ([`improvement.dao.ts`](../../app/src/modules/promotions/dao/improvement.dao.ts#L7), `prisma-promotion.dao.ts:67`).
 - **BR-GRP-044** Cada promoción recalcula el riesgo (`promotions.module.ts:41`).
 - **BR-GRP-045** El estudiante solo ve sus promociones (`promotion-context.service.ts:64`).
 - **BR-GRP-046** El cierre de periodo genera evaluaciones en segundo plano ([`promotion-events.listener.ts`](../../app/src/modules/promotions/listeners/promotion-events.listener.ts)).
@@ -338,9 +342,9 @@ Primero las reglas que cruzan varios dominios y después las de cada uno.
 - **BR-MON-040** Crear y actualizar acciones se audita en la misma transacción (`STATUS_CHANGE` si cambia el estado). [`alert-actions.service.ts:113`](../../app/src/modules/alert-actions/alert-actions.service.ts#L113)
 - **BR-MON-041** Una acción está vencida si está `OPEN` y su fecha límite es anterior a hoy en Colombia. [`alert-action.mapper.ts:25`](../../app/src/modules/alert-actions/mapper/alert-action.mapper.ts#L25)
 - **BR-MON-042** Cada 60 s se anuncian hasta 25 alertas abiertas pendientes por IES a operadores activos de la IES y administradores activos. [`alert-notice.service.ts:26`](../../app/src/modules/notifications/alert-notice.service.ts#L26)
-- **BR-MON-043** La alerta se marca notificada antes de enviar; un fallo de correo se registra y no se reintenta. [`alert-notice.service.ts:31`](../../app/src/modules/notifications/alert-notice.service.ts#L31)
+- **BR-MON-043** La alerta se marca notificada antes de enviar; cada correo se intenta 3 veces y, si no llega a nadie, la marca se quita para que un barrido posterior lo reintente. [`alert-notice.service.ts:31`](../../app/src/modules/notifications/alert-notice.service.ts#L31)
 - **BR-MON-044** El correo de alerta incluye nombre del estudiante y tipo, nunca la razón. [`mail.service.ts:149`](../../app/src/modules/mail/mail.service.ts#L149)
-- **BR-MON-045** Un recordatorio por ventana y tipo (`OPENING`, `CLOSING` en los últimos 3 días) a estudiantes `ACTIVE` con cuenta activa que no han enviado. [`alert-notice.service.ts:45`](../../app/src/modules/notifications/alert-notice.service.ts#L45)
+- **BR-MON-045** Un recordatorio por ventana y tipo (`OPENING`, `CLOSING` en los últimos 3 días) a estudiantes `ACTIVE` con cuenta activa que no han enviado. Se registra al enviarse; si falla, se reintenta una hora después mientras la ventana siga abierta. [`alert-notice.service.ts:45`](../../app/src/modules/notifications/alert-notice.service.ts#L45)
 - **BR-MON-046** Al abrir un periodo se envían los plazos a cada operador activo de IES no inactiva, en lotes de 10 y sin bloquear la respuesta. [`period-deadline-notifier.ts:26`](../../app/src/modules/notifications/period-deadline-notifier.ts#L26)
 - **BR-MON-047** Solo beneficiarios `ACTIVE`; nivel y tendencia de la última evaluación por dimensión (por inicio de periodo y fecha de cálculo); sin evaluación es `NO_DATA`. [`prisma-risk-overview.dao.ts:125`](../../app/src/modules/risk/dao/prisma-risk-overview.dao.ts#L125)
 - **BR-MON-048** Orden: `HIGH`, `MODERATE`, `LOW`, `MINIMAL`, `NO_DATA`, luego nombre. [`prisma-risk-overview.dao.ts:159`](../../app/src/modules/risk/dao/prisma-risk-overview.dao.ts#L159)

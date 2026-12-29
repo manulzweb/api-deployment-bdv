@@ -5,13 +5,16 @@ import {
 } from '@nestjs/common';
 import type { AuthUser } from '../../../common/decorators/index.js';
 import type { Page } from '../../../common/dto/page.js';
+import { PeriodStatus } from '../../../common/enums/index.js';
+import type { Transaction } from '../../../common/ports/transaction-runner.js';
 import { splitIntoBatches } from '../../../common/utils/split-into-batches.js';
 import { toPage } from '../../../common/utils/to-page.js';
 import type { AcademicPeriod } from '../../academic-periods/academic-periods.types.js';
 import {
-  PromotionDao,
+  PromotionEvaluationDao,
   type PromotionCandidateData,
-} from '../dao/promotion.dao.js';
+} from '../dao/promotion-evaluation.dao.js';
+import { PromotionDao } from '../dao/promotion.dao.js';
 import type {
   ExecutePromotionsDto,
   PromotionDecisionEntryDto,
@@ -22,8 +25,10 @@ import type {
   PromotionEvaluationItem,
   PromotionItem,
 } from '../promotions.types.js';
+import { assertPeriodClosedForPromotion } from '../rules/promotion-evaluator.rules.js';
 import {
-  alreadyPromotedError,
+  assertCanSkip,
+  pendingExceptionError,
   selectPromotable,
   type PromotionRequest,
   type PromotionSelection,
@@ -45,7 +50,7 @@ const EVALUATIONS_PER_PAGE = 500;
 /** The students of one IES, checked and ready to be promoted. */
 interface IesPromotionBatch extends PromotionBatch {
   selection: PromotionSelection;
-  /** Students whose earlier promotion is an error instead of a skip. */
+  /** The one student asked for: an earlier promotion is an error. */
   requested: ReadonlySet<string>;
 }
 
@@ -53,6 +58,7 @@ interface IesPromotionResult {
   applied: AppliedPromotion[];
   alreadyPromoted: number;
   pendingTracking: number;
+  pendingException: number;
 }
 
 /**
@@ -64,6 +70,7 @@ interface IesPromotionResult {
 export class PromotionExecutionService {
   constructor(
     private readonly promotionDao: PromotionDao,
+    private readonly evaluationDao: PromotionEvaluationDao,
     private readonly context: PromotionContextService,
     private readonly students: StudentPromotionService,
   ) {}
@@ -79,8 +86,9 @@ export class PromotionExecutionService {
     for (const batch of batches) results.push(await this.runBatch(batch));
 
     const applied = results.flatMap((result) => result.applied);
-    const total = (count: 'alreadyPromoted' | 'pendingTracking') =>
-      results.reduce((sum, result) => sum + result[count], 0);
+    const total = (
+      count: 'alreadyPromoted' | 'pendingTracking' | 'pendingException',
+    ) => results.reduce((sum, result) => sum + result[count], 0);
     const iesId = batches.length === 1 ? (batches[0]?.iesId ?? null) : null;
     return {
       periodId: period.id,
@@ -89,6 +97,7 @@ export class PromotionExecutionService {
       ...tallyPromotions(applied),
       skippedAlreadyPromotedCount: total('alreadyPromoted'),
       skippedPendingTrackingCount: total('pendingTracking'),
+      skippedPendingExceptionCount: total('pendingException'),
       promotions: await this.findApplied(
         { periodId: period.id, ...(iesId !== null && { iesId }) },
         applied,
@@ -134,7 +143,7 @@ export class PromotionExecutionService {
     );
     const candidates = await Promise.all(
       iesIds.map((iesId) =>
-        this.promotionDao.findEvaluationCandidatesInIes(
+        this.evaluationDao.findEvaluationCandidatesInIes(
           iesId,
           period.id,
           dto.beneficiaryIds,
@@ -143,9 +152,10 @@ export class PromotionExecutionService {
     );
     assertAllFound(dto.beneficiaryIds, candidates.flat());
 
-    const requested = new Set(decisions.keys());
     const [onlyId, ...others] = dto.beneficiaryIds ?? [];
-    if (onlyId !== undefined && others.length === 0) requested.add(onlyId);
+    const requested = new Set(
+      onlyId !== undefined && others.length === 0 ? [onlyId] : [],
+    );
 
     const batches: IesPromotionBatch[] = [];
     for (const [index, iesId] of iesIds.entries()) {
@@ -180,7 +190,7 @@ export class PromotionExecutionService {
     const found = new Map<string, PromotionEvaluationItem>();
     for (let page = 1, last = 1; page <= last; page += 1) {
       const { data, total } =
-        await this.promotionDao.findEvaluationsConsolidated(
+        await this.evaluationDao.findEvaluationsConsolidated(
           { periodId, iesId },
           { page, limit: EVALUATIONS_PER_PAGE },
         );
@@ -193,36 +203,93 @@ export class PromotionExecutionService {
   private async runBatch(
     batch: IesPromotionBatch,
   ): Promise<IesPromotionResult> {
-    const { ready, alreadyPromoted, pendingTracking } = batch.selection;
+    const { ready, alreadyPromoted, ...waiting } = batch.selection;
     const applied: AppliedPromotion[] = [];
+    let held = 0;
     for (const requests of splitIntoBatches(ready, STUDENTS_PER_TRANSACTION)) {
-      applied.push(...(await this.promoteTogether(requests, batch)));
+      const group = await this.promoteTogether(requests, batch);
+      applied.push(...group.applied);
+      held += group.held;
     }
     return {
       applied,
       // Someone else may have promoted a student since the selection.
-      alreadyPromoted: alreadyPromoted + ready.length - applied.length,
-      pendingTracking,
+      alreadyPromoted: alreadyPromoted + ready.length - applied.length - held,
+      pendingTracking: waiting.pendingTracking,
+      pendingException: waiting.pendingException + held,
     };
   }
 
   private promoteTogether(
     requests: readonly PromotionRequest[],
     batch: IesPromotionBatch,
-  ): Promise<AppliedPromotion[]> {
+  ): Promise<{ applied: AppliedPromotion[]; held: number }> {
     return this.context.runInIes(batch.iesId, async (tx) => {
+      await this.holdPeriods(batch, tx);
+      const sheets = await this.findSheets(requests, batch, tx);
       const applied: AppliedPromotion[] = [];
+      let held = 0;
       for (const request of requests) {
-        const { candidate } = request;
-        const { beneficiaryId } = candidate;
-        if (!(await this.students.isPromoted(beneficiaryId, batch, tx))) {
-          applied.push(await this.students.promote(request, batch, tx));
-        } else if (batch.requested.has(beneficiaryId)) {
-          throw alreadyPromotedError(candidate, batch.period.id);
+        const { beneficiaryId } = request.candidate;
+        const saved = await this.students.savedResult(beneficiaryId, batch, tx);
+        if (saved === null) {
+          const tracking = sheets.get(beneficiaryId) ?? null;
+          const current = {
+            ...request,
+            candidate: { ...request.candidate, tracking },
+          };
+          const done = await this.students.promote(current, batch, tx);
+          if (done) applied.push(done);
+          else if (batch.requested.has(beneficiaryId)) {
+            throw pendingExceptionError(request.candidate);
+          } else held += 1;
+        } else {
+          assertCanSkip(request, saved, batch.requested, batch.period.id);
         }
       }
-      return applied;
+      return { applied, held };
     });
+  }
+
+  /**
+   * Holds the evaluated period, which must still be closed, and the next one,
+   * before locking any student: closures and sheets take the periods first too.
+   */
+  private async holdPeriods(
+    { iesId, period, targetPeriod }: IesPromotionBatch,
+    tx: Transaction,
+  ): Promise<void> {
+    const { status, closedForIes } = await this.evaluationDao.holdPeriod(
+      { iesId, periodId: period.id },
+      tx,
+    );
+    assertPeriodClosedForPromotion({
+      periodCode: period.code,
+      periodStatus: status === PeriodStatus.CLOSED ? status : PeriodStatus.OPEN,
+      iesClosed: closedForIes,
+    });
+    if (!targetPeriod) return;
+    await this.evaluationDao.holdPeriod(
+      { iesId, periodId: targetPeriod.periodId },
+      tx,
+    );
+  }
+
+  /** Sheets of the evaluated period as they are now, by student. */
+  private async findSheets(
+    requests: readonly PromotionRequest[],
+    { iesId, period }: IesPromotionBatch,
+    tx: Transaction,
+  ): Promise<Map<string, PromotionCandidateData['tracking']>> {
+    const candidates = await this.evaluationDao.findEvaluationCandidatesInIes(
+      iesId,
+      period.id,
+      requests.map(({ candidate }) => candidate.beneficiaryId),
+      tx,
+    );
+    return new Map(
+      candidates.map((item) => [item.beneficiaryId, item.tracking]),
+    );
   }
 
   private async findApplied(
@@ -250,6 +317,8 @@ function toRequest(
     candidate,
     decision,
     notes: decision?.notes ?? defaultNotes ?? null,
+    // Known once its evaluation is read.
+    selfReportSubmitted: false,
   };
 }
 

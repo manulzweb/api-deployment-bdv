@@ -1,0 +1,244 @@
+# deploy/compose/docker-compose.prod.yml
+#
+# Production stack. Install, update, back up and restore: see README.md here.
+# The development stack is ../docker-compose.dev.yml.
+name: bdv-prod
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '5'
+
+x-hardening: &hardening
+  restart: unless-stopped
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+  logging: *logging
+
+x-redis: &redis
+  <<: *hardening
+  image: redis:7.4-alpine
+  user: redis
+  healthcheck:
+    test: ['CMD-SHELL', 'redis-cli --user bdv ping | grep -qx PONG']
+    interval: 5s
+    timeout: 5s
+    retries: 10
+  deploy:
+    resources:
+      limits:
+        memory: 192M
+  networks: [data]
+
+# The database is an external PostgreSQL, reached by URL. Its owner is only
+# given to the migration jobs, never to the API.
+x-owner-url: &owner-url ${DATABASE_OWNER_URL:?set it in deploy/.env}
+
+services:
+  api:
+    <<: *hardening
+    image: bdv-api:${BDV_VERSION:-local}
+    build:
+      context: ../../app
+      target: runtime
+    # Reaps child processes and forwards SIGTERM to Node.
+    init: true
+    read_only: true
+    tmpfs: [/tmp]
+    ports:
+      # Loopback by default: the TLS proxy of this server faces the network.
+      - '${API_BIND:-127.0.0.1}:${API_PORT:-3000}:3000'
+    volumes:
+      - evidence_data:/app/storage
+      - report_data:/app/report-files
+    environment:
+      NODE_ENV: production
+      PORT: '3000'
+      NODE_OPTIONS: --max-old-space-size=768
+      # This role reads and writes rows and cannot change the schema.
+      DATABASE_URL: ${DATABASE_URL:?set it in deploy/.env}
+      REDIS_CACHE_URL: redis://bdv:${REDIS_PASSWORD:?}@redis-cache:6379
+      REDIS_SECURITY_URL: redis://bdv:${REDIS_PASSWORD:?}@redis-security:6379
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?}
+      COOKIE_SECRET: ${COOKIE_SECRET:?}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:?}
+      FRONTEND_URL: ${FRONTEND_URL:?}
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
+      SMTP_HOST: ${SMTP_HOST:?}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      # Optional. Without a value the variable is not set in the container.
+      SMTP_USER:
+      SMTP_PASS:
+      SMTP_FROM:
+      # Browser origins allowed to call the API.
+      TRUSTED_ORIGINS: ${TRUSTED_ORIGINS:-${FRONTEND_URL}}
+      DB_POOL_MAX:
+      AUTH_DB_POOL_MAX:
+      LOGIN_MAX_FAILURES_PER_EMAIL:
+      LOGIN_IP_FAILURES_BEFORE_DELAY:
+      LOGIN_MAX_REQUESTS_PER_IP:
+      RATE_LIMIT_USER_PER_MINUTE:
+      # Captcha disabled for now: see app/src/modules/auth/config/auth.config.ts.
+      # CAPTCHA_PROVIDER:
+      # CAPTCHA_SECRET_KEY:
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis-cache:
+        condition: service_healthy
+      redis-security:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 1G
+    networks: [data, edge]
+
+  # Background jobs: risk, reports, alerts. It takes them from redis-security.
+  worker:
+    <<: *hardening
+    image: bdv-api:${BDV_VERSION:-local}
+    command: [node, dist/worker]
+    # Its own check: the one of the image asks for an HTTP port it does not open.
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "process.exit(Date.now() - require('node:fs').statSync('/tmp/bdv-worker.ok').mtimeMs < 120000 ? 0 : 1)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 1m
+    init: true
+    read_only: true
+    tmpfs: [/tmp]
+    volumes:
+      - report_data:/app/report-files
+    # No session keys: the worker receives no requests.
+    environment:
+      NODE_ENV: production
+      NODE_OPTIONS: --max-old-space-size=768
+      DATABASE_URL: ${DATABASE_URL:?set it in deploy/.env}
+      REDIS_SECURITY_URL: redis://bdv:${REDIS_PASSWORD:?}@redis-security:6379
+      FRONTEND_URL: ${FRONTEND_URL:?}
+      SMTP_HOST: ${SMTP_HOST:?}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER:
+      SMTP_PASS:
+      SMTP_FROM:
+      DB_POOL_MAX:
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis-security:
+        condition: service_healthy
+    # Lets the running job finish; one that is killed is queued again.
+    stop_grace_period: 1m
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 1G
+    networks: [data, edge]
+
+  # Runs on every `up` and ends: public schema, schema of every IES, API role.
+  migrate:
+    <<: *hardening
+    image: bdv-migrate:${BDV_VERSION:-local}
+    build:
+      context: ../../app
+      target: migrate
+    restart: 'no'
+    command:
+      - sh
+      - -ec
+      - |
+        npx --no-install prisma migrate deploy
+        # 3: only some IES failed. The others start; check-tenants reports it.
+        node scripts/migrate-tenants.ts || [ $$? -eq 3 ]
+        node scripts/grant-app-role.ts
+    environment:
+      DATABASE_URL: *owner-url
+      DB_APP_USER: bdv_app
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?}
+      CHECKPOINT_DISABLE: '1'
+    # A way out of Docker to reach the database.
+    networks: [edge]
+
+  # Creates the schema of an IES registered while the stack runs (ADR-004: the
+  # API never runs DDL).
+  tenant-migrator:
+    <<: *hardening
+    image: bdv-migrate:${BDV_VERSION:-local}
+    # npx would add a process that hides SIGTERM: Node must receive it.
+    init: true
+    command: [node, scripts/watch-tenants.ts]
+    # Unhealthy when no pass has succeeded in three intervals: see the logs.
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          const { statSync } = require('node:fs');
+          process.exit(Date.now() - statSync('/tmp/bdv-tenant-migrator.ok').mtimeMs < 200000 ? 0 : 1)
+      interval: 30s
+      start_period: 2m
+    environment:
+      DATABASE_URL: *owner-url
+      CHECKPOINT_DISABLE: '1'
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    # Killing a migration midway leaves it marked as failed.
+    stop_grace_period: 2m
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+    networks: [edge]
+
+  redis-cache:
+    <<: *redis
+    command:
+      - sh
+      - -ec
+      # The API user runs no administrative nor destructive command (-@dangerous).
+      - |
+        exec redis-server --user default off \
+          --user bdv on ">$$REDISCLI_AUTH" '~bdv:*' +@all -@dangerous \
+          --maxmemory 128mb --maxmemory-policy allkeys-lfu \
+          --save '' --appendonly no
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?}
+
+  redis-security:
+    <<: *redis
+    command:
+      - sh
+      - -ec
+      - |
+        exec redis-server --user default off \
+          --user bdv on ">$$REDISCLI_AUTH" '~bdv:*' +@all -@dangerous \
+          --maxmemory 128mb --maxmemory-policy noeviction \
+          --appendonly yes --appendfsync everysec
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?}
+    volumes:
+      - redisdata:/data
+
+volumes:
+  evidence_data:
+  report_data:
+  redisdata:
+
+networks:
+  # No way out to the Internet: Redis stays here.
+  data:
+    internal: true
+  # Reaches the database and the SMTP server; the API publishes its port.
+  edge:

@@ -59,13 +59,16 @@ const OUT_OF_SCOPE =
 const NOT_WRITABLE =
   'The period is closed, the tracking record is not OPEN or CORRECTION_PENDING, the indicator is already registered, or it has no scale.';
 
+import { ConsolidatedRead } from '../../common/decorators/consolidated-read.decorator.js';
 @ApiTags('Wellbeing')
 @ApiBearerAuth()
 @ApiBadRequestResponse({ description: 'Invalid input data.' })
+@ConsolidatedRead('record')
 @Controller()
 export class WellbeingController {
   constructor(private readonly wellbeing: WellbeingService) {}
 
+  @ConsolidatedRead('record')
   @Get('tracking-records/:trackingRecordId/wellbeing-frequency')
   @RequirePermission(Permission.WELLBEING_VIEW)
   @ApiOperation({
@@ -104,6 +107,7 @@ export class WellbeingController {
     return this.wellbeing.configureFrequency(id, dto, user);
   }
 
+  @ConsolidatedRead('record')
   @Get(RECORD_ROUTE)
   @RequirePermission(Permission.WELLBEING_VIEW)
   @ApiOperation({
@@ -155,6 +159,7 @@ export class WellbeingController {
     );
   }
 
+  @ConsolidatedRead('record')
   @Get('tracking-records/:trackingRecordId/wellbeing-indicators/:indicatorId')
   @RequirePermission(Permission.WELLBEING_VIEW)
   @ApiOperation({
@@ -208,6 +213,7 @@ export class WellbeingController {
     );
   }
 
+  @ConsolidatedRead('record')
   @Get('beneficiaries/:beneficiaryId/wellbeing-indicators')
   @RequirePermission(Permission.WELLBEING_VIEW)
   @ApiOperation({

@@ -49,4 +49,4 @@ Todos los módulos enlazan implementaciones sobre base de datos; ningún `*.modu
 
 ## Diagrama
 
-Diagrama: [módulos y capas](../diagrams/tecnico/arquitectura.md#módulos).
+Diagrama: [módulos y capas](diagrams/tecnico/arquitectura.md#módulos).

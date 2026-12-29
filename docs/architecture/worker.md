@@ -39,7 +39,7 @@ flowchart LR
 
 | Cola         | Tareas a la vez | Contiene                                                                |
 | ------------ | --------------- | ----------------------------------------------------------------------- |
-| `background` | 2               | Riesgo, alertas y mantenimiento de reportes                             |
+| `background` | 2               | Riesgo, alertas, fichas y mantenimiento de reportes                     |
 | `reports`    | 1               | Generación de reportes: tarda minutos y arma el libro entero en memoria |
 
 Las claves usan el prefijo `bdv:`.
@@ -48,14 +48,15 @@ Las claves usan el prefijo `bdv:`.
 
 El número de prioridad más bajo se atiende primero dentro de su cola.
 
-| Tarea                | Disparo          | Cola         | Prioridad | Intentos | Qué hace                                           |
-| -------------------- | ---------------- | ------------ | --------- | -------- | -------------------------------------------------- |
-| `alert-notices`      | cada 1 min       | `background` | 1         | 1        | Envía los avisos de alertas pendientes de cada IES |
-| `risk-dispatch`      | cada 5 s         | `background` | 2         | 1        | Pasa los riesgos pendientes de la base a la cola   |
-| `risk-evaluation`    | por cada riesgo  | `background` | 3         | 5        | Recalcula el riesgo de un becario en un periodo    |
-| `report-maintenance` | cada 1 min       | `background` | 4         | 1        | Limpia archivos y recupera reportes pendientes     |
-| `alert-detection`    | cada 15 min      | `background` | 5         | 3        | Detecta faltantes y recuerda autorreportes         |
-| `report-generation`  | al pedir reporte | `reports`    | 1         | 3        | Genera el archivo y avisa por correo               |
+| Tarea                 | Disparo          | Cola         | Prioridad | Intentos | Qué hace                                            |
+| --------------------- | ---------------- | ------------ | --------- | -------- | --------------------------------------------------- |
+| `alert-notices`       | cada 1 min       | `background` | 1         | 1        | Envía los avisos de alertas pendientes de cada IES  |
+| `risk-dispatch`       | cada 5 s         | `background` | 2         | 1        | Pasa los riesgos pendientes de la base a la cola    |
+| `risk-evaluation`     | por cada riesgo  | `background` | 3         | 5        | Recalcula el riesgo de un becario en un periodo     |
+| `report-maintenance`  | cada 1 min       | `background` | 4         | 1        | Limpia archivos y recupera reportes pendientes      |
+| `alert-detection`     | cada 15 min      | `background` | 5         | 3        | Detecta faltantes y recuerda autorreportes          |
+| `tracking-generation` | cada 5 min       | `background` | 6         | 1        | Crea las fichas que falten en los periodos abiertos |
+| `report-generation`   | al pedir reporte | `reports`    | 1         | 3        | Genera el archivo y avisa por correo                |
 
 Las tareas repetitivas con un solo intento se reintentan solas en su siguiente ejecución. La espera entre reintentos empieza en 60 s y se duplica.
 
@@ -96,9 +97,16 @@ Código: [`report-export-worker.service.ts`](../../app/src/modules/reports/servi
 
 Código: [`alert-sweep.service.ts`](../../app/src/modules/notifications/alert-sweep.service.ts).
 
+### Fichas de seguimiento
+
+- `tracking-generation` recorre los periodos `OPEN` que aún reciben notas y crea, en lotes de 200, las fichas que falten de cada IES. Los periodos reabiertos no entran.
+- El error de una IES se registra y no detiene a las demás; se reintenta en la siguiente ejecución.
+
+Código: [`tracking-sweep.service.ts`](../../app/src/modules/academic-tracking/services/tracking-sweep.service.ts).
+
 ## Arranque, apagado y caídas
 
-- [`worker.ts`](../../app/src/worker.ts) carga [`worker.module.ts`](../../app/src/background/worker.module.ts), y [`worker.service.ts`](../../app/src/background/worker.service.ts) crea un consumidor por cola.
+- [`worker.ts`](../../app/src/worker.ts) carga [`worker.module.ts`](../../app/src/worker/worker.module.ts), y [`worker.service.ts`](../../app/src/worker/processors/background-worker.service.ts) crea un consumidor por cola.
 - Las tareas repetitivas se programan en cada conexión con Redis, así que vuelven aunque Redis regrese vacío.
 - Al apagarse (`SIGTERM`), espera a que terminen las tareas en curso; los demás trabajos siguen en la cola. En producción Docker le da 1 minuto.
 - Si un worker muere a mitad de una tarea, BullMQ libera su bloqueo a los 60 s sin renovación.
@@ -122,16 +130,16 @@ npm run start:worker
 
 Necesita en `.env` `DATABASE_URL` y `REDIS_SECURITY_URL`, y las variables `SMTP_*` para que salgan los correos.
 
-En producción usa la misma imagen que la API con el comando `node dist/worker` ([`deploy/docker-compose.yml`](../../deploy/docker-compose.yml)). No recibe las llaves de sesión ni tiene chequeo HTTP de salud.
+En producción usa la misma imagen que la API con el comando `node dist/worker` ([`deploy/compose/docker-compose.prod.yml`](../../deploy/compose/docker-compose.prod.yml)). No recibe las llaves de sesión ni tiene chequeo HTTP de salud.
 
 ## Cómo añadir una tarea
 
 1. Declara su nombre en `JobName` y su política (cola, prioridad, intentos y espera) en `JOB_POLICIES`, en [`background-jobs.ts`](../../app/src/config/background-jobs.ts).
 2. Si se repite, añádela a `JOB_SCHEDULES`.
-3. Añade su manejador en [`worker.service.ts`](../../app/src/background/worker.service.ts) e importa su módulo en [`worker.module.ts`](../../app/src/background/worker.module.ts).
+3. Añade su manejador en [`worker.service.ts`](../../app/src/worker/processors/background-worker.service.ts) e importa su módulo en [`worker.module.ts`](../../app/src/worker/worker.module.ts).
 4. Si la pide la API, encólala con el puerto [`JobQueue`](../../app/src/common/ports/job-queue.ts).
 
-Reglas que debe cumplir ([`ai/AGENTS.md`](../../ai/AGENTS.md#9-procesos-en-segundo-plano-y-redis)):
+Reglas que debe cumplir ([`ai/instructions/AGENTS.md`](../../ai/instructions/AGENTS.md#9-procesos-en-segundo-plano-y-redis)):
 
 - Lo pendiente se guarda primero en PostgreSQL y la cola se puede reconstruir.
 - Repetir la tarea no produce efectos dobles.
@@ -140,5 +148,5 @@ Reglas que debe cumplir ([`ai/AGENTS.md`](../../ai/AGENTS.md#9-procesos-en-segun
 
 ## Pruebas
 
-- [`worker.e2e-spec.ts`](../../app/test/worker.e2e-spec.ts): los procesadores viven en el worker y no en la API.
-- [`worker.integration-spec.ts`](../../app/test/worker.integration-spec.ts): prioridades, reintentos, apagado y caídas de Redis (necesita Docker).
+- [`worker.e2e-spec.ts`](../../app/test/e2e/infrastructure/worker.e2e-spec.ts): los procesadores viven en el worker y no en la API.
+- [`worker.integration-spec.ts`](../../app/test/integration/infrastructure/worker.integration-spec.ts): prioridades, reintentos, apagado y caídas de Redis (necesita Docker).

@@ -14,8 +14,10 @@ import { AuditAction } from '../../../generated/prisma/enums.js';
 import {
   TRACKING_RECORD_AUDIT_ENTITY,
   type CutoffGradeHistoryEntry,
+  type TrackingRecord,
   type TrackingRecordDetail,
 } from '../academic-tracking.types.js';
+import { CutoffGradeDao } from '../dao/cutoff-grade.dao.js';
 import {
   DuplicateTrackingRecordError,
   TrackingRecordDao,
@@ -23,14 +25,33 @@ import {
   type TrackingRecordBundle,
 } from '../dao/tracking-record.dao.js';
 import type { CreateTrackingRecordDto } from '../dto/create-tracking-record.dto.js';
+import { assertWritablePeriod } from '../rules/tracking-validation.rules.js';
 import { TrackingContextService } from './tracking-context.service.js';
 import { TrackingModelsService } from './tracking-models.service.js';
+
+interface PromotedRecordParams {
+  iesId: string;
+  beneficiaryId: string;
+  periodId: string;
+  programId: string;
+  semester: number;
+  userId: string;
+  requireAssignedModel?: boolean;
+}
+
+interface NewRecordParams {
+  beneficiary: BeneficiaryTarget;
+  periodId: string;
+  versionId: string;
+  userId: string;
+}
 
 /** Creates and queries student tracking records and cutoff edit history. */
 @Injectable()
 export class TrackingRecordsService {
   constructor(
     private readonly trackingDao: TrackingRecordDao,
+    private readonly cutoffDao: CutoffGradeDao,
     private readonly context: TrackingContextService,
     private readonly models: TrackingModelsService,
     private readonly audit: AuditLogger,
@@ -59,11 +80,12 @@ export class TrackingRecordsService {
       beneficiary.programId,
       dto.periodId,
     );
-    const bundle = await this.insertTrackingRecord(
-      beneficiary,
-      dto.periodId,
-      versionId,
-      user.id,
+    const target = { iesId: beneficiary.iesId, periodId: dto.periodId };
+    const bundle = await this.context.writeInPeriod(target, (tx) =>
+      this.insertTrackingRecord(
+        { beneficiary, periodId: dto.periodId, versionId, userId: user.id },
+        tx,
+      ),
     );
     return this.models.enrichDetail(bundle);
   }
@@ -76,68 +98,53 @@ export class TrackingRecordsService {
 
   /**
    * Opens the next-period tracking record idempotently when a promoted ACTIVE
-   * beneficiary enters an already-open target period (F6 #3).
+   * beneficiary enters an already-open target period (F6 #3). Everything runs
+   * in `tx`: asking the pool for another connection while holding one can
+   * leave every request waiting for the others.
    */
   async createForPromotion(
-    params: {
-      iesId: string;
-      beneficiaryId: string;
-      periodId: string;
-      programId: string;
-      semester: number;
-      userId: string;
-      requireAssignedModel?: boolean;
-    },
+    params: PromotedRecordParams,
     tx?: Transaction,
-  ): Promise<{ detail: TrackingRecordDetail; created: boolean } | null> {
+  ): Promise<{ record: TrackingRecord; created: boolean } | null> {
+    if (!tx) {
+      return this.context.runInIes(params.iesId, (ownTx) =>
+        this.createForPromotion(params, ownTx),
+      );
+    }
+    const { iesId, beneficiaryId, periodId, programId } = params;
+    const isOpen = await this.trackingDao.holdOpenPeriod(params, tx);
     const existing = await this.trackingDao.findByBeneficiaryAndPeriod(
-      params.iesId,
-      params.beneficiaryId,
-      params.periodId,
+      iesId,
+      beneficiaryId,
+      periodId,
       tx,
     );
     if (existing) {
-      const current = await this.alignSemester(existing, params, tx);
-      return {
-        detail: await this.models.enrichDetail(current),
-        created: false,
-      };
+      const record = isOpen
+        ? await this.alignSemester(existing.record, params, tx)
+        : existing.record;
+      return { record, created: false };
     }
+    assertWritablePeriod(isOpen);
 
-    await this.context.findPeriod(params.periodId);
-    await this.context.assertWritableForIes(params.periodId, params.iesId);
-
-    let versionId: string;
-    try {
-      versionId = await this.models.resolveVersionId(
-        params.iesId,
-        params.programId,
-        params.periodId,
-      );
-    } catch (error) {
-      if (
-        params.requireAssignedModel === false &&
-        error instanceof ConflictException
-      ) {
-        return null;
-      }
-      throw error;
-    }
-
-    const bundle = await this.insertTrackingRecord(
+    const versionId = await this.findVersionForPromotion(params, tx);
+    if (!versionId) return null;
+    const { record } = await this.insertTrackingRecord(
       {
-        id: params.beneficiaryId,
-        iesId: params.iesId,
-        programId: params.programId,
-        currentSemester: params.semester,
-        status: BeneficiaryStatus.ACTIVE,
+        beneficiary: {
+          id: beneficiaryId,
+          iesId,
+          programId,
+          currentSemester: params.semester,
+          status: BeneficiaryStatus.ACTIVE,
+        },
+        periodId,
+        versionId,
+        userId: params.userId,
       },
-      params.periodId,
-      versionId,
-      params.userId,
       tx,
     );
-    return { detail: await this.models.enrichDetail(bundle), created: true };
+    return { record, created: true };
   }
 
   /** Returns the tracking record for `(beneficiaryId, periodId)`; never creates one. */
@@ -176,7 +183,30 @@ export class TrackingRecordsService {
         `Cutoff grade "${cutoffId}" does not belong to tracking record "${recordId}".`,
       );
     }
-    return this.trackingDao.findCutoffHistory(cutoffId);
+    return this.cutoffDao.findCutoffHistory(cutoffId);
+  }
+
+  /** Null when there is no model and the caller can go on without the sheet. */
+  private async findVersionForPromotion(
+    params: PromotedRecordParams,
+    tx: Transaction,
+  ): Promise<string | null> {
+    try {
+      return await this.models.resolveVersionId(
+        params.iesId,
+        params.programId,
+        params.periodId,
+        tx,
+      );
+    } catch (error) {
+      if (
+        params.requireAssignedModel === false &&
+        error instanceof ConflictException
+      ) {
+        return null;
+      }
+      throw error;
+    }
   }
 
   /**
@@ -184,49 +214,40 @@ export class TrackingRecordsService {
    * previous semester: an OPEN one takes the new semester.
    */
   private async alignSemester(
-    bundle: TrackingRecordBundle,
-    params: { iesId: string; semester: number; userId: string },
-    existingTx?: Transaction,
-  ): Promise<TrackingRecordBundle> {
-    const { record } = bundle;
-    if (record.status !== TrackingRecordStatus.OPEN) return bundle;
-    if (record.semester === params.semester) return bundle;
+    record: TrackingRecord,
+    params: PromotedRecordParams,
+    tx: Transaction,
+  ): Promise<TrackingRecord> {
+    if (record.status !== TrackingRecordStatus.OPEN) return record;
+    if (record.semester === params.semester) return record;
 
-    const write = async (tx: Transaction) => {
-      const updated = await this.trackingDao.updateSemester(
-        params.iesId,
-        record.id,
-        params.semester,
-        tx,
-      );
-      await this.audit.record(
-        {
-          userId: params.userId,
-          action: AuditAction.UPDATE,
-          entity: TRACKING_RECORD_AUDIT_ENTITY,
-          entityId: record.id,
-          iesId: params.iesId,
-          studentId: record.beneficiaryId,
-          oldValue: { semester: record.semester },
-          newValue: { semester: params.semester },
-        },
-        tx,
-      );
-      return updated;
-    };
-    return existingTx
-      ? write(existingTx)
-      : this.context.runInIes(params.iesId, write);
+    const updated = await this.trackingDao.updateSemester(
+      params.iesId,
+      record.id,
+      params.semester,
+      tx,
+    );
+    await this.audit.record(
+      {
+        userId: params.userId,
+        action: AuditAction.UPDATE,
+        entity: TRACKING_RECORD_AUDIT_ENTITY,
+        entityId: record.id,
+        iesId: params.iesId,
+        studentId: record.beneficiaryId,
+        oldValue: { semester: record.semester },
+        newValue: { semester: params.semester },
+      },
+      tx,
+    );
+    return updated.record;
   }
 
   private async insertTrackingRecord(
-    beneficiary: BeneficiaryTarget,
-    periodId: string,
-    versionId: string,
-    userId: string,
-    existingTx?: Transaction,
+    { beneficiary, periodId, versionId, userId }: NewRecordParams,
+    tx: Transaction,
   ): Promise<TrackingRecordBundle> {
-    const write = async (tx: Transaction) => {
+    try {
       const created = await this.trackingDao.create(
         {
           iesId: beneficiary.iesId,
@@ -251,11 +272,6 @@ export class TrackingRecordsService {
         tx,
       );
       return created;
-    };
-    try {
-      return existingTx
-        ? await write(existingTx)
-        : await this.context.runInIes(beneficiary.iesId, write);
     } catch (error) {
       if (error instanceof DuplicateTrackingRecordError) {
         throw new ConflictException(error.message);

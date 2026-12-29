@@ -1,3 +1,4 @@
+import { RiskDimension } from '../../../common/enums/index.js';
 import type {
   CountRow,
   DashboardRows,
@@ -8,14 +9,17 @@ import type {
 import type { DashboardAnalytics } from '../dashboard.schema.js';
 
 /** Turns the aggregated rows into the figures of the response. */
-export function toDashboardAnalytics(rows: DashboardRows): DashboardAnalytics {
+export function toDashboardAnalytics(
+  rows: DashboardRows,
+  { forStudent = false } = {},
+): DashboardAnalytics {
   const byStatus = toCounts(rows.statuses);
   const total = sum(byStatus);
   return {
     beneficiaries: { total, active: byStatus.ACTIVE ?? 0, byStatus },
     tracking: toTracking(rows),
-    risk: toRisk(rows, total),
-    plans: toPlans(rows.plans),
+    risk: toRisk(rows, total, forStudent),
+    plans: toPlans(rows.plans, forStudent),
     byInstitution: rows.byInstitution.map(toInstitution),
     byProgram: rows.byProgram.map(toProgram),
   };
@@ -45,6 +49,7 @@ function toTracking({
 function toRisk(
   { risks, dimensions }: DashboardRows,
   beneficiaries: number,
+  forStudent: boolean,
 ): DashboardAnalytics['risk'] {
   const byLevel = toCounts(risks);
   const noData = byLevel.NO_DATA ?? 0;
@@ -52,16 +57,28 @@ function toRisk(
     high: byLevel.HIGH ?? 0,
     withoutData: Math.max(0, beneficiaries + noData - sum(byLevel)),
     byLevel,
-    byDimension: groupByDimension(dimensions),
+    byDimension: groupByDimension(
+      // Its level would tell the student that a plan was rejected (HU-15).
+      forStudent
+        ? dimensions.filter(
+            (row) => row.dimension !== RiskDimension.CONDONATION,
+          )
+        : dimensions,
+    ),
   };
 }
 
-function toPlans(plans: CountRow[]): DashboardAnalytics['plans'] {
+function toPlans(
+  plans: CountRow[],
+  forStudent: boolean,
+): DashboardAnalytics['plans'] {
   const byStatus = toCounts(plans);
   return {
     total: sum(byStatus),
     inProgress: byStatus.IN_PROGRESS ?? 0,
-    pendingReview: byStatus.IN_REVIEW ?? 0,
+    // A student sees a rejected plan in review until the operator returns it.
+    pendingReview:
+      (byStatus.IN_REVIEW ?? 0) + (forStudent ? (byStatus.REJECTED ?? 0) : 0),
   };
 }
 

@@ -1,18 +1,11 @@
-import type { PageRows } from '../../../common/dto/page.js';
-import type { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
 import type {
   AcademicStatus,
   BeneficiaryStatus,
-  CutoffGradeStatus,
   TrackingRecordStatus,
 } from '../../../common/enums/index.js';
 import type { Transaction } from '../../../common/ports/transaction-runner.js';
 import type {
-  AcademicStatusView,
-  CalendarDate,
-  ConsolidatedTrackingItem,
   CutoffGrade,
-  CutoffGradeHistoryEntry,
   EnglishRecord,
   TrackingRecord,
 } from '../academic-tracking.types.js';
@@ -49,35 +42,6 @@ export interface NewTrackingRecord {
   versionId: string;
 }
 
-export interface UpsertCutoffGradeParams {
-  trackingRecordId: string;
-  componentId: string;
-  grade: number | null;
-  cumulativeGrade: number | null;
-  progressPct: number | null;
-  gradedOn: CalendarDate | null;
-  notGraded: boolean;
-  notGradedReason: string | null;
-  notes: string | null;
-  status: CutoffGradeStatus;
-  registeredById: string | null;
-  submittedAt: Date | null;
-}
-
-export interface CorrectCutoffGradeParams {
-  cutoffGradeId: string;
-  grade: number | null;
-  cumulativeGrade: number | null;
-  progressPct: number | null;
-  gradedOn: CalendarDate | null;
-  notGraded: boolean;
-  notGradedReason: string | null;
-  notes: string | null;
-  correctionReason: string;
-  registeredById: string;
-  submittedAt: Date;
-}
-
 export interface ComputedTrackingUpdate {
   estimatedGrade: number | null;
   finalGrade: number | null;
@@ -107,16 +71,6 @@ export interface StatusUpdate {
   closedAt?: Date | null;
 }
 
-export interface TrackingConsolidatedFilter {
-  periodId?: string;
-  iesId?: string;
-  programId?: string;
-  beneficiaryId?: string;
-  status?: TrackingRecordStatus;
-  academicStatus?: AcademicStatusView;
-  search?: string;
-}
-
 export interface IesSchemaTarget {
   id: string;
   schemaName: string;
@@ -127,6 +81,16 @@ export abstract class TrackingRecordDao {
   abstract findBeneficiaryTarget(
     beneficiaryId: string,
   ): Promise<BeneficiaryTarget | null>;
+
+  /**
+   * Holds the period (`FOR SHARE`) until `tx` ends, so it does not close
+   * meanwhile. `false` if it is not open for the IES. Every write of a sheet
+   * calls it before locking the sheet.
+   */
+  abstract holdOpenPeriod(
+    target: { iesId: string; periodId: string },
+    tx: Transaction,
+  ): Promise<boolean>;
 
   abstract findById(id: string): Promise<TrackingRecordBundle | null>;
 
@@ -166,21 +130,7 @@ export abstract class TrackingRecordDao {
     tx?: Transaction,
   ): Promise<TrackingRecordBundle>;
 
-  abstract findActiveBeneficiariesByIes(
-    iesId: string,
-  ): Promise<BeneficiaryTarget[]>;
-
   abstract findAllIesWithSchemas(): Promise<IesSchemaTarget[]>;
-
-  abstract upsertCutoffGrade(
-    params: UpsertCutoffGradeParams,
-    tx: Transaction,
-  ): Promise<CutoffGrade>;
-
-  abstract correctCutoffGrade(
-    params: CorrectCutoffGradeParams,
-    tx: Transaction,
-  ): Promise<CutoffGrade>;
 
   abstract updateComputedFields(
     iesId: string,
@@ -202,13 +152,4 @@ export abstract class TrackingRecordDao {
     data: StatusUpdate,
     tx: Transaction,
   ): Promise<TrackingRecord>;
-
-  abstract findConsolidated(
-    filter: TrackingConsolidatedFilter,
-    pagination: PaginationQueryDto,
-  ): Promise<PageRows<ConsolidatedTrackingItem>>;
-
-  abstract findCutoffHistory(
-    cutoffId: string,
-  ): Promise<CutoffGradeHistoryEntry[]>;
 }

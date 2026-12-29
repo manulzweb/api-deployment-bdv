@@ -28,7 +28,10 @@ export type NewCondonationPlan = PlanContent & {
 };
 
 /** Filters of the list, already restricted to the user's scope. */
-export type PlanFilter = Omit<PlanQueryDto, 'page' | 'limit'>;
+export type PlanFilter = Omit<PlanQueryDto, 'page' | 'limit' | 'status'> & {
+  /** Any of these statuses; every status when absent. */
+  statuses?: CondonationPlanStatus[];
+};
 
 /**
  * New content of a plan. Its activities are replaced only when

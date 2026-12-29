@@ -6,7 +6,9 @@ import {
   Patch,
   Post,
   Query,
+  Req,
 } from '@nestjs/common';
+import type { Request } from 'express';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
@@ -26,6 +28,7 @@ import {
 } from '../../common/decorators/index.js';
 import { Permission } from '../../common/enums/index.js';
 import { identifierSchema } from '../../common/schemas/text.schema.js';
+import { readSourceIp } from '../../common/utils/audited-request.js';
 import type { CreateUserDto } from './dto/create-user.dto.js';
 import type {
   ChangeUserStatusDto,
@@ -117,12 +120,6 @@ export class UsersController {
   }
 
   @Patch(':id')
-  @Auditable({
-    prismaModel: AUDIT_MODEL,
-    entity: AUDIT_ENTITY,
-    action: 'UPDATE',
-    requiresReason: true,
-  })
   @ApiOperation({
     summary: 'Update the name, role or IES of a user',
     description: 'Requires a reason. You cannot change your own role.',
@@ -139,19 +136,17 @@ export class UsersController {
     @Param('id', { schema: identifierSchema }) id: string,
     @Body({ schema: updateUserSchema }) dto: UpdateUserDto,
     @CurrentUser() actor: AuthUser,
+    @Req() req: Request,
   ): Promise<UserResponseDto> {
     return UsersMapper.toResponse(
-      await this.usersService.update(id, dto, actor),
+      await this.usersService.update(id, dto, {
+        actor,
+        sourceIp: readSourceIp(req),
+      }),
     );
   }
 
   @Patch(':id/status')
-  @Auditable({
-    prismaModel: AUDIT_MODEL,
-    entity: AUDIT_ENTITY,
-    action: 'STATUS_CHANGE',
-    requiresReason: true,
-  })
   @ApiOperation({
     summary: 'Activate or deactivate a user',
     description:
@@ -173,9 +168,13 @@ export class UsersController {
     @Param('id', { schema: identifierSchema }) id: string,
     @Body({ schema: changeUserStatusSchema }) dto: ChangeUserStatusDto,
     @CurrentUser() actor: AuthUser,
+    @Req() req: Request,
   ): Promise<UserResponseDto> {
     return UsersMapper.toResponse(
-      await this.usersService.changeStatus(id, dto.status, actor),
+      await this.usersService.changeStatus(id, dto, {
+        actor,
+        sourceIp: readSourceIp(req),
+      }),
     );
   }
 }

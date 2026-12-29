@@ -1,13 +1,13 @@
 # Contenedores (C4 nivel 2)
 
-> Verificado contra `docker-compose.dev.yml` y `app/Dockerfile` de `develop` el 23/12/2026.
+> Verificado contra `deploy/compose/docker-compose.dev.yml` y `app/Dockerfile` de `develop` el 23/12/2026.
 
-La fuente es [`docker-compose.dev.yml`](../../docker-compose.dev.yml), pensado para desarrollo (la API usa la etapa `dev` del Dockerfile). Detalle operativo en [infraestructura](../infrastructure/deployment.md).
+La fuente es [`deploy/compose/docker-compose.dev.yml`](../../deploy/compose/docker-compose.dev.yml), pensado para desarrollo (la API usa la etapa `dev` del Dockerfile). Detalle operativo en [infraestructura](../operations/deployment.md).
 
 | Contenedor              | Tecnología                         | Responsabilidad                                                                                                                                                                                                   | Estado       |
 | ----------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
 | `api`                   | Node 22, NestJS 12                 | HTTP y tareas periódicas en un solo proceso. Al arrancar en Compose aplica las migraciones de `public` y de cada IES, concede permisos al rol de la aplicación y pasa a ejecutarse con ese rol, que no tiene DDL. | Implementado |
-| `tenant-migrator`       | Node, Prisma CLI                   | Cada `TENANT_WATCH_INTERVAL_SECONDS` (10) crea y migra los esquemas de IES y reconstruye las vistas `public.v_*`.                                                                                                 | Implementado |
+| `tenant-migrator`       | Node, Prisma CLI                   | Al arrancar, con cada IES nueva y cada `TENANT_WATCH_INTERVAL_SECONDS` (60) crea y migra los esquemas de IES y completa las vistas `public.v_*` cuando hace falta.                                                | Implementado |
 | `db`                    | PostgreSQL 16                      | Esquema `public` (identidad, catálogos, colas, bitácora) y un esquema `ies_*` por IES.                                                                                                                            | Implementado |
 | `redis-cache`           | Redis 7, `allkeys-lfu`, 128 MB     | Caché de lectura y del contexto de autenticación. Sin persistencia: si se reinicia, se reconstruye desde PostgreSQL.                                                                                              | Implementado |
 | `redis-security`        | Redis 7, `noeviction`, AOF         | Límites de intentos de inicio de sesión y de peticiones. Persiste en el volumen `redisdata`.                                                                                                                      | Implementado |
@@ -16,7 +16,7 @@ La fuente es [`docker-compose.dev.yml`](../../docker-compose.dev.yml), pensado p
 
 ## Diagrama
 
-Diagrama: [contenedores](../diagrams/tecnico/arquitectura.md#contenedores).
+Diagrama: [contenedores](diagrams/tecnico/arquitectura.md#contenedores).
 
 ## Notas
 

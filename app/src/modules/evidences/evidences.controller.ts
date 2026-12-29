@@ -69,6 +69,7 @@ import { reviewEvidenceSchema } from './schemas/review-evidence.schema.js';
 import { uploadEvidenceSchema } from './schemas/upload-evidence.schema.js';
 import type { ReviewEvidenceDto } from './dto/review-evidence.dto.js';
 
+import { ConsolidatedRead } from '../../common/decorators/consolidated-read.decorator.js';
 /** The part of a multer upload the service needs (memory storage). */
 interface UploadedEvidence {
   buffer: Buffer;
@@ -107,6 +108,7 @@ const READ_PERMISSIONS: [Permission, ...Permission[]] = [
 @Throttle({ default: { limit: FILE_REQUESTS_PER_MINUTE, ttl: 60_000 } })
 @ApiTags('Evidences')
 @ApiBearerAuth()
+@ConsolidatedRead('record')
 @Controller('beneficiaries/:beneficiaryId/evidences')
 @ApiParam({ name: 'beneficiaryId', type: String })
 @ApiNotFoundResponse({
@@ -188,7 +190,7 @@ export class EvidencesController {
   })
   @ApiConflictResponse({
     description:
-      'The plan does not accept evidences in its status (only DRAFT, REJECTED, APPROVED and IN_PROGRESS do), the beneficiary is condoned (cause CONDONATION), or the previous evidence already has a newer version.',
+      'The plan does not accept evidences in its status (only DRAFT, REJECTED, RETURNED, CORRECTED, APPROVED and IN_PROGRESS do; a STUDENT cannot in REJECTED or CORRECTED), the beneficiary is condoned (cause CONDONATION), or the previous evidence already has a newer version.',
   })
   @ApiTooManyRequestsResponse({
     description: `${EVIDENCE_UPLOADS.capacity} uploads are already being checked on this server instance, or the account sent more than ${FILE_REQUESTS_PER_MINUTE} requests in a minute; nothing was read. Retry after the seconds in Retry-After.`,
@@ -229,6 +231,7 @@ export class EvidencesController {
     return EvidenceMapper.toResponse(evidence);
   }
 
+  @ConsolidatedRead('record')
   @Get()
   @RequirePermission(...READ_PERMISSIONS)
   @ApiOperation({
@@ -261,6 +264,7 @@ export class EvidencesController {
     );
   }
 
+  @ConsolidatedRead('record')
   @Get(':evidenceId')
   @RequirePermission(...READ_PERMISSIONS)
   @ApiOperation({
@@ -284,6 +288,7 @@ export class EvidencesController {
     );
   }
 
+  @ConsolidatedRead('record')
   @Get(':evidenceId/file')
   @RequirePermission(...READ_PERMISSIONS)
   // The file is never cached, never sniffed and never run as a page.

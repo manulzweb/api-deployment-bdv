@@ -6,7 +6,7 @@ import type {
   TrackingMutationResult,
   TrackingRecord,
 } from '../academic-tracking.types.js';
-import { TrackingRecordDao } from '../dao/tracking-record.dao.js';
+import { CutoffGradeDao } from '../dao/cutoff-grade.dao.js';
 import type { CorrectCutoffGradeDto } from '../dto/correct-cutoff-grade.dto.js';
 import type { UpsertCutoffGradeDto } from '../dto/upsert-cutoff-grade.dto.js';
 import {
@@ -41,7 +41,7 @@ interface CutoffTarget {
 @Injectable()
 export class TrackingCutoffGradesService {
   constructor(
-    private readonly trackingDao: TrackingRecordDao,
+    private readonly cutoffDao: CutoffGradeDao,
     private readonly context: TrackingContextService,
     private readonly models: TrackingModelsService,
     private readonly changes: CutoffChangeService,
@@ -85,7 +85,9 @@ export class TrackingCutoffGradesService {
     const ctx = await this.loadContext(record);
 
     const target = { iesId, recordId, userId: user.id, ctx };
-    const result = await this.context.runInIes(iesId, (tx) => work(target, tx));
+    const result = await this.context.writeInPeriod(record, (tx) =>
+      work(target, tx),
+    );
     await this.events.updated(result.detail.record, user.id);
     return result;
   }
@@ -146,7 +148,7 @@ export class TrackingCutoffGradesService {
       change,
       buildPreviewCutoff(previous, fields),
     );
-    const saved = await this.trackingDao.upsertCutoffGrade(fields, tx);
+    const saved = await this.cutoffDao.upsertCutoffGrade(fields, tx);
     return this.changes.apply(change, saved, tx);
   }
 
@@ -200,7 +202,7 @@ export class TrackingCutoffGradesService {
       change,
       buildPreviewCutoff(existing, fields),
     );
-    const saved = await this.trackingDao.correctCutoffGrade(
+    const saved = await this.cutoffDao.correctCutoffGrade(
       {
         cutoffGradeId: cutoffId,
         grade: fields.grade,

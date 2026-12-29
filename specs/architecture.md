@@ -50,7 +50,7 @@ common/
 ├── interceptors/      AuditInterceptor (global)
 ├── ports/             clases abstractas TransactionRunner, TenantTransactionRunner, AuditLogger, AuditLogWriter, EventPublisher y sus adaptadores provisionales
 ├── schemas/           esquemas Zod de texto, fecha y paginación
-└── utils/             funciones puras: toPage, lectura de la petición auditada, saneamiento, InMemoryStore, describeError
+└── utils/             funciones puras: toPage, lectura de la petición auditada, saneamiento, describeError
 ```
 
 Reglas:
@@ -97,7 +97,7 @@ Un módulo grande puede agrupar servicios en `services/` y reglas puras en `rule
 ### DAO
 
 - Clase abstracta usada como token de inyección.
-- Implementación con Prisma. Las versiones en memoria viven en `test/support`.
+- Implementación con Prisma. Las versiones en memoria viven en `test/fakes`.
 - Los DAO de datos de una IES toman su cliente de `TenantPrismaService` (ADR-004).
 - Sin reglas de negocio.
 

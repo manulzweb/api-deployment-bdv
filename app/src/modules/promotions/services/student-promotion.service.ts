@@ -1,6 +1,9 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import type { AuthUser } from '../../../common/decorators/index.js';
-import { PromotionResult } from '../../../common/enums/index.js';
+import {
+  BeneficiaryStatus,
+  PromotionResult,
+} from '../../../common/enums/index.js';
 import { AuditLogger } from '../../../common/ports/audit-logger.js';
 import { PromotionRiskEvaluator } from '../../../common/ports/promotion-risk-evaluator.js';
 import type { Transaction } from '../../../common/ports/transaction-runner.js';
@@ -9,7 +12,10 @@ import { AuditAction } from '../../../generated/prisma/enums.js';
 import type { AcademicPeriod } from '../../academic-periods/academic-periods.types.js';
 import { TrackingRecordsService } from '../../academic-tracking/services/tracking-records.service.js';
 import { BeneficiaryPromotionService } from '../../beneficiaries/services/beneficiary-promotion.service.js';
-import { DuplicatePromotionError, PromotionDao } from '../dao/promotion.dao.js';
+import { PromotionEvaluationDao } from '../dao/promotion-evaluation.dao.js';
+import { PromotionExceptionDao } from '../dao/promotion-exception.dao.js';
+import { PromotionDao } from '../dao/promotion.dao.js';
+import { DuplicatePromotionError } from '../promotions.errors.js';
 import {
   PROMOTION_AUDIT_ENTITY,
   type Promotion,
@@ -20,7 +26,12 @@ import {
   type ResolvedPromotionOutcome,
 } from '../rules/promotion-evaluator.rules.js';
 import {
+  assertStillEvaluated,
+  isWaitingForException,
   notEvaluatedError,
+  outdatedProgramError,
+  outdatedSemesterError,
+  outdatedStatusError,
   type PromotionRequest,
 } from '../rules/promotion-selection.js';
 import type { AppliedPromotion } from '../rules/promotion-tally.js';
@@ -45,17 +56,19 @@ interface PromotionStep extends PromotionRequest {
 export class StudentPromotionService {
   constructor(
     private readonly promotionDao: PromotionDao,
+    private readonly evaluationDao: PromotionEvaluationDao,
+    private readonly exceptionDao: PromotionExceptionDao,
     private readonly beneficiaries: BeneficiaryPromotionService,
     private readonly trackingRecords: TrackingRecordsService,
     private readonly riskEvaluator: PromotionRiskEvaluator,
     private readonly audit: AuditLogger,
   ) {}
 
-  async isPromoted(
+  async savedResult(
     beneficiaryId: string,
     { iesId, period }: PromotionBatch,
     tx: Transaction,
-  ): Promise<boolean> {
+  ): Promise<PromotionResult | null> {
     const existing =
       await this.promotionDao.findPromotionByBeneficiaryAndPeriod(
         iesId,
@@ -63,15 +76,17 @@ export class StudentPromotionService {
         period.id,
         tx,
       );
-    return existing !== null;
+    return existing?.result ?? null;
   }
 
+  /** Null when an exception is pending: the student is left for later. */
   async promote(
     request: PromotionRequest,
     batch: PromotionBatch,
     tx: Transaction,
-  ): Promise<AppliedPromotion> {
+  ): Promise<AppliedPromotion | null> {
     const step = await this.decide(request, batch, tx);
+    if (!step) return null;
     const promotion = await this.register(step, tx);
     await this.applyToBeneficiary(step, tx);
     const nextRecordCreated = await this.openNextRecord(step, tx);
@@ -85,28 +100,57 @@ export class StudentPromotionService {
     };
   }
 
-  /** Locks the evaluation and resolves what happens to the student. */
+  /**
+   * Locks the evaluation and the student, and resolves what happens. Whatever
+   * the result is, it only holds for the data that was evaluated. The sheet
+   * needs no lock: the closed period is held and nobody can change it.
+   */
   private async decide(
     request: PromotionRequest,
     batch: PromotionBatch,
     tx: Transaction,
-  ): Promise<PromotionStep> {
+  ): Promise<PromotionStep | null> {
     const { candidate, decision } = request;
     const evaluation =
-      await this.promotionDao.findEvaluationByBeneficiaryAndPeriodForUpdate(
+      await this.evaluationDao.findEvaluationByBeneficiaryAndPeriodForUpdate(
         batch.iesId,
         candidate.beneficiaryId,
         batch.period.id,
         tx,
       );
     if (!evaluation) throw notEvaluatedError(candidate, batch.period.code);
+    const placement = await this.beneficiaries.lockPlacement(
+      candidate.beneficiaryId,
+      tx,
+    );
+    if (placement.status !== BeneficiaryStatus.ACTIVE) {
+      throw outdatedStatusError(candidate, batch.period.code);
+    }
+    if (placement.currentSemester !== evaluation.currentSemester) {
+      throw outdatedSemesterError(candidate, batch.period.code);
+    }
+    if (
+      placement.programId !== candidate.programId ||
+      evaluation.programDurationSemesters !== candidate.programDurationSemesters
+    ) {
+      throw outdatedProgramError(candidate, batch.period.code);
+    }
+    assertStillEvaluated(
+      candidate,
+      { evaluation, selfReportSubmitted: request.selfReportSubmitted },
+      batch.period.code,
+    );
     const exception =
-      await this.promotionDao.findExceptionByBeneficiaryAndPeriod(
+      await this.exceptionDao.findExceptionByBeneficiaryAndPeriod(
         batch.iesId,
         candidate.beneficiaryId,
         batch.period.id,
         tx,
       );
+    // Read under the lock of the evaluation, which filing one also takes.
+    if (isWaitingForException(request, { exceptionRequest: exception })) {
+      return null;
+    }
     const outcome = resolvePromotionOutcome({
       evaluation,
       exception,

@@ -59,9 +59,11 @@ export abstract class AcademicPeriodDao {
   ): Promise<number>;
 
   /**
-   * Locks the period row (`FOR NO KEY UPDATE`) until `tx` ends. Writes that
+   * Locks the period row (`FOR NO KEY UPDATE`) until `tx` ends. Every change
+   * of the period or of its IES configurations calls it before reading them,
+   * so two of them run one after the other. Writes that
    * hold the period with `FOR SHARE` finish first, and those that start later
    * wait and then see the closure. Foreign keys to the period still work.
    */
-  abstract lockForClosure(id: string, tx: Transaction): Promise<void>;
+  abstract lockForChange(id: string, tx: Transaction): Promise<void>;
 }

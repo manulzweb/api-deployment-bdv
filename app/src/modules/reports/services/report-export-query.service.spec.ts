@@ -11,13 +11,13 @@ import {
   InMemoryReportExportDao,
   InMemoryReportFileStorage,
   RecordingAuditLogger,
-} from '../../../../test/support/report-export-fakes.js';
-import { FakeTransactionRunner } from '../../../../test/support/recording-ports.js';
+} from '../../../../test/fakes/report-export-fakes.js';
+import { FakeTransactionRunner } from '../../../../test/fakes/recording-ports.js';
 import {
   adminUser,
   operatorOf,
   supervisorUser,
-} from '../../../../test/support/users.js';
+} from '../../../../test/helpers/users.js';
 import { ownerOf } from './report-owner.js';
 import { ReportExportQueryService } from './report-export-query.service.js';
 

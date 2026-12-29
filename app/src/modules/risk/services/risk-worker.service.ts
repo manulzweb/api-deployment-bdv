@@ -1,3 +1,4 @@
+import { IesDataUnavailableException } from '../../../common/exceptions/ies-data-unavailable.exception.js';
 import { Injectable, Logger } from '@nestjs/common';
 import {
   JobQueue,
@@ -38,6 +39,11 @@ export class RiskWorker {
     try {
       await this.engine.process(job);
     } catch (error) {
+      // Not an attempt: it stays pending and is queued again later.
+      if (error instanceof IesDataUnavailableException) {
+        this.logger.warn(`Risk job ${job.revision} deferred: ${error.message}`);
+        return;
+      }
       await this.countFailure(job, error);
     }
   }

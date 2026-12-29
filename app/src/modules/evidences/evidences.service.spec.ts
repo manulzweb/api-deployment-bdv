@@ -6,14 +6,14 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { legacyWordFile } from '../../../test/support/compound-file-builder.js';
-import { InMemoryEvidenceDao } from '../../../test/support/evidence-fakes.js';
+import { legacyWordFile } from '../../../test/factories/compound-file-builder.js';
+import { InMemoryEvidenceDao } from '../../../test/fakes/evidence-fakes.js';
 import {
   FakeTenantTransactionRunner,
   MemoryFileStorage,
   RecordingAuditLogger,
-} from '../../../test/support/recording-ports.js';
-import { adminUser } from '../../../test/support/users.js';
+} from '../../../test/fakes/recording-ports.js';
+import { adminUser } from '../../../test/helpers/users.js';
 import { EvidenceFileFormat } from '../../common/enums/index.js';
 import type { BeneficiaryDirectory } from './beneficiary-directory.js';
 import { EvidencesService } from './evidences.service.js';

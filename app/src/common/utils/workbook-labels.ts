@@ -38,6 +38,8 @@ export const PLAN_STATUS_LABELS: Readonly<
   [CondonationPlanStatus.DRAFT]: 'Borrador',
   [CondonationPlanStatus.IN_REVIEW]: 'En revisión',
   [CondonationPlanStatus.REJECTED]: 'Rechazado',
+  [CondonationPlanStatus.RETURNED]: 'Devuelto al estudiante',
+  [CondonationPlanStatus.CORRECTED]: 'Corregido por el estudiante',
   [CondonationPlanStatus.APPROVED]: 'Aprobado',
   [CondonationPlanStatus.IN_PROGRESS]: 'En ejecución',
   [CondonationPlanStatus.REPORT_SUBMITTED]: 'Informe enviado',

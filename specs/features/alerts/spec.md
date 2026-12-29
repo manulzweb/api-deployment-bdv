@@ -19,7 +19,7 @@ La API revisa cada 15 minutos (`DETECTION_SWEEP_MS`) cada IES con esquema y no i
 ## Avisos por correo
 
 - Cada alerta abierta sin `notified_at` se envía a los administradores y a los operadores activos de la IES. El correo lleva el tipo y el nombre del estudiante, no el motivo (puede describir su bienestar).
-- Los avisos pendientes se envían cada 60 segundos (`NOTICE_SWEEP_MS`). La alerta se marca antes de enviar, así que el aviso se entrega como mucho una vez: un fallo SMTP (o la falta de SMTP) queda en el log y no se reintenta.
+- Los avisos pendientes se envían cada 60 segundos (`NOTICE_SWEEP_MS`). La alerta se marca antes de enviar. Cada correo se intenta 3 veces, salvo un rechazo SMTP 5xx; si no llega a nadie, la marca se quita y un barrido posterior lo reintenta. Si llega a alguno, no se repite para los demás. Un recordatorio de autorreporte se registra al enviarse y, si falla, se reintenta una hora después.
 - A los estudiantes `ACTIVE` con cuenta y sin autorreporte se les recuerda (en la misma revisión de 15 minutos) al abrir la ventana y otra vez en los últimos 3 días (`SELF_REPORT_REMINDER_DAYS`). `self_report_reminders` evita repetirlos.
 
 ## Acciones de seguimiento

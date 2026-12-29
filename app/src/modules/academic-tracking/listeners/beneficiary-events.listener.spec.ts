@@ -13,11 +13,11 @@ import {
 import {
   InMemoryEffectiveGradingModelDao,
   InMemoryTrackingRecordDao,
-} from '../../../../test/support/in-memory-tracking.js';
+} from '../../../../test/fakes/in-memory-tracking.js';
 import {
   FakeTenantTransactionRunner,
   RecordingAuditLogger,
-} from '../../../../test/support/recording-ports.js';
+} from '../../../../test/fakes/recording-ports.js';
 import { BeneficiaryEventsListener } from './beneficiary-events.listener.js';
 
 /** Fails the test where a sheet should exist. */
@@ -77,11 +77,11 @@ describe('BeneficiaryEventsListener', () => {
           params.beneficiaryId,
           params.periodId,
         );
-        if (existing) return { detail: existing, created: false };
+        if (existing) return { record: existing.record, created: false };
         const versionId = await effectiveModels.findEffectiveVersionId(params);
         if (!versionId) return null;
         const created = await trackingDao.create({ ...params, versionId });
-        return { detail: created, created: true };
+        return { record: created.record, created: true };
       },
     );
 

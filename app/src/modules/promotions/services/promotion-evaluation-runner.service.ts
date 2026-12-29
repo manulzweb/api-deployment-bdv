@@ -1,3 +1,4 @@
+import { IesDataUnavailableException } from '../../../common/exceptions/ies-data-unavailable.exception.js';
 import { Injectable } from '@nestjs/common';
 import { AuditLogger } from '../../../common/ports/audit-logger.js';
 import type { Transaction } from '../../../common/ports/transaction-runner.js';
@@ -8,9 +9,9 @@ import type { PromotionRule } from '../../grading-models/grading-models.types.js
 import { GradingModelsService } from '../../grading-models/services/grading-models.service.js';
 import { SelfReportCompletionService } from '../../self-reports/services/self-report-completion.service.js';
 import {
-  PromotionDao,
+  PromotionEvaluationDao,
   type PromotionCandidateData,
-} from '../dao/promotion.dao.js';
+} from '../dao/promotion-evaluation.dao.js';
 import {
   PROMOTION_EVALUATION_AUDIT_ENTITY,
   type PromotionEvaluation,
@@ -19,13 +20,17 @@ import {
 } from '../promotions.types.js';
 import {
   evaluatePromotionRules,
-  type PromotionRuleMetrics,
+  toPromotionMetrics,
 } from '../rules/promotion-evaluator.rules.js';
 import { tallyClassifications } from '../rules/promotion-tally.js';
+import { PromotionDao } from '../dao/promotion.dao.js';
 import { PromotionContextService } from './promotion-context.service.js';
 
-/** Far below the 5 seconds a transaction may take. */
-const STUDENTS_PER_BATCH = 100;
+/**
+ * Small: another run waits for a whole batch, and that wait counts against the
+ * 5 seconds its transaction may take.
+ */
+const STUDENTS_PER_BATCH = 25;
 
 /** Which students a run covers; without `beneficiaryIds`, all the active ones. */
 export interface EvaluationRun {
@@ -50,8 +55,9 @@ interface IesEvaluation {
 @Injectable()
 export class PromotionEvaluationRunner {
   constructor(
-    private readonly promotionDao: PromotionDao,
+    private readonly evaluationDao: PromotionEvaluationDao,
     private readonly context: PromotionContextService,
+    private readonly promotionDao: PromotionDao,
     private readonly gradingModels: GradingModelsService,
     private readonly selfReports: SelfReportCompletionService,
     private readonly audit: AuditLogger,
@@ -62,35 +68,46 @@ export class PromotionEvaluationRunner {
     const rulesByVersion: RulesByVersion = new Map();
     const evaluatedIds: string[] = [];
     let skippedExecutedCount = 0;
+    let unavailable: IesDataUnavailableException | undefined;
 
     for (const iesId of run.iesIds) {
-      const candidates = await this.promotionDao.findEvaluationCandidatesInIes(
-        iesId,
-        run.period.id,
-        run.beneficiaryIds,
-      );
-      if (candidates.length === 0) continue;
+      // One IES being migrated must not stop the evaluation of the others.
+      try {
+        const candidates =
+          await this.evaluationDao.findEvaluationCandidatesInIes(
+            iesId,
+            run.period.id,
+            run.beneficiaryIds,
+          );
+        if (candidates.length === 0) continue;
 
-      const submittedSelfReports =
-        await this.selfReports.findSubmittedBeneficiaryIdsForPeriod(
-          iesId,
-          run.period.id,
-        );
-      await this.loadRules(candidates, rulesByVersion);
+        const submittedSelfReports =
+          await this.selfReports.findSubmittedBeneficiaryIdsForPeriod(
+            iesId,
+            run.period.id,
+          );
+        await this.loadRules(candidates, rulesByVersion);
 
-      const pending = candidates.filter((item) => !item.hasPromotion);
-      skippedExecutedCount += candidates.length - pending.length;
-      evaluatedIds.push(
-        ...(await this.evaluateInIes(pending, {
+        const pending = candidates.filter((item) => !item.promotionResult);
+        skippedExecutedCount += candidates.length - pending.length;
+        const saved = await this.evaluateInIes(pending, {
           iesId,
           periodId: run.period.id,
           userId: run.userId,
           globalRules,
           rulesByVersion,
           submittedSelfReports,
-        })),
-      );
+        });
+        // Promoted by someone else while this run was waiting.
+        skippedExecutedCount += pending.length - saved.length;
+        evaluatedIds.push(...saved);
+      } catch (error) {
+        if (!(error instanceof IesDataUnavailableException)) throw error;
+        unavailable = error;
+      }
     }
+    // Reported at the end: the answer would not cover every IES asked for.
+    if (unavailable) throw unavailable;
 
     const evaluations = await this.findEvaluated(
       run,
@@ -133,9 +150,16 @@ export class PromotionEvaluationRunner {
     const ids: string[] = [];
     for (const batch of splitIntoBatches(candidates, STUDENTS_PER_BATCH)) {
       const saved = await this.context.runInIes(ies.iesId, async (tx) => {
+        // The closure of a period evaluates on its own while people may ask.
+        await this.evaluationDao.lockEvaluationsInIes(
+          ies.iesId,
+          ies.periodId,
+          tx,
+        );
         const batchIds: string[] = [];
         for (const candidate of batch) {
-          batchIds.push(await this.evaluateStudent(candidate, ies, tx));
+          const id = await this.evaluateStudent(candidate, ies, tx);
+          if (id) batchIds.push(id);
         }
         return batchIds;
       });
@@ -148,10 +172,13 @@ export class PromotionEvaluationRunner {
     candidate: PromotionCandidateData,
     ies: IesEvaluation,
     tx: Transaction,
-  ): Promise<string> {
+  ): Promise<string | null> {
     const { beneficiaryId, tracking } = candidate;
     const decision = evaluatePromotionRules({
-      metrics: toMetrics(candidate, ies.submittedSelfReports),
+      metrics: toPromotionMetrics(
+        tracking,
+        ies.submittedSelfReports.has(beneficiaryId),
+      ),
       modelRules: tracking
         ? (ies.rulesByVersion.get(tracking.versionId) ?? [])
         : [],
@@ -159,13 +186,22 @@ export class PromotionEvaluationRunner {
     });
 
     const previous =
-      await this.promotionDao.findEvaluationByBeneficiaryAndPeriodForUpdate(
+      await this.evaluationDao.findEvaluationByBeneficiaryAndPeriodForUpdate(
         ies.iesId,
         beneficiaryId,
         ies.periodId,
         tx,
       );
-    const saved = await this.promotionDao.upsertEvaluationInIes(
+    // Read again under the locks: the candidates are older than the wait.
+    const promoted =
+      await this.promotionDao.findPromotionByBeneficiaryAndPeriod(
+        ies.iesId,
+        beneficiaryId,
+        ies.periodId,
+        tx,
+      );
+    if (promoted) return null;
+    const saved = await this.evaluationDao.upsertEvaluationInIes(
       ies.iesId,
       {
         beneficiaryId,
@@ -219,7 +255,7 @@ export class PromotionEvaluationRunner {
     skippedCount: number,
   ): Promise<PromotionEvaluationItem[]> {
     const iesId = singleIesOf(run);
-    const { data } = await this.promotionDao.findEvaluationsConsolidated(
+    const { data } = await this.evaluationDao.findEvaluationsConsolidated(
       { periodId: run.period.id, ...(iesId !== null && { iesId }) },
       { page: 1, limit: Math.max(evaluatedIds.length + skippedCount, 100) },
     );
@@ -231,20 +267,4 @@ export class PromotionEvaluationRunner {
 
 function singleIesOf({ iesIds }: EvaluationRun): string | null {
   return iesIds.length === 1 ? (iesIds[0] ?? null) : null;
-}
-
-function toMetrics(
-  { beneficiaryId, tracking }: PromotionCandidateData,
-  submittedSelfReports: ReadonlySet<string>,
-): PromotionRuleMetrics {
-  return {
-    trackingStatus: tracking?.status ?? null,
-    finalGrade: tracking?.finalGrade ?? null,
-    normalizedGrade: tracking?.normalizedGrade ?? null,
-    academicStatus: tracking?.academicStatus ?? null,
-    failedSubjects: tracking?.failedSubjects ?? null,
-    attendancePct: tracking?.attendancePct ?? null,
-    englishPassed: tracking?.englishPassed ?? null,
-    selfReportSubmitted: submittedSelfReports.has(beneficiaryId),
-  };
 }

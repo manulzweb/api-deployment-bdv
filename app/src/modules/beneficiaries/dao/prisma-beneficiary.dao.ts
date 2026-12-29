@@ -113,7 +113,7 @@ export class PrismaBeneficiaryDao extends BeneficiaryDao {
   }
 
   async findById(id: string, tx?: Transaction): Promise<Beneficiary | null> {
-    const iesId = await this.tenants.findIesIdOfBeneficiary(id);
+    const iesId = await this.tenants.findIesIdOfBeneficiary(id, tx);
     if (!iesId) return null;
 
     return this.onTenant(iesId, tx, async (client) => {
@@ -126,14 +126,16 @@ export class PrismaBeneficiaryDao extends BeneficiaryDao {
     id: string,
     tx: Transaction,
   ): Promise<Beneficiary | null> {
-    const iesId = await this.tenants.findIesIdOfBeneficiary(id);
+    const iesId = await this.tenants.findIesIdOfBeneficiary(id, tx);
     if (!iesId) return null;
 
     const client = tx as TenantClient;
     const schema = await this.tenants.schemaOf(iesId);
     // Schema name is validated by TenantPrismaService; raw SQL locks the row.
+    // NO KEY: rows that only point to the beneficiary, such as an alert, can
+    // still be written by who holds the sheet this transaction waits for.
     await client.$queryRaw(
-      TenantPrisma.sql`SELECT 1 FROM ${TenantPrisma.raw(`"${schema}"`)}."beneficiaries" WHERE "id" = ${id} FOR UPDATE`,
+      TenantPrisma.sql`SELECT 1 FROM ${TenantPrisma.raw(`"${schema}"`)}."beneficiaries" WHERE "id" = ${id} FOR NO KEY UPDATE`,
     );
     const row = await client.beneficiary.findUnique({ where: { id } });
     return row ? toBeneficiary(iesId, row) : null;
@@ -323,7 +325,7 @@ export class PrismaBeneficiaryDao extends BeneficiaryDao {
     tx: Transaction,
     work: (client: TenantClient, iesId: string) => Promise<T>,
   ): Promise<T> {
-    const iesId = await this.tenants.findIesIdOfBeneficiary(id);
+    const iesId = await this.tenants.findIesIdOfBeneficiary(id, tx);
     if (!iesId) throw new BeneficiaryNotFoundError(id);
     return this.onTenant(iesId, tx, (client) => work(client, iesId));
   }

@@ -3,9 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   FakeTransactionRunner,
   RecordingAuditLogger,
-} from '../../../test/support/recording-ports.js';
+} from '../../../test/fakes/recording-ports.js';
 import { Role, UserStatus } from '../../common/enums/index.js';
-import { InMemoryUsersDao } from './dao/in-memory-users.dao.js';
+import { InMemoryUsersDao } from '../../../test/fakes/in-memory-users.js';
 import { FirstAdminService } from './first-admin.service.js';
 
 const FIRST = { email: 'first@example.com', name: 'First Admin' };

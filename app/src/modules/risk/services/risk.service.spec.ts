@@ -1,7 +1,7 @@
 import { ConflictException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { describe, expect, it, vi } from 'vitest';
-import { adminUser } from '../../../../test/support/users.js';
+import { adminUser } from '../../../../test/helpers/users.js';
 import { BeneficiaryStatus } from '../../../common/enums/index.js';
 import { AuditLogger } from '../../../common/ports/audit-logger.js';
 import { TenantTransactionRunner } from '../../../common/ports/tenant-transaction-runner.js';

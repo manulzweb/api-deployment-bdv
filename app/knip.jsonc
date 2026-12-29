@@ -5,24 +5,22 @@
     "src/main.ts",
     "src/worker.ts",
     // Executed by Node in the database constraint tests.
-    "test/support/database-fixture.ts",
+    "test/setup/database-fixture.ts",
     "src/generate-openapi.ts",
     // Executed by Node when docker compose starts.
+    "scripts/check-tenants.ts",
     "scripts/grant-app-role.ts",
     "src/risk-policy.ts",
     // Run once by hand in a new installation.
     "src/create-admin.ts",
-    // Run by the tenant-migrator service of docker-compose.dev.yml.
+    // Run by the tenant-migrator service of deploy/compose/docker-compose.dev.yml.
     "scripts/watch-tenants.ts",
-    "src/modules/auth/index.ts",
     // Captcha, disabled for now: see auth.config.ts.
     "src/modules/auth/config/captcha.config.ts",
     "src/common/decorators/api-captcha.decorator.ts",
     // Shared decorators, used by the feature modules as they audit their routes.
     "src/common/decorators/index.ts",
-    "src/modules/beneficiaries/dto/beneficiary-response.dto.ts",
-    "src/modules/beneficiaries/dto/beneficiary-list-response.dto.ts",
   ],
   // Existing dependencies without a call site Knip can resolve.
-  "ignoreDependencies": ["multer", "@nestjs/mau", "source-map-support"],
+  "ignoreDependencies": ["multer"],
 }

@@ -2,7 +2,7 @@
 
 > Rama documentada: `feature/mvp-pendientes` · commit `1fb824f59b169f6f4a853d5e63c681632dc1bb45`
 
-Diagrama: [ciclo de sesión](../diagrams/tecnico/seguridad.md#sesión-inicio-renovación-y-cierre).
+Diagrama: [ciclo de sesión](../architecture/diagrams/tecnico/seguridad.md#sesión-inicio-renovación-y-cierre).
 
 ## Sesión y token
 
@@ -40,7 +40,7 @@ Exentas: `POST /api/v1/auth/{login,refresh,logout,forgot-password,reset-password
 
 ## CORS y cabeceras
 
-[`app.setup.ts`](../../app/src/app.setup.ts#L140): con credenciales, solo `TRUSTED_ORIGINS`; `*` impide el arranque. Fuera de producción se admite además cualquier puerto de `localhost` y `127.0.0.1` y peticiones sin `Origin`. Expone `Content-Disposition` y `Location`; admite `X-API-Key`, que nadie usa (F-PLT-027). Helmet con CSP siempre; HSTS de un año solo en producción. Las descargas de evidencias añaden `no-store`, `nosniff` y CSP `sandbox`; las de informes `no-store`; las de autorreportes no (F-STS-006).
+[`app.setup.ts`](../../app/src/app.setup.ts#L140): con credenciales, solo `TRUSTED_ORIGINS`; `*` impide el arranque. Fuera de producción se admite además cualquier puerto de `localhost` y `127.0.0.1` y peticiones sin `Origin`. Expone `Content-Disposition`, `Location` y `X-Incomplete-Ies`; admite `X-API-Key`, que nadie usa (F-PLT-027). Helmet con CSP siempre; HSTS de un año solo en producción. Las descargas de evidencias añaden `no-store`, `nosniff` y CSP `sandbox`; las de informes `no-store`; las de autorreportes no (F-STS-006).
 
 ## Caché, colas y Redis
 

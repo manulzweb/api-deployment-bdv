@@ -4,6 +4,8 @@ export interface CacheEntry {
   /** Everything that changes the result, including who asks. */
   key: string;
   ttlSeconds: number;
+  /** Asked after loading; false answers the value without storing it. */
+  keep?: () => Promise<boolean>;
 }
 
 /** Cache of reads that can be rebuilt from PostgreSQL. */

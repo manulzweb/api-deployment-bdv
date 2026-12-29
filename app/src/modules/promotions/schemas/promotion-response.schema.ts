@@ -170,5 +170,6 @@ export const promotionExecutionResponseSchema = z.strictObject({
   nextTrackingRecordsCreatedCount: z.int(),
   skippedAlreadyPromotedCount: z.int(),
   skippedPendingTrackingCount: z.int(),
+  skippedPendingExceptionCount: z.int(),
   promotions: z.array(promotionItemResponseSchema),
 });

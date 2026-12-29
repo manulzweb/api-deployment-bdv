@@ -199,6 +199,11 @@ model Ies {
   status                IesStatus @default(DRAFT)
   /// When true, the IES_OPERATOR of this IES may configure its grading model.
   delegatesGradingModel Boolean   @default(false) @map("delegates_grading_model")
+  /// Set while its schema has pending or failed migrations: the consolidated
+  /// views leave the IES out. Only scripts/migrate-tenants.ts writes it.
+  schemaUnavailableSince DateTime? @map("schema_unavailable_since") @db.Timestamptz(3)
+  /// Set once its schema has every migration; until then the API does not use it.
+  schemaProvisionedAt    DateTime? @map("schema_provisioned_at") @db.Timestamptz(3)
   createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 

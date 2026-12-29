@@ -15,12 +15,14 @@ import {
 } from './dashboard.schema.js';
 import { DashboardService } from './dashboard.service.js';
 
+import { ConsolidatedRead } from '../../common/decorators/consolidated-read.decorator.js';
 @ApiTags('Dashboard')
 @ApiBearerAuth()
 @Controller('dashboard')
 export class DashboardController {
   constructor(private readonly dashboard: DashboardService) {}
 
+  @ConsolidatedRead()
   @Get('analytics')
   @Can.Anyone()
   @ApiOperation({

@@ -13,6 +13,8 @@ describe('toIes', () => {
       contactInfo: null,
       status: 'DRAFT',
       delegatesGradingModel: false,
+      schemaUnavailableSince: null,
+      schemaProvisionedAt: null,
       createdAt: now,
       updatedAt: now,
     } satisfies Prisma.IesGetPayload<object>;

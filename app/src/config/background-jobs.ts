@@ -13,6 +13,7 @@ export enum JobName {
   RISK_EVALUATION = 'risk-evaluation',
   REPORT_GENERATION = 'report-generation',
   REPORT_MAINTENANCE = 'report-maintenance',
+  TRACKING_GENERATION = 'tracking-generation',
 }
 
 /** Reports have their own queue: one may take minutes and must not hold the rest. */
@@ -70,6 +71,12 @@ export const JOB_POLICIES: Record<JobName, JobPolicy> = {
     attempts: 3,
     backoffMs: MINUTE,
   },
+  [JobName.TRACKING_GENERATION]: {
+    queue: QueueName.BACKGROUND,
+    priority: 6,
+    attempts: 1,
+    backoffMs: 0,
+  },
   [JobName.REPORT_GENERATION]: {
     queue: QueueName.REPORTS,
     priority: 1,
@@ -83,6 +90,7 @@ export const JOB_SCHEDULES: { name: JobName; everyMs: number }[] = [
   { name: JobName.RISK_DISPATCH, everyMs: 5 * SECOND },
   { name: JobName.ALERT_NOTICES, everyMs: MINUTE },
   { name: JobName.REPORT_MAINTENANCE, everyMs: MINUTE },
+  { name: JobName.TRACKING_GENERATION, everyMs: 5 * MINUTE },
   // Detection reads every sheet: run it sparingly.
   { name: JobName.ALERT_DETECTION, everyMs: 15 * MINUTE },
 ];

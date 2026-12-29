@@ -12,7 +12,7 @@ export abstract class ReportDataDao {
    */
   abstract runInSnapshot<T>(work: (tx: Transaction) => Promise<T>): Promise<T>;
 
-  /** Names of the period, IES, program and student in the filters. */
+  /** Names of what the filters point to, and of the IES the views leave out. */
   abstract filterNames(
     filters: ReportFilters,
     tx: Transaction,

@@ -1,5 +1,6 @@
 import { Global, Module } from '@nestjs/common';
 import { CommonModule } from '../../common/common.module.js';
+import { GradingModelAvailability } from '../../common/ports/grading-model-availability.js';
 import { AcademicPeriodsModule } from '../academic-periods/academic-periods.module.js';
 import { IesModule } from '../ies/ies.module.js';
 import { ProgramsModule } from '../programs/programs.module.js';
@@ -17,8 +18,8 @@ import { GradingModelPublicationService } from './services/grading-model-publica
 import { GradingModelsService } from './services/grading-models.service.js';
 
 /**
- * Global only so that IesModule can find AssignedGradingModelAvailability
- * without importing this module, which imports IesModule (no cycle).
+ * Global only so that IesModule receives GradingModelAvailability without
+ * importing this module, which imports IesModule.
  */
 @Global()
 @Module({
@@ -28,7 +29,10 @@ import { GradingModelsService } from './services/grading-models.service.js';
     GradingModelsService,
     GradingModelPublicationService,
     GradingModelAssignmentsService,
-    AssignedGradingModelAvailability,
+    {
+      provide: GradingModelAvailability,
+      useClass: AssignedGradingModelAvailability,
+    },
     { provide: GradingModelDao, useClass: PrismaGradingModelDao },
     {
       provide: GradingModelAssignmentDao,
@@ -36,6 +40,6 @@ import { GradingModelsService } from './services/grading-models.service.js';
     },
     { provide: ClosedPeriodDao, useClass: PrismaClosedPeriodDao },
   ],
-  exports: [GradingModelsService, AssignedGradingModelAvailability],
+  exports: [GradingModelsService, GradingModelAvailability],
 })
 export class GradingModelsModule {}

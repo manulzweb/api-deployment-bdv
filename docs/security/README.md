@@ -2,7 +2,7 @@
 
 > Rama documentada: `feature/mvp-pendientes` · commit `1fb824f59b169f6f4a853d5e63c681632dc1bb45`
 
-Documentación de seguridad obtenida por ingeniería inversa del código. No es una certificación ni afirma cumplimiento de ningún estándar; no se ha observado ningún despliegue. La política para avisar de fallos está en [`.github/SECURITY.md`](../../.github/SECURITY.md).
+Documentación de seguridad obtenida por ingeniería inversa del código. No es una certificación ni afirma cumplimiento de ningún estándar; no se ha observado ningún despliegue. La política para avisar de fallos está en [`SECURITY.md`](../../SECURITY.md).
 
 | Documento                                              | Contenido                                                |
 | ------------------------------------------------------ | -------------------------------------------------------- |
@@ -15,7 +15,7 @@ Documentación de seguridad obtenida por ingeniería inversa del código. No es 
 | [threat-model.md](threat-model.md)                     | STRIDE, superficie, límites de confianza, flujo de datos |
 | [security-findings.md](security-findings.md)           | Inventario consolidado                                   |
 
-Diagramas: [límites de confianza](../diagrams/tecnico/seguridad.md#límites-de-confianza), [sesión](../diagrams/tecnico/seguridad.md#sesión-inicio-renovación-y-cierre) y [filtros de una petición](../diagrams/tecnico/seguridad.md#filtros-de-una-petición).
+Diagramas: [límites de confianza](../architecture/diagrams/tecnico/seguridad.md#límites-de-confianza), [sesión](../architecture/diagrams/tecnico/seguridad.md#sesión-inicio-renovación-y-cierre) y [filtros de una petición](../architecture/diagrams/tecnico/seguridad.md#filtros-de-una-petición).
 
 ## Lo principal
 

@@ -20,15 +20,15 @@ import type {
 import {
   InMemoryEffectiveGradingModelDao,
   InMemoryTrackingRecordDao,
-} from '../../../../test/support/in-memory-tracking.js';
+} from '../../../../test/fakes/in-memory-tracking.js';
 import {
   FakeTenantTransactionRunner,
   RecordingAuditLogger,
   RecordingEventPublisher,
-} from '../../../../test/support/recording-ports.js';
-import { operatorOf } from '../../../../test/support/users.js';
+} from '../../../../test/fakes/recording-ports.js';
+import { operatorOf } from '../../../../test/helpers/users.js';
 import type { TrackingCutoffGradesService } from './tracking-cutoff-grades.service.js';
-import { buildTrackingServices } from '../../../../test/support/tracking-services.js';
+import { buildTrackingServices } from '../../../../test/helpers/tracking-services.js';
 import type { TrackingRecordsService } from './tracking-records.service.js';
 
 const now = new Date('2026-08-01T12:00:00Z');
@@ -234,7 +234,7 @@ describe('TrackingRecordsService', () => {
     });
 
     expect(result?.created).toBe(false);
-    expect(result?.detail.record).toMatchObject({ id: record.id, semester: 3 });
+    expect(result?.record).toMatchObject({ id: record.id, semester: 3 });
     expect(audit.entries.at(-1)).toMatchObject({
       action: AuditAction.UPDATE,
       oldValue: { semester: 2 },
