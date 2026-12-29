@@ -18,6 +18,8 @@ export const REPORT_TRANSACTION_TIMEOUT_MS = 10 * 60 * 1_000;
  * timeout, a crash) puts it back in the queue until then.
  */
 export const REPORT_MAX_ATTEMPTS = 3;
+/** How long a report waits for an unavailable IES before it fails. */
+export const REPORT_MAX_WAIT_MS = 60 * 60_000;
 
 /** Wait before the first retry; it doubles on every later one. */
 export const REPORT_RETRY_BASE_DELAY_MS = 60_000;

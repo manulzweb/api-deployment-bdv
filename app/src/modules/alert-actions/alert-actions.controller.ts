@@ -47,6 +47,7 @@ import { ConsolidatedRead } from '../../common/decorators/consolidated-read.deco
 @ApiBearerAuth()
 @ApiBadRequestResponse({ description: 'Invalid request.' })
 @ApiNotFoundResponse({ description: 'Record not found in scope.' })
+@ConsolidatedRead('record')
 @Controller()
 export class AlertActionsController {
   constructor(private readonly actions: AlertActionsService) {}

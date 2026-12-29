@@ -84,6 +84,7 @@ import { ConsolidatedRead } from '../../common/decorators/consolidated-read.deco
 @ApiTags('Promotions')
 @ApiBearerAuth()
 @ApiBadRequestResponse({ description: 'Invalid input data.' })
+@ConsolidatedRead('record')
 @Controller()
 export class PromotionsController {
   constructor(

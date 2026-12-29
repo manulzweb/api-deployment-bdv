@@ -158,12 +158,32 @@ describe('ReportExportWorker', () => {
     data.readRows = () =>
       Promise.reject(new ReportDataUnavailableError(['Norte']));
     const created = await queue();
+    const now = created.createdAt.getTime() + 60_000;
+    vi.useFakeTimers({ now, toFake: ['Date'] });
 
     await expect(worker.generate(created.id)).resolves.toBeUndefined();
+    vi.useRealTimers();
 
     expect(exports.released).toEqual([created.id]);
     expect(exports.rows.get(created.id)?.status).toBe('PENDING');
+    expect(exports.rows.get(created.id)?.attempts).toBe(0);
     expect(sendReportFailedEmail).not.toHaveBeenCalled();
+  });
+
+  it('gives up on an unavailable IES after an hour', async () => {
+    data.readRows = () =>
+      Promise.reject(new ReportDataUnavailableError(['Norte']));
+    const created = await queue();
+    const now = created.createdAt.getTime() + 61 * 60_000;
+    vi.useFakeTimers({ now, toFake: ['Date'] });
+
+    await expect(worker.generate(created.id)).rejects.toBeInstanceOf(
+      PermanentJobError,
+    );
+
+    vi.useRealTimers();
+    expect(exports.rows.get(created.id)?.status).toBe('FAILED');
+    expect(sendReportFailedEmail).toHaveBeenCalledTimes(1);
   });
 
   it('does nothing with an export that another worker took', async () => {

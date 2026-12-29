@@ -50,7 +50,12 @@ export class PrismaPromotionEvaluationDao extends PromotionEvaluationDao {
   }
 
   async findAllIesWithSchemas(): Promise<IesPromotionTarget[]> {
-    return findTenantSchemasWithTable(this.prisma, 'promotion_evaluations');
+    return findTenantSchemasWithTable(
+      this.prisma,
+      'promotion_evaluations',
+      undefined,
+      { onlyReadable: false },
+    );
   }
 
   async findEvaluationCandidatesInIes(

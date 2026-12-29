@@ -51,6 +51,7 @@ import { ConsolidatedRead } from '../../common/decorators/consolidated-read.deco
 /** Status flow of the condonation plan, in the order of functional design F9. */
 @ApiTags('Condonation plans')
 @ApiBearerAuth()
+@ConsolidatedRead('record')
 @Controller('condonation-plans')
 @ApiNotFoundResponse({
   description: 'The plan does not exist or is outside the user scope.',

@@ -108,6 +108,7 @@ const READ_PERMISSIONS: [Permission, ...Permission[]] = [
 @Throttle({ default: { limit: FILE_REQUESTS_PER_MINUTE, ttl: 60_000 } })
 @ApiTags('Evidences')
 @ApiBearerAuth()
+@ConsolidatedRead('record')
 @Controller('beneficiaries/:beneficiaryId/evidences')
 @ApiParam({ name: 'beneficiaryId', type: String })
 @ApiNotFoundResponse({

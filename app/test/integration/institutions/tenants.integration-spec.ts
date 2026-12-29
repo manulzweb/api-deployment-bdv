@@ -26,6 +26,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { IesDataUnavailableException } from '../../../src/common/exceptions/ies-data-unavailable.exception.js';
 import { ConsolidatedDataStatus } from '../../../src/common/ports/consolidated-data-status.js';
+import { findTenantSchemasWithTable } from '../../../src/modules/promotions/dao/promotion-schemas.js';
 import { TenantTransactionRunner } from '../../../src/common/ports/tenant-transaction-runner.js';
 import type { Transaction } from '../../../src/common/ports/transaction-runner.js';
 import { PrismaModule } from '../../../src/database/prisma.module.js';
@@ -715,6 +716,14 @@ describe('scripts/migrate-tenants.ts', () => {
       IesDataUnavailableException,
     );
     await expect(tenants.forIes(NORTH)).resolves.toBeDefined();
+    // A global operation must still choose it, to fail instead of skipping it.
+    const targets = await findTenantSchemasWithTable(
+      app.get(PrismaService),
+      'promotion_evaluations',
+      undefined,
+      { onlyReadable: false },
+    );
+    expect(targets.map(({ id }) => id)).toContain(SOUTH);
     await expect(pendingTracking(SOUTH)).rejects.toThrow(SOUTH);
     await expect(pendingTracking()).rejects.toThrow(SOUTH);
     await expect(pendingTracking(NORTH)).resolves.toBe(0);

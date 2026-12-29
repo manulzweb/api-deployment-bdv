@@ -66,7 +66,10 @@ export abstract class ReportExportDao {
   abstract markFailed(lease: ReportExportLease): Promise<void>;
 
   /** Leaves the export PENDING for the next attempt if this worker holds it. */
-  abstract release(lease: ReportExportLease): Promise<void>;
+  abstract release(
+    lease: ReportExportLease,
+    options?: { refundAttempt: boolean },
+  ): Promise<void>;
 
   /** The current data of the user who asked for the export. */
   abstract findRequester(

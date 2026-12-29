@@ -10,6 +10,7 @@ import { UserStatus } from '../../../common/enums/index.js';
 import {
   REPORT_FRONTEND_PATH,
   REPORT_MAX_ATTEMPTS,
+  REPORT_MAX_WAIT_MS,
   REPORT_ORPHAN_GRACE_MINUTES,
   REPORT_ORPHAN_SWEEP_INTERVAL_MS,
 } from '../../../config/report-exports.js';
@@ -118,15 +119,19 @@ export class ReportExportWorker {
       this.logger.warn(`Report ${lease.id} lease lost`);
       return;
     }
-    // It waits for the IES to be back, however long that takes.
-    if (error instanceof ReportDataUnavailableError) {
-      await this.exports.release(lease);
+    // It waits for the IES to be back without using up attempts, but not for
+    // ever: while it is active its owner cannot ask for another report.
+    const waiting = error instanceof ReportDataUnavailableError;
+    const age = Date.now() - lease.createdAt.getTime();
+    if (waiting && age < REPORT_MAX_WAIT_MS) {
+      await this.exports.release(lease, { refundAttempt: true });
       this.logger.warn(`Report ${lease.id} deferred: ${error.message}`);
       return;
     }
     const lostAccess = error instanceof ReportAccessChangedError;
     // Neither losing access nor a report too large passes by trying again.
-    const permanent = lostAccess || error instanceof ReportTooLargeError;
+    const permanent =
+      lostAccess || waiting || error instanceof ReportTooLargeError;
     if (!permanent && lease.attempts < REPORT_MAX_ATTEMPTS) {
       await this.exports.release(lease);
       throw error;

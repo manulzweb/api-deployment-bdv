@@ -39,12 +39,11 @@ export class ConsolidatedReadInterceptor implements NestInterceptor {
     next: CallHandler,
   ): Promise<Observable<unknown>> {
     const request = context.switchToHttp().getRequest<ConsolidatedRequest>();
-    // A write may find its record through the views: a miss is as doubtful.
-    const kind =
-      this.reflector.get<ConsolidatedReadKind | undefined>(
-        CONSOLIDATED_READ,
-        context.getHandler(),
-      ) ?? (request.method === 'GET' ? undefined : 'record');
+    // The class covers the writes of the controllers of IES data: they may find
+    // their record through the views, so a miss is as doubtful as in a read.
+    const kind = this.reflector.getAllAndOverride<
+      ConsolidatedReadKind | undefined
+    >(CONSOLIDATED_READ, [context.getHandler(), context.getClass()]);
     const { user } = request;
     if (!kind || !user) return next.handle();
     const target = targetIes(request, user);

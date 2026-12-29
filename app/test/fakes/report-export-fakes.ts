@@ -150,11 +150,15 @@ export class InMemoryReportExportDao extends ReportExportDao {
     return abandoned;
   }
 
-  async release(lease: ReportExportLease) {
+  async release(
+    lease: ReportExportLease,
+    { refundAttempt } = { refundAttempt: false },
+  ) {
     const row = this.rows.get(lease.id);
     if (row?.leaseId !== lease.leaseId) return;
     row.status = ReportExportStatus.PENDING;
     row.leaseId = null;
+    if (refundAttempt) row.attempts--;
     this.released.push(lease.id);
   }
 

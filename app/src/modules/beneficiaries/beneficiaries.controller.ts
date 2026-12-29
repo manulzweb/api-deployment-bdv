@@ -55,6 +55,7 @@ import type { BeneficiaryListResponseDto } from './dto/beneficiary-list-response
 import { ConsolidatedRead } from '../../common/decorators/consolidated-read.decorator.js';
 @ApiTags('Beneficiaries')
 @ApiBearerAuth()
+@ConsolidatedRead('record')
 @Controller('beneficiaries')
 @ApiBadRequestResponse({
   description: 'Invalid beneficiary data.',

@@ -49,6 +49,7 @@ import { ConsolidatedRead } from '../../common/decorators/consolidated-read.deco
 /** Proposal phase of the condonation plan (HU-15, functional design F9). */
 @ApiTags('Condonation plans')
 @ApiBearerAuth()
+@ConsolidatedRead('record')
 @Controller('condonation-plans')
 @ApiNotFoundResponse({
   description:

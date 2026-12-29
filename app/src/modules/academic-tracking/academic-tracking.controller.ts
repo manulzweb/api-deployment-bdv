@@ -62,6 +62,7 @@ import { ConsolidatedRead } from '../../common/decorators/consolidated-read.deco
 @ApiTags('Academic Tracking')
 @ApiBearerAuth()
 @ApiBadRequestResponse({ description: 'Invalid input data.' })
+@ConsolidatedRead('record')
 @Controller()
 export class AcademicTrackingController {
   constructor(

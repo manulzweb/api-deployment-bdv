@@ -133,10 +133,14 @@ export class PrismaReportExportDao extends ReportExportDao {
       RETURNING ${LEASE_FIELDS}`;
   }
 
-  async release(lease: ReportExportLease): Promise<void> {
+  async release(
+    lease: ReportExportLease,
+    { refundAttempt } = { refundAttempt: false },
+  ): Promise<void> {
     await this.db.$executeRaw`
       UPDATE public.report_exports
-      SET status='PENDING',started_at=NULL,lease_id=NULL
+      SET status='PENDING',started_at=NULL,lease_id=NULL,
+        attempts=attempts - ${refundAttempt ? 1 : 0}::int
       WHERE id=${lease.id} AND lease_id=${lease.leaseId} AND status='RUNNING'`;
   }
 

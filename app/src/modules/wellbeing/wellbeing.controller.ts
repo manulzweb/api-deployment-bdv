@@ -63,6 +63,7 @@ import { ConsolidatedRead } from '../../common/decorators/consolidated-read.deco
 @ApiTags('Wellbeing')
 @ApiBearerAuth()
 @ApiBadRequestResponse({ description: 'Invalid input data.' })
+@ConsolidatedRead('record')
 @Controller()
 export class WellbeingController {
   constructor(private readonly wellbeing: WellbeingService) {}

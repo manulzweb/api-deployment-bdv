@@ -13,7 +13,12 @@ try {
   // A mark seen while a migrator runs may be its work in progress: wait for it.
   // Asking again instead of blocking, as migrate-tenants.ts does.
   const turn = 'SELECT pg_try_advisory_lock(hashtext($1)) AS taken';
+  // With a deadline: a migration that never ends must raise the alert too.
+  const deadline = Date.now() + 10 * 60_000;
   while (!(await db.query(turn, ['bdv:migrate-tenants'])).rows[0].taken) {
+    if (Date.now() > deadline) {
+      throw new Error('The tenant migrator did not finish in 10 minutes.');
+    }
     await new Promise((resolve) => setTimeout(resolve, 1000));
   }
   // Marked by migrate-tenants.ts; `operational` had data before the failure.

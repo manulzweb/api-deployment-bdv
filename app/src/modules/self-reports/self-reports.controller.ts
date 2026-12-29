@@ -43,6 +43,7 @@ import { ConsolidatedRead } from '../../common/decorators/consolidated-read.deco
  */
 @ApiTags('Self-reports')
 @ApiBearerAuth()
+@ConsolidatedRead('record')
 @Controller('self-reports')
 export class SelfReportsController {
   constructor(

@@ -23,24 +23,26 @@ async function run(options: {
   scope?: AccessScope;
   query?: Record<string, string>;
   handler?: CallHandler;
-  method?: string;
+  classKind?: 'record';
 }) {
   const { kind = 'list', scope = GLOBAL, query = {} } = options;
   let call = 0;
   const interceptor = new ConsolidatedReadInterceptor(
-    { get: () => kind ?? undefined } as unknown as Reflector,
+    {
+      getAllAndOverride: () => kind ?? options.classKind,
+    } as unknown as Reflector,
     {
       missingIes: async () =>
         options.states[Math.min(call++, options.states.length - 1)] ?? [],
     },
   );
   const context = {
+    getClass: () => Object,
     getHandler: () => run,
     switchToHttp: () => ({
       getRequest: () => ({
         user: { scope },
         query,
-        method: options.method ?? 'GET',
       }),
     }),
   } as unknown as ExecutionContext;
@@ -103,7 +105,7 @@ describe('ConsolidatedReadInterceptor', () => {
       run({
         states: [['ies-b']],
         kind: null,
-        method: 'POST',
+        classKind: 'record',
         handler: notFound,
       }),
     ).rejects.toMatchObject(unavailable);

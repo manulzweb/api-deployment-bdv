@@ -43,6 +43,7 @@ import { ConsolidatedRead } from '../../common/decorators/consolidated-read.deco
 @ApiNotFoundResponse({
   description: 'Beneficiary or assessment not found in scope.',
 })
+@ConsolidatedRead('record')
 @Controller('beneficiaries/:beneficiaryId/risk-assessments')
 export class RiskController {
   constructor(private readonly risk: RiskService) {}
