@@ -1,4 +1,7 @@
-/** Tells which IES the consolidated views (public.v_*) leave out right now. */
+/**
+ * Tells which IES that already worked cannot be read completely right now:
+ * their migration is pending or failed.
+ */
 export abstract class ConsolidatedDataStatus {
   /**
    * Ids in a stable order; empty when the views are complete. The answer may

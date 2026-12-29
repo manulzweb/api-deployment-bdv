@@ -23,6 +23,7 @@ import {
 } from '../schemas/risk-api.schema.js';
 import { RiskService } from '../services/risk.service.js';
 
+import { ConsolidatedRead } from '../../../common/decorators/consolidated-read.decorator.js';
 @ApiTags('Risk')
 @ApiBearerAuth()
 @ApiParam({ name: 'beneficiaryId', type: String })
@@ -34,6 +35,7 @@ import { RiskService } from '../services/risk.service.js';
 export class RiskExplanationController {
   constructor(private readonly risk: RiskService) {}
 
+  @ConsolidatedRead('record')
   @Get()
   @RequirePermission(Permission.STUDENTS_VIEW)
   @ApiOperation({

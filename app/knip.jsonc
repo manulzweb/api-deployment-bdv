@@ -8,6 +8,7 @@
     "test/setup/database-fixture.ts",
     "src/generate-openapi.ts",
     // Executed by Node when docker compose starts.
+    "scripts/check-tenants.ts",
     "scripts/grant-app-role.ts",
     "src/risk-policy.ts",
     // Run once by hand in a new installation.

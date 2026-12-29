@@ -179,10 +179,13 @@ Con un solo comando, que hace la copia, trae la versión y reinicia: `sudo ./scr
 | Ver los logs de la API   | `docker compose logs -f --tail 100 api`    |
 | Ver los trabajos         | `docker compose logs -f --tail 100 worker` |
 | Ver las migraciones      | `docker compose logs migrate`              |
+| Universidades al día     | `./scripts/monitoring/check-tenants.sh`    |
 | Detener sin borrar datos | `docker compose down`                      |
 
 - **Nunca use `docker compose down -v`: borra la base y los archivos.**
 - Conviene vigilar `GET /health/ready` y el espacio en disco.
+- **Universidades sin actualizar:** programe `check-tenants.sh` en el cron, por ejemplo `*/15 * * * * root /opt/bdv-backend/deploy/scripts/monitoring/check-tenants.sh`. Si alguna quedó fuera, termina con error y ejecuta `ALERT_COMMAND` (o `BACKUP_ALERT_COMMAND`) de `.env`. La API escribe además `IES_DATA_UNAVAILABLE ies=…` en sus logs.
+- Si una universidad falla al migrar, las demás siguen funcionando y sus consultas consolidadas responden `503`. `update.sh` e `install.sh` terminan con error.
 - `worker` calcula el riesgo, genera los reportes y envía las alertas. Si está detenido, la API sigue respondiendo y el trabajo espera hasta que vuelva: vigile que esté en ejecución.
 - Al registrar una universidad, `tenant-migrator` crea su esquema en pocos segundos.
 

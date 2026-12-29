@@ -80,6 +80,7 @@ import { PromotionEvaluationsService } from './services/promotion-evaluations.se
 import { PromotionExceptionsService } from './services/promotion-exceptions.service.js';
 import { PromotionExecutionService } from './services/promotion-execution.service.js';
 
+import { ConsolidatedRead } from '../../common/decorators/consolidated-read.decorator.js';
 @ApiTags('Promotions')
 @ApiBearerAuth()
 @ApiBadRequestResponse({ description: 'Invalid input data.' })
@@ -119,6 +120,7 @@ export class PromotionsController {
     );
   }
 
+  @ConsolidatedRead()
   @Get('promotion-evaluations')
   @RequirePermission(
     Permission.PROMOTION_RUN,
@@ -144,6 +146,7 @@ export class PromotionsController {
     );
   }
 
+  @ConsolidatedRead('record')
   @Get('promotion-evaluations/:id')
   @RequirePermission(
     Permission.PROMOTION_RUN,
@@ -229,6 +232,7 @@ export class PromotionsController {
     );
   }
 
+  @ConsolidatedRead()
   @Get('promotion-exceptions')
   @RequirePermission(
     Permission.PROMOTION_RUN,
@@ -254,6 +258,7 @@ export class PromotionsController {
     );
   }
 
+  @ConsolidatedRead('record')
   @Get('promotion-exceptions/:id')
   @RequirePermission(
     Permission.PROMOTION_RUN,
@@ -370,6 +375,7 @@ export class PromotionsController {
     );
   }
 
+  @ConsolidatedRead()
   @Get('promotions')
   @RequirePermission(
     Permission.PROMOTION_RUN,
@@ -394,6 +400,7 @@ export class PromotionsController {
     );
   }
 
+  @ConsolidatedRead('record')
   @Get('promotions/:id/improvement-plan')
   @RequirePermission(Permission.REPORTS_VIEW)
   @ApiOperation({
@@ -412,6 +419,7 @@ export class PromotionsController {
     return improvementSchema.parse(await this.improvement.read(id, user));
   }
 
+  @ConsolidatedRead('record')
   @Get('promotions/:id')
   @RequirePermission(
     Permission.PROMOTION_RUN,

@@ -80,6 +80,8 @@ docker compose exec -T api node -e \
   "fetch('http://127.0.0.1:3000/health/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))" </dev/null ||
   fail 'The API started but is not ready: docker compose logs api'
 echo 'The API is ready.'
+./scripts/monitoring/check-tenants.sh ||
+  fail 'INSTALLATION INCOMPLETE: some IES failed to migrate.'
 
 read -rp 'Email of the first administrator (empty to skip): ' email
 if [ -n "$email" ]; then

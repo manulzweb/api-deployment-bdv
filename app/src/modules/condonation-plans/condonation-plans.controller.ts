@@ -45,6 +45,7 @@ import { planVersionListResponseSchema } from './schemas/plan-version-response.s
 import { updatePlanSchema } from './schemas/update-plan.schema.js';
 import { CondonationPlansService } from './services/condonation-plans.service.js';
 
+import { ConsolidatedRead } from '../../common/decorators/consolidated-read.decorator.js';
 /** Proposal phase of the condonation plan (HU-15, functional design F9). */
 @ApiTags('Condonation plans')
 @ApiBearerAuth()
@@ -82,6 +83,7 @@ export class CondonationPlansController {
     return CondonationPlanMapper.toDetail(await this.plans.create(dto, user));
   }
 
+  @ConsolidatedRead()
   @Get()
   @RequirePermission(
     Permission.PLAN_EDIT,
@@ -106,6 +108,7 @@ export class CondonationPlansController {
     );
   }
 
+  @ConsolidatedRead('record')
   @Get(':id')
   @RequirePermission(
     Permission.PLAN_EDIT,
@@ -151,6 +154,7 @@ export class CondonationPlansController {
     );
   }
 
+  @ConsolidatedRead('record')
   @Get(':id/versions')
   @RequirePermission(Permission.PLAN_EDIT, Permission.PLAN_APPROVE)
   @ApiOperation({

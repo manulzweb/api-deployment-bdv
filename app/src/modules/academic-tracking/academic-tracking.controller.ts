@@ -58,6 +58,7 @@ import { TrackingMetricsService } from './services/tracking-metrics.service.js';
 import { TrackingRecordsService } from './services/tracking-records.service.js';
 import { TrackingWorkflowService } from './services/tracking-workflow.service.js';
 
+import { ConsolidatedRead } from '../../common/decorators/consolidated-read.decorator.js';
 @ApiTags('Academic Tracking')
 @ApiBearerAuth()
 @ApiBadRequestResponse({ description: 'Invalid input data.' })
@@ -71,6 +72,7 @@ export class AcademicTrackingController {
     private readonly consolidated: TrackingConsolidatedService,
   ) {}
 
+  @ConsolidatedRead()
   @Get('tracking-records')
   @RequirePermission(
     Permission.TRACKING_RECORD_CREATE,
@@ -124,6 +126,7 @@ export class AcademicTrackingController {
     );
   }
 
+  @ConsolidatedRead('record')
   @Get('tracking-records/:id')
   @RequirePermission(
     Permission.TRACKING_RECORD_CREATE,
@@ -153,6 +156,7 @@ export class AcademicTrackingController {
     );
   }
 
+  @ConsolidatedRead('record')
   @Get('beneficiaries/:beneficiaryId/tracking-records/:periodId')
   @RequirePermission(
     Permission.TRACKING_RECORD_CREATE,
@@ -246,6 +250,7 @@ export class AcademicTrackingController {
     );
   }
 
+  @ConsolidatedRead('record')
   @Get('tracking-records/:id/cutoff-grades/:cutoffId/history')
   @RequirePermission(
     Permission.TRACKING_RECORD_CREATE,

@@ -24,6 +24,7 @@ import { selfReportExportQuerySchema } from './schemas/self-report-query.schema.
 import { SelfReportExportService } from './services/self-report-export.service.js';
 import { SELF_REPORT_EXPORT_MAX_ROWS } from './services/self-report-query.service.js';
 
+import { ConsolidatedRead } from '../../common/decorators/consolidated-read.decorator.js';
 /**
  * The self-report export. It is a resource of its own because a fixed name
  * under /self-reports would read as an id (AGENTS.md, section 5).
@@ -34,6 +35,7 @@ import { SELF_REPORT_EXPORT_MAX_ROWS } from './services/self-report-query.servic
 export class SelfReportExportsController {
   constructor(private readonly exports: SelfReportExportService) {}
 
+  @ConsolidatedRead()
   @Get()
   @RequirePermission(Permission.EXPORT)
   @Header('Content-Type', XLSX_CONTENT_TYPE)

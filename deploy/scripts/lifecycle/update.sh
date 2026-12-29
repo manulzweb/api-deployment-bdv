@@ -45,6 +45,10 @@ export COMPOSE_FILE=compose/docker-compose.prod.yml
   fi
   # Only the API serves requests: wait for it.
   docker compose up -d --wait api
+  if ! ./scripts/monitoring/check-tenants.sh; then
+    echo "UPDATE INCOMPLETE: $label runs, but some IES failed to migrate." >&2
+    exit 1
+  fi
   echo "Updated to $label (before: ${previous:-local})."
   echo 'To go back, see "Actualizar" in README.md: migrations are not undone.'
 }

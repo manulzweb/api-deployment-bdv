@@ -24,6 +24,8 @@ import {
   Wait,
 } from 'testcontainers';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { IesDataUnavailableException } from '../../../src/common/exceptions/ies-data-unavailable.exception.js';
+import { ConsolidatedDataStatus } from '../../../src/common/ports/consolidated-data-status.js';
 import { TenantTransactionRunner } from '../../../src/common/ports/tenant-transaction-runner.js';
 import type { Transaction } from '../../../src/common/ports/transaction-runner.js';
 import { PrismaModule } from '../../../src/database/prisma.module.js';
@@ -295,6 +297,9 @@ describe('scripts/migrate-tenants.ts', () => {
   const migrateTenants = () =>
     run(['node', join(ROOT, 'scripts/migrate-tenants.ts')], project);
 
+  const checkTenants = () =>
+    run(['node', join(ROOT, 'scripts/check-tenants.ts')], project);
+
   const migrateInBackground = (cwd: string) =>
     promisify(execFile)('node', [join(ROOT, 'scripts/migrate-tenants.ts')], {
       cwd,
@@ -324,6 +329,9 @@ describe('scripts/migrate-tenants.ts', () => {
   };
 
   const missingIes = () => iesMissingFromViews(app.get(PrismaService));
+
+  const unavailableIes = () =>
+    app.get(ConsolidatedDataStatus).missingIes({ fresh: true });
 
   const pendingTracking = (iesId?: string) => {
     const prisma = app.get(PrismaService);
@@ -362,6 +370,8 @@ describe('scripts/migrate-tenants.ts', () => {
       expect(migrateTenants).toThrow();
       expect(await viewIds()).toEqual(before);
       expect(await missingIes()).toEqual(['ies-new']);
+      // Never provisioned: it holds no data and blocks no query.
+      expect(await unavailableIes()).toEqual([]);
     } finally {
       await db.query(
         'ALTER FUNCTION public.bdv_refresh_off() RENAME TO bdv_refresh_consolidated_views',
@@ -686,6 +696,8 @@ describe('scripts/migrate-tenants.ts', () => {
     expect(failureOutput(migrateTenants)).toContain(
       'Left out of the views: ies_test_south.',
     );
+    // Its own code: the deployment goes on for the others and then fails.
+    expect(migrateTenants).toThrow(expect.objectContaining({ status: 3 }));
 
     // The others have the new column and their data; the failed one is named.
     expect(await viewColumns()).toContain('nickname');
@@ -696,6 +708,13 @@ describe('scripts/migrate-tenants.ts', () => {
       ),
     ).toBe(1);
     expect(await missingIes()).toEqual([SOUTH]);
+    expect(await unavailableIes()).toEqual([SOUTH]);
+    // The failed one is closed to reads and writes; the others keep working.
+    const tenants = app.get(TenantPrismaService);
+    await expect(tenants.forIes(SOUTH)).rejects.toBeInstanceOf(
+      IesDataUnavailableException,
+    );
+    await expect(tenants.forIes(NORTH)).resolves.toBeDefined();
     await expect(pendingTracking(SOUTH)).rejects.toThrow(SOUTH);
     await expect(pendingTracking()).rejects.toThrow(SOUTH);
     await expect(pendingTracking(NORTH)).resolves.toBe(0);
@@ -715,6 +734,9 @@ describe('scripts/migrate-tenants.ts', () => {
       ),
     );
     expect(names.missingIes).toHaveLength(1);
+
+    // The deployment check names it and fails.
+    expect(failureOutput(checkTenants)).toContain('IES_MIGRATION_FAILED');
 
     // Retrying the failed one does not touch the views of the rest.
     const before = await viewIds();

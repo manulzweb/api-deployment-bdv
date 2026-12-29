@@ -22,6 +22,20 @@ export async function iesMissingFromViews(
   return rows.map(({ id }) => id);
 }
 
+/**
+ * IES that already worked and cannot be read completely now. One that is still
+ * being provisioned for the first time holds no data, so it is not listed.
+ */
+async function unavailableIes(prisma: PrismaService): Promise<string[]> {
+  const rows = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT id FROM public.ies
+     WHERE schema_provisioned_at IS NOT NULL
+       AND (schema_unavailable_since IS NOT NULL
+            OR id IN (SELECT public.bdv_ies_missing_from_views()))
+     ORDER BY id`;
+  return rows.map(({ id }) => id);
+}
+
 /** Stops a write that would pass over the IES that are left out. */
 export function assertDataIsAvailable(missingIesIds: string[]): void {
   if (missingIesIds.length) {
@@ -42,7 +56,7 @@ export class PrismaConsolidatedDataStatus extends ConsolidatedDataStatus {
 
   missingIes({ fresh = false } = {}): Promise<string[]> {
     if (fresh || !this.missing || Date.now() >= this.expiresAt) {
-      const missing = iesMissingFromViews(this.prisma);
+      const missing = unavailableIes(this.prisma);
       this.missing = missing;
       this.expiresAt = Date.now() + STATUS_TTL_MS;
       // A failed read is not kept; whoever awaits it gets the error.

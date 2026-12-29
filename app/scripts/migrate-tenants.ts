@@ -68,6 +68,8 @@ if (onlySchema !== undefined && !SCHEMA_NAME.test(onlySchema)) {
 /** Set when the connection that holds the lock drops: another run may start. */
 let turnLost = false;
 const pool = new pg.Pool({ connectionString: databaseUrl });
+/** Exit code when only some IES failed: the rest of the system can start. */
+const SOME_IES_FAILED = 3;
 try {
   const turn = await takeTurn(pool);
   try {
@@ -129,11 +131,14 @@ async function migrateTenants(db: pg.Pool): Promise<void> {
   await setAside(db, pending);
   const migrationError = errorOf(() => migrateEvery(pending, states));
   await bringBackMigrated(db, known, migrationError);
-  if (migrationError !== undefined) throw migrationError;
-  if (stuck.length > 0) {
-    throw new Error(
-      `Schemas of a newer version that lack migrations of this one: ${stuck.join(', ')}.`,
-    );
+  if (migrationError !== undefined || stuck.length > 0) {
+    if (migrationError !== undefined) console.error(migrationError);
+    log('error', 'Some IES schemas could not be migrated.', {
+      code: 'IES_MIGRATION_FAILED',
+      ...(stuck.length > 0 && { newerButIncomplete: stuck }),
+    });
+    process.exitCode = SOME_IES_FAILED;
+    return;
   }
   log(
     'info',
@@ -271,20 +276,25 @@ async function bringBackMigrated(
     schemas.filter((schema) => states.get(schema)?.pending),
   );
   const migrated = schemas.filter((schema) => !failed.has(schema));
-  // Apart from the views: a rebuild that waits does not keep an IES unusable.
-  await db.query(
-    `UPDATE public.ies SET schema_provisioned_at = now()
-     WHERE schema_name = ANY($1) AND schema_provisioned_at IS NULL`,
-    [migrated],
-  );
   try {
     await rebuildViews(db, async (client) => {
+      // Together with the views: a new IES takes no data before they read it,
+      // so it never makes the consolidated figures partial.
+      const provisioned = await client.query(
+        `UPDATE public.ies SET schema_provisioned_at = now()
+         WHERE schema_name = ANY($1) AND schema_provisioned_at IS NULL`,
+        [migrated],
+      );
       const { rowCount } = await client.query(
         `UPDATE public.ies SET schema_unavailable_since = NULL
          WHERE schema_name = ANY($1) AND schema_unavailable_since IS NOT NULL`,
         [migrated],
       );
-      return (rowCount ?? 0) > 0 || (await missesAvailableIes(client));
+      return (
+        (provisioned.rowCount ?? 0) > 0 ||
+        (rowCount ?? 0) > 0 ||
+        (await missesAvailableIes(client))
+      );
     });
   } catch (rebuildError) {
     if (migrationError === undefined) throw rebuildError;

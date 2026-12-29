@@ -12,7 +12,6 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import type { Request } from 'express';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
-import { INCOMPLETE_IES_HEADER } from './common/interceptors/incomplete-data.interceptor.js';
 import { LocationHeaderInterceptor } from './common/interceptors/location-header.interceptor.js';
 import { configureCsrf } from './config/csrf.js';
 import { isLocalDevOrigin } from './config/dev-origins.js';
@@ -162,7 +161,7 @@ function corsOptions(origins: string[], production: boolean): CorsOptions {
     credentials: true,
     // The browser can read the file name of a download, the URL of a new resource
     // and the IES whose data is missing from the answer.
-    exposedHeaders: ['Content-Disposition', 'Location', INCOMPLETE_IES_HEADER],
+    exposedHeaders: ['Content-Disposition', 'Location'],
     methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: [
       'Content-Type',

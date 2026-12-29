@@ -22,14 +22,15 @@ Mientras un esquema migra, su IES sale de las vistas `public.v_*`; las demás si
 
 ### Universidad apartada
 
-Una IES está apartada cuando sus tablas existen y las vistas consolidadas no las leen: está migrando, su migración falló o falta una vista. Lo calcula `public.bdv_ies_missing_from_views()`.
+Una IES está apartada cuando sus tablas existen y las vistas consolidadas no las leen: está migrando, su migración falló o falta una vista. La API la trata como **no disponible** si además ya había funcionado (`schema_provisioned_at`): una IES nueva que aún se aprovisiona no tiene datos y no bloquea nada.
 
-| Dónde                               | Qué ocurre                                                                                     |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------- |
-| Listados, panel y demás `GET`       | Cabecera `X-Incomplete-Ies` con los ids, separados por comas; el operador solo ve el de su IES |
-| Reportes                            | El encabezado del Excel dice «DATOS INCOMPLETOS, faltan: …»                                    |
-| Cierre del periodo                  | `409` para esa IES, y para el cierre general si esa IES aún no lo cerró                        |
-| Cambiar el calendario de un periodo | `409`: no se sabe qué ventanas de autorreporte ya tienen respuestas                            |
-| Cambiar la política de riesgo       | `409` si falta una IES a la que se aplica: sus riesgos no se podrían recalcular                |
+| Dónde                                                 | Qué ocurre                                       |
+| ----------------------------------------------------- | ------------------------------------------------ |
+| Listados, totales y panel que incluyan a la IES       | `503` con `IES_DATA_UNAVAILABLE`                 |
+| Las mismas consultas filtradas por otra IES           | Funcionan                                        |
+| Lecturas y escrituras de los datos de la IES apartada | `503` con `IES_DATA_UNAVAILABLE`                 |
+| Reportes que la incluyan                              | No se generan; se reintentan y, si sigue, fallan |
+| Cierre del periodo                                    | `409` para esa IES, y para el cierre general     |
+| Cambiar el calendario o la política de riesgo         | `409`                                            |
 
-La cabecera se calcula como mucho cada 5 s, así que puede tardar ese tiempo en aparecer o desaparecer.
+El detalle para el frontend está en [`docs/api/disponibilidad-de-datos.md`](../api/disponibilidad-de-datos.md).

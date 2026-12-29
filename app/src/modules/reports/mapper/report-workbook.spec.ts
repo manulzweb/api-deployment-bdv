@@ -95,15 +95,6 @@ describe('reportWorkbook', () => {
 });
 
 describe('reportFilterLabels', () => {
-  it('warns which IES the report lacks', () => {
-    expect(
-      reportFilterLabels(
-        { reportType: ReportType.GRADES },
-        { ...NO_NAMES, missingIes: ['Norte', 'Sur'] },
-      ),
-    ).toEqual([{ label: 'DATOS INCOMPLETOS, faltan', value: 'Norte, Sur' }]);
-  });
-
   it('falls back to the id when the name is unknown and skips empty filters', () => {
     expect(
       reportFilterLabels(

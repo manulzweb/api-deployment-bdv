@@ -157,7 +157,8 @@ services:
       - -ec
       - |
         npx --no-install prisma migrate deploy
-        node scripts/migrate-tenants.ts
+        # 3: only some IES failed. The others start; check-tenants reports it.
+        node scripts/migrate-tenants.ts || [ $$? -eq 3 ]
         node scripts/grant-app-role.ts
     environment:
       DATABASE_URL: *owner-url

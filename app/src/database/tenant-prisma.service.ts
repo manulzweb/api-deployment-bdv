@@ -2,6 +2,8 @@ import { Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient as TenantPrismaClient } from '../generated/prisma-tenant/client.js';
 import { DatabasePool } from './database-pool.js';
+import { IesDataUnavailableException } from '../common/exceptions/ies-data-unavailable.exception.js';
+import { ConsolidatedDataStatus } from '../common/ports/consolidated-data-status.js';
 import { PrismaService } from './prisma.service.js';
 
 export { TenantPrismaClient };
@@ -38,10 +40,15 @@ export class TenantPrismaService implements OnModuleDestroy {
   constructor(
     private readonly prisma: PrismaService,
     private readonly pool: DatabasePool,
+    private readonly dataStatus: ConsolidatedDataStatus,
   ) {}
 
   /** Client bound to the schema of the IES; throws {@link IesSchemaNotFoundError}. */
   async forIes(iesId: string): Promise<TenantPrismaClient> {
+    // Its tables may be halfway through a migration.
+    if ((await this.dataStatus.missingIes()).includes(iesId)) {
+      throw new IesDataUnavailableException([iesId]);
+    }
     // schema_name never changes once the schema exists: skip the lookup.
     const known = this.schemaByIes.get(iesId);
     const hit = known && this.clients.get(known);

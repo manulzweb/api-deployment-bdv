@@ -35,6 +35,7 @@ import {
 } from './schemas/risk-api.schema.js';
 import { RiskService } from './services/risk.service.js';
 
+import { ConsolidatedRead } from '../../common/decorators/consolidated-read.decorator.js';
 @ApiTags('Risk')
 @ApiBearerAuth()
 @ApiParam({ name: 'beneficiaryId', type: String })
@@ -46,6 +47,7 @@ import { RiskService } from './services/risk.service.js';
 export class RiskController {
   constructor(private readonly risk: RiskService) {}
 
+  @ConsolidatedRead('record')
   @Get()
   @RequirePermission(Permission.REPORTS_VIEW)
   @ApiOperation({
@@ -65,6 +67,7 @@ export class RiskController {
     return RiskMapper.history(await this.risk.history(id, query, user), user);
   }
 
+  @ConsolidatedRead('record')
   @Get(':periodId')
   @RequirePermission(Permission.REPORTS_VIEW)
   @ApiParam({ name: 'periodId', type: String })

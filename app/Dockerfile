@@ -44,9 +44,9 @@ COPY prisma.config.ts prisma.tenant.config.ts ./
 COPY prisma/schema.prisma ./prisma/
 COPY prisma/migrations ./prisma/migrations
 COPY prisma/tenant ./prisma/tenant
-COPY scripts/migrate-tenants.ts scripts/watch-tenants.ts scripts/grant-app-role.ts ./scripts/
+COPY scripts/check-tenants.ts scripts/migrate-tenants.ts scripts/watch-tenants.ts scripts/grant-app-role.ts ./scripts/
 USER node
-CMD ["sh", "-c", "npx --no-install prisma migrate deploy && node scripts/migrate-tenants.ts"]
+CMD ["sh", "-c", "npx --no-install prisma migrate deploy && node scripts/migrate-tenants.ts || [ $? -eq 3 ]"]
 
 # Production image: runtime dependencies only, unprivileged user.
 FROM base AS runtime

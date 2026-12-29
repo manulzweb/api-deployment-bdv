@@ -52,6 +52,7 @@ import type { UpdateBeneficiaryStatusDto } from './dto/update-beneficiary-status
 import type { BeneficiaryResponseDto } from './dto/beneficiary-response.dto.js';
 import type { BeneficiaryListResponseDto } from './dto/beneficiary-list-response.dto.js';
 
+import { ConsolidatedRead } from '../../common/decorators/consolidated-read.decorator.js';
 @ApiTags('Beneficiaries')
 @ApiBearerAuth()
 @Controller('beneficiaries')
@@ -95,6 +96,7 @@ export class BeneficiariesController {
   }
 
   @RequirePermission(Permission.STUDENTS_VIEW)
+  @ConsolidatedRead()
   @Get()
   @ApiOperation({
     summary: 'List beneficiaries',
@@ -170,6 +172,7 @@ export class BeneficiariesController {
   }
 
   @RequirePermission(Permission.STUDENTS_VIEW)
+  @ConsolidatedRead('record')
   @Get(':id')
   @ApiOperation({
     summary: 'Get a beneficiary by ID',

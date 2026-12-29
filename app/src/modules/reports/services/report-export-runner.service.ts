@@ -20,6 +20,13 @@ export class ReportAccessChangedError extends Error {
   }
 }
 
+/** An IES of the report is being migrated, or its migration failed. */
+class ReportDataUnavailableError extends Error {
+  constructor(iesNames: string[]) {
+    super(`IES_DATA_UNAVAILABLE: ${iesNames.join(', ')}`);
+  }
+}
+
 /** The report holds more rows than one export may; narrowing it is the fix. */
 export class ReportTooLargeError extends Error {
   constructor() {
@@ -60,9 +67,14 @@ export class ReportExportRunner {
         throw new ReportAccessChangedError();
       }
 
+      const filterNames = await this.data.filterNames(lease.filters, tx);
+      // Retried later: a report without an IES would pass as complete.
+      if (filterNames.missingIes.length) {
+        throw new ReportDataUnavailableError(filterNames.missingIes);
+      }
       const book = reportWorkbook({
         filters: lease.filters,
-        filterNames: await this.data.filterNames(lease.filters, tx),
+        filterNames,
         requester: requester.name,
         generatedAt: new Date(),
       });

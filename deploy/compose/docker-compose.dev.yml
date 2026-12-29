@@ -68,7 +68,7 @@ services:
         export DATABASE_URL
         # Apply pending migrations: the public schema here, every IES schema below.
         npm run db:migrate
-        node scripts/migrate-tenants.ts
+        node scripts/migrate-tenants.ts || [ $$? -eq 3 ]
         # From here on the API runs without DDL rights.
         node scripts/grant-app-role.ts
         DATABASE_URL=$$(node -e '

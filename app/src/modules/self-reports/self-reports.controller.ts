@@ -34,6 +34,7 @@ import { submitSelfReportSchema } from './schemas/submit-self-report.schema.js';
 import { SelfReportQueryService } from './services/self-report-query.service.js';
 import { SelfReportsService } from './services/self-reports.service.js';
 
+import { ConsolidatedRead } from '../../common/decorators/consolidated-read.decorator.js';
 /**
  * Self-reports of HU-14: the student submits, and users with
  * `reports:view` list and read them inside their scope. The 401, the 403
@@ -79,6 +80,7 @@ export class SelfReportsController {
     );
   }
 
+  @ConsolidatedRead()
   @Get()
   @RequirePermission(Permission.REPORTS_VIEW)
   @ApiOperation({
@@ -102,6 +104,7 @@ export class SelfReportsController {
     );
   }
 
+  @ConsolidatedRead('record')
   @Get(':id')
   @RequirePermission(Permission.REPORTS_VIEW)
   @ApiOperation({

@@ -47,6 +47,7 @@ import { planDetailResponseSchema } from './schemas/plan-response.schema.js';
 import { reviewPlanSchema } from './schemas/review-plan.schema.js';
 import { PlanWorkflowService } from './services/plan-workflow.service.js';
 
+import { ConsolidatedRead } from '../../common/decorators/consolidated-read.decorator.js';
 /** Status flow of the condonation plan, in the order of functional design F9. */
 @ApiTags('Condonation plans')
 @ApiBearerAuth()
@@ -128,6 +129,7 @@ export class PlanWorkflowController {
     );
   }
 
+  @ConsolidatedRead('record')
   @Get(':id/closure')
   @RequirePermission(Permission.REPORTS_VIEW)
   @ApiOperation({

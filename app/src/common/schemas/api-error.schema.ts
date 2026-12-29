@@ -10,4 +10,6 @@ export const apiErrorSchema = z.object({
   message: z.union([z.string(), z.array(z.string())]),
   error: z.string().optional(),
   errorCode: z.string().optional(),
+  /** Sent with IES_DATA_UNAVAILABLE. */
+  iesIds: z.array(z.string()).optional(),
 });

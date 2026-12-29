@@ -46,6 +46,7 @@ import {
 import { ReportExportQueryService } from './services/report-export-query.service.js';
 import { ReportExportRequestService } from './services/report-export-request.service.js';
 
+import { ConsolidatedRead } from '../../common/decorators/consolidated-read.decorator.js';
 /** Institutional report exports, generated in the background (BDV-020). */
 @ApiTags('Reports')
 @ApiBearerAuth()
@@ -58,6 +59,7 @@ export class ReportsController {
     private readonly queries: ReportExportQueryService,
   ) {}
 
+  @ConsolidatedRead()
   @Post()
   @RequirePermission(Permission.EXPORT)
   @ApiOperation({

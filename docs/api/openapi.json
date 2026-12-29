@@ -1476,6 +1476,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "IES_DATA_UNAVAILABLE: the data of an IES in the query is temporarily unavailable."
           }
         },
         "security": [
@@ -1656,6 +1659,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "IES_DATA_UNAVAILABLE: the data of an IES in the query is temporarily unavailable."
           }
         },
         "security": [
@@ -6023,6 +6029,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "IES_DATA_UNAVAILABLE: the data of an IES in the query is temporarily unavailable."
           }
         },
         "security": [
@@ -6310,6 +6319,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "IES_DATA_UNAVAILABLE: the data of an IES in the query is temporarily unavailable."
           }
         },
         "security": [
@@ -6962,6 +6974,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "IES_DATA_UNAVAILABLE: the data of an IES in the query is temporarily unavailable."
           }
         },
         "security": [
@@ -7718,6 +7733,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "IES_DATA_UNAVAILABLE: the data of an IES in the query is temporarily unavailable."
           }
         },
         "security": [
@@ -16746,6 +16764,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "IES_DATA_UNAVAILABLE: the data of an IES in the query is temporarily unavailable."
           }
         },
         "security": [
@@ -17817,6 +17838,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "IES_DATA_UNAVAILABLE: the data of an IES in the query is temporarily unavailable."
           }
         },
         "security": [
@@ -18348,6 +18372,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "IES_DATA_UNAVAILABLE: the data of an IES in the query is temporarily unavailable."
           }
         },
         "security": [
@@ -20056,6 +20083,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "IES_DATA_UNAVAILABLE: the data of an IES in the query is temporarily unavailable."
           }
         },
         "security": [
@@ -22634,6 +22664,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "IES_DATA_UNAVAILABLE: the data of an IES in the query is temporarily unavailable."
           }
         },
         "security": [
@@ -22807,6 +22840,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "IES_DATA_UNAVAILABLE: the data of an IES in the query is temporarily unavailable."
           }
         },
         "security": [
@@ -23278,6 +23314,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "IES_DATA_UNAVAILABLE: the data of an IES in the query is temporarily unavailable."
           }
         },
         "security": [
@@ -24866,6 +24905,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "IES_DATA_UNAVAILABLE: the data of an IES in the query is temporarily unavailable."
           }
         },
         "security": [
@@ -25286,6 +25328,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "IES_DATA_UNAVAILABLE: the data of an IES in the query is temporarily unavailable."
           }
         },
         "security": [
@@ -26289,6 +26334,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "IES_DATA_UNAVAILABLE: the data of an IES in the query is temporarily unavailable."
           }
         },
         "security": [
@@ -26495,6 +26543,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "IES_DATA_UNAVAILABLE: the data of an IES in the query is temporarily unavailable."
           }
         },
         "security": [
@@ -27757,6 +27808,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "IES_DATA_UNAVAILABLE: the data of an IES in the query is temporarily unavailable."
           }
         },
         "security": [
@@ -27874,6 +27928,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "IES_DATA_UNAVAILABLE: the data of an IES in the query is temporarily unavailable."
           }
         },
         "security": [
@@ -28132,6 +28189,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "IES_DATA_UNAVAILABLE: the data of an IES in the query is temporarily unavailable."
           }
         },
         "security": [
@@ -29786,6 +29846,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "IES_DATA_UNAVAILABLE: the data of an IES in the query is temporarily unavailable."
           }
         },
         "security": [
@@ -30121,6 +30184,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "IES_DATA_UNAVAILABLE: the data of an IES in the query is temporarily unavailable."
           }
         },
         "security": [
@@ -30257,6 +30323,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "IES_DATA_UNAVAILABLE: the data of an IES in the query is temporarily unavailable."
           }
         },
         "security": [
@@ -30341,6 +30410,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "IES_DATA_UNAVAILABLE: the data of an IES in the query is temporarily unavailable."
           }
         },
         "security": [
@@ -30696,6 +30768,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "IES_DATA_UNAVAILABLE: the data of an IES in the query is temporarily unavailable."
           }
         },
         "security": [
@@ -31107,6 +31182,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "IES_DATA_UNAVAILABLE: the data of an IES in the query is temporarily unavailable."
           }
         },
         "security": [
@@ -31649,6 +31727,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "IES_DATA_UNAVAILABLE: the data of an IES in the query is temporarily unavailable."
           }
         },
         "security": [
@@ -32389,6 +32470,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "IES_DATA_UNAVAILABLE: the data of an IES in the query is temporarily unavailable."
           }
         },
         "security": [
@@ -32573,6 +32657,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "IES_DATA_UNAVAILABLE: the data of an IES in the query is temporarily unavailable."
           }
         },
         "security": [
@@ -32675,6 +32762,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "IES_DATA_UNAVAILABLE: the data of an IES in the query is temporarily unavailable."
           }
         },
         "security": [
@@ -32959,6 +33049,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "IES_DATA_UNAVAILABLE: the data of an IES in the query is temporarily unavailable."
           }
         },
         "security": [
@@ -33174,6 +33267,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "IES_DATA_UNAVAILABLE: the data of an IES in the query is temporarily unavailable."
           }
         },
         "security": [
@@ -33352,6 +33448,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "IES_DATA_UNAVAILABLE: the data of an IES in the query is temporarily unavailable."
           }
         },
         "security": [
@@ -33754,6 +33853,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "IES_DATA_UNAVAILABLE: the data of an IES in the query is temporarily unavailable."
           }
         },
         "security": [
@@ -33980,6 +34082,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "IES_DATA_UNAVAILABLE: the data of an IES in the query is temporarily unavailable."
           }
         },
         "security": [
@@ -34623,6 +34728,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "IES_DATA_UNAVAILABLE: the data of an IES in the query is temporarily unavailable."
           }
         },
         "security": [
@@ -34851,6 +34959,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "IES_DATA_UNAVAILABLE: the data of an IES in the query is temporarily unavailable."
           }
         },
         "security": [
@@ -35508,6 +35619,12 @@
           },
           "errorCode": {
             "type": "string"
+          },
+          "iesIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": ["statusCode", "message"],

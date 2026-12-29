@@ -44,7 +44,9 @@ describe('TenantPrismaService', () => {
     pool = new DatabasePool(
       new ConfigService({ DATABASE_URL: 'postgres://u:p@localhost:1/db' }),
     );
-    service = new TenantPrismaService(prisma, pool);
+    service = new TenantPrismaService(prisma, pool, {
+      missingIes: async () => [],
+    });
   });
 
   afterEach(async () => {
