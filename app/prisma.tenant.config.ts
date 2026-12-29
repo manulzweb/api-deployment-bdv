@@ -15,11 +15,21 @@ if (tenantSchema !== undefined && !/^ies_[a-z0-9_]{2,40}$/.test(tenantSchema)) {
   throw new Error(`Invalid TENANT_SCHEMA: ${tenantSchema}`);
 }
 
+/**
+ * Prisma waits 5 seconds by default. A busy server can take longer to answer,
+ * and that would leave the IES as failed: out of the consolidated figures and
+ * closed until the next run. DATABASE_URL can set another value.
+ */
+const CONNECT_TIMEOUT_SECONDS = '30';
+
 function tenantUrl(): string | undefined {
   const base = process.env['DATABASE_URL'];
   if (!base || !tenantSchema) return undefined;
   const url = new URL(base);
   url.searchParams.set('schema', tenantSchema);
+  if (!url.searchParams.has('connect_timeout')) {
+    url.searchParams.set('connect_timeout', CONNECT_TIMEOUT_SECONDS);
+  }
   return url.toString();
 }
 

@@ -11,6 +11,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
+import { type AddressInfo, connect, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
@@ -301,12 +302,12 @@ describe('scripts/migrate-tenants.ts', () => {
   const checkTenants = () =>
     run(['node', join(ROOT, 'scripts/check-tenants.ts')], project);
 
-  const migrateInBackground = (cwd: string) =>
+  const migrateInBackground = (cwd: string, url = databaseUrl) =>
     promisify(execFile)('node', [join(ROOT, 'scripts/migrate-tenants.ts')], {
       cwd,
       env: {
         ...process.env,
-        DATABASE_URL: databaseUrl,
+        DATABASE_URL: url,
         CHECKPOINT_DISABLE: '1',
       },
     });
@@ -725,6 +726,47 @@ describe('scripts/migrate-tenants.ts', () => {
       // Closing the session releases the lock even if the test failed.
       holder.release(true);
     }
+  });
+
+  /** Runs `work` with a URL whose connections take `delayMs` to open. */
+  async function withSlowConnections(
+    delayMs: number,
+    work: (url: string) => Promise<void>,
+  ): Promise<void> {
+    const server = createServer((client) => {
+      setTimeout(() => {
+        const upstream = connect(
+          container.getMappedPort(5432),
+          container.getHost(),
+        );
+        // Either side may close first; the other one follows.
+        client.on('error', () => upstream.destroy());
+        upstream.on('error', () => client.destroy());
+        client.pipe(upstream).pipe(client);
+      }, delayMs);
+    });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const url = new URL(databaseUrl);
+    url.hostname = '127.0.0.1';
+    url.port = String((server.address() as AddressInfo).port);
+    try {
+      await work(url.toString());
+    } finally {
+      server.close();
+    }
+  }
+
+  // Prisma gives up after 5 s by default, and a busy server can take longer:
+  // the IES was then left as failed although nothing was wrong with it.
+  it('migrates an IES when the database is slow to accept connections', async () => {
+    await registerIes('ies-slow', '900000009');
+
+    await withSlowConnections(6_000, async (url) => {
+      await migrateInBackground(project, url);
+    });
+
+    expect(await provisioned('ies-slow')).toBe(true);
   });
 
   it('keeps the views of a report as they were while it reads', async () => {
