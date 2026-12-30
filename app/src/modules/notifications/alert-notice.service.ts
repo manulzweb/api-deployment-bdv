@@ -41,7 +41,7 @@ export class AlertNoticeService {
       if (!(await this.dao.claimAlert(iesId, alert.id))) continue;
       const notice = {
         studentName: alert.studentName,
-        alertLabel: ALERT_LABELS[alert.alertType] ?? 'follow-up',
+        alertLabel: ALERT_LABELS[alert.alertType] ?? 'seguimiento',
       };
       let delivered = 0;
       for (const { email, name } of recipients) {

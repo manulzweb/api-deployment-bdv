@@ -1,0 +1,1 @@
+- Todos los correos del sistema se envían en español, incluidas las fechas y los tipos de alerta.
