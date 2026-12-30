@@ -15,9 +15,9 @@ export enum ReminderKind {
 
 /** Alert types as people read them in an email. */
 export const ALERT_LABELS: Readonly<Record<string, string>> = {
-  [AlertType.RISK_ESCALATION]: 'risk escalation',
-  [AlertType.CUTOFF_MISSING]: 'missing cutoff grades',
-  [AlertType.SELF_REPORT_MISSING]: 'missing self-report',
+  [AlertType.RISK_ESCALATION]: 'aumento del riesgo',
+  [AlertType.CUTOFF_MISSING]: 'notas de corte pendientes',
+  [AlertType.SELF_REPORT_MISSING]: 'autorreporte pendiente',
 };
 
 /** A window a student can be asked about: it needs a name and a report month. */

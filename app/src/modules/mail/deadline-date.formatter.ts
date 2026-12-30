@@ -1,9 +1,9 @@
 const PROGRAM_TIME_ZONE = 'America/Bogota';
 
-const DEADLINE_DATE_FORMAT = new Intl.DateTimeFormat('en-US', {
+const DEADLINE_DATE_FORMAT = new Intl.DateTimeFormat('es-CO', {
   timeZone: PROGRAM_TIME_ZONE,
   year: 'numeric',
-  month: 'short',
+  month: 'long',
   day: 'numeric',
   hour: 'numeric',
   minute: '2-digit',

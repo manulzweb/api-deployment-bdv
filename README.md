@@ -217,13 +217,13 @@ Con Compose desde `deploy/`: `docker compose exec api node dist/create-admin.js 
 
 ### Datos que se cargan solos
 
-Cada despliegue registra, si todavía no existen, la Universidad del Norte, la Universidad Simón Bolívar, la Universidad Libre y la Universidad de la Costa con sus programas. No modifica las ya registradas. Fuentes y límites: [datos base](docs/database/base-data.md).
+Cada despliegue registra, si todavía no existen, la Universidad del Norte, la Universidad Simón Bolívar, la Universidad Libre y la Universidad de la Costa con sus programas. También carga, si faltan, los cinco modelos de calificación de plantilla (en borrador) y la versión 1 del formulario de autorreporte. No modifica lo ya registrado. Fuentes y límites: [datos base](docs/database/base-data.md).
 
 No se cargan periodos, usuarios, estudiantes ni planes de condonación. El orden para dejar el sistema en uso:
 
 1. Revisar las universidades y sus programas (se cargan como diurnos).
 2. Crear los operadores.
-3. Crear la plantilla de calificación, publicarla y asignarla a cada universidad.
+3. Revisar el modelo de calificación que use cada universidad, publicarlo y asignarlo.
 4. Crear el periodo académico.
 5. Registrar los estudiantes (uno a uno o desde Excel).
 6. Abrir el periodo.

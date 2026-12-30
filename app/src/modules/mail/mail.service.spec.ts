@@ -52,7 +52,7 @@ describe('MailService period deadline email', () => {
     const message = mailerService.sendMail.mock.calls[0]?.[0] as {
       html: string;
     };
-    expect(message.html).toContain('Cutoff 1');
+    expect(message.html).toContain('Corte 1');
   });
 });
 
@@ -97,8 +97,10 @@ describe('MailService report failed email', () => {
       text: string;
       html: string;
     };
-    expect(message.subject).toBe('Beca de tu Vida · Report failed');
-    expect(message.text).toContain('request it again');
+    expect(message.subject).toBe(
+      'Beca de tu Vida · No se pudo generar el reporte',
+    );
+    expect(message.text).toContain('solicítalo de nuevo');
     expect(message.html).toContain('Ana &lt;b&gt;');
   });
 });
@@ -194,5 +196,42 @@ describe('MailService retries', () => {
       'No such user',
     );
     expect(sendMail).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('MailService language', () => {
+  const english =
+    /\b(Hello|Sign in|password|report|alert|open|closes|deadline)\b/i;
+  const link = 'https://example.com/x';
+  const date = new Date('2026-12-14T17:30:00.000Z');
+
+  it('writes every email in Spanish', async () => {
+    const sendMail = vi.fn().mockResolvedValue(undefined);
+    const mail = new MailService({ sendMail } as never);
+
+    await mail.sendPasswordRecoveryEmail('a@example.com', 'Ana', link);
+    await mail.sendAccountInvitationEmail('a@example.com', 'Ana', link);
+    await mail.sendPeriodDeadlinesEmail('a@example.com', 'Ana', {
+      periodCode: '2026-1',
+      windows: [{ startDate: date, endDate: date }],
+      gradeDeadline: date,
+    });
+    await mail.sendAlertNoticeEmail('a@example.com', 'Ana', {
+      studentName: 'Luis',
+      alertLabel: 'aumento del riesgo',
+    });
+    await mail.sendSelfReportReminderEmail('a@example.com', 'Ana', {
+      windowName: 'Marzo',
+      endDate: date,
+    });
+    await mail.sendReportReadyEmail('a@example.com', 'Ana', link);
+    await mail.sendReportFailedEmail('a@example.com', 'Ana', link);
+
+    expect(sendMail).toHaveBeenCalledTimes(7);
+    for (const [message] of sendMail.mock.calls) {
+      const { subject, text } = message as { subject: string; text: string };
+      expect(`${subject}\n${text}`).toMatch(/Hola, Ana/);
+      expect(`${subject}\n${text}`).not.toMatch(english);
+    }
   });
 });
